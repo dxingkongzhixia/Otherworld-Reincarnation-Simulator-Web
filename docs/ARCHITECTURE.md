@@ -1,0 +1,196 @@
+# 网页版架构
+
+> 目标：**双击 `web/index.html` 就能玩**。因此没有构建、没有打包器、没有 npm 依赖，全部经典脚本。
+
+## 1. 文件与职责
+
+```
+web/
+├─ index.html      所有界面（9 个 <section class="screen">）+ 脚本加载顺序
+├─ style.css       全部样式（深色星空 + 金色描边，配色抄原版）
+├─ engine.js       ★ 纯逻辑：事件库、一世的状态机（不碰 DOM）
+├─ meta.js         ★ 元进度：灵魂强化 / 灵魂羁绊 / 礼包码
+├─ store.js        ★ 存档后端：SQLite（本地服务）或 localStorage，自动探测
+├─ audio.js        BGM + 音效 + 静音开关
+├─ spine.js        白洛竹 Spine 立绘（懒加载 pixi，WebGL）
+├─ app.js          界面流程：屏幕切换、渲染、事件绑定
+├─ assets/         从 APK 导出的 PNG + 降采样后的 WAV + Spine 图集
+├─ vendor/         pixi 7.4.2 + pixi-spine 4.0.6（均 MIT，可随项目分发）
+└─ data/
+   ├─ magic.js      魔幻世界 6188 条事件（生成物）
+   ├─ xiuxian.js    修仙世界 4554 条事件（生成物）
+   ├─ talents.js    三套天赋表（生成物）
+   ├─ meta-data.js  礼物 14 / 对话 10 / 兑换码 3（生成物）
+   └─ spine.js      Spine 骨架 + 图集（生成物）
+```
+
+**加载顺序**（`index.html` 末尾，不可调换）：
+
+```
+data/magic.js → data/xiuxian.js → data/talents.js → data/meta-data.js → data/spine.js
+→ engine.js → audio.js → store.js → spine.js → meta.js → app.js
+```
+
+数据文件挂到 `window.__WORLD_MAGIC__` / `__WORLD_XIUXIAN__` / `__TALENTS__` /
+`__META_DATA__` / `__SPINE__`；`engine.js` 挂 `window.Isekai`；`meta.js` 挂 `window.Meta`；
+`audio.js` 挂 `window.GameAudio`；`store.js` 挂 `window.Store`；`spine.js` 挂 `window.SpineView`。
+
+> `meta.js` 必须排在 `store.js` 之后（`Meta.save()` 走 `Store.push()`），
+> `data/spine.js` 必须排在 `spine.js` 之前。
+
+## 2. 为什么是 IIFE + 全局变量
+
+`file://` 下 Chrome 禁止 `<script type="module">`（跨域限制），所以：
+
+- 每个文件都包在 `(() => { ... })();` 里，避免顶层 `const` 冲突
+- 通过 `window.Xxx` 暴露接口
+- **不要改成 `import/export`**，否则双击就打不开了
+
+## 3. 数据格式（engine.js 里 `F` 常量）
+
+事件被压成定长数组以省体积，下标见 `engine.js` 的 `F` 对象：
+
+```js
+const F = { pid: 0, content: 1, weight: 2, years: 3, jump: 4, yes: 5, no: 6, type: 7, ismain: 8,
+            site: 9, issite: 10, isprofession: 11, profession: 12, talent_id: 13, istalent_id: 14,
+            deltalent: 15, branchyears: 16, str: 17, ..., lesscharm: 32, isstr: 33, ..., ischarm: 40 };
+```
+
+改字段顺序 = **同时改 `tools/build_web_data.py` 的 `FIELDS`**，否则数据全错。
+
+## 4. 引擎（engine.js）
+
+```
+World      事件库：id → Rec，pid → 池；roots = pid==id 的事件
+Rec        单条事件的只读包装（weight/years/jump/hasChoice/isEnd…）
+Session    一世：attrs、year、talents、consumed、current、history
+```
+
+`Session` 的关键方法（全部对应反汇编里同名方法，见 REVERSE.md）：
+
+| 方法 | 对应原版 |
+|---|---|
+| `canUse(rec)` | `game_state.can_use` |
+| `branchYearOk(rec, year)` | `event_database.branch_year_ok` |
+| `pickFatherEvent(year)` | `event_database.pick_father_event` |
+| `pickJumpTarget(src)` | `event_database.pick_jump_target` |
+| `applyEvent(rec)` | `game_state.apply` + `game_session.apply_effects` |
+| `yearChange(rec, lastYear)` | `game_session.year_change` |
+| `enter(rec, lastYear)` | `game_session.enter`（`ismain==2` 自动连播） |
+| `start(rootId)` | `game_session.start` + `find_life_root` |
+| `choose(yes)` | `game_session.choose` |
+| `proceed()` | `game_session.proceed` |
+| `snapshotAttrs()` / `describeDelta(before)` | `game_session.snapshot_attrs` / `describe_delta`（属性变化文案） |
+| `hasTalent(id)` / `addTalentId(id)` / `removeTalentId(id)` | `PlayerMod.talentId` 的增删查（事件发天赋、羁绊天赋都走这里） |
+| `toSaveData()` / `restore(save, extras)` | `save_system.save` / `game_session.restore`（中途续玩） |
+
+> 天赋有**两套**表示：`session.talentIds` 是 `Set<int>`（等价 `PlayerMod.talentId`，纯 id，`can_use` 判它）；
+> `session.talents` 是天赋表里真有记录的那些（用于显示名字/加成）。
+> 羁绊解锁的 89–93 只进前者 —— 天赋表里没有这几条。
+
+**只读约定**：引擎不写 localStorage、不碰 DOM，方便 `tools/simulate.mjs` 直接批量跑。
+
+## 5. 元进度（meta.js）
+
+```js
+Meta.load()/save()             localStorage['isekai.meta.v1']
+Meta.upgradeOnce()             exp_for_level 曲线，返回升级数
+Meta.addPoint(field)           加点
+Meta.resetPoints()             重置并返还
+Meta.sendGift(giftId)          扣灵元、限次数、加好感
+Meta.redeemCode(text)          礼包码（不区分大小写、一次性）
+Meta.awardLifeExp(n)           一世结束发经验（原版是经验雨小游戏）
+Meta.beginAwardRain(total)     把结算经验拆成 20–29 颗待收集奖励球
+Meta.collectAward(id)           单颗入账并保存；重复点击幂等
+Meta.bondTalents()             羁绊天赋 89–93 的解锁状态（档位 + 等级门槛）
+Meta.bondTalentIds()           本局开局应带上的羁绊天赋 id（app.js 塞进 Session）
+```
+
+数据结构见 `meta.js` 的 `blank()`：`level / unExperience / useProgressExp / attribute / resetUnmber /
+powerAtt / wisdomAtt / physiqueAtt / familyAtt / giftTalents / giftsToday / giftDay / usedCodes / roles[]`。
+
+> ⚠ **没有 `currency`**：灵元和「未使用经验」在原版是同一个字段 `PlayerSaveData.unExperience`，
+> 送礼与升级抢一个池子。证据与来龙去脉见 [SAVE-FORMAT.md §3](SAVE-FORMAT.md#3-关键修正灵元与未使用经验是同一个字段)。
+
+## 6. 界面流程（app.js）
+
+```
+home ──enter──> world ──选择──> attrs ──确认──> talents ──选一个──> play ──结束──> death
+  ├──resume─────> play（有进行中的一世时，主菜单多出「继续上一世」）
+  ├──strengthen──> 强化（经验雨 / 升级 / 加点，返回 home）
+  ├──bond────────> 羁绊（返回 home）
+  └──giftcode────> 礼包（返回 home）
+```
+
+- 屏幕切换：`show('id')` 给对应 `<section>` 加 `.active`
+- 开局属性来自 `Meta.data` 的四项（`saveBaseAttrs()`），对应原版从 `PlayerSaveData` 拷入
+- 开局天赋 = 选中的那个 + `Meta.bondTalentIds()`（羁绊天赋 89–93）
+- 每次进入新事件都会 `renderHud()` + 追加新增 history；`ismain==2` 自动链的中间事件和各自 delta 也会显示
+- 每条事件后 `persistRun()` 落一份「进行中的一世」；主菜单的 `#btn-resume` 由 `paintResume()` 控制显隐
+- SQLite 启动后主菜单通过 `Store.lives()` 显示最近 10 条历史人生；file:// 后端没有流水时隐藏
+
+## 7. 想加东西时
+
+| 想加 | 改哪 |
+|---|---|
+| 新世界 | `tools/build_web_data.py` 的 `WORLDS` + `index.html` 的世界卡片 + `app.js` 的 `WORLD_DATA` 与 `bgmFor()` |
+| 新界面 | `index.html` 加 `<section id="screen-xxx">`，`app.js` 加 `show('xxx')` 和渲染函数 |
+| 新养成系统 | `meta.js` 加字段 + 方法，`index.html` 加界面；**同时**改 `blank()` 默认值、`store.js` 的 `STATE_KEYS`、`serve.py` 的 `PLAYER_COLS`/`DEFAULTS`、`db/schema.sql` |
+| 新音效 | 丢进 `web/assets/audio/`，在 `audio.js` 的 `SFX` 表加一行，按钮上写 `data-sfx="键名"` |
+| 换美术 | 覆盖 `web/assets/*.png`，文件名与 CSS 里引用一致即可 |
+| 换 Spine 模型 | 替换 `assets/textassets/skeleton.txt` + `atlas.txt` + 贴图，重跑 `tools/build_web_spine.py`；`web/spine.js` 里只有 `SKELETON_URL` 这个常量带模型名 |
+
+## 8. 存档后端（store.js）
+
+```
+Store.init()        file:// → 'local'；http:// 且 /api/health 应答 → 'sqlite'
+Store.hydrate(d)    用库里那份覆盖内存（启动时调一次）
+Store.push(d)       localStorage 立刻写 + SQLite 防抖 400ms 异步推
+Store.recordLife(r) 一世结束记流水（只有 SQLite 后端有效）
+Store.loadRun()     读进行中的一世（SQLite 的 run_save 或 localStorage['isekai.run.v1']）
+Store.saveRun(run)  每条事件后落一次（local 立刻写，SQLite 防抖 400ms）
+Store.clearRun()    一世结束/主动重开时删掉
+```
+
+进行中的一世（原版 `isekai_save.json`）与元进度是**两份独立的存档**：
+前者随一世生灭，后者跨世累积。字段对照见 [SAVE-FORMAT.md §5](SAVE-FORMAT.md#5-isekai_savejson--save_data)。
+
+`Meta` 的业务逻辑全部同步，只在启动时 hydrate 一次、每次 `save()` 后异步 push 一次，
+所以业务代码完全感觉不到后端差异。**localStorage 是缓存，SQLite 是账本。**
+
+启动时序（`app.js` 末尾的 `boot()`）：
+
+```
+Meta.load()          ← 先读 localStorage，保证 Meta.data 永不为空
+Meta.refreshDaily()
+initAudio()
+boot(): Store.init() → [sqlite] hydrate → 刷新页脚提示
+```
+
+表结构与接口协议见 [SAVE-FORMAT.md](SAVE-FORMAT.md)。
+
+## 9. 音频（audio.js）
+
+- `SFX.bgm(key)`：`home` / `magic` / `xiuxian` 三首，同名不重启；`show()` 里按当前屏幕和世界自动切
+- `SFX.sfx(key)`：`ui` / `back` / `upgrade` / `attr` / `loading` 五类
+- 全局事件委托：任何 `<button>` 默认播 `ui`，写了 `data-sfx` 就播对应的（`data-sfx="none"` 可静音单个）
+- 自动播放限制：不主动 play，先记 `wanted`，第一次 `pointerdown`/`keydown` 才 `unlock()` 补播
+- `SFX.toggle()` 静音，偏好存 `localStorage['isekai.audio.v1']`
+- BGM 的 `<audio preload="none">`，30 MB 音频不会一进页面就全下
+
+## 10. Spine 立绘（spine.js）
+
+懒加载（第一次进羁绊页才拉 pixi，约 800 KB）。运行时**不发任何网络请求**：
+
+| 资源 | 怎么拿到 |
+|---|---|
+| 骨架 JSON | 已在 `data/spine.js` 里；挂一个 `PIXI.settings.ADAPTER.fetch` 伪装成 Response |
+| 图集文本 | 手工 `new PIXI.spine.TextureAtlas(text, (page, cb) => cb(baseTexture))` |
+| 图集贴图 | `<img>` 标签加载（`file://` 只拦 fetch/XHR，不拦 img） |
+
+失败静默降级：`SpineView.status` 变 `'failed'`，`.spine-on` 不加，静态头像继续显示。
+`SpineView.next()` 换下一段动画（羁绊页左下角「换动作」）。
+
+> 这个绕法是被 `file://` 逼出来的，不是设计偏好。若以后改成分发形态（本地服务器/桌面壳），
+> 可以退回 `PIXI.Assets.load('assets/spine/bailuozhu.json')` 一行搞定——那两份标准文件
+> `build_web_spine.py` 也一并生成了。

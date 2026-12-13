@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://isekai-rebirth.local/contracts/store-error.schema.json",
+  "title": "Isekai v2 StoreError",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ok", "error"],
+  "properties": {
+    "ok": { "const": false },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "retryable"],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "NOT_OPEN", "NOT_FOUND", "VALIDATION_FAILED", "CORRUPT_DATABASE",
+            "SCHEMA_UNSUPPORTED", "MIGRATION_REQUIRED", "REVISION_CONFLICT",
+            "AUTH_REQUIRED", "PERMISSION_DENIED", "NETWORK_ERROR",
+            "SERVER_UNAVAILABLE", "DATABASE_LOCKED", "QUOTA_EXCEEDED",
+            "PLUGIN_STATE_INVALID"
+          ]
+        },
+        "message": { "type": "string", "maxLength": 1000 },
+        "retryable": { "type": "boolean" },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "serverRevision": { "type": "integer", "minimum": 0 },
+        "clientRevision": { "type": "integer", "minimum": 0 },
+        "userAction": { "type": "string", "maxLength": 128 },
+        "details": { "type": "object", "additionalProperties": true }
+      }
+    }
+  }
+}

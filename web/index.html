@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>异世界转生模拟器 · 网页复刻版</title>
+<link rel="icon" href="assets/Game_logo.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <button class="btn-mute" id="btn-mute" type="button" aria-label="静音">🔊</button>
+
+  <!-- 主菜单 -->
+  <section class="screen active" id="screen-home">
+    <div class="stars"></div>
+    <img class="logo-img" src="assets/Game_logo.png" alt="异世界转生模拟器">
+    <p class="subtitle">网页复刻版 · 数据取自 APK 逆向</p>
+    <div class="panel">
+      <p class="intro">你下班走在路上<br>突然感觉背后一凉<br>……<br>陷入了无尽的漆暗中</p>
+    </div>
+    <div class="menu">
+      <button class="btn img-btn img-enter" id="btn-enter" aria-label="进入转生"></button>
+      <button class="btn img-btn img-strengthen" id="btn-strengthen" aria-label="灵魂强化"></button>
+      <button class="btn img-btn img-bond" id="btn-bond" aria-label="灵魂羁绊"></button>
+      <button class="btn img-btn img-gift" id="btn-giftcode" aria-label="礼包兑换"></button>
+    </div>
+    <button class="btn resume" id="btn-resume" type="button" hidden></button>
+    <div class="version">网页复刻 v0.1 · 原版 v1.6.0</div>
+    <div class="storage" id="storage-badge"></div>
+    <div class="life-history" id="life-history" hidden>
+      <div class="history-title">过往人生</div>
+      <div id="life-history-list"></div>
+    </div>
+  </section>
+
+  <!-- 世界选择 -->
+  <section class="screen" id="screen-world">
+    <div class="stars"></div>
+    <h2 class="title-bar">选择你的世界</h2>
+    <div class="world-list">
+      <button class="world-card w-magic" data-world="magic">
+        <b>魔幻世界</b><small>events_magic · 6188 条事件</small>
+      </button>
+      <button class="world-card w-xiuxian" data-world="xiuxian">
+        <b>修仙世界</b><small>events_xiuxian · 4554 条事件</small>
+      </button>
+      <button class="world-card w-city disabled" disabled>
+        <b>都市世界</b><small>原版「游玩页面待接入」</small>
+      </button>
+    </div>
+    <button class="btn back" data-back="home">返回</button>
+  </section>
+
+  <!-- 属性分配 -->
+  <section class="screen" id="screen-attrs">
+    <div class="stars"></div>
+    <h2 class="title-bar">属性分配</h2>
+    <div class="attr-head">
+      <span>可用属性：<b id="points">0</b></span>
+      <button class="btn small" id="btn-roll">随机分配</button>
+    </div>
+    <div class="attr-list" id="attr-list"></div>
+    <div class="talents-preview" id="talent-preview"></div>
+    <button class="btn primary" id="btn-attrs-ok">进入转生</button>
+  </section>
+
+  <!-- 天赋选择 -->
+  <section class="screen" id="screen-talents">
+    <div class="stars"></div>
+    <h2 class="title-bar">选择天赋</h2>
+    <div class="talent-list" id="talent-list"></div>
+  </section>
+
+  <!-- 游玩 -->
+  <section class="screen" id="screen-play">
+    <header class="hud" id="hud"></header>
+    <div class="log" id="log"></div>
+    <div class="choices" id="choices"></div>
+    <div class="play-footer">
+      <button class="btn" id="btn-proceed">继续</button>
+      <button class="btn small ghost" id="btn-giveup">重开</button>
+    </div>
+  </section>
+
+  <!-- 灵魂强化 -->
+  <section class="screen" id="screen-strengthen">
+    <div class="stars"></div>
+    <h2 class="title-bar">灵魂强化</h2>
+    <div class="panel meta-panel">
+      <div class="meta-row"><span>等级</span><b id="st-level">0</b></div>
+      <div class="meta-row"><span>未使用经验</span><b id="st-unexp">0</b></div>
+      <div class="meta-row"><span>本级进度</span><b id="st-progress">0 / 100</b></div>
+      <div class="meta-row"><span>可用属性点</span><b id="st-points">0</b></div>
+      <div class="meta-row"><span>重置次数</span><b id="st-reset">3</b></div>
+    </div>
+    <div class="award-panel" id="award-panel" hidden>
+      <div class="award-head"><span>经验雨</span><span id="award-status">待收集</span></div>
+      <div class="award-stage" id="award-stage" aria-label="经验雨奖励球"></div>
+      <button class="btn primary" id="btn-award-start">开始收集</button>
+    </div>
+    <button class="btn primary" id="btn-upgrade">吸收经验（升级）</button>
+    <div class="attr-list" id="st-attrs"></div>
+    <div class="play-footer">
+      <button class="btn" id="btn-st-reset">重置加点</button>
+      <button class="btn ghost" id="btn-st-back">返回</button>
+    </div>
+  </section>
+
+  <!-- 灵魂羁绊 -->
+  <section class="screen" id="screen-bond">
+    <div class="stars"></div>
+    <h2 class="title-bar">灵魂羁绊</h2>
+    <div class="panel meta-panel">
+      <div class="meta-row"><span>灵元 / 未使用经验</span><b id="bd-currency">0</b></div>
+      <div class="bond-stage" id="bd-stage">
+        <img class="bond-avatar" src="assets/BaiLuozhu_SRP.png" alt="白洛竹">
+        <img class="bond-rank" src="assets/BaiLuozhuSR.png" alt="SR">
+        <button class="btn small ghost bond-anim" id="bd-anim" type="button">换动作</button>
+      </div>
+      <div class="meta-row"><span>角色</span><b id="bd-name">白洛竹</b></div>
+      <div class="meta-row"><span>好感等级</span><b id="bd-level">0</b></div>
+      <div class="meta-row"><span>羁绊档位</span><b id="bd-tier">0</b></div>
+      <div class="meta-row"><span>下级进度</span><b id="bd-progress">0 / 0</b></div>
+      <div class="meta-row"><span>SSR 解锁</span><b id="bd-ssr">未解锁</b></div>
+      <div class="meta-row"><span>羁绊天赋</span><b id="bd-talents">无</b></div>
+    </div>
+    <p class="bond-talk" id="bd-talk"></p>
+    <div class="talent-list" id="bd-gifts"></div>
+    <button class="btn ghost" id="btn-bd-back">返回</button>
+  </section>
+
+  <!-- 礼包码 -->
+  <section class="screen" id="screen-giftcode">
+    <div class="stars"></div>
+    <h2 class="title-bar">礼包兑换</h2>
+    <div class="panel meta-panel">
+      <p class="intro" style="font-size:13px;line-height:1.9">兑换码不区分大小写，每个码只能使用一次。</p>
+    </div>
+    <input id="gift-input" class="gift-input" type="text" placeholder="输入兑换码" autocomplete="off">
+    <button class="btn primary" id="btn-gift-send">兑换</button>
+    <p class="bond-status" id="gift-result"></p>
+    <button class="btn ghost" id="btn-gift-back">返回</button>
+  </section>
+
+  <!-- 结算 -->
+  <section class="screen" id="screen-death">
+    <div class="stars"></div>
+    <h2 class="title-bar">这一世结束了</h2>
+    <div class="panel" id="death-summary"></div>
+    <button class="btn primary" id="btn-again">再次转生</button>
+  </section>
+
+</div>
+
+<script src="data/magic.js"></script>
+<script src="data/xiuxian.js"></script>
+<script src="data/talents.js"></script>
+<script src="data/meta-data.js"></script>
+<script src="data/spine.js"></script>
+<script src="engine.js"></script>
+<script src="audio.js"></script>
+<script src="store.js"></script>
+<script src="spine.js"></script>
+<script src="meta.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
+
+
+
+

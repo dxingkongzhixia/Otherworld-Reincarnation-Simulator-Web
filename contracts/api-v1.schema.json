@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://isekai-rebirth.local/contracts/api-v1.schema.json",
+  "title": "Isekai v2 API v1 envelope",
+  "definitions": {
+    "requestMeta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestId", "clientVersion"],
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clientVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "expectedRevision": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "success": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok"],
+      "properties": {
+        "ok": { "const": true },
+        "revision": { "type": "integer", "minimum": 0 },
+        "data": { "type": "object", "additionalProperties": true },
+        "requestId": { "type": "string", "maxLength": 128 }
+      }
+    },
+    "error": { "$ref": "store-error.schema.json" }
+  },
+  "oneOf": [
+    { "$ref": "#/definitions/success" },
+    { "$ref": "#/definitions/error" }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "format": "isekai-save-snapshot",
+  "formatVersion": 4,
+  "revision": 18,
+  "updatedAt": "2026-12-13T15:00:00Z",
+  "profile": {
+    "level": 2,
+    "unExperience": 1200,
+    "useProgressExp": 36,
+    "attribute": 1,
+    "resetUnmber": 1,
+    "powerAtt": 8,
+    "wisdomAtt": 0,
+    "physiqueAtt": 8,
+    "familyAtt": 4,
+    "giftTalents": 0,
+    "giftsToday": 0,
+    "giftDay": "2026-12-13",
+    "usedCodes": ["test"],
+    "roles": [
+      { "id": 0, "name": "白洛竹", "rank": "SR", "level": 2, "exp": 40, "giftMax": 10 },
+      { "id": 1, "name": "白洛竹", "rank": "SSR", "level": 0, "exp": 0, "giftMax": 10 }
+    ]
+  },
+  "activeRun": {
+    "world": "xiuxian",
+    "rootId": "2000001",
+    "seed": 12345,
+    "save": { "version": 1, "eventId": "2000123", "year": 27, "ended": false },
+    "extras": {
+      "talentIds": [89],
+      "consumed": ["2000001"],
+      "eventsPlayed": 12,
+      "history": [
+        { "year": 0, "id": "2000001", "content": "开始", "delta": "" }
+      ]
+    }
+  },
+  "pluginState": {
+    "example.plugin": { "version": 1, "state": { "theme": "dark" } }
+  }
+}

@@ -1,0 +1,6 @@
+The bundled PixiJS and pixi-spine runtime files are third-party MIT-licensed software.
+
+PixiJS: https://github.com/pixijs/pixijs
+pixi-spine: https://github.com/pixijs/spine
+
+See the license notices embedded in the distributed JavaScript files. The original game's extracted art, audio, Spine data and event data are intentionally not included in this public release.

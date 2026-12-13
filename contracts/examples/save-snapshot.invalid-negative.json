@@ -1,0 +1,24 @@
+{
+  "format": "isekai-save-snapshot",
+  "formatVersion": 4,
+  "revision": 18,
+  "updatedAt": "2026-12-13T15:00:00Z",
+  "profile": {
+    "level": -1,
+    "unExperience": 1200,
+    "useProgressExp": 0,
+    "attribute": 0,
+    "resetUnmber": 1,
+    "powerAtt": 0,
+    "wisdomAtt": 0,
+    "physiqueAtt": 0,
+    "familyAtt": 0,
+    "giftTalents": 0,
+    "giftsToday": 0,
+    "giftDay": "",
+    "usedCodes": [],
+    "roles": []
+  },
+  "activeRun": null,
+  "pluginState": {}
+}

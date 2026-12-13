@@ -1,0 +1,91 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://isekai-rebirth.local/contracts/save-snapshot.schema.json",
+  "title": "Isekai v2 SaveSnapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "formatVersion", "revision", "updatedAt", "profile", "activeRun", "pluginState"],
+  "properties": {
+    "format": { "const": "isekai-save-snapshot" },
+    "formatVersion": { "type": "integer", "const": 4 },
+    "revision": { "type": "integer", "minimum": 0 },
+    "updatedAt": { "$ref": "common.schema.json#/definitions/timestamp" },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "unExperience", "useProgressExp", "attribute", "resetUnmber", "powerAtt", "wisdomAtt", "physiqueAtt", "familyAtt", "giftTalents", "giftsToday", "giftDay", "usedCodes", "roles"],
+      "properties": {
+        "level": { "type": "integer", "minimum": 0 },
+        "unExperience": { "type": "integer", "minimum": 0 },
+        "useProgressExp": { "type": "integer", "minimum": 0 },
+        "attribute": { "type": "integer", "minimum": 0 },
+        "resetUnmber": { "type": "integer", "minimum": 0 },
+        "powerAtt": { "type": "integer", "minimum": 0 },
+        "wisdomAtt": { "type": "integer", "minimum": 0 },
+        "physiqueAtt": { "type": "integer", "minimum": 0 },
+        "familyAtt": { "type": "integer", "minimum": 0 },
+        "giftTalents": { "type": "integer", "minimum": 0 },
+        "giftsToday": { "type": "integer", "minimum": 0 },
+        "giftDay": { "type": "string", "maxLength": 32 },
+        "usedCodes": { "$ref": "common.schema.json#/definitions/stringArray" },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name", "rank", "level", "exp", "giftMax"],
+            "properties": {
+              "id": { "type": "integer", "minimum": 0 },
+              "name": { "type": "string", "maxLength": 128 },
+              "rank": { "type": "string", "maxLength": 16 },
+              "level": { "type": "integer", "minimum": 0 },
+              "exp": { "type": "integer", "minimum": 0 },
+              "giftMax": { "type": "integer", "minimum": 0 }
+            }
+          },
+          "maxItems": 32
+        }
+      }
+    },
+    "activeRun": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["world", "rootId", "seed", "save", "extras"],
+          "properties": {
+            "world": { "type": "string", "enum": ["magic", "xiuxian", "city"] },
+            "rootId": { "type": ["string", "integer"] },
+            "seed": { "type": "integer" },
+            "save": { "type": "object", "additionalProperties": true },
+            "extras": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["talentIds", "consumed", "eventsPlayed", "history"],
+              "properties": {
+                "talentIds": { "$ref": "common.schema.json#/definitions/integerArray" },
+                "consumed": { "$ref": "common.schema.json#/definitions/integerArray" },
+                "eventsPlayed": { "type": "integer", "minimum": 0 },
+                "history": { "type": "array", "maxItems": 10000, "items": { "type": "object", "additionalProperties": true } }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "pluginState": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z0-9._:-]+$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "state"],
+        "properties": {
+          "version": { "type": "integer", "minimum": 1 },
+          "state": { "type": "object", "additionalProperties": true }
+        }
+      }
+    }
+  }
+}

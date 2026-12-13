@@ -1,0 +1,513 @@
+# 程序逻辑还原（libil2cpp.so 反汇编）
+
+> 工具链：Il2CppDumper → `script.json`（55832 个方法的地址与签名）→ `tools/a64dis.py`（capstone 反汇编 + call 目标标注）
+> 未使用 Ghidra（GitHub 大文件下载被限速），但关键方法的控制流已完整读出，见下。
+> 反汇编器：`python tools/a64dis.py <libil2cpp.so> reverse/script.json <方法名片段> [指令数] [起始偏移hex]`
+
+---
+
+## 1. 数据结构（字段偏移来自 dump.cs）
+
+### event_record
+
+| 偏移 | 字段 | 偏移 | 字段 |
+|---|---|---|---|
+| 0x10 | id | 0x78 | ismain |
+| 0x18 | pid | 0x80 | type |
+| 0x20 | years | 0x88 | site |
+| 0x28 | branchyears | 0x90 | issite |
+| 0x30 | number | 0x98 | profession |
+| 0x38 | weight | 0xA0 | isprofession |
+| 0x40 | content | 0xA8 | talent_id |
+| 0x48 | author | 0xB0 | istalent_id |
+| 0x50 | like | 0xB8 | deltalent |
+| 0x58 | dislike | 0xC0… | str wit mag fam phy lick agi charm |
+| 0x60/0x68 | yes / no | 0x100… | is*, less* |
+| 0x70 | jump | | |
+
+### game_state
+
+`year@0x10, str@0x14, wit@0x18, physique@0x1C, fam@0x20, phy@0x24, lick@0x28, agi@0x2C, charm@0x30, site@0x34, profession@0x38, event_id@0x3C, ended@0x40`
+
+> **关键发现：`physique` 与 `phy` 是两个字段。** 用事件文案「（体质+N）」与字段增减做交叉验证，命中 649 次：
+> - 中文「修为」= 字段 **`phy`**
+> - 中文「体质」= 字段 **`mag`**（历史命名残留，`mag` 并不是魔法）
+> - 所以八维数组顺序是：力量 str、智慧 wit、体质 mag、家境 fam、修为 phy、运气 lick、敏捷 agi、魅力 charm
+
+### game_session
+
+`state@0x10, current@0x18, finished@0x20, finish_reason@0x28, last_delta_text@0x30, life_year@0x38, db@0x40, rng@0x48`
+
+---
+
+## 2. 已完全还原的方法
+
+### 2.1 `game_state.can_use(record)` — 事件可用性判定
+
+```
+for i in 0..7:
+    v = get_attr(i)
+    if (v <  is_for(i))   return false     // isX 是下限
+    if (v >= less_for(i)) return false     // lessX 是上限
+if (parse_int(record.talent_id) >= 1 && !talents.Contains(that_id)) return false
+if (parse_int(record.isprofession) >= 1 && profession != isprofession) return false
+if (parse_int(record.site) >= 1 && site != site_field) return false
+return true
+```
+
+- `less*` 的「无门槛」值是 **100000 起**（数据里出现 100000 / 100001 / 100002 / 250000）
+- `talent_id` / `isprofession` / `site` 是**前置条件**，不是效果
+
+### 2.2 `event_database.is_available(record)`
+
+```
+return !consumed.Contains(parse_int(record.id))
+```
+
+只是个「已消耗集合」查询。`consumed` 在 `apply_event` 里由 **`ismain == 1`** 的事件写入（见 2.5）。
+
+### 2.3 `event_database.branch_year_ok(record, year, rng)`
+
+```
+s = (record.branchyears ?? "").Trim()
+if (s.Length == 0) return false
+parts = s.Split('-')
+if (parts.Length < 2) return false
+a = int.Parse(parts[0]); b = int.Parse(parts[1])
+if (a > year) return false
+if (b < year) return false
+return rng.Next(0, 100) < parse_int(record.number)   // number 是百分比概率
+```
+
+### 2.4 `event_database.pick_father_event(year, state, rng)` — 每年事件抽取
+
+```
+candidates = []
+total = 0
+foreach rec in all:
+    if (parse_int(rec.pid) != 0 && parse_int(rec.pid) != this.world_id) continue
+    if (!is_available(rec)) continue
+    if (parse_int(rec.years) != year && !branch_year_ok(rec, year, rng)) continue
+    if (!state.can_use(rec)) continue
+    w = parse_int(rec.weight)
+    if (w < 1) continue
+    candidates.Add(rec); total += w
+return candidates.Count ? pick_weighted(candidates, total, rng) : null
+```
+
+→ **事件池 = `pid` 等于「人生根事件 id」的记录**；每年只抽 `years == 当前年龄` 的事件。
+
+### 2.5 `game_session.apply_event(record, last_year)`
+
+```
+snapshot = snapshot_attrs()
+current = record
+state.year = life_year
+apply_effects(record)          // 天赋增减 / 职业 / 地点
+state.apply(record)            // 八维属性 += delta_for(i)
+state.event_id = parse_int(record.id)
+last_delta_text = describe_delta(record, snapshot)
+if (parse_int(record.ismain) == 1) db.consume(record)     // 只出现一次
+year_change(record, last_year)
+state.ended = (parse_int(record.type) == 1 || == 2)
+```
+
+### 2.5b `game_session.apply_effects(record)`
+
+```
+// 1) istalent_id(0xB0) >= 1：获得天赋
+if (!PlayerMod.talentId.Contains(id)) PlayerMod.talentId.Add(id)      // PlayerMod.talentId 是 static List<int>，偏移 0x30
+// 2) deltalent(0xB8) >= 1：移除天赋
+PlayerMod.talentId.Remove(id)
+// 3) profession(0x98) >= 1 → state.profession = value
+// 4) issite(0x90)  >= 1 → state.site = value
+```
+
+> 注意三个天赋字段语义不同：`talent_id`(0xA8) 是**前置要求**（见 `can_use`），
+> `istalent_id`(0xB0) 才是**获得**，`deltalent`(0xB8) 是**移除**。
+> 这个方法里**没有**给天赋加属性，天赋加成发生在选择天赋时（TalentSelection）。
+> 天赋的「容器」是 `PlayerMod.talentId`（`static readonly List<int>`，`PlayerMod` = TypeDefIndex 3706，字段偏移 0x30），
+> 一个**纯 id 列表**：事件要求的 `talent_id` 只要在这个列表里就算满足条件，
+> 天赋表里有没有同名记录不影响判定。
+
+### 2.6 `game_session.year_change(record, last_year)`
+
+```
+if (!record || !db.life_root) return
+if (parse_int(record.pid) == db.world_id) {          // 属于当前人生
+    if (record.branchyears.Trim().Length >= 1) year += 1
+    else if (year == last_year) year = last_year + 1
+    else year = year + last_year
+} else {
+    if (parse_int(record.years) < 0) year = year + last_year   // 只有负数年份才推进
+}
+```
+
+→ 正常情况**每进入一条属于当前人生的事件年龄 +1**，与原版截图里 2岁/3岁/4岁 的连续推进一致。
+
+### 2.7 `game_session.proceed()`
+
+```
+if (finished) return false
+if (!current) return false
+t = parse_int(current.type)
+if (t == 1 || t == 2) { finished = true; reason = ""; return false }   // 一世结束
+if (current.has_choice) return false                                   // 等玩家选
+if (!IsNullOrWhiteSpace(current.jump))
+    next = pick_jump_target(current, state, rng)      // jump 可以是逗号分隔的候选
+else
+    next = pick_father_event(life_year, state, rng)
+if (!next) { finished = true; reason = ""; return false }
+return enter(next, <last_year>)
+```
+
+### 2.8 `game_session.enter(record, last_year)`
+
+```
+apply_event(record, last_year)
+for (guard = 1000; guard-- > 0; ) {
+    if (parse_int(current.ismain) != 2) return true       // ismain==2 才自动连播
+    next = jump ? pick_jump_target(...) : pick_father_event(life_year, ...)
+    if (!next) { finished = true; return false }
+    apply_event(next, ...)
+}
+```
+
+→ **`ismain == 2` 是「自动连播」事件**，不需要玩家点击。
+
+### 2.9 `game_session.start(db, seed)`
+
+```
+db = database
+rng = new Random(seed == 0 ? Guid.NewGuid().GetHashCode() : seed)
+state = new game_state
+state 初始值从存档（PlayerSaveData：powerAtt/wisdomAtt/physiqueAtt/familyAtt）拷入
+current = db.life_root
+finished = false; reason = ""
+if (life_root) apply_event(life_root, 0) else { finished = true; reason = "无人生根" }
+return current != null
+```
+
+### 2.10 `event_database.find_life_root(root_id)`
+
+```
+if (root_id >= 1) life_root = get(root_id)          // 直接指定
+if (!life_root) {
+    counts[pid] += 1  for every record with years == 0
+    选出 records 中 years==0 且 counts[id] 最大的一项（并列取 id 更小的）作为 life_root
+}
+world_id = parse_int(life_root.id)
+max_year = max(parse_int(rec.years)) for rec where rec.pid == world_id
+```
+
+### 2.11 `event_database.pick_jump_target(source, state, rng)`
+
+```
+if (!source || IsNullOrWhiteSpace(source.jump)) return null
+foreach part in source.jump.Split(','):
+    id = parse_int(part); if (id < 1) continue
+    rec = get(id);            if (!rec) continue
+    if (!is_available(rec))              continue
+    if (!state.can_use(rec))             continue
+    w = parse_int(rec.weight); if (w < 1) continue
+    list.Add(rec); total += w
+return list.Count ? pick_weighted(list, total, rng) : null
+```
+
+→ `jump` 是逗号分隔的候选集，按**目标事件自己的 weight** 加权。
+
+### 2.12 `game_session.describe_delta(record, before)` — 属性变化文案
+
+```
+parts = new List<string>()
+for i in 0..7:
+    d = state.get_attr(i) - before[i]
+    if (d == 0) continue
+    parts.Add(ATTR_NAMES[i] + (d > 0 ? "+" : "") + d.ToString())
+return parts.Count ? 前缀 + String.Join(分隔符, parts) : ""
+```
+
+- `ATTR_NAMES`（`game_state` 静态数组，`ATTR_NAMES` 偏移 0x0）顺序就是八维：
+  力量 / 智慧 / 体质 / 家境 / 修为 / 运气 / 敏捷 / 魅力
+- 负数不加符号（`ToString()` 自带 `-`），正数补 `+`
+- 结果写回 `game_session.last_delta_text`（0x30），由 `PlayingController.append_current` 显示
+- ⚠ **两个字符串字面量（前缀、间隔符）没静态拿到**：它们是 IL2CPP 的 metadata usage 槽
+  （`adrp x8,#0x15fb000; ldr x8,[x8,#0x6d0]` 再 `ldr` 一层），槽在 `.bss` 里、运行时才填；
+  `reverse/stringliteral.json` 里的地址是另一张字面量指针表，对不上槽。
+  网页版按游戏内既有字面量取了 `"属性 "` + `"属性 力量+3，魅力-1"` 的拼接（见 `engine.js` 的
+  `DELTA_PREFIX` / `DELTA_SEP`）。要确认只能上模拟器抓一局带属性变化的事件。
+
+### 2.13 中途存档：`save_system.save` / `game_session.restore`
+
+**先说结论：原版从没写过 `isekai_save.json`。** `save_system.save`（VA `0xA7CBE8`）、
+`exists`（`0xA7CBD4`）、`load`（`0xA7CD8C`）、`delete`（`0xA7CED8`）在整个 `.text` 里
+**一条 `bl`/`b` 调用都没有**（扫全段机器码确认），`PlayingController.OnEnable` 只做背景切换 + `begin_life`，
+没有「继续」分支。所以这套存档是作者写了但没接线的死代码。
+
+`save_system.save(session)` 的字段搬运（照抄，用于网页版对表）：
+
+```
+save = new save_data()
+save.version  = 1
+save.event_id = state.event_id        // 0x3C
+save.year     = state.year            // 0x10
+save.ended    = state.ended           // 0x40
+save[0x20..0x2F] = state[0x14..0x23]  // 力量 智慧 体质 家境
+save[0x30..0x3F] = state[0x24..0x33]  // 修为 运气 敏捷 魅力
+save[0x40..0x47] = state[0x34..0x3B]  // site, profession
+File.WriteAllText(save_path, JsonUtility.ToJson(save, true))
+```
+
+`save_system.load()`：`File.Exists` → `JsonUtility.FromJson<save_data>` → `version == 1` 才返回，
+否则返回 null。
+
+`game_session.restore(db, save)`：
+
+```
+rng = new Random(new Guid().GetHashCode())     // 每次随机，不恢复原种子
+state = new game_state
+state.copy_from(save)                          // 上表逆向搬运 + ended
+finished = false; finish_reason = ""
+current = db.get(save.event_id)
+if (current != null) { life_year = state.year + 1; state.ended = save.ended }
+else { finished = true; reason = <错误串> }
+return current != null
+```
+
+> 注意 `life_year = state.year + 1`：续玩后**下一条**事件按「存档年龄 + 1」推进。
+> `consumed` 集合与 `PlayerMod.talentId` 都不在 `save_data` 里，原版即便接线也会丢这两样。
+
+---
+
+## 3. 由此修正的复刻规则
+
+| 之前的猜测 | 实际规则 |
+|---|---|
+| 沿 `pid == 当前事件.id` 往下走树 | 从 `pid == 人生根id` 的**事件池**里按年份抽 |
+| 属性门槛只看 `lessX` | `isX` 是下限、`lessX` 是上限，两者同时生效 |
+| 死亡靠文案关键词 | `type ∈ {1,2}` 直接结束一世 |
+| 事件一律需要点击 | `ismain == 2` 自动连播 |
+| 寿命随机 | 没有固定寿命；抽不到事件（池耗尽 / 年份缺口）就结束 |
+| 每步加年份 | 只有属于当前人生（`pid == world_id`）的事件才 +1 岁 |
+
+---
+
+## 4. 元进度系统（灵魂强化 / 灵魂羁绊）
+
+### 5.1 灵魂强化
+
+```
+SoulStrengthenController.exp_for_level(level) = (5*level + 3) * level + 100
+```
+
+`upgrade_once()`：
+
+```
+if (data.unExperience < 1) return
+level_exp = exp_for_level(data.level)
+gain     = level_exp > 99 ? level_exp / 100 : 0      // 单次吸收量
+take     = min(gain, data.unExperience)
+data.unExperience    -= take
+data.useProgressExp  += take
+if (data.useProgressExp < level_exp) { save(); return }
+do {
+    data.useProgressExp -= level_exp
+    data.level          += 1
+    data.attribute      += 1
+    level_exp = (5*data.level + 8) * (data.level + 1) + 100   // = exp_for_level(level)
+} while (data.useProgressExp >= level_exp)
+```
+
+> 注意单次吸收量是 `level_exp / 100`（0 级时只有 1 点），原版配套的是**长按连发**按钮（`ButtonLongPress`）。
+
+```
+add_power/wisdom/physique/family:  if (attribute >= 1) { attribute -= 1; 对应属性 += 1 }
+reset_points:                      if (resetUnmber > 0) {
+                                       resetUnmber -= 1
+                                       attribute += powerAtt + wisdomAtt + physiqueAtt + familyAtt
+                                       四项清零
+                                       unUsedTime = DateTime.Now.ToString()
+                                   }
+```
+
+### 5.2 灵魂羁绊
+
+```
+level_cost(level, role_id):
+    x = max(level, 0) + 1
+    role_id == 0 (SR) : 13x³ + 9x² + 100
+    否则 (SSR)        : 18x³ + 10x² + 800
+
+need_next(role)      = level > 19 ? 0 : level_cost(level, role.id)
+total_exp(role)      = role.exp + Σ level_cost(i, role.id) for i in 0..level-1 (i <= 18)
+add_exp(role, n)     = 经验累加后循环扣减升级，返回升级数；level 上限 20
+bond_tier(level)     = level > 19 ? 3 : level > 14 ? 2 : level > 4 ? 1 : 0
+ssr_unlocked(data)   = role(0).level > 4          // SR 好感 5 级解锁 SSR
+```
+
+界面侧（`SoulBondController`）：SR/SSR 双页签、5 颗里程碑心、礼物面板（`friendship_gift.price` 用灵元购买）、每日礼物次数（`gift_number / gift_number_max`）、对话（`talk_for(role, level, now, day_offset)` 按天轮换）。
+
+### 5.3 羁绊天赋 89–93（`friendship_store.apply_talents` / `add_talent`）
+
+`PlayingController.begin_life`（VA `0xA85CFC`）在 `game_session.start` 之前有一句：
+
+```
+friendship_store.apply_talents(PlayerMod.talentId, friendship_store.load())
+```
+
+`apply_talents(List<int> talents, friendship_save data)`（VA `0xA79B94`，已完整读出）：
+
+```
+sr  = role(0, data); ssr = role(1, data)
+if (sr != null) {
+    if (sr.level  >= 5)  add_talent(talents, 89)     // 0x59
+    if (sr.level  >= 15) add_talent(talents, 90)     // 0x5a
+    if (sr.level  >= 20) add_talent(talents, 91)     // 0x5b
+}
+if (ssr != null) {
+    if (ssr.level >= 5)  add_talent(talents, 92)     // 0x5c
+    if (ssr.level >= 15) add_talent(talents, 93)     // 0x5d
+}
+
+add_talent(list, id):  if (!list.Contains(id)) list.Add(id)
+```
+
+要点：
+
+- 五个 id **只进 `PlayerMod.talentId`**（纯 id 列表），不进天赋池、不给属性加成
+- 它们的作用是 `can_use` 的前置条件：`assets/textassets/talents_*.txt` 里**根本没有 89–93 这几条记录**
+- 数据侧验证：修仙世界（events_xiuxian）里有 20 条事件要求 `talent_id ∈ {89,90,91,92,93}`
+  （89/90/91 各 9 条，92/93 各 1 条），魔幻世界没有
+- 阈值是 5 / 15 / 20（SR）与 5 / 15（SSR），不是羁绊档位 `bond_tier` 的 4/14/19
+
+---
+
+## 5. 礼包码（GiftCodeController）
+
+数据结构：
+
+```
+GiftCodeEntry { string code; int experience; int talents; }
+GiftCodeTable  { GiftCodeEntry[] codes; }
+```
+
+- `load_codes()`：`Resources.Load<GiftCodeTable>(...)` 读表
+- `find_code(input)`：遍历表，`entry.code.Trim().ToLower() == input`（**不区分大小写**）
+- `is_used(used, code)`：`used.Split('|')` 后逐项比较，已用码以 `|` 分隔存在存档里
+- 兑换成功：`unExperience += experience`，天赋 +talents，并把 code 追加进 used 串
+
+**码表本体就在 APK 里且是明文**（`assets/bin/Data/901097d0111b1ed459f2a9f1a109d6dc`，456 字节）：
+
+```json
+{"codes":[
+  {"code":"白洛竹一米五","experience":1000000,"talents":0},
+  {"code":"苦茶不加糖","experience":1000000,"talents":0},
+  {"code":"test","experience":100,"talents":0}
+]}
+```
+
+---
+
+## 6. 仍未还原 / 已知偏差
+
+已经补上的（第四轮，用 UnityPy 导出 TextAsset 后确认）：
+
+- **礼物表**：`assets/textassets/bond_items.txt` —— 14 件礼物，列为
+  `id,name,price,Monday..Sunday`，**每个星期给的经验不同**（如「胭脂」平日 1500、周三 1800）。
+  网页版 `meta.js` 已直接读这份真实数据，`giftExp(gift, weekday)` 取对应列。
+- **羁绊对话**：`assets/textassets/bond_talks.txt` —— 10 个等级 × 7 天，文本带 `<color=#FF0000>` 富文本标签，
+  网页版 `Meta.talkFor(level, weekday)` 取用并剥离标签。
+- **礼包码表**：`assets/textassets/gift_codes.txt`（与 `assets/bin/Data/901097d0…` 同一份），3 条。
+
+第五轮补上的（音频 / 立绘 / 存档）：
+
+- **音频**：8 段 AudioClip 已接入网页（BGM 三首 + 音效五类），见 `ASSETS.md §2`。
+- **Spine 立绘**：`skeleton.txt` + `atlas.txt` + `bailuozu.png`（3.8.99，78 骨 / 5 段动画）
+  已用 pixi-spine 跑起来，挂在灵魂羁绊页。原版对应字段是 `SoulBondController.spine`（类型 `SoulBondSpine`）。
+- **存档格式**：`PlayerData.dat` **不是二进制**，是 `JsonUtility` 的 JSON；
+  同目录还有 `friendship_save.json` 和 `isekai_save.json`。三个文件的字段与偏移全部拿到了，
+  见 [SAVE-FORMAT.md](SAVE-FORMAT.md)。
+- **⚠ 灵元 ＝ 未使用经验**：两者是同一个字段 `PlayerSaveData.unExperience`（偏移 0x24）。
+  证据在 `send_gift` 与 `debug_add_currency` 的反汇编里。**这一条推翻了早期「双货币」的复刻实现。**
+- **新存档默认值**：`PlayerDataStore.load` 在无存档时新建对象，只把 `resetUnmber` 置 1。
+
+仍未还原：
+
+- `describe_delta` 的**前缀 / 分隔符两个字符串字面量**（结构已还原，见 §2.12）
+- 礼包码里的 `talents` 数值含义（现有三条均为 0，无法验证）
+- `TalentData` 八维数值字段的消费：当前 `PropertyController.enter_life` / `TalentController.submit`
+  调用链只注册已选天赋 id，未发现读取这些数值字段；网页端不再擅自把它们加到开局属性。
+  真机仍可通过开局属性或事件门槛做最终交叉验证。
+- 「经验雨」小游戏：只读到一半，见 §6.1
+- `TalentRepository.roll` 与 `TalentSelection` 的完整选天赋流程（网页版自己按 weight 抽 3 个）
+
+第六轮补上的（天赋 89–93 / 属性变化文案 / 中途续玩）：
+
+- **`friendship_store.apply_talents` 接线**：见 §5.3，网页版 `Meta.bondTalentIds()` + `Session.addTalentId`
+- **`describe_delta`**：见 §2.12，网页版 `Session.describeDelta()`，日志里单独一行
+- **`save_system` / `restore`**：见 §2.13，网页版接了 `run_save` 表 + localStorage，主菜单「继续上一世」
+- **引擎修正**：`number`（branchyears 百分比）之前没进数据表，导致 `branch_year_ok` 恒为 false；
+  `istalent_id` 之前用错 getter（`isTalentId` 不存在），事件发天赋从未生效。均已修，数据已重生成。
+
+### 6.1 「经验雨」已读到的部分（下一轮的起点）
+
+`SoulStrengthenController`（TypeDefIndex 3761）相关字段与常量：
+
+| 项 | 值/偏移 |
+|---|---|
+| `EnableAwardRain` | 0x120（开关） |
+| `WHITE_AWARD_PRO` / `GOLD_AWARD_PRO` | 117 / 4（const） |
+| `REPEAT_INTERVAL` | 0.04（长按连发） |
+| `data` | 0x128（PlayerSaveData） |
+| `level_exp` | 0x130 |
+| `award_timer` / `which_award_number` | 0x140 / 0x144 |
+| `award_exp_queue` / `award_exp_flowing` | 0x150 / 0x158 |
+| 粒子点位 | AwardStartLeft/Right 0xC8/0xD0，AwardEndLeft/Right 0xD8/0xE0，AwardCurve 0xE8 |
+
+已确认的控制流：
+
+```
+refresh_award()：
+  if (!EnableAwardRain || data == null || data.localAwardNumber(0x54) < 1) return
+  if (AwardRoot/AwardWhite/AwardGold 任一为空) return
+  award_timer -= Time.unscaledDeltaTime
+  if (award_timer <= 0) spawn_award()
+
+spawn_award()：
+  side = Random.Range(0, 2)                 // 左/右起点
+  roll = Random.Range(0, 100)
+  if (which_award_number > roll) { which_award_number = 1; template = AwardGold }
+  else                            { which_award_number += 1; template = AwardWhite }
+  // 金色奖励的间隔因此是「随机 0–99 个白球一次」，不是固定 4%
+  base  = <0x130 level_exp 派生，看着像 level_exp / 100>   ← 还没逐条对齐
+  白球 exp = round(base * 117 / (level + 117))
+  金球 exp = base + level * 5
+  exp = Random.Range(exp - w25, exp + w25)（w25 = max(?,1)）
+  Instantiate(template) → 从 AwardStart{Left|Right} 飞到 AwardEnd{Left|Right}（走 AwardCurve）
+  数字文本写到子物体 → 点击回调 collect_award(clone, exp)
+  award_timer = <间隔，未读到>        ← 还没读到
+
+collect_award(clone, exp)：
+  data.localAwardNumber -= 1        // 剩余球数，refresh_award 用它决定还生不生
+  award_exp_queue.Enqueue(exp)
+  if (!award_exp_flowing) StartCoroutine(award_exp_flow())   // 逐颗飞进灵元池并刷新界面
+  PlayerDataStore.save(data); Destroy(clone); render()
+```
+
+还缺三件事就能复刻：① `award_timer` 的重置值（spawn 尾部）、② `base` 到底是不是 `level_exp/100`、
+③ `localAwardNumber` 是谁在什么时候加上的（大概率是 `PlayerSaveData.awardFrequency` 0x58 相关）。
+
+### 6.1.1 第八轮补全（经验雨剩余三项）
+
+逐段反汇编 `refresh_award` / `spawn_award` / `collect_award` / `debug_trigger_rain` 后，三项悬案已落定：
+
+1. **`award_timer` 重置值**：不在 `spawn_award` 尾部，而在 `refresh_award` 调 `spawn_award` 前：
+   `Random.Range(1, 4)`（Unity 整数上界排他）转 float 后写入 0x140，因此间隔为 **1/2/3 秒**。
+   `OnEnable` 初始写入 `3.0f`，`debug_trigger_rain` 则写 0 立即触发。
+2. **`base` 公式**：`level_exp`（0x130）乘 `0x51EB851F` 后右移，等价于
+   `max(floor(level_exp / 100), 1)`。白球为
+   `round(base * 117 / (level + 117))`；金球为 `floor(4 * level_exp / 100) + level * 5`
+   （不是 `base + level*5`）。随后 `Random.Range(exp - base, exp + base)` 抖动（int 上界排他，最小值按 1 处理）。
+3. **`localAwardNumber`（0x54）来源**：`debug_trigger_rain` 写入 `Random.Range(20, 30)`，即 20–29；
+   `collect_award` 每收一颗减 1。对整段游戏代码扫描后，没有发现 `awardFrequency`（0x58）的读写或由事件数计算球数的调用点，
+   所以正常值只能来自存档字段或外部初始化，不能据此推导。网页复刻采用一轮 20–29 颗并把结算总经验守恒分摊到球上。

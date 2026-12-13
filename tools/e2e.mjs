@@ -1,0 +1,111 @@
+/**
+ * 真实浏览器端到端测试：用 Chrome 打开 file:// 的网页版，点完整一条命。
+ * 依赖 puppeteer-core（装在 _tmp/e2e，不进项目）。
+ *
+ * 用法： node tools/e2e.mjs [世界] [截图目录]
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire('D:/dshWork/_tmp/e2e/');
+const puppeteer = require('puppeteer-core');
+
+const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const PAGE = 'file:///D:/dshWork/isekai-rebirth-simulator/web/index.html';
+const world = process.argv[2] || 'xiuxian';
+const shotDir = process.argv[3] || 'D:/dshWork/isekai-rebirth-simulator/docs/shots/web';
+
+fs.mkdirSync(shotDir, { recursive: true });
+
+const log = [];
+function step(msg) { log.push(msg); console.log(msg); }
+
+const browser = await puppeteer.launch({
+  executablePath: CHROME,
+  headless: 'new',
+  args: ['--allow-file-access-from-files', '--no-sandbox', '--disable-gpu'],
+});
+const page = await browser.newPage();
+await page.setViewport({ width: 480, height: 900, deviceScaleFactor: 2 });
+
+const errors = [];
+page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+
+await page.goto(PAGE, { waitUntil: 'load' });
+
+const active = async () => page.$eval('.screen.active', (el) => el.id).catch(() => 'none');
+
+step('初始界面: ' + (await active()));
+
+await page.click('#btn-enter');
+step('点击进入转生 -> ' + (await active()));
+
+await page.click(`.world-card[data-world="${world}"]`);
+await new Promise((r) => setTimeout(r, 200));
+step(`选择世界 ${world} -> ` + (await active()));
+
+await page.screenshot({ path: path.join(shotDir, '01-attrs.png') });
+
+await page.click('#btn-attrs-ok');
+await new Promise((r) => setTimeout(r, 200));
+step('属性确认 -> ' + (await active()));
+await page.screenshot({ path: path.join(shotDir, '02-talents.png') });
+
+await page.click('.talent-card');
+await new Promise((r) => setTimeout(r, 300));
+step('选择天赋 -> ' + (await active()));
+await page.screenshot({ path: path.join(shotDir, '03-play-start.png') });
+
+let clicks = 0;
+let choices = 0;
+const deadline = Date.now() + 40000;
+let stalled = 0;
+while (clicks < 800 && Date.now() < deadline) {
+  const state = await active();
+  if (state === 'screen-death') break;
+  const hasChoice = await page.$('#choices button');
+  if (hasChoice) {
+    await hasChoice.click();
+    choices++;
+    stalled = 0;
+  } else {
+    const disabled = await page.$eval('#btn-proceed', (b) => b.disabled).catch(() => true);
+    if (disabled) {
+      stalled++;
+      if (stalled > 200) {
+        const dbg = await page.evaluate(() => ({
+          screen: document.querySelector('.screen.active')?.id,
+          logLines: document.querySelectorAll('#log .entry').length,
+          lastText: document.querySelector('#log .entry:last-child')?.innerText?.slice(0, 80),
+        }));
+        step('卡住：' + JSON.stringify(dbg));
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 20));
+      continue;
+    }
+    await page.click('#btn-proceed');
+    clicks++;
+    stalled = 0;
+  }
+  await new Promise((r) => setTimeout(r, 8));
+}
+step(`推进结束：点击继续 ${clicks} 次，分支选择 ${choices} 次 -> ${await active()}`);
+
+const summary = await page.$eval('#death-summary', (el) => el.innerText).catch(() => '');
+step('结算文本长度: ' + summary.length + '\n' + summary.slice(0, 400));
+await page.screenshot({ path: path.join(shotDir, '04-death.png'), fullPage: true });
+
+const hud = await page.$eval('#hud', (el) => el.innerText.replace(/\n/g, ' ')).catch(() => '');
+step('最终 HUD: ' + hud);
+
+await browser.close();
+
+const ok = summary.length > 20 && (await active) !== 'none' && errors.length === 0;
+console.log('\n=== 结果 ===');
+console.log('返回按钮可用是否成功走完一世:', summary.length > 20 ? '是' : '否');
+console.log('JS 错误:', errors.length ? errors.join('\n') : '无');
+console.log(ok ? 'E2E PASS' : 'E2E FAIL');
+process.exit(ok ? 0 : 1);

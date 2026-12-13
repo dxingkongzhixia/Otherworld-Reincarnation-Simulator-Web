@@ -1,0 +1,8 @@
+{
+  "id": "example.plugin",
+  "name": "未声明网络插件",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "entry": "plugin.js",
+  "permissions": ["read:session", "network"]
+}

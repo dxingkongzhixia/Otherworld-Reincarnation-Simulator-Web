@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://isekai-rebirth.local/contracts/save-bundle.schema.json",
+  "title": "Isekai v2 SaveBundle metadata",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "formatVersion", "source", "exportedAt", "revision", "sections"],
+  "properties": {
+    "format": { "const": "isekai-save-bundle" },
+    "formatVersion": { "type": "integer", "const": 1 },
+    "source": { "type": "string", "enum": ["standalone", "local", "hosted", "import"] },
+    "exportedAt": { "$ref": "common.schema.json#/definitions/timestamp" },
+    "revision": { "type": "integer", "minimum": 0 },
+    "sections": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "enum": ["profile", "active_run", "lives", "life_events", "plugin_state"] }
+    },
+    "checksum": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" },
+    "snapshot": { "$ref": "save-snapshot.schema.json" }
+  },
+  "allOf": [
+    {
+      "if": { "required": ["snapshot"] },
+      "then": { "required": ["checksum"] }
+    }
+  ]
+}

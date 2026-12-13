@@ -1,0 +1,226 @@
+# v2 总测试门禁设计
+
+> 状态：设计完成，尚未实现。
+>
+> 总入口计划为 `node tools/check.mjs`。它负责编排现有测试和 v2 新门禁，不把所有测试逻辑塞进一个大函数。
+
+## 1. 目标
+
+总门禁必须：
+
+- 在本地和未来 CI 使用同一入口；
+- 按成本从低到高执行；
+- 失败时明确指出阶段和下一步；
+- 支持快速检查和完整检查；
+- 不自动修改代码、数据或存档；
+- 保留每一阶段的机器可读结果。
+
+## 2. 命令行
+
+```powershell
+node tools/check.mjs                  # 默认快速门禁
+node tools/check.mjs --all            # 全部门禁，包括浏览器 E2E
+node tools/check.mjs --contracts      # 只跑契约门禁
+node tools/check.mjs --engine         # 只跑纯逻辑门禁
+node tools/check.mjs --storage        # 只跑 SQLite/Store 门禁
+node tools/check.mjs --browser        # 只跑浏览器门禁
+node tools/check.mjs --json            # JSON 报告
+node tools/check.mjs --fail-fast       # 首个失败即停止
+```
+
+## 3. 门禁层级
+
+### Gate 0：文件和仓库不变量
+
+```text
+检查 source/ 没有被任务工具写入
+检查 web/data/*.js 没有被手改标记
+检查 contracts/ 和 docs/ 文件可读
+检查项目根没有新增临时散落物
+```
+
+该阶段不依赖 Git；如未来建立 hash manifest，可增加输入文件完整性校验。
+
+### Gate 1：契约
+
+执行：
+
+```powershell
+node tools/contract-check.mjs --all
+```
+
+检查：
+
+- schema JSON；
+- 跨文件 `$ref`；
+- valid/invalid 样例；
+- 敏感字段；
+- 插件权限；
+- API 元数据。
+
+### Gate 2：静态语法
+
+检查：
+
+- `web/*.js`；
+- `tools/*.mjs`；
+- 新增服务端脚本；
+- JSON Schema；
+- Python 语法。
+
+不得启动浏览器或服务器。
+
+### Gate 3：生成数据完整性
+
+检查：
+
+- `web/data/*.js` 是否能由工具重建；
+- 事件字段数量和 `engine.js` 的 F 索引一致；
+- 事件 ID 唯一；
+- 世界根事件可解析；
+- 生成物没有手工格式破坏。
+
+### Gate 4：纯逻辑回归
+
+执行现有：
+
+```powershell
+node tools/simulate.mjs 10
+```
+
+未来增加：
+
+```text
+Session contract tests
+AwardRain contract tests
+Meta rules tests
+SaveSnapshot round-trip tests
+Plugin command tests
+```
+
+### Gate 5：SQLite / StorePort
+
+覆盖：
+
+```text
+schema v4 migration
+profile 读写
+active_run 保存和清除
+recordLife 原子性
+revision 成功和冲突
+life_events 顺序
+award ball 幂等
+plugin_state 隔离
+导入导出
+损坏数据库拒绝
+```
+
+该阶段不要求联网，使用临时 SQLite 数据库，结束后删除。
+
+### Gate 6：浏览器 Smoke
+
+至少覆盖：
+
+```text
+file:// SQLite WASM + IndexedDB
+本地服务 SQLite
+在线 RemoteStore（测试服务）
+主流程
+灵魂强化
+经验雨
+羁绊和礼包码
+续玩
+导入导出
+```
+
+现有 E2E 脚本继续保留，不在第一阶段重写。
+
+## 4. 执行顺序
+
+```text
+Gate 0
+  ↓
+Gate 1 契约
+  ↓
+Gate 2 静态语法
+  ↓
+Gate 3 生成数据
+  ↓
+Gate 4 纯逻辑
+  ↓
+Gate 5 SQLite / StorePort
+  ↓
+Gate 6 浏览器
+```
+
+默认采用 fail-fast；`--all` 可以生成完整报告但最终仍以失败退出。
+
+## 5. 阶段结果格式
+
+每个阶段返回统一结果：
+
+```json
+{
+  "name": "storage",
+  "ok": true,
+  "durationMs": 1234,
+  "tests": 18,
+  "failures": [],
+  "warnings": [],
+  "artifacts": []
+}
+```
+
+总报告：
+
+```json
+{
+  "tool": "isekai-check",
+  "version": 1,
+  "ok": false,
+  "startedAt": "...",
+  "finishedAt": "...",
+  "gates": [],
+  "artifacts": []
+}
+```
+
+报告输出到 `_tmp/check/<timestamp>/`，不写入项目根目录。
+
+## 6. 退出码
+
+```text
+0  全部通过
+1  一个或多个门禁失败
+2  命令参数错误
+3  环境/依赖缺失
+4  测试被中断
+5  产物或输入不完整
+```
+
+## 7. 测试环境隔离
+
+- 临时 SQLite 放 `_tmp/check/`；
+- 浏览器使用独立 profile；
+- E2E 服务使用独立端口；
+- 不触碰 `saves/isekai.db`；
+- 不读写 `source/`；
+- 测试结束清理自己生成的临时文件。
+
+## 8. 不做的事
+
+总门禁不负责：
+
+- 自动修复代码；
+- 自动重建生成数据；
+- 自动迁移用户正式存档；
+- 自动安装依赖；
+- 自动启动公网服务；
+- 自动删除用户文件。
+
+## 9. 实施顺序
+
+1. 先实现 Gate 1 `contract-check`；
+2. 再实现 Gate 0、Gate 2、Gate 3 的轻量检查；
+3. 增加 StorePort contract tests；
+4. 最后接入现有 E2E，不替换现有脚本。

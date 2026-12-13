@@ -1,0 +1,238 @@
+/**
+ * 媒体与存档 e2e：
+ *   1. file:// 打开 → 音频/Spine 可用、存档走 localStorage（双击可玩这条底线）
+ *   2. http:// 打开（自己拉 tools/serve.py）→ 存档走 SQLite、跨刷新仍在、人生流水落库
+ *
+ * 用法：node tools/e2e_media.mjs
+ * 依赖 puppeteer-core（装在 D:\dshWork\_tmp\e2e，见 docs/TESTING.md）
+ */
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire('D:/dshWork/_tmp/e2e/');
+const puppeteer = require('puppeteer-core');
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PROJECT = path.dirname(HERE);
+const WEB_INDEX = path.join(PROJECT, 'web', 'index.html');
+const SERVE = path.join(PROJECT, 'tools', 'serve.py');
+const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const PORT = 8791;
+const BASE = `http://127.0.0.1:${PORT}/`;
+
+const log = (...a) => console.log(...a);
+let failures = 0;
+function check(name, ok, detail) {
+  if (ok) log(`  PASS ${name}`);
+  else { failures++; log(`  FAIL ${name}${detail ? ' -> ' + detail : ''}`); }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function waitFor(fn, timeout = 15000, step = 200) {
+  const started = Date.now();
+  for (;;) {
+    const v = await fn().catch(() => null);
+    if (v) return v;
+    if (Date.now() - started > timeout) return null;
+    await sleep(step);
+  }
+}
+
+function attach(page, errors, notFound) {
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push('console: ' + m.text());
+  });
+  if (notFound) {
+    page.on('response', (res) => {
+      if (res.status() === 404) notFound.push(res.url());
+    });
+  }
+}
+
+async function runFileMode(browser) {
+  log('\n--- file:// 模式（双击打开）---');
+  const page = await browser.newPage();
+  const errors = [];
+  attach(page, errors);
+  await page.setViewport({ width: 480, height: 900 });
+  await page.goto('file:///' + WEB_INDEX.replace(/\\/g, '/'), { waitUntil: 'load' });
+
+  await waitFor(() => page.evaluate(() => window.__storageBackend));
+  check('存档后端 = local', (await page.evaluate(() => window.__storageBackend)) === 'local');
+  check('页面无 JS 报错', errors.length === 0, errors.join(' | '));
+
+  // 音频
+  const badge = await page.evaluate(() => {
+    const b = document.querySelector('#btn-mute');
+    return { text: b ? b.textContent : '', muted: window.GameAudio.muted };
+  });
+  check('静音按钮存在且未静音', !!badge.text && badge.muted === false, JSON.stringify(badge));
+  await page.click('#btn-enter');
+  await sleep(300);
+  const unlocked = await page.evaluate(() => window.GameAudio.status.unlocked);
+  check('首次点击后音频解锁', unlocked === true);
+
+  // 进魔幻世界 → 该世界的 BGM 应该真的开始加载（readyState > 0）
+  await page.click('.world-card[data-world="magic"]');
+  const bgmSwitched = await waitFor(
+    () => page.evaluate(() => window.GameAudio.status.current === 'magic'), 8000);
+  check('进入魔幻世界切到对应 BGM', bgmSwitched === true,
+    JSON.stringify(await page.evaluate(() => window.GameAudio.status)));
+  const bgmBuffered = await waitFor(
+    () => page.evaluate(() => window.GameAudio.status.bgmReady.includes('magic')), 10000);
+  check('BGM 音频真的开始缓冲', bgmBuffered === true,
+    JSON.stringify(await page.evaluate(() => window.GameAudio.status)));
+
+  // 静音开关
+  await page.click('#btn-mute');
+  const muted = await page.evaluate(() => ({
+    muted: window.GameAudio.muted,
+    glyph: document.querySelector('#btn-mute').textContent,
+    stored: JSON.parse(localStorage.getItem('isekai.audio.v1') || '{}').muted,
+  }));
+  check('静音开关生效并持久化', muted.muted === true && muted.stored === true, JSON.stringify(muted));
+  await page.click('#btn-mute');
+
+  // 进羁绊页看 Spine（先回主菜单：重载最省事，属性页没有返回键）
+  await page.reload({ waitUntil: 'load' });
+  await sleep(500);
+  await page.click('#btn-bond');
+  const spineOk = await waitFor(() => page.evaluate(() => window.SpineView.status === 'ready'), 20000);
+  check('Spine 立绘就绪', spineOk === true,
+    await page.evaluate(() => window.SpineView.status + ' / ' + window.SpineView.lastError));
+  const canvasOk = await page.evaluate(() => {
+    const c = document.querySelector('#bd-stage canvas.spine-canvas');
+    if (!c) return null;
+    return { w: c.width, h: c.height, on: document.querySelector('#bd-stage').classList.contains('spine-on') };
+  });
+  check('立绘画布有尺寸且静态头像已隐藏', !!canvasOk && canvasOk.w > 0 && canvasOk.h > 0 && canvasOk.on,
+    JSON.stringify(canvasOk));
+  const anims = await page.evaluate(() => window.SpineView.animations.length);
+  check('读到 5 段动画', anims === 5, String(anims));
+
+  await page.close();
+  return errors;
+}
+
+async function runHttpMode(browser) {
+  log('\n--- http:// 模式（SQLite）---');
+  const page = await browser.newPage();
+  const errors = [];
+  const notFound = [];
+  attach(page, errors, notFound);
+  await page.setViewport({ width: 480, height: 900 });
+  await page.goto(BASE, { waitUntil: 'load' });
+
+  await waitFor(() => page.evaluate(() => window.__storageBackend), 15000);
+  check('存档后端 = sqlite', (await page.evaluate(() => window.__storageBackend)) === 'sqlite');
+  const badgeText = await page.evaluate(() => document.querySelector('#storage-badge').textContent);
+  check('页脚显示 SQLite', /SQLite/.test(badgeText || ''), badgeText);
+
+  // 清一遍存档 + 本地缓存，从干净状态开始
+  await page.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
+  await page.evaluate(() => fetch('/api/save', { method: 'DELETE' }));
+  await page.reload({ waitUntil: 'load' });
+  await waitFor(() => page.evaluate(() => window.__storageBackend === 'sqlite'));
+  await sleep(400);
+
+  // 兑一个礼包码，触发写库
+  await page.click('#btn-giftcode');
+  await page.evaluate(() => {
+    const el = document.querySelector('#gift-input');
+    el.value = 'test';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.click('#btn-gift-send');
+  await sleep(1200); // 等 push 的 400ms 防抖 + 网络
+
+  const viaApi = await page.evaluate(async () => (await (await fetch('/api/save')).json()).save);
+  check('礼包码已写进库', !!(viaApi && viaApi.usedCodes && viaApi.usedCodes.includes('test')),
+    JSON.stringify(viaApi && viaApi.usedCodes));
+  const expInDb = viaApi && viaApi.player ? viaApi.player.unExperience : -1;
+  check('经验已写进库', expInDb >= 100, String(expInDb));
+
+  // 跨刷新仍在（证明读的是库不是 localStorage 幻觉）
+  await page.evaluate(() => { try { localStorage.removeItem('isekai.meta.v1'); } catch (e) {} });
+  await page.reload({ waitUntil: 'load' });
+  await waitFor(() => page.evaluate(() => window.__storageBackend === 'sqlite'));
+  await sleep(600);
+  const afterReload = await page.evaluate(() => ({
+    used: window.Meta.data.usedCodes.slice(),
+    exp: window.Meta.data.unExperience,
+  }));
+  check('刷新后从库里读回兑换记录', afterReload.used.includes('test'), JSON.stringify(afterReload));
+
+  // Spine 在 http 下同样可用
+  await page.click('#btn-bond');
+  const spineOk = await waitFor(() => page.evaluate(() => window.SpineView.status === 'ready'), 20000);
+  check('http 下 Spine 立绘就绪', spineOk === true,
+    await page.evaluate(() => window.SpineView.status + ' / ' + window.SpineView.lastError));
+
+  // 人生流水
+  const lifeOk = await page.evaluate(async () => {
+    const r = await fetch('/api/life', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        world: 'magic', seed: 1, rootId: 1000001, years: 16, eventsPlayed: 12,
+        reason: 'e2e', expGain: 20, attrs: { str: 9 }, talents: ['测试天赋'],
+        events: [{ year: 0, id: 1000001, content: '开始' }, { year: 1, id: 1000002, content: '结束' }],
+      }),
+    });
+    return (await r.json()).ok === true;
+  });
+  check('人生流水可写入', lifeOk === true);
+
+  const lives = await page.evaluate(async () => (await (await fetch('/api/lives')).json()).lives);
+  check('人生流水可查询', Array.isArray(lives) && lives.length >= 1, String(lives && lives.length));
+
+  const db = await page.evaluate(async () => (await (await fetch('/api/lives')).json()).lives[0]);
+  const evs = await page.evaluate(async (id) => {
+    const r = await fetch('/api/life?life_id=' + id);
+    return (await r.json()).events;
+  }, db.id);
+  check('逐条事件按序落库', Array.isArray(evs) && evs.length === 2 && evs[0].content === '开始',
+    JSON.stringify(evs));
+
+  check('http 模式无 JS 报错', errors.length === 0, errors.join(' | '));
+  if (notFound.length) log('  (404 URLs: ' + [...new Set(notFound)].join(', ') + ')');
+  await page.close();
+}
+
+async function main() {
+  log('启动 tools/serve.py ...');
+  const server = spawn('python', [SERVE, '--port', String(PORT), '--no-open'], {
+    cwd: PROJECT, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  server.stdout.on('data', () => {});
+  server.stderr.on('data', () => {});
+
+  const ready = await waitFor(async () => {
+    const res = await fetch(BASE + 'api/health').catch(() => null);
+    return res && res.ok;
+  }, 20000);
+  if (!ready) { server.kill(); throw new Error('本地服务没起来'); }
+
+  const browser = await puppeteer.launch({
+    executablePath: CHROME,
+    headless: 'new',
+    args: ['--enable-unsafe-swiftshader', '--no-sandbox', '--autoplay-policy=no-user-gesture-required'],
+  });
+
+  try {
+    await runFileMode(browser);
+    await runHttpMode(browser);
+  } finally {
+    await browser.close();
+    server.kill();
+  }
+
+  log('\n' + (failures === 0 ? 'MEDIA+STORE E2E PASS' : `MEDIA+STORE E2E FAIL (${failures} 项)`));
+  process.exit(failures === 0 ? 0 : 1);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

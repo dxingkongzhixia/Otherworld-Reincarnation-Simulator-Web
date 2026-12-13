@@ -1,0 +1,20 @@
+# Runtime and generated files
+node_modules/
+__pycache__/
+*.pyc
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+_tmp/
+saves/
+
+# Research-only APK and extracted materials
+source/
+unpacked/
+reverse/
+assets/
+data/
+web/assets/
+web/data/

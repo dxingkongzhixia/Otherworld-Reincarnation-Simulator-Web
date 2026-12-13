@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://isekai-rebirth.local/contracts/runtime-context.schema.json",
+  "title": "Isekai v2 RuntimeContext",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mode", "apiVersion", "clientVersion", "saveFormatVersion", "capabilities", "identity"],
+  "properties": {
+    "mode": { "$ref": "common.schema.json#/definitions/mode" },
+    "apiVersion": { "$ref": "common.schema.json#/definitions/version" },
+    "clientVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "saveFormatVersion": { "$ref": "common.schema.json#/definitions/version" },
+    "capabilities": { "$ref": "common.schema.json#/definitions/capabilities" },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "guestId"],
+      "properties": {
+        "kind": { "$ref": "common.schema.json#/definitions/identityKind" },
+        "guestId": { "$ref": "common.schema.json#/definitions/id" },
+        "accountId": { "$ref": "common.schema.json#/definitions/id" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 32 }
+      }
+    }
+  }
+}

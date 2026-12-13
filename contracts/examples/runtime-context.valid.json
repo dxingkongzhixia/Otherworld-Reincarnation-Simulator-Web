@@ -1,0 +1,18 @@
+{
+  "mode": "standalone",
+  "apiVersion": 1,
+  "clientVersion": "0.2.0",
+  "saveFormatVersion": 4,
+  "capabilities": {
+    "persistentStore": true,
+    "remoteStore": false,
+    "account": false,
+    "importExport": true,
+    "plugins": true,
+    "ai": false
+  },
+  "identity": {
+    "kind": "local-guest",
+    "guestId": "local-guest-001"
+  }
+}

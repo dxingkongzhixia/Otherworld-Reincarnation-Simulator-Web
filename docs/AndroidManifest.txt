@@ -1,0 +1,95 @@
+<manifest
+  @versionCode='1'
+  @versionName='0.1.0'
+  @installLocation='2'
+  @compileSdkVersion='34'
+  @compileSdkVersionCodename='14'
+  @package='com.aogenai.isekaisim'
+  @platformBuildVersionCode='34'
+  @platformBuildVersionName='14'
+>
+  <uses-sdk
+    @minSdkVersion='22'
+    @targetSdkVersion='34'
+>
+  <supports-screens
+    @anyDensity='true'
+    @smallScreens='true'
+    @normalScreens='true'
+    @largeScreens='true'
+    @xlargeScreens='true'
+>
+  <uses-feature
+    @glEsVersion='0x30000'
+>
+  <uses-feature
+    @name='android.hardware.vulkan.version'
+    @required='false'
+>
+  <uses-feature
+    @name='android.hardware.touchscreen'
+    @required='false'
+>
+  <uses-feature
+    @name='android.hardware.touchscreen.multitouch'
+    @required='false'
+>
+  <uses-feature
+    @name='android.hardware.touchscreen.multitouch.distinct'
+    @required='false'
+>
+  <application
+    @label='@ref/0x7f040005'
+    @icon='@ref/0x7f030000'
+    @extractNativeLibs='true'
+    @enableOnBackInvokedCallback='true'
+>
+    <meta-data
+      @name='unity.splash-mode'
+      @value='0'
+>
+    <meta-data
+      @name='unity.splash-enable'
+      @value='true'
+>
+    <meta-data
+      @name='unity.launch-fullscreen'
+      @value='true'
+>
+    <meta-data
+      @name='unity.render-outside-safearea'
+      @value='true'
+>
+    <meta-data
+      @name='notch.config'
+      @value='portrait|landscape'
+>
+    <meta-data
+      @name='unity.auto-report-fully-drawn'
+      @value='true'
+>
+    <activity
+      @theme='@ref/0x7f050001'
+      @name='com.unity3d.player.UnityPlayerActivity'
+      @exported='true'
+      @launchMode='2'
+      @screenOrientation='1'
+      @configChanges='0x40003fff'
+      @hardwareAccelerated='false'
+      @resizeableActivity='false'
+>
+      <intent-filter>
+        <category
+          @name='android.intent.category.LAUNCHER'
+>
+        <action
+          @name='android.intent.action.MAIN'
+>
+      <meta-data
+        @name='unityplayer.UnityActivity'
+        @value='true'
+>
+      <meta-data
+        @name='notch_support'
+        @value='true'
+>
