@@ -43,9 +43,16 @@ CI 设置：
 ```text
 ISEKAI_DEPS_ROOT=<workspace>/_ci_deps
 STORE_DEPS=<workspace>/_ci_deps/sqlite-wasm-validation
+CONTRACT_DEPS=<workspace>/_ci_deps/contract-check
 E2E_DEPS=<workspace>/_ci_deps/e2e
 API_LIBS=<workspace>/_ci_deps/api-v1/pylibs
 CHROME_PATH=/usr/bin/google-chrome
+```
+
+CI 还会安装：
+
+```text
+ajv@8.20.0 + ajv-formats@3.0.1 -> contract-check
 ```
 
 ## 3. Full gate
