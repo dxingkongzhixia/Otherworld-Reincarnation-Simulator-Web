@@ -1,24 +1,33 @@
 # -*- coding: utf-8 -*-
 """异世界转生模拟器 · 网页复刻版本地服务
 
-做两件事：
+做三件事：
   1. 静态托管 web/（这样双击 index.html 之外，还有一条 http:// 的路）
-  2. 提供 SQLite 存档 API（/api/*），存档落在 saves/isekai.db
+  2. 提供 v1 原生 SQLite 存档 API（/api/*），存档落在 saves/isekai.db
+  3. ADR-0061 起，把 v4 StorePort RPC 同源挂到 /api/v1/store/rpc（库默认
+     saves/isekai-v4.db），这样 http 页面开箱默认的 `local` 存储只要
+     `python tools/serve.py` 一条命令就能用，不必再另起 store_server.py
 
 为什么需要它：浏览器里没有可用的 SQLite。
   - file:// 下不能 fetch 本地 .wasm，也没有 OPFS，sql.js / wa-sqlite 都跑不起来；
   - 就算跑起来，JS 版 SQLite 也写不回磁盘（持久化还得靠 localStorage / IndexedDB）。
 所以真正的 SQLite 只能放在一个本地进程里，网页通过 HTTP 跟它说话。
 
-网页版是**双后端**的：
-  - 双击 index.html（file://）→ 自动退回 localStorage，一切照旧能玩
-  - 跑本脚本（http://）→ 自动切到 SQLite，存档进库，还能查历史
+网页版现在是**两种默认**（ADR-0057 / ADR-0061）：
+  - 双击 index.html（file://）→ 默认 v4：sql.js + IndexedDB，不依赖本服务
+  - 跑本脚本（http://）→ 默认 local：LocalSqliteStore 走同源 v4 RPC，存档进 v4 库
+  - 显式 `?store=v1` 仍强制旧路径：localStorage / 本服务的 /api/* v3 库，且不加载 sql.js
+
+两套库是分开的，互不迁移、互不覆盖：
+  - --db       v1/v3 库（/api/*，?store=v1 使用）
+  - --v4-db    v4 库（/api/v1/store/rpc，http 默认 local 使用）
 
 用法：
   python tools/serve.py                 # http://127.0.0.1:8787 ，自动开浏览器
   python tools/serve.py --port 9000     # 换端口
   python tools/serve.py --no-open       # 不自动开浏览器
-  python tools/serve.py --db D:\\x.db    # 换库文件
+  python tools/serve.py --db D:\\x.db    # 换 v1 库文件
+  python tools/serve.py --v4-db D:\\v4.db  # 换 v4 库文件
 
 仅标准库，兼容 Python 3.8。
 """
@@ -41,6 +50,13 @@ WEB_DIR = os.path.join(PROJECT, 'web')
 SCHEMA = os.path.join(PROJECT, 'db', 'schema.sql')
 
 API_PREFIX = '/api/'
+STORE_RPC_PATH = '/api/v1/store/rpc'
+
+# ADR-0061: serve.py shares the v4 store engine with tools/store_server.py so
+# the same-origin RPC and the standalone process cannot drift apart.
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import store_server  # noqa: E402  (project-local tools module)
 
 # 直接查 /api/health 时返回的字段名映射：DB 列 -> 前端字段
 PLAYER_COLS = [
@@ -298,6 +314,11 @@ def delete_run(conn, slot):
 
 class Handler(SimpleHTTPRequestHandler):
     db_path = None
+    # ADR-0061: v4 store state. `store_v4` is created lazily on the first RPC so
+    # a v1-only run (?store=v1 / old clients) leaves no stray v4 database behind.
+    store_v4 = None
+    v4_db_path = None
+    _v4_lock = threading.Lock()
 
     def __init__(self, *args, **kwargs):
         super(Handler, self).__init__(*args, directory=WEB_DIR, **kwargs)
@@ -341,7 +362,53 @@ class Handler(SimpleHTTPRequestHandler):
                 return part[5:] or 'main'
         return 'main'
 
+    # ---------- v4 store RPC（ADR-0061，同源挂载） ----------
+    def _v4_store(self):
+        with Handler._v4_lock:
+            if Handler.store_v4 is None:
+                store = store_server.Store(Handler.v4_db_path)
+                store.init_db()
+                Handler.store_v4 = store
+            return Handler.store_v4
+
+    def _store_rpc(self):
+        """POST /api/v1/store/rpc: same JSON envelope as tools/store_server.py.
+
+        Deliberately same-origin only: no Access-Control-Allow-Origin here, so a
+        random web page cannot drive the local v4 database. A file:// page that
+        wants local storage uses the standalone store_server.py (CORS *) or an
+        explicit ?localBase=.
+        """
+        try:
+            body = self._body()
+            method = body.get('method')
+            params = body.get('params') or {}
+            result = self._v4_store().dispatch(method, params)
+            revision = result.get('revision') if isinstance(result, dict) else None
+            return self._json(200, {'ok': True, 'revision': revision, 'data': result})
+        except store_server.StoreError as exc:
+            return self._json(exc.status, {
+                'ok': False,
+                'error': {'code': exc.code, 'message': exc.message, 'retryable': False, 'details': exc.details},
+            })
+        except Exception as exc:  # noqa: BLE001 - 别让页面拿不到响应
+            return self._json(500, {
+                'ok': False,
+                'error': {'code': 'SERVER_UNAVAILABLE', 'message': str(exc), 'retryable': True},
+            })
+
     # ---------- 路由 ----------
+    def do_OPTIONS(self):
+        # Same-origin pages never preflight a JSON POST; answer OPTIONS for the
+        # RPC path only, and without CORS headers (same-origin only, ADR-0061).
+        if self.path.split('?', 1)[0] == STORE_RPC_PATH:
+            self.send_response(204)
+            self.send_header('Allow', 'POST, OPTIONS')
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
+        return self._json(405, {'ok': False, 'error': 'method not allowed'})
+
     def do_GET(self):
         if not self.path.startswith(API_PREFIX):
             return super(Handler, self).do_GET()
@@ -390,6 +457,12 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         route = self.path.split('?', 1)[0]
 
+        # ADR-0061: the http default (`local`) talks to the v4 store on this
+        # same origin. The v1 endpoints below are untouched and keep serving
+        # `?store=v1` from the separate --db database.
+        if route == STORE_RPC_PATH:
+            return self._store_rpc()
+
         def action(conn, slot, body):
             if route == '/api/life':
                 return record_life(conn, slot, body)
@@ -433,16 +506,24 @@ def main():
     parser.add_argument('--port', type=int, default=8787)
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--db', default=os.path.join(PROJECT, 'saves', 'isekai.db'))
+    parser.add_argument('--v4-db', default=os.path.join(PROJECT, 'saves', 'isekai-v4.db'),
+                        help='v4 store database for /api/v1/store/rpc (http default local)')
     parser.add_argument('--no-open', action='store_true')
     args = parser.parse_args()
 
     db_path = os.path.abspath(args.db)
+    v4_db_path = os.path.abspath(args.v4_db)
+    if v4_db_path == db_path:
+        parser.error('--v4-db 必须与 --db 不同：v1/v3 与 v4 的 schema 不能共用一个库')
     init_db(db_path)
     Handler.db_path = db_path
+    Handler.v4_db_path = v4_db_path
+    Handler.store_v4 = None
 
     url = 'http://%s:%d/' % (args.host, args.port)
     print('web dir : %s' % WEB_DIR)
-    print('database: %s' % db_path)
+    print('database: %s  (v1 /api/*, ?store=v1)' % db_path)
+    print('v4 store: %s  (%s, http default local)' % (v4_db_path, STORE_RPC_PATH))
     print('serving : %s' % url)
 
     if not args.no_open:

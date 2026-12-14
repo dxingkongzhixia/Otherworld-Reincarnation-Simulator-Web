@@ -61,6 +61,11 @@ Bearer 令牌和 cookie 二选一，服务端禁止同时接受两个不同身�
 
 `requestId` 为客户端随机 UUID/ULID，服务端按 `(accountId, requestId, method, path)` 保存 24 小时结果指纹；同指纹重放返回原响应，不重复副作用。`auth/bind` 在绑定前没有 accountId，幂等键使用 `(guestId, requestId, method, path)`。请求体未知字段拒绝（安全字段见 §3.5）。
 
+> 实现落点（ADR-0064）：24 小时窗口现在是**读、写两侧都执行**的——`replay_get` 过滤
+> `created_at` 超过 24 小时的行，`cleanup_expired` 在启动时及每次写入机会（默认节流 60 秒）
+> 删除过期行；窗口内的行保留，超时重放会重新执行（届时通常因 `expectedRevision` 过期而
+> `REVISION_CONFLICT`，不会重复副作用）。`import_tokens` 过期行连临时 `.sqlite` 文件一起清理。
+
 ## 2. API v1 具体请求/响应
 
 ### 2.1 游客绑定
@@ -102,6 +107,12 @@ Bearer 令牌和 cookie 二选一，服务端禁止同时接受两个不同身�
 `POST /api/v1/auth/logout`：撤销当前 session（幂等 204 或成功包络）。`POST /api/v1/auth/sessions/revoke-all`：密码修改或用户确认后撤销全部 session。
 
 `POST /api/v1/auth/refresh`：使用 HttpOnly refresh cookie（或启用 refresh token 时的受保护凭据）换取新的短期 access session；失败返回 `AUTH_EXPIRED`，客户端必须重新登录，不能自动重放写请求。
+
+> 实现落点（ADR-0064）：cookie 模式的 refresh 分两档——带匹配的 `X-CSRF-Token` 时完整旋转
+> （refresh hash、CSRF token、refresh 过期时间全部更新并重发两个 cookie）；不带 token 时只换
+> access cookie（自举路径，refresh 与 CSRF 不动）；带了错 token 返回 `403 CSRF_FAILED` 且不降级。
+> 两档都先过 Origin/Referer 闸。Bearer 模式仍以 body 里的 `refreshToken` 为凭据、不吃 CSRF。
+> 客户端在 refresh 得 `CSRF_FAILED`（如另一标签页已轮换）时会去掉 token 重试一次自举路径。
 
 `GET /api/v1/auth/session`：只返回 `authenticated、account摘要、expiresAt、sessionId`，不返回令牌本身。
 
@@ -159,6 +170,14 @@ Bearer 令牌和 cookie 二选一，服务端禁止同时接受两个不同身�
 - 连续失败按账号+IP+设备指纹限速，指数退避；锁定响应仍统一 `AUTH_INVALID`。
 - 修改密码要求旧密码或已验证的恢复流程；成功后撤销全部旧 session。
 
+> 实现落点（ADR-0059 / ADR-0064）：「设备指纹」维度**没有实现**——协议至今没有设备标识字段，
+> 锁定键只有 `(账号, IP)`。阈值/翻倍/上限由 `--login-lock-threshold`（默认 5）、
+> `--login-lock-base`（默认 30 秒）、`--login-lock-max`（默认 3600 秒）控制；锁检查在 Argon2
+> 之前，锁定期响应与密码错同形（`401 AUTH_INVALID`、无 `retryAfter`），未知/停用账号同样计数，
+> 成功清除，窗口过期后计数不清零（下一失败立刻重锁）。状态落在 SQLite 的 `auth_login_fails`
+> 与 `auth_rate`：**重启进程仍生效、同一数据库文件上的实例共享**；SQLite 单写者，这不是多节点
+> 分布式限速。验证码同样未做。
+
 ### 3.3 Session/token
 
 - access token 有效期 15 分钟；refresh token（如启用）最长 30 天、旋转使用、服务端仅存 hash 和 family/reuse 状态。
@@ -172,14 +191,31 @@ Bearer 令牌和 cookie 二选一，服务端禁止同时接受两个不同身�
 > 可信上下文（`X-Forwarded-Proto=https` 或 loopback Host）下用 `Secure; SameSite=None` 而非原文的
 > `Lax`，否则 `file://` → 本机 hosted 直接失效。cookie 模式的 bind/login/refresh 响应不再返回
 > access/refresh token（同时满足 §1.2 的禁令与 §3.3 的优先项）。
+>
+> ADR-0064 补充：CSRF token 仍随 bind/login 下发、随**带 CSRF 的** refresh 旋转；无 token 的
+> 自举 refresh 不旋转它。cookie 的 Path 收窄保持（`isekai_at` `/api/v1`、`isekai_rt`
+> `/api/v1/auth/refresh`）；自举 refresh 只重发 `isekai_at`。过期 session/replay/import token
+> 有启动时 + 写入机会式清理；`auth_sessions` 中「access 过期但 refresh 仍有效」的行**保留**。
 
 ### 3.4 传输与审计
 
 TLS 1.2+，生产强制 HTTPS/HSTS；拒绝明文 hosted API。审计记录 requestId、accountId、sessionId、结果码和耗时，不记录密码、完整存档、令牌或插件网络响应正文。
 
+> 实现落点（ADR-0043 / 0058 / 0059 / 0064）：`auth_audit` 目前记 `bind / login / refresh / logout /
+> auth_failed / rate_limit / login_locked / csrf_failed / origin_denied / ip_denied`；失败路径只记
+> 路径与错误码，不记 cookie、CSRF token 或密码。hosted 增加可选的 `--ip-allowlist`（逗号分隔
+> IP/CIDR，回环始终放行；拒绝为 `403 IP_DENIED`）与 `--bind`；白名单只看 TCP 对端，
+> **不信任 `X-Forwarded-For`**，`--trusted-proxy` 语义未实现。TLS/HSTS 仍由部署层（`deploy/`）负责，
+> 本原型不因此变成可直接公网暴露。
+
 ### 3.5 禁止客户端字段
 
 `userId/accountId/profileId/passwordHash/sessionToken/accessToken/refreshToken/serverInternalId/admin/permissions/network/ownerId/aiKey` 出现即 `VALIDATION_FAILED`（而非静默覆盖），防止客户端误以为字段生效。
+
+> 实现落点（ADR-0058 / ADR-0064）：顶层扫描的禁用名单**不含 `refreshToken`**——Bearer 模式的
+> `POST /auth/refresh` 以 body 里的 `refreshToken` 为凭据（ADR-0058 §决策 11），其余 12 个字段
+> 出现即 `400 VALIDATION_FAILED`。嵌套对象不扫描（`permissions` / `network` 是插件 manifest 的
+> 正当词汇）。cookie 模式的 refresh 不需要 body 字段；响应体（cookie 模式）仍不返回任何 token。
 
 ## 4. 插件运行时与权限
 

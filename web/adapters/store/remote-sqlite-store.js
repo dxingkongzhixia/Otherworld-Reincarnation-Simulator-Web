@@ -8,6 +8,11 @@
  * request. Passing an explicit `accessToken` switches the adapter to bearer
  * mode for non-browser hosts; a bearer token lives in this object's memory and
  * is never persisted, so a page reload means logging in again.
+ *
+ * ADR-0064: a cookie-mode refresh that presents the held CSRF token rotates the
+ * long-lived credentials; a refresh refused with CSRF_FAILED (a sibling tab
+ * rotated the session) is retried once without the token, taking the server's
+ * access-only bootstrap path and picking up the current CSRF token from it.
  */
 (() => {
   function err(code, message, details) {
@@ -159,7 +164,26 @@
     // Cookie mode lets the HttpOnly refresh cookie do the work; only a bearer
     // client has to hand the token over itself.
     if (!this.cookieAuth) body.refreshToken = this.refreshToken;
-    const payload = await this._request('POST', '/auth/refresh', body, false);
+    let payload;
+    try {
+      payload = await this._request('POST', '/auth/refresh', body, false);
+    } catch (e) {
+      // ADR-0064: a cookie-mode refresh with the session CSRF token rotates the
+      // long-lived credentials. A stale in-memory token (another tab already
+      // rotated the session) is refused with CSRF_FAILED rather than silently
+      // downgraded; retrying once without the token takes the access-only
+      // bootstrap path, which also hands back the session's current CSRF token,
+      // so a rotated sibling tab does not brick renewal here.
+      if (!this.cookieAuth || !e || e.code !== 'CSRF_FAILED') throw e;
+      const stale = this.csrfToken;
+      this.csrfToken = null;
+      try {
+        payload = await this._request('POST', '/auth/refresh', body, false);
+      } catch (retryError) {
+        this.csrfToken = stale;
+        throw retryError;
+      }
+    }
     this._setSession(payload.data);
     return payload.data;
   };

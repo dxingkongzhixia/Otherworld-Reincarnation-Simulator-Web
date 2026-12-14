@@ -25,16 +25,18 @@ python tools/restore_assets.py --verify
 
 **想要 SQLite 存档**：`python tools/serve.py`，自动开浏览器，存档进库、还能回看每一世的流水。
 两种打开方式功能一致，只差存档后端 —— 页面会自动探测并在页脚显示当前用的是哪个。
-自 ADR-0057 起，双击 `file://` 的默认存档已经是 **v4（SQLite WASM + IndexedDB）**，而 `http://` 仍默认走 `serve.py` 的原生 SQLite，两种默认都无需任何参数。
+自 ADR-0057 / ADR-0061 起，双击 `file://` 的默认存档是 **v4（SQLite WASM + IndexedDB）**；
+`http://` 页面默认走 **local v4**（`serve.py` 同源 `/api/v1/store/rpc`，落 `saves/isekai-v4.db`），
+store 不可达时自动回退到 v1 原生 SQLite（`saves/isekai.db`）；`?store=v1` 仍可显式强制旧路。
 
 **存储入口**（模式判定集中在 `web/runtime/store-default.js`，优先级 `显式 ?store= > ?dualwrite=1 > 记忆 > 协议默认`）：
 
-- 双击 `web/index.html`（`file://`）→ 默认 **v4**：sql.js + IndexedDB 主存储，首次打开自动把现有 localStorage 档案导入 v4，并留存 `isekai.store.backup.v1` 备份与一次性迁移报告；经验雨状态也随存档写入 v4，刷新后可继续收集。写入仍镜像回 localStorage。
+- 双击 `web/index.html`（`file://`）→ 默认 **v4**：sql.js + IndexedDB 主存储，首次打开自动把现有 localStorage 档案导入 v4，并留存 `isekai.store.backup.v1` 备份与一次性迁移报告；经验雨状态也随存档写入 v4，刷新后可继续收集。**ADR-0061（M6）起 v4 主路径不再把写入镜像回 localStorage**；旧 v1 副本只作迁移前回滚备份，v4 期间进度不会出现在 v1 里。
 - `?store=v1` → 强制旧的 localStorage / `serve.py` 路径，并且完全不下载 sql.js/WASM。
 - 主页 `启用 v4 存档 / 回到 v1 存档` 按钮：手动启用会先显示迁移预览；回滚会把选择记进 `isekai.store.mode`，此后长期优先于协议默认。
-- `web/index.html?store=local` 改用 `python tools/store_server.py --db _tmp/local.db --port 8794` 的 v4 库。
+- `web/index.html?store=local` → v4 local：`http(s)` 下默认同源 `/api/v1/store/rpc`（`python tools/serve.py --v4-db saves/isekai-v4.db` 已挂载），`file://` 下连 `python tools/store_server.py --db _tmp/local.db --port 8794`；也可用 `?localBase=` 指定 RPC 地址。
 - `web/index.html?store=remote` 使用 `python server/api_v1.py` 的云端库，并在页面里登录或绑定账号；会话凭证是服务端下发的 `HttpOnly` cookie，页面读不到 token，登录后主页会有常驻的「云端 · 退出云端」状态条。部署/局域网使用时请加 `--allow-origin http://你的页面源`，默认 `*` 只用于本地测试（`file://` 的回显仅在 `Host` 为回环地址时成立）。
-- `python tools/serve.py`（`http://`）→ 默认仍是 v1 原生 SQLite，`saves/isekai.db` 行为不变；http 侧的 v4 晋升属于 `?store=local` 那条独立决定。
+- `python tools/serve.py`（`http://`）→ 默认页面为 local v4（`saves/isekai-v4.db`），同时保留 `/api/*` v1 接口与 `--db`（`saves/isekai.db`）；`?store=v1` 仍读写 v1 库。
 
 ## 这个项目做到了什么
 
@@ -51,7 +53,9 @@ python tools/restore_assets.py --verify
 | 美术 | ✅ 218 张纹理已导出；15 张已接入界面 |
 | 音频 | ✅ 8 段已导出并接入：3 首 BGM + 5 类音效 + 静音开关 |
 | Spine 立绘 | ✅ 3.8.99 骨架（78 骨 / 5 段动画）用 pixi-spine 跑起来 |
-| 存档 | ✅ SQLite（本地服务）+ localStorage 双后端，原版三份存档格式已还原 |
+| 架构 | ✅ v2：`file://` v4、`http` local v4、hosted API + Cookie/CSRF/登录锁定、插件正式入口、reverse-kit/运维模板（详见 `docs/HANDOVER-V2.md`） |
+| 存档 | ✅ SQLite（v4/local/hosted）+ localStorage（仅 `?store=v1` 旧路），原版三份存档格式已还原 |
+| 插件 | ✅ 页面右上角插件面板：导入 manifest+js、权限确认、启用/禁用/卸载、刷新恢复 |
 | 真实浏览器 E2E | ✅ 六套，全绿 |
 
 ## 目录
@@ -134,6 +138,10 @@ node tools/test_plugin_host.mjs     # 插件 sandbox/postMessage
 node tools/test_plugin_manager.mjs  # 插件安装/启用/状态
 node tools/test_plugin_manager_ui.mjs # 插件管理 UI
 node tools/test_plugin_source.mjs   # 独立插件 source 存储
+node tools/test_plugin_entry.mjs    # 插件正式入口（真实 index.html）
+python tools/test_ai_policy.py      # AI 边界纯逻辑单测（fast gate）
+node tools/test_ai_service.mjs      # AI 客户端门面（fast gate）
+python tools/test_deploy_templates.py # 部署模板静态检查 + 健康巡检单测
 ```
 
 ## 本地服务
@@ -144,7 +152,8 @@ python tools/serve.py --port 9000 --no-open --db saves/test.db
 ```
 
 接口：`/api/health`、`/api/save`（GET/PUT/DELETE）、`/api/lives`、`/api/life`、
-`/api/run`（进行中的一世，GET/PUT/DELETE）。
+`/api/run`（进行中的一世，GET/PUT/DELETE），以及 v4 local store 的同源 RPC
+`POST /api/v1/store/rpc`（`--v4-db` 默认 `saves/isekai-v4.db`）。
 详见 [docs/SAVE-FORMAT.md §8](docs/SAVE-FORMAT.md)。
 
 ## 玩法规则速查（全部反汇编所得）

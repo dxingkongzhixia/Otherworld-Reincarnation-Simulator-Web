@@ -38,6 +38,10 @@ const local = LocalSqliteStore.create({
 });
 ```
 
+Since ADR-0061 `http(s)` pages default to local mode and `web/runtime/runtime-boot.js` points it at the
+same-origin `location.origin + '/api/v1/store/rpc'` (served by `tools/serve.py`, falling back to v1 when
+unreachable); `?localBase=` overrides. `tools/store_server.py` on 8794 stays the `file://` default.
+
 Tests:
 
 ```powershell

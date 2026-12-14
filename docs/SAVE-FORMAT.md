@@ -321,10 +321,15 @@ python -c "import sqlite3;c=sqlite3.connect(r'saves/isekai.db');[print(r) for r 
 | GET | `/api/run` | 进行中的一世 `{run: {world, rootId, seed, save{14 字段}, extras{...}}}`，没有则 `run: null` |
 | PUT | `/api/run` | 覆盖写进行中的一世（每条事件后前端防抖 400ms 推一次） |
 | DELETE | `/api/run` | 清掉进行中的一世（一世结束时前端调用） |
+| POST | `/api/v1/store/rpc` | v4 local StorePort JSON-RPC（ADR-0061；`http(s)` 页面默认用它，落 `--v4-db`，默认 `saves/isekai-v4.db`） |
 
 所有读接口支持 `?slot=名字`，默认 `main`。写接口也可以把 `slot` 放进 body。
 
 写操作全部在一个 SQLite 事务里完成，写一半断电不会留下半套数据。
+
+`tools/serve.py` 自 ADR-0061 起同源挂载 `/api/v1/store/rpc`：复用 `tools/store_server.py` 的 `Store/dispatch`，
+惰性建 v4 库（只跑 `?store=v1` 不产生 v4 文件），`--db` 与 `--v4-db` 指向同一路径时启动即报错；该 RPC 不开放 CORS `*`。
+`file://` 页面要显式 local 时仍连独立的 `tools/store_server.py`（默认 `http://127.0.0.1:8794/api/v1/store/rpc`）。
 
 ---
 

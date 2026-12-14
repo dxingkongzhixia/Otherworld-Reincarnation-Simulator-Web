@@ -1,6 +1,7 @@
 /**
  * P8 plugin source store: IndexedDB-only plugin code/manifest storage.
- * Not game save data; not loaded by web/index.html yet.
+ * Not game save data; wired into the page by plugin-entry.js (via
+ * plugin-manager.js) and independent of the game save / StorePort.
  */
 (() => {
   const DB_NAME = 'isekai-plugin-sources';

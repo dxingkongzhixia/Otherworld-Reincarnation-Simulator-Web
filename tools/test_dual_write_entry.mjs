@@ -3,6 +3,10 @@ import { CHROME, E2E_DEPS } from './paths.mjs';
  * P5 dual-write entry test: open web/index.html?dualwrite=1 in real Chrome,
  * start a run, and assert the opt-in observer mirrors the legacy store into
  * BrowserSqliteStore without snapshot diffs.
+ *
+ * ADR-0061 (M6): `?dualwrite=1` stays the explicit observation mode (mirror
+ * on), while the bare v4 default is now import-only (mirror off, secondary
+ * detached after the one-time seed).
  */
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -41,10 +45,12 @@ try {
     storeIsDual: window.__isekaiRuntime.store === window.__dualWrite,
     storeStatus: window.Store && window.Store.getStatus ? window.Store.getStatus() : null,
     secondaryReady: window.__dualWrite.secondaryReady,
+    mirror: window.__dualWrite.mirror,
     observations: (window.__dualWriteObservations || []).length,
     lastError: window.__dualWrite.lastError,
   }));
   if (!wiring.storeIsDual) fail('Runtime store is not the dual-write port');
+  if (wiring.mirror !== true) fail('?dualwrite=1 must keep the observation mirror on: ' + JSON.stringify(wiring));
   if (!wiring.secondaryReady) fail('secondary BrowserSqliteStore did not open: ' + JSON.stringify(wiring));
   if (wiring.observations < 1) fail('no seed observation recorded: ' + JSON.stringify(wiring));
 
@@ -109,12 +115,16 @@ try {
     mode: window.IsekaiStoreMode.resolve(),
     backend: window.Store.backend,
     hasStore: typeof window.BrowserSqliteStore !== 'undefined',
+    mirror: window.__dualWrite.mirror,
+    secondaryReady: window.__dualWrite.secondaryReady,
     reported: window.__storageBackend,
   }));
   await def.close();
   if (defaultState.mode !== 'v4') fail('default mode is not v4: ' + JSON.stringify(defaultState));
   if (!defaultState.hasStore) fail('default path did not load the v4 adapter');
   if (defaultState.backend !== 'sqlite') fail('default backend is not sqlite: ' + JSON.stringify(defaultState));
+  if (defaultState.mirror !== false) fail('M6: the v4 default must not mirror writes: ' + JSON.stringify(defaultState));
+  if (defaultState.secondaryReady !== false) fail('M6: the v4 default must detach the legacy secondary: ' + JSON.stringify(defaultState));
   console.log('DEFAULT ENTRY V4 PASS');
 } finally {
   await browser.close();

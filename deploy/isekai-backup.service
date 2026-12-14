@@ -1,6 +1,7 @@
 [Unit]
 Description=isekai hosted SQLite backup
 After=isekai-api.service
+OnFailure=isekai-alert@%n.service
 
 [Service]
 Type=oneshot

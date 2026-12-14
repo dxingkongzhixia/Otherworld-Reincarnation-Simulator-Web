@@ -1,7 +1,18 @@
 /**
- * P5 dual-write observation: primary StorePort + secondary StorePort.
- * Reads/writes stay authoritative on primary; secondary is mirrored and
- * snapshot diffs are recorded. Never used by the app until explicitly wired.
+ * P5 dual-write port: primary StorePort + optional secondary StorePort.
+ *
+ * Two shapes share this class (ADR-0061 / M6):
+ *   - migration / import-only (`mirror: false`): the legacy secondary is read
+ *     once to seed an empty v4 primary, then detached. No write is mirrored back
+ *     to localStorage; the v1 copy stays frozen at the pre-migration snapshot.
+ *     runtime-boot uses this for every v4-primary entry (v4 / local / remote).
+ *   - observation (`mirror` left true, the default): primary stays authoritative,
+ *     secondary is mirrored and snapshot diffs are recorded. This is now only
+ *     the explicit `?dualwrite=1` mode and the unit tests that pin it.
+ *
+ * `fallback` keeps the legacy store usable when the primary cannot open, so an
+ * unreachable local RPC or a blocked IndexedDB degrades to v1 instead of a blank
+ * page. Classic script + IIFE; no DOM, no localStorage, no SQL here.
  */
 (() => {
   function err(code, message, details) {
@@ -98,6 +109,10 @@
     // 'primary' (observation: seed the mirror) or 'secondary' (migration:
     // seed the new primary from the legacy store on first run).
     this.seedFrom = opts.seedFrom === 'secondary' ? 'secondary' : 'primary';
+    // ADR-0061 (M6): mirroring writes into the secondary is now opt-in. The
+    // explicit ?dualwrite=1 observer keeps it on; v4/local/remote pass false,
+    // which turns the secondary into a one-time import source.
+    this.mirror = opts.mirror !== false;
     this.seeding = opts.seeding !== false;
     this.fallback = opts.fallback || null;
     this.fellBack = false;
@@ -200,12 +215,17 @@
       return Object.assign({}, status, { fallback: true });
     }
     this.status = 'open';
-    if (await this._secondaryOpen()) await this._seed();
+    if (await this._secondaryOpen()) {
+      await this._seed();
+      // M6: import-only ports stop here. The legacy mirror is detached so no
+      // later checkpoint can leak v4 progress back into localStorage.
+      if (!this.mirror) await this._detachSecondary('secondary-detached');
+    }
     return status;
   };
 
   DualWriteStorePort.prototype._mirror = async function _mirror(context, fn) {
-    if (!this.secondaryReady) return null;
+    if (!this.mirror || !this.secondaryReady) return null;
     try {
       const result = await fn();
       this.secondaryRevision = result && typeof result.revision === 'number' ? result.revision : this.secondaryRevision;
@@ -218,7 +238,7 @@
   };
 
   DualWriteStorePort.prototype._compare = async function _compare(context) {
-    if (!this.secondaryReady) return;
+    if (!this.mirror || !this.secondaryReady) return;
     try {
       const primary = await this.primary.loadSnapshot();
       const secondary = await this.secondary.loadSnapshot();
@@ -226,6 +246,19 @@
     } catch (e) {
       this._observe(context + '-compare-error', null, null, { code: e.code || 'COMPARE_FAILED', message: e.message || String(e) });
     }
+  };
+
+  // M6: after the one-time import the secondary is closed and dropped. A clean
+  // closed state cannot be mistaken for "mirror is just temporarily down", and
+  // it stops any later code path from resurrecting the legacy write mirror.
+  DualWriteStorePort.prototype._detachSecondary = async function _detachSecondary(context) {
+    const secondary = this.secondary;
+    this.secondary = null;
+    this.secondaryReady = false;
+    if (secondary && typeof secondary.close === 'function') {
+      try { await secondary.close(); } catch (e) { /* ignore */ }
+    }
+    this._observe(context || 'secondary-detached', null, null, null);
   };
 
   DualWriteStorePort.prototype.loadSnapshot = function loadSnapshot() {
@@ -300,6 +333,7 @@
   DualWriteStorePort.prototype.getStatus = function getStatus() {
     return Object.assign({
       dualWrite: true,
+      mirror: this.mirror,
       seedFrom: this.seedFrom,
       imported: this.imported,
       fellBack: this.fellBack,

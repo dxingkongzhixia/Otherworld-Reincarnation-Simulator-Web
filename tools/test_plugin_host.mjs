@@ -19,6 +19,7 @@ function pluginCode() {
     const history = await api.request('history.list', { limit: 1 });
     const set = await api.request('storage.set', { key: 'k', value: { a: 1 } });
     const get = await api.request('storage.get', { key: 'k' });
+    const scriptTag = '</script>';
     let quota = null;
     try { await api.request('storage.set', { key: 'big', value: 'x'.repeat(20000) }); }
     catch (e) { quota = e.code; }
@@ -30,7 +31,7 @@ function pluginCode() {
     try { await api.request('net.request', { url: 'https://evil.example/x', method: 'GET' }); }
     catch (e) { denied = e.code; }
     await api.request('ui.notify', { text: 'hello from plugin' });
-    parent.postMessage({ v: 1, channel: 'isekai-plugin', type: 'event', method: 'plugin.result', payload: { ctx, session, history, set, get, quota, unknown, net, denied } }, '*');
+    parent.postMessage({ v: 1, channel: 'isekai-plugin', type: 'event', method: 'plugin.result', payload: { ctx, session, history, set, get, quota, unknown, net, denied, scriptTag } }, '*');
   })().catch((e) => {
     parent.postMessage({ v: 1, channel: 'isekai-plugin', type: 'event', method: 'plugin.error', payload: { message: e.message, code: e.code } }, '*');
   });`;
@@ -51,7 +52,7 @@ function harnessHtml(hostCode) {
     network: { domains: ['https://example.com'], methods: ['GET'] },
     storage: { quotaBytes: 10000 },
   };
-  const code = ${JSON.stringify(pluginCode())};
+  const code = ${JSON.stringify(pluginCode()).replace(/<\/script/gi, '<\\/script')};
   const host = new PluginHost({
     manifest,
     code,
@@ -75,6 +76,7 @@ function harnessHtml(hostCode) {
           unknown: event.payload.unknown,
           net: event.payload.net,
           denied: event.payload.denied,
+          scriptTag: event.payload.scriptTag,
           notice: document.querySelector('#plugin-container .plugin-notice')?.textContent || '',
         };
         window.__RESULT__ = result;
@@ -134,6 +136,7 @@ async function main() {
     assert.equal(result.net.status, 200);
     assert.equal(result.net.body, 'net:https://example.com/data');
     assert.equal(result.denied, 'PLUGIN_NETWORK_DENIED');
+    assert.equal(result.scriptTag, '</script>', 'plugin source containing </script> must still load (srcdoc escaping)');
     assert.equal(result.notice, 'hello from plugin');
     assert.equal(errors.length, 0, errors.join(' | '));
     console.log(JSON.stringify({ result, errors, fileProtocol: 'file://' }, null, 2));

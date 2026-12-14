@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createCookieFetch } from './lib/fetch-cookie.mjs';
 
@@ -137,7 +137,27 @@ async function main() {
     assert.ok(isolate.jar.cookieHeader(BASE), 'the second account must hold a cookie session');
     assert.notEqual(isolate.jar.cookieHeader(BASE), first.jar.cookieHeader(BASE), 'two accounts must not share a session cookie');
     const bundle2 = await remote.exportBundle();
+
+    // ADR-0064: preview_import sweeps expired import tokens and removes their temp
+    // files, so a failed or abandoned preview cannot leave .sqlite files behind.
+    const staleFile = path.join(TMP, 'abandoned-preview.sqlite');
+    fs.writeFileSync(staleFile, 'abandoned bundle');
+    const seedStale = spawnSync('python', ['-c', [
+      'import sqlite3, sys',
+      'con = sqlite3.connect(sys.argv[1])',
+      'con.execute("INSERT OR REPLACE INTO import_tokens(token, account_id, profile_id, file_path, file_hash, source_revision, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?)", ("stale-token", "acct_x", "prof_x", sys.argv[2], "h", 0, "2020-01-01T00:00:00Z", "2020-01-01T00:00:00Z"))',
+      'con.commit()',
+    ].join('\n'), DB, staleFile], { encoding: 'utf8', env });
+    assert.equal(seedStale.status, 0, seedStale.stderr);
     const preview2 = await second.previewImport(bundle2);
+    assert.equal(fs.existsSync(staleFile), false, 'preview_import must delete the file of an expired import token');
+    const staleRow = spawnSync('python', ['-c', [
+      'import sqlite3, sys',
+      'con = sqlite3.connect(sys.argv[1])',
+      'row = con.execute("SELECT 1 FROM import_tokens WHERE token = ?", ("stale-token",)).fetchone()',
+      'print("stale" if row else "clean")',
+    ].join('\n'), DB], { encoding: 'utf8' });
+    assert.match(staleRow.stdout, /clean/, 'preview_import must delete expired import token rows');
     const secondBefore = await second.loadSnapshot();
     assert.equal(secondBefore.revision, 0);
     await second.commitImport(preview2.importToken, secondBefore.revision);

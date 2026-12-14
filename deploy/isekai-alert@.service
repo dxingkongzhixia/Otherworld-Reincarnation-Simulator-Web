@@ -1,0 +1,19 @@
+# ADR-0065: alert hook template. OnFailure= in isekai-api.service,
+# isekai-backup.service and isekai-health.service starts
+# `isekai-alert@<failed-unit>.service`; %i is that failed unit name.
+# Inspect with: journalctl -u 'isekai-alert@isekai-health.service'
+[Unit]
+Description=isekai alert hook for %i
+After=network.target
+
+[Service]
+Type=oneshot
+User=isekai
+Group=isekai
+EnvironmentFile=-/etc/isekai/alert.env
+ExecStart=/bin/sh /opt/isekai/deploy/alert-hook.sh %i
+TimeoutStartSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

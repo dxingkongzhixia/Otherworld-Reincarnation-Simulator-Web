@@ -1,6 +1,6 @@
 # v2 总体设计完成度报告
 
-> 状态：设计阶段完成，P0-0～P0-4 + P4 完成，P5 engine/meta/run-state/boot + Runtime 入口桥接 + 双写观察 + `?store=v4` / `?store=local` / `?store=remote` 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + **`file://` 默认切到 v4（ADR-0057）** 完成，P6 API v1 + 安全加固（CORS/限速/审计 + **HttpOnly Cookie + CSRF，ADR-0058** + **回显 Origin 收紧与登录失败锁定，ADR-0059**）完成，P7 RemoteStore/hosted E2E/export-import 完成，P8 插件沙箱/管理器/source 存储原型完成，P9 reverse-kit 复现门禁 + APK 预检 + stage executor + evidence + claim registry + method claims、P10 运维模板/备份恢复、统一 check 门禁、CI fast/full gate、开源资源守卫/恢复、**P11 AI Provider 第一部分（边界契约 + 预留接口 + 门禁，ADR-0060）** 完成；P11 其余（路由/真实适配器/UI）、`local`/`remote` 默认晋升与 M6 删除旧写路径未完成。
+> 状态：设计阶段完成，P0-0～P0-4 + P4 完成，P5 engine/meta/run-state/boot + Runtime 入口桥接 + 双写观察 + `?store=v4` / `?store=local` / `?store=remote` 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切到 v4（ADR-0057）+ **http(s) 默认切到 local v4 + M6 镜像收窄（ADR-0061）+ app.js 拆分 / checkpoint 接入 / 删旧 engine-meta 副本（ADR-0062）** 完成，P6 API v1 + 安全加固（CORS/限速/审计 + **HttpOnly Cookie + CSRF，ADR-0058** + **回显 Origin 收紧与登录失败锁定，ADR-0059** + **SQLite 持久化限速/锁定与清理 + refresh 两档 CSRF + 可选 IP 白名单，ADR-0064**）完成，P7 RemoteStore/hosted E2E/export-import 完成，P8 插件沙箱/管理器/source 存储 + **正式入口（ADR-0063）** 完成，P9 reverse-kit 复现门禁 + APK 预检 + stage executor + evidence + claim registry + method claims + **IL2CPP/反汇编/字符串包装命令**、P10 运维模板/备份恢复 + **健康巡检/告警模板与演练 runbook（ADR-0065）**、统一 check 门禁、CI fast/full gate、开源资源守卫/恢复、**P11 AI Provider 第一部分（边界契约 + 预留接口 + 门禁，ADR-0060）** 完成；P11 其余（路由/真实适配器/UI，第二部分暂缓）、`remote` 默认晋升、彻底删镜像代码、多节点分布式限速/锁定与真实 Linux 演练未完成。
 >
 > 本文是所有 v2 设计文档的汇总入口。设计阶段没有修改现有游戏代码、正式 saves、source 或生成数据。
 
@@ -141,10 +141,10 @@ migration failure rollback
 5. StorePort compat adapter（已完成原型，见 `web/compat/store-compat.js`）；
 6. API v1 服务端（已完成原型，见 `server/api_v1.py`）；
 7. 账号和游客绑定（已完成，Argon2id + HttpOnly cookie 会话 + 会话绑定 CSRF + 登录失败指数退避锁定；Bearer 仅显式 `sessionMode: 'bearer'`，ADR-0058、ADR-0059）；
-8. 插件 iframe 宿主（已完成沙箱/capability/管理器/source 存储原型；正式入口未接）；
-9. app/engine/meta/store 渐进拆分（engine/meta/run-state/boot + Runtime 入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化完成；安全加固和正式默认切换未做）；
-10. reverse-kit 工具整理；
-11. Linux 服务部署脚本；
+8. 插件 iframe 宿主（已完成沙箱/capability/管理器/source 存储 + 正式入口 `plugin-entry.js`，ADR-0063）；
+9. app/engine/meta/store 渐进拆分（engine/meta/run-state/boot + Runtime 入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + http 默认 local/M6 + app 拆分/checkpoint 接入/旧副本删除，ADR-0061/0062 完成）；
+10. reverse-kit 工具整理（IL2CPP/反汇编/字符串包装命令已迁入，ADR-0065）；
+11. Linux 服务部署脚本（模板 + 健康巡检/告警/演练 runbook，ADR-0065；真实目标机演练未做）；
 12. AI Provider（P11 第一部分已完成：三份 `ai-*.schema.json`、`server/ai_service.py`、`web/ai/ai-service.js`、两个 fast-gate 测试；路由/真实适配器/UI 未做，ADR-0060）；
 13. `collectAwardBall` / `/awards/collect` 的经验雨收集实现（已完成 P4 原型）；
 14. BrowserSqliteStore / LocalSqliteStore（已完成 P4 原型，见 `web/adapters/store/`）。
@@ -158,10 +158,10 @@ P1  SQLite WASM validation spike（已完成）
 P2  v3 → v4 migration（已完成）
 P3  StorePort compat facade（已完成）
 P4  BrowserSqliteStore / LocalSqliteStore（已完成）
-P5  app/engine/meta/store 模块迁移（engine/meta/run-state/boot + 入口桥接 + 双写观察 + v4/local/remote primary + 经验雨持久化 + `file://` 默认 v4 完成；`local`/`remote` 默认晋升、M6 与安全加固未做）
+P5  app/engine/meta/store 模块迁移（engine/meta/run-state/boot + 入口桥接 + 双写观察 + v4/local/remote primary + 经验雨持久化 + `file://` 默认 v4 + `http(s)` 默认 local v4 + M6 镜像收窄 + app 拆分/checkpoint 接入 + 旧 engine/meta 副本删除完成，ADR-0061/0062；`remote` 默认晋升与彻底删镜像代码未做）
 P6  API v1 + 游客绑定（已完成原型）
 P7  RemoteSqliteStore + hosted E2E + export/import（已完成）
-P8  插件 sandbox（已完成沙箱/capability/管理器/source 存储原型；正式入口未接）
+P8  插件 sandbox（已完成沙箱/capability/管理器/source 存储 + 正式入口，ADR-0063）
 P9  reverse-kit 整理
 P10 运维部署和备份演练
 P11 AI Provider（边界契约 + 预留接口 + 门禁已完成，路由/真实适配器/UI 未做）
@@ -182,15 +182,15 @@ v2 设计阶段只有在以下条件均满足时才算完成：
 - 测试有分层门禁；
 - 每个关键决定有 ADR。
 
-以上条件目前已经满足。P0-0 契约定版、P0-1 `contract-check`、P0-2 SQLite WASM spike、P0-3 migration 原型、P0-4 compat 原型、P4 Store 适配器、P5 Runtime/engine/meta/run-state/boot + 入口桥接 + 双写观察 + `?store=v4` / `?store=local` / `?store=remote` 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切 v4、P6 API v1 + 安全加固（含 Cookie/CSRF）、P7 RemoteStore/hosted E2E/export-import、P8 插件沙箱/管理器/source 存储原型、P9 reverse-kit 复现门禁 + APK 预检 + stage executor + evidence + claim registry + method claims、P10 运维模板/备份恢复、统一 check 门禁、CI fast/full gate、开源资源守卫/恢复已完成（见 ADR-0021～ADR-0059）。
+以上条件目前已经满足。P0-0 契约定版、P0-1 `contract-check`、P0-2 SQLite WASM spike、P0-3 migration 原型、P0-4 compat 原型、P4 Store 适配器、P5 Runtime/engine/meta/run-state/boot + 入口桥接 + 双写观察 + `?store=v4` / `?store=local` / `?store=remote` 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切 v4 + http 默认 local/M6 + app 拆分/checkpoint 接入/删旧副本、P6 API v1 + 安全加固（含 Cookie/CSRF + 持久化限速/锁定/清理 + refresh CSRF + IP 白名单）、P7 RemoteStore/hosted E2E/export-import、P8 插件沙箱/管理器/source 存储 + 正式入口、P9 reverse-kit 复现门禁 + APK 预检 + stage executor + evidence + claim registry + method claims + IL2CPP/反汇编/字符串包装命令、P10 运维模板/备份恢复 + 健康巡检/告警模板/runbook、统一 check 门禁、CI fast/full gate、开源资源守卫/恢复已完成（见 ADR-0021～ADR-0065）。
 
-注意「默认切换」的准确口径（ADR-0057）：默认按协议区分——`file://` 双击即 v4（SQLite WASM + IndexedDB，正是 standalone 的冻结目标存储），`http(s)` 仍默认 `tools/serve.py` 的原生 SQLite。v2 三运行模式里 `local` 的目标存储是服务端落盘 SQLite，它的默认晋升对应 `?store=local`，是独立于本次的一步；全局一刀切 v4 会让 `serve.py` 静默失去写入。M6（删除旧写路径）仍未做，v4 与 legacy 双份持久化属观察期状态。
+注意「默认切换」的准确口径（ADR-0057 / ADR-0061）：默认按协议区分——`file://` 双击即 v4（SQLite WASM + IndexedDB），`http(s)` 默认 local v4（`LocalSqliteStore` → `tools/serve.py` 同源 `POST /api/v1/store/rpc`，落 `saves/isekai-v4.db`；store 不可达回退 v1 原生 SQLite）。`?store=v1` 在任何协议下仍强制旧路且不加载 sql.js/WASM。M6 已收窄为 v4/local/remote 主入口 `mirror:false`（一次性导入后断开 legacy 镜像，不再双写）；`?dualwrite=1` 观察模式仍需镜像（`DualWriteStorePort` 默认 `mirror:true`），彻底删镜像代码与 `remote` 默认晋升未做。回滚到 v1 只看到迁移前冻结副本/空档，v4 数据保留。
 
 hosted 会话的准确口径（ADR-0058）：凭证是 `HttpOnly` 的 `isekai_at` / `isekai_rt` cookie，响应体与
 localStorage 里都没有 token；写请求要过 Origin/Referer、CSRF、`application/json` 三道闸；
 `Secure`/`SameSite` 按 `X-Forwarded-Proto` 与 Host 是否 loopback 推导，因此在可信上下文下是
 `SameSite=None` 而非设计原文的 `Lax`——`file://` 到本机 API 属于跨站，Lax 会让双击入口的 hosted 模式彻底失效。
-仍未做：分布式限速、TLS/HSTS、多实例；这些补齐之前 hosted 仍不该直接公网暴露。
+仍未做：多节点分布式限速/锁定、`--trusted-proxy`/XFF、TLS/HSTS、多实例；这些补齐之前 hosted 仍不该直接公网暴露。
 
 可带凭证面的收紧（ADR-0059）：默认 `*` 下 `file://` / `null` 的回显只在 `Host` 为回环地址时成立，
 公网实例忘配 `--allow-origin` 会得到 403 而不是账号身份 + CSRF token；登录失败按 `(账号, IP)`
@@ -199,6 +199,11 @@ localStorage 里都没有 token；写请求要过 Origin/Referer、CSRF、`appli
 主页加了常驻「云端 · 名字 · 退出云端」状态条，因为 ADR-0058 之后会话跨 reload 存活，
 登出入口却只长在会自动隐藏的登录浮层里——登录后就登不出去不是改进。
 
+hosted 加固补齐（ADR-0064）：限速与登录失败锁定改为 SQLite 持久化（`auth_rate` / `auth_login_fails`，同主机同库
+多进程共享，锁检查仍在 Argon2 前且响应同形）；启动/写请求节流清理过期 sessions/replays/import tokens/rate 行；
+`/auth/refresh` 带 CSRF 才完整旋转、无 token 自举只换 access、带错 403 `CSRF_FAILED`；新增 `--bind` 与可选
+`--ip-allowlist`（回环始终放行，默认不限制）。设备指纹/验证码协议无依据，未做。
+
 AI Provider 的准确口径（ADR-0060，P11 第一部分）：**只冻结边界与预留接口，不实现玩家 AI，不发网络请求，
 不接路由**。`contracts/ai-capability|request|response.schema.json` 冻结了能力描述/有界文本请求/有界响应；
 凭证只从服务端环境变量读、不进 capability/响应/错误/日志；请求不收 system prompt/存档/revision/凭据；
@@ -206,5 +211,7 @@ AI Provider 的准确口径（ADR-0060，P11 第一部分）：**只冻结边界
 `contract-check` 结构守卫；配额与 `requestId` replay 都是单实例内存态。真实 provider adapter、路由、
 审计、UI 入口属 P11 后续。
 
-下一步：**P11 AI Provider 第二部分暂缓**（2026-12-14 决定：目前只保留扩展接口，AI 后续再开发，不接路由/UI/网络），
-主线回到把 `?store=local` 提为 http 默认或其他既有事项。
+下一步：**P11 AI Provider 第二部分暂缓**（2026-12-14 决定：目前只保留扩展接口，AI 后续再开发，不接路由/UI/网络）。
+本轮已把 `http(s)` 默认切到 local（ADR-0061）、完成 app 收尾/插件入口/hosted 加固/reverse-kit 与运维脚本
+（ADR-0062～0065）；剩余主线：`remote` 默认晋升、彻底删除镜像代码与观察模式去留、多节点分布式限速/锁定、
+真实 Linux/Caddy/systemd 演练等。

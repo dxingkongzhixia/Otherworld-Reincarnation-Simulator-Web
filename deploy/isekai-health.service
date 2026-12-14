@@ -1,0 +1,19 @@
+# ADR-0065: periodic hosted API probe. Exit codes from tools/hosted_healthcheck.py:
+# 0 healthy, 1 /health failed (5xx/timeout/payload/latency), 2 auth-session check
+# failed, 3 usage error. OnFailure hands the failed unit name to isekai-alert@.
+[Unit]
+Description=isekai hosted API health probe
+After=network.target
+OnFailure=isekai-alert@%n.service
+
+[Service]
+Type=oneshot
+User=isekai
+Group=isekai
+WorkingDirectory=/opt/isekai
+ExecStart=/opt/isekai/.venv/bin/python /opt/isekai/tools/hosted_healthcheck.py --base-url http://127.0.0.1:8896 --timeout 5 --max-latency-ms 2000 --check-session --json
+TimeoutStartSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

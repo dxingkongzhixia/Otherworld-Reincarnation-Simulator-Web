@@ -6,6 +6,11 @@ P4 local StorePort server (v4 SQLite, JSON-RPC over HTTP).
 This is a prototype local adapter endpoint for LocalSqliteStore. It does not
 replace tools/serve.py and does not touch the v3 game save.
 
+ADR-0061: tools/serve.py mounts this same Store/dispatch on its own origin at
+the same path, so the http default (`?store=local`) works with just
+`python tools/serve.py`. This standalone process remains the default target for
+`?store=local` from a file:// page (127.0.0.1:8794) and for explicit `?localBase=`.
+
 Usage:
   python tools/store_server.py --db _tmp/local-store-v4.db --port 8794
   POST /api/v1/store/rpc  {"method":"snapshot","params":{}}
@@ -28,6 +33,7 @@ SCHEMA_V4 = PROJECT_ROOT / 'db' / 'schema-v4.sql'
 PROFILE_ID = 'local:main'
 GUEST_ID = 'local-guest:main'
 ALLOWED_WORLDS = {'magic', 'xiuxian', 'city'}
+STORE_RPC_PATH = '/api/v1/store/rpc'
 
 
 def now():
@@ -559,7 +565,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
-        if parsed.path != '/api/v1/store/rpc':
+        if parsed.path != STORE_RPC_PATH:
             self._send(404, {'ok': False, 'error': {'code': 'NOT_FOUND', 'message': 'unknown path', 'retryable': False}})
             return
         try:
@@ -589,7 +595,7 @@ def main(argv=None):
     store.init_db()
     Handler.store = store
     server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
-    print(json.dumps({'ok': True, 'url': 'http://127.0.0.1:%d/api/v1/store/rpc' % args.port, 'db': args.db}))
+    print(json.dumps({'ok': True, 'url': 'http://127.0.0.1:%d%s' % (args.port, STORE_RPC_PATH), 'db': args.db}))
     server.serve_forever()
 
 

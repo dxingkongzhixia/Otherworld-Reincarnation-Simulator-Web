@@ -259,6 +259,39 @@ async function fileMode(browser) {
   const hidden = await page.evaluate(() => document.querySelector('#btn-resume').hidden);
   check('存档作废后「继续上一世」隐藏', hidden === true, String(hidden));
 
+  /* ---- 8. endLife 顺序：同一 tick 的 pending run 不能回写 ---- */
+  // 开一世，然后在同一个 tick 里再标一条待落盘的 run 并立刻点「重开」。
+  // endLife 用 coordinator.critical 先 flush 再 clearRun：没有这一步时，0ms 的
+  // run 定时器排在 clearRun 的微任务之后，会把已完成的一世写回 localStorage。
+  await page.click('#btn-again');
+  await sleep(150);
+  await startLife(page, 'xiuxian');
+  await advance(page, 1);
+  const beforeGiveUp = await page.evaluate(() => ({
+    stored: localStorage.getItem('isekai.run.v1') !== null,
+  }));
+  check('重开场景：已有一条进行中的存档', beforeGiveUp.stored, JSON.stringify(beforeGiveUp));
+  await page.evaluate(() => {
+    // 跳过经验雨入账：Meta.save() 的 Store.push 会先占用 StoreCompat 队列，让 clearRun 的
+    // flush 等到队列排空，反而把 0ms 定时器排到 clearRun 之前，掩盖顺序问题。跳过它之后，
+    // pending run 与 clearRun 直接竞争：没有 critical 先 flush 时，0ms 定时器会排在
+    // clearRun 之后，把这一世写回 localStorage，本断言就会失败。
+    window.__isekai.session.__awarded = true;
+    window.__isekai.persistRun();
+    document.querySelector('#btn-giveup').click();
+  });
+  await sleep(600);
+  const afterGiveUp = await page.evaluate(() => ({
+    localRun: localStorage.getItem('isekai.run.v1'),
+    runSave: window.__isekai.runSave,
+    resumeHidden: document.querySelector('#btn-resume').hidden,
+    screen: document.querySelector('.screen.active') && document.querySelector('.screen.active').id,
+  }));
+  check('同一 tick 的 pending run 不会在 clearRun 后回写', afterGiveUp.localRun === null, String(afterGiveUp.localRun));
+  check('重开后 runSave 清空且「继续上一世」隐藏',
+    afterGiveUp.runSave === null && afterGiveUp.resumeHidden === true, JSON.stringify(afterGiveUp));
+  check('重开后进入结算屏', afterGiveUp.screen === 'screen-death', String(afterGiveUp.screen));
+
   check('file:// 模式无 JS 报错', errors.length === 0, errors.join(' | '));
   await page.close();
 }

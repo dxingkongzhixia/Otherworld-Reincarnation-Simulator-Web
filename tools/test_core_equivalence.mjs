@@ -1,10 +1,48 @@
+/**
+ * P5 core self-check (formerly old/new equivalence).
+ *
+ * `web/engine.js` and `web/meta.js` compatibility copies were removed in
+ * ADR-0062, so there is no second implementation left to diff against. This
+ * test pins the core behavior as a frozen baseline instead:
+ *
+ *   - engine-core: 40 seeds + fixed choice pattern on the magic world;
+ *     structural invariants (finished / history / save_data) and a SHA-256
+ *     digest over every run's history, attrs, talents and save_data;
+ *   - meta-core: upgrade / add / reset / bond / redeem / award rain / gift /
+ *     refreshDaily / talk under a fixed clock and the real meta-data; structural
+ *     invariants and a SHA-256 digest over the resulting state.
+ *
+ * A digest mismatch means gameplay behavior changed. Verify the change is
+ * intended, then update the expected digest in the same commit and note it in
+ * the ADR. The file name is kept so tools/check.mjs (`core-equivalence` step)
+ * and existing docs keep pointing at one gate.
+ */
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const FIXED_NOW = '2026-12-14T04:00:00.000Z';
+// Update only for an intended gameplay change (and say so in the ADR).
+const EXPECTED_ENGINE_DIGEST = '3aeef0bb84f8d9de26df8033c2fa925ae1d80dd278924d85d5d2d25e0ee23a2a';
+const EXPECTED_META_DIGEST = '103a4927120285793c228144579b43ca2c308da5b41ca20afeabcdaef1f37b60';
+
+/** Deterministic clock: meta's daily reset / gift weekday depend on "today". */
+function fixedDate() {
+  const RealDate = Date;
+  const fixed = RealDate.parse(FIXED_NOW);
+  class FixedDate extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) super(fixed);
+      else super(...args);
+    }
+    static now() { return fixed; }
+  }
+  return FixedDate;
+}
 
 function baseContext(extra = {}) {
   const localStorage = (() => {
@@ -21,7 +59,7 @@ function baseContext(extra = {}) {
     console,
     setTimeout,
     clearTimeout,
-    Date,
+    Date: fixedDate(),
     Math,
     JSON,
     Object,
@@ -42,17 +80,17 @@ function baseContext(extra = {}) {
   return ctx;
 }
 
-function loadEngine(file) {
+function loadEngine() {
   const ctx = baseContext();
-  const files = ['web/data/magic.js', file];
-  for (const f of files) {
+  for (const f of ['web/data/magic.js', 'web/core/engine/engine-core.js']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   }
+  assert.ok(ctx.window.IsekaiCore, 'engine-core.js must expose window.IsekaiCore');
   return ctx;
 }
 
 function runEngine(ctx, seed, choosePattern) {
-  const api = ctx.window.Isekai || ctx.window.IsekaiCore;
+  const api = ctx.window.IsekaiCore;
   const world = new api.World(ctx.window.__WORLD_MAGIC__);
   const session = new api.Session(world, { talents: [] }, seed);
   assert.equal(session.start(1000001), true);
@@ -75,37 +113,48 @@ function runEngine(ctx, seed, choosePattern) {
   };
 }
 
-function loadMeta(file) {
+function loadMeta() {
   const ctx = baseContext();
-  ctx.window.__META_DATA__ = { gifts: [], talks: [], codes: [] };
-  vm.runInContext(fs.readFileSync(path.join(ROOT, file), 'utf8'), ctx, { filename: file });
+  for (const f of ['web/data/meta-data.js', 'web/core/meta/meta-core.js']) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+  }
+  assert.ok(ctx.window.MetaCore, 'meta-core.js must expose window.MetaCore');
   return ctx;
 }
 
 function exerciseMeta(ctx) {
-  const Meta = ctx.window.Meta || ctx.window.MetaCore;
+  const Meta = ctx.window.MetaCore;
   const data = Meta.load();
   data.unExperience = 50000;
-  const ups = Meta.upgradeOnce();
+  data.level = 5;
+  let ups = 0;
+  for (let i = 0; i < 300; i++) ups += Meta.upgradeOnce();
   const add = Meta.addPoint('powerAtt');
   const reset = Meta.resetPoints();
   data.roles[0].level = 5;
   const bondIds = Meta.bondTalentIds();
   const redeem = Meta.redeemCode('test');
+  const redeemAgain = Meta.redeemCode('test');
   data.unExperience += 1000;
   const rain = Meta.beginAwardRain(100, { seed: 42, count: 10 });
+  Meta.startAwardRain();
+  const collected = Meta.collectAward(rain.balls[0] ? rain.balls[0].id : 1);
   const gift = Meta.sendGift(1);
-  const refresh = Meta.refreshDaily();
+  const giftBroke = Meta.sendGift(999);
+  Meta.refreshDaily();
   return {
     ups,
     add,
     reset,
     bondIds,
     redeem,
+    redeemAgain,
     gift,
-    refresh,
-    data: JSON.parse(JSON.stringify(data)),
+    giftBroke,
+    collected,
+    talk: Meta.talkFor(5, 1),
     rain: JSON.parse(JSON.stringify(Meta.awardRainState())),
+    data: JSON.parse(JSON.stringify(data)),
     functions: {
       expForLevel: [0, 1, 2, 10, 50].map((n) => Meta.expForLevel(n)),
       bondLevelCost: [[0, 0], [1, 0], [5, 0], [0, 1], [5, 1]].map(([l, r]) => Meta.bondLevelCost(l, r)),
@@ -118,26 +167,66 @@ function normalized(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+function digest(value) {
+  return crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
+}
+
 function main() {
-  const oldEngine = loadEngine('web/engine.js');
-  const newEngine = loadEngine('web/core/engine/engine-core.js');
+  // The legacy copies are gone for good (ADR-0062); keep it that way.
+  for (const legacy of ['web/engine.js', 'web/meta.js']) {
+    assert.equal(fs.existsSync(path.join(ROOT, legacy)), false,
+      legacy + ' compatibility copy must stay deleted; use web/core/');
+  }
+  const html = fs.readFileSync(path.join(ROOT, 'web', 'index.html'), 'utf8');
+  assert.ok(/<script src="core\/engine\/engine-core\.js"><\/script>/.test(html), 'index.html must load core/engine/engine-core.js');
+  assert.ok(/<script src="core\/meta\/meta-core\.js"><\/script>/.test(html), 'index.html must load core/meta/meta-core.js');
+  assert.ok(!/<script[^>]+src="engine\.js"/.test(html), 'index.html must not load the removed engine.js copy');
+  assert.ok(!/<script[^>]+src="meta\.js"/.test(html), 'index.html must not load the removed meta.js copy');
+
+  /* ---------------- engine-core ---------------- */
+  const engineCtx = loadEngine();
+  const runs = [];
   for (let i = 0; i < 40; i++) {
     const seed = 1000 + i * 7919;
     const pattern = (n) => n % 2 === 0;
-    const a = runEngine(oldEngine, seed, pattern);
-    const b = runEngine(newEngine, seed, pattern);
-    assert.deepEqual(normalized(b), normalized(a), `engine mismatch seed=${seed}`);
+    const r = runEngine(engineCtx, seed, pattern);
+    assert.equal(r.finished, true, `seed=${seed} did not finish`);
+    assert.ok(r.eventsPlayed > 0, `seed=${seed} played no events`);
+    assert.equal(r.history.length, r.eventsPlayed, `seed=${seed} history/eventsPlayed mismatch`);
+    assert.equal(r.eventCount, 6188, 'magic event pool changed');
+    assert.equal(r.rootCount, 160, 'magic root pool changed');
+    const save = r.save;
+    for (const key of ['version', 'eventId', 'year', 'ended', 'str', 'wit', 'physique', 'fam',
+      'phy', 'lick', 'agi', 'charm', 'site', 'profession']) {
+      assert.ok(key in save, `seed=${seed} save_data missing ${key}`);
+    }
+    assert.equal(typeof save.eventId, 'number', `seed=${seed} save_data.eventId must stay a number`);
+    runs.push(normalized(r));
   }
-  console.log('PASS engine-core equivalence (40 seeds)');
+  const engineDigest = digest(runs);
+  assert.equal(engineDigest, EXPECTED_ENGINE_DIGEST,
+    'engine-core behavior digest changed; verify the gameplay change is intended, then update EXPECTED_ENGINE_DIGEST. actual=' + engineDigest);
+  console.log('PASS engine-core self-check (40 seeds, digest ' + engineDigest.slice(0, 12) + '…)');
 
-  const oldMeta = loadMeta('web/meta.js');
-  const newMeta = loadMeta('web/core/meta/meta-core.js');
-  const a = exerciseMeta(oldMeta);
-  const b = exerciseMeta(newMeta);
-  assert.deepEqual(normalized(b), normalized(a), 'meta mismatch');
-  console.log('PASS meta-core equivalence (upgrade/add/reset/bond/code/award/gift)');
+  /* ---------------- meta-core ---------------- */
+  const metaCtx = loadMeta();
+  const meta = normalized(exerciseMeta(metaCtx));
+  assert.ok(meta.ups > 0, 'upgradeOnce should have leveled up at level 5 with 50k experience');
+  assert.equal(meta.add, true, 'addPoint should succeed while attribute points remain');
+  assert.equal(meta.reset, true, 'resetPoints should succeed while resets remain');
+  assert.deepEqual(meta.bondIds, [89], 'SR level 5 unlocks bond talent 89 only');
+  assert.equal(meta.redeem.ok, true, 'code "test" should be redeemable once');
+  assert.equal(meta.redeemAgain.ok, false, 'a code must not be redeemed twice');
+  assert.equal(meta.gift.ok, true, 'gift 1 should be affordable');
+  assert.equal(meta.giftBroke.ok, false, 'unknown gift id must be rejected');
+  assert.equal(meta.collected.ok, true, 'first award ball should be collectable');
+  assert.ok(meta.talk.length > 0, 'bond talk for level 5 should resolve from meta-data');
+  const metaDigest = digest(meta);
+  assert.equal(metaDigest, EXPECTED_META_DIGEST,
+    'meta-core behavior digest changed; verify the gameplay change is intended, then update EXPECTED_META_DIGEST. actual=' + metaDigest);
+  console.log('PASS meta-core self-check (upgrade/add/reset/bond/code/award/gift/talk, digest ' + metaDigest.slice(0, 12) + '…)');
 
-  console.log('\nCORE EQUIVALENCE PASS');
+  console.log('\nCORE SELF-CHECK PASS');
 }
 
 try {

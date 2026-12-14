@@ -1,17 +1,24 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-ADR-0058 / ADR-0059 security decision units: origin honouring, cookie policy,
-login backoff, and the forbidden-field gate. No database, no browser, no argon2.
+ADR-0058 / ADR-0059 / ADR-0064 security decision units: origin honouring, cookie
+policy, login backoff, IP allowlist, persisted rate/lock state, expired-row
+cleanup, and the forbidden-field gate.
 
-These are the branches that decide who gets a credentialed CORS echo and who gets
-locked out. Getting them wrong is invisible to an end-to-end happy path, so they
-run in the fast gate (and therefore in CI on every push) instead of only inside
-the hosted suites.
+No browser and no argon2. The origin/cookie/allowlist checks need no database at
+all; the lock, rate-limit and cleanup checks use a throwaway SQLite file under
+the system temp directory (created and removed by this script), because ADR-0064
+moved that state out of process memory and into the hosted database. The whole
+file stays in the fast gate (and therefore in CI on every push).
 """
 from __future__ import print_function
 
+import atexit
+import os
+import shutil
+import sqlite3
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -22,6 +29,8 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import api_v1  # noqa: E402
 
 FAILS = []
+TMP_DIR = tempfile.mkdtemp(prefix='isekai-hosted-policy-')
+atexit.register(shutil.rmtree, TMP_DIR, True)
 
 
 def check(label, cond, extra=''):
@@ -31,7 +40,25 @@ def check(label, cond, extra=''):
 
 
 def api(**kwargs):
+    """An Api that never touches a database: for the pure decision functions."""
     return api_v1.Api(':memory:', **kwargs)
+
+
+def fresh_db(name, **kwargs):
+    """A throwaway v4 auth database with the ADR-0064 tables, ready for queries."""
+    path = os.path.join(TMP_DIR, name)
+    for suffix in ('', '-wal', '-shm'):
+        try:
+            os.unlink(path + suffix)
+        except OSError:
+            pass
+    instance = api_v1.Api(path, **kwargs)
+    instance.init_db()
+    return instance, path
+
+
+def iso_at(epoch):
+    return api_v1.iso_from_epoch(epoch)
 
 
 def main():
@@ -85,12 +112,89 @@ def main():
     check('access cookie path scoped', 'Path=/api/v1;' in cookies[0] and 'HttpOnly' in cookies[0], cookies[0])
     check('refresh cookie path narrower', 'Path=/api/v1/auth/refresh;' in cookies[1], cookies[1])
     check('both Secure and SameSite=None', all('Secure' in c and 'SameSite=None' in c for c in cookies), cookies)
+    access_only = plain_loop.session_cookies({'access': 'AAA'}, True, 'None')
+    check('access-only refresh reissues only the access cookie',
+          len(access_only) == 1 and access_only[0].startswith('isekai_at=') and 'isekai_rt=' not in access_only[0],
+          access_only)
     cleared = plain_loop.clear_cookies(True, 'None')
     check('clear uses Max-Age=0 on the same paths',
           all('Max-Age=0' in c for c in cleared) and 'Path=/api/v1;' in cleared[0], cleared)
 
-    # --- login backoff ---
-    locker = api(login_lock_threshold=3, login_lock_base=60, login_lock_max=600)
+    # --- ADR-0064: optional IP allowlist (loopback always admitted) ---
+    allow_nets = api_v1.parse_ip_allowlist(' 10.0.0.0/8, 192.168.1.10 , 2001:db8::/32 ')
+    check('allowlist parses CIDRs, single hosts and IPv6',
+          [str(n) for n in allow_nets] == ['10.0.0.0/8', '192.168.1.10/32', '2001:db8::/32'], allow_nets)
+    check('empty allowlist admits everything', api_v1.ip_allowed('203.0.113.9', []) is True)
+    check('loopback v4 always admitted', api_v1.ip_allowed('127.0.0.1', allow_nets) is True)
+    check('loopback v6 always admitted', api_v1.ip_allowed('::1', allow_nets) is True)
+    check('mapped loopback is still loopback', api_v1.ip_allowed('::ffff:127.0.0.1', allow_nets) is True)
+    check('allowlisted v4 network matches', api_v1.ip_allowed('10.1.2.3', allow_nets) is True)
+    check('allowlisted single host matches', api_v1.ip_allowed('192.168.1.10', allow_nets) is True)
+    check('single host does not widen to its neighbours', api_v1.ip_allowed('192.168.1.11', allow_nets) is False)
+    check('allowlisted v6 network matches', api_v1.ip_allowed('2001:db8::5', allow_nets) is True)
+    check('outside address refused', api_v1.ip_allowed('203.0.113.9', allow_nets) is False)
+    check('mapped v4 address matches an IPv4 CIDR', api_v1.ip_allowed('::ffff:10.1.2.3', allow_nets) is True)
+    check('garbage peer is refused when an allowlist is set', api_v1.ip_allowed('not-an-ip', allow_nets) is False)
+    v6_only = api_v1.parse_ip_allowlist('2001:db8::/32')
+    check('IPv4 peer is not matched by an IPv6 CIDR', api_v1.ip_allowed('10.0.0.1', v6_only) is False)
+    mapped_nets = api_v1.parse_ip_allowlist('::ffff:10.0.0.0/104')
+    check('mapped-form IPv4 CIDR folds back to IPv4',
+          [str(n) for n in mapped_nets] == ['10.0.0.0/8'], mapped_nets)
+    check('mapped-form IPv4 CIDR matches a normal IPv4 peer',
+          api_v1.ip_allowed('10.5.6.7', mapped_nets) is True)
+    check('Api defaults to no allowlist', api().ip_allowed('203.0.113.9') is True)
+    restricted = api(ip_allowlist='10.0.0.0/8')
+    check('Api allowlist admits a matching peer', restricted.ip_allowed('10.9.8.7') is True)
+    check('Api allowlist refuses an outside peer', restricted.ip_allowed('203.0.113.9') is False)
+    check('Api allowlist still admits loopback', restricted.ip_allowed('127.0.0.1') is True)
+    for bad_spec in ('10.0.0.0/33', 'not-an-ip', '300.0.0.1', '10.0.0.0/abc'):
+        try:
+            api_v1.parse_ip_allowlist(bad_spec)
+            check('rejects malformed allowlist entry ' + bad_spec, False, 'accepted')
+        except ValueError as error:
+            check('rejects malformed allowlist entry ' + bad_spec, bad_spec in str(error), str(error))
+    try:
+        api(ip_allowlist='not-an-ip')
+        check('Api construction rejects a malformed allowlist', False, 'accepted')
+    except ValueError as error:
+        check('Api construction rejects a malformed allowlist', 'ip-allowlist' in str(error), str(error))
+
+    # The handler's outermost gate: a peer outside the allowlist is refused with
+    # IP_DENIED before routing, an allowlisted peer and loopback fall through, and
+    # the refusal is audited. A bare Handler instance is enough to exercise it.
+    gate, gate_db = fresh_db('ip-gate.db', ip_allowlist='10.0.0.0/8')
+    handler = api_v1.Handler.__new__(api_v1.Handler)
+    handler.api = gate
+    handler.path = '/api/v1/profile'
+    handler.headers = {}
+    handler.client_address = ('203.0.113.9', 50000)
+    try:
+        handler._guard_ip()
+        check('handler refuses a peer outside the allowlist', False, 'allowed')
+    except api_v1.StoreError as error:
+        check('handler refuses a peer outside the allowlist',
+              error.code == 'IP_DENIED' and error.status == 403, (error.code, error.status))
+    handler.client_address = ('10.1.2.3', 50000)
+    try:
+        handler._guard_ip()
+        check('handler admits an allowlisted peer', True)
+    except api_v1.StoreError as error:
+        check('handler admits an allowlisted peer', False, error.code)
+    handler.client_address = ('127.0.0.1', 50000)
+    try:
+        handler._guard_ip()
+        check('handler admits loopback even with an allowlist', True)
+    except api_v1.StoreError as error:
+        check('handler admits loopback even with an allowlist', False, error.code)
+    con = sqlite3.connect(gate_db)
+    try:
+        audited = [row[0] for row in con.execute("SELECT event FROM auth_audit WHERE event = 'ip_denied'")]
+    finally:
+        con.close()
+    check('an IP refusal is audited once', len(audited) == 1, audited)
+
+    # --- login backoff (ADR-0059) persisted in SQLite (ADR-0064) ---
+    locker, locker_db = fresh_db('lock.db', login_lock_threshold=3, login_lock_base=60, login_lock_max=600)
     key = ('player', '127.0.0.1')
     check('clean account is usable', locker.login_locked(key) == 0)
     locker.login_failed(key)
@@ -104,11 +208,19 @@ def main():
     for _ in range(12):
         locker.login_failed(key)
     check('backoff is capped', locker.login_locked(key) <= 600, locker.login_locked(key))
-    locker.login_succeeded(key)
-    check('success clears the record', locker.login_locked(key) == 0)
+    # A brand-new Api over the same database file is what a restart looks like:
+    # the lock is a row now, so it must still hold and carry the same count.
+    restarted = api_v1.Api(locker_db, login_lock_threshold=3, login_lock_base=60, login_lock_max=600)
+    restarted.init_db()
+    check('lock survives a restart (new Api, same DB)', restarted.login_locked(key) > 0, restarted.login_locked(key))
+    check('failure count survives a restart', restarted.login_state(key)[0] >= 3, restarted.login_state(key))
+    restarted.login_succeeded(key)
+    check('success clears the record for every instance',
+          locker.login_locked(key) == 0 and restarted.login_locked(key) == 0,
+          (locker.login_locked(key), restarted.login_locked(key)))
 
     # A different IP must not freeze a name for everyone.
-    other = api(login_lock_threshold=1, login_lock_base=60)
+    other, _ = fresh_db('lock-other.db', login_lock_threshold=1, login_lock_base=60)
     other.login_failed(('player', '10.0.0.1'))
     check('lock is per (login, ip)', other.login_locked(('player', '10.0.0.2')) == 0,
           other.login_locked(('player', '10.0.0.2')))
@@ -116,15 +228,179 @@ def main():
 
     # An expired window restarts at the threshold, not at zero, so pacing attempts
     # to exactly the lock length still pays for every attempt.
-    paced = api(login_lock_threshold=2, login_lock_base=1, login_lock_max=1)
+    paced, _ = fresh_db('lock-paced.db', login_lock_threshold=2, login_lock_base=1, login_lock_max=1)
+    check('clean paced account usable', paced.login_locked(key) == 0)
     paced.login_failed(key)
     paced.login_failed(key)
-    check('short lock engaged', paced.login_locked(key) >= 0)
+    check('short lock engaged', paced.login_locked(key) > 0, paced.login_locked(key))
     time.sleep(1.2)
-    check('window expired', paced.login_locked(key) == 0)
+    check('window expired', paced.login_locked(key) == 0, paced.login_locked(key))
     paced.login_failed(key)
-    check('one failure after expiry re-locks', paced.login_locked(key) >= 0 and paced.login_lock[key][0] >= 2,
-          paced.login_lock[key])
+    check('one failure after expiry re-locks', paced.login_locked(key) > 0 and paced.login_state(key)[0] >= 2,
+          paced.login_state(key))
+
+    # --- ADR-0064: rate buckets live in SQLite too ---
+    rate_a, rate_db = fresh_db('rate.db')
+    check('first hit allowed', rate_a.rate_allow('auth', '10.0.0.1', 2, 60) is True)
+    check('second hit allowed', rate_a.rate_allow('auth', '10.0.0.1', 2, 60) is True)
+    check('third hit refused', rate_a.rate_allow('auth', '10.0.0.1', 2, 60) is False)
+    rate_b = api_v1.Api(rate_db)
+    check('a second Api instance shares the bucket', rate_b.rate_allow('auth', '10.0.0.1', 2, 60) is False)
+    check('another key keeps its own budget', rate_b.rate_allow('auth', '10.0.0.2', 2, 60) is True)
+    rate_c = api_v1.Api(rate_db)
+    rate_c.init_db()
+    check('a restarted Api still sees the bucket', rate_c.rate_allow('auth', '10.0.0.1', 2, 60) is False)
+    short, _ = fresh_db('rate-short.db')
+    check('short window admits the first hit', short.rate_allow('write', '10.0.0.9', 1, 0.3) is True)
+    check('short window refuses the second hit', short.rate_allow('write', '10.0.0.9', 1, 0.3) is False)
+    time.sleep(0.4)
+    check('window expiry admits again', short.rate_allow('write', '10.0.0.9', 1, 0.3) is True)
+
+    # --- ADR-0064: expired-row cleanup keeps the idempotency/refresh windows ---
+    cleaner, cleaner_db = fresh_db('cleanup.db')
+    now_ts = time.time()
+    old = iso_at(now_ts - 2 * 86400)
+    future = iso_at(now_ts + 3600)
+    stray = os.path.join(TMP_DIR, 'expired-bundle.sqlite')
+    live = os.path.join(TMP_DIR, 'live-bundle.sqlite')
+    for path in (stray, live):
+        with open(path, 'w') as handle:
+            handle.write('placeholder')
+    con = sqlite3.connect(cleaner_db)
+    try:
+        con.execute("INSERT INTO accounts(id, guest_id, display_name, password_hash, status, created_at, updated_at) "
+                    "VALUES ('acct_clean', 'guest-clean', 'cleaner', 'x', 'active', ?, ?)", (old, old))
+        con.execute("INSERT INTO profiles(id, account_id, guest_id, kind, display_name, revision, created_at, updated_at) "
+                    "VALUES ('prof_clean', 'acct_clean', 'guest-clean', 'bound-account', 'cleaner', 0, ?, ?)", (old, old))
+
+        def session(sid, refresh_expires, expires, revoked=None):
+            con.execute(
+                'INSERT INTO auth_sessions(session_id, account_id, profile_id, access_hash, refresh_hash, csrf_token, '
+                'created_at, last_seen_at, expires_at, refresh_expires_at, revoked_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+                (sid, 'acct_clean', 'prof_clean', 'ah_' + sid, 'rh_' + sid, 'csrf_' + sid,
+                 old, old, expires, refresh_expires, revoked))
+
+        session('sid_expired', old, old)
+        session('sid_revoked', future, future, old)
+        session('sid_lapsed', future, old)      # access lapsed, refresh alive: /auth/refresh needs it
+        session('sid_live', future, future)
+        for rid, created in (('stale-replay', iso_at(now_ts - 25 * 3600)),
+                             ('fresh-23h', iso_at(now_ts - 23 * 3600)),
+                             ('fresh-now', iso_at(now_ts))):
+            con.execute('INSERT INTO request_replays(account_id, request_id, method, path, status, response_json, created_at) '
+                        'VALUES (?,?,?,?,?,?,?)',
+                        ('acct_clean', rid, 'PUT', '/api/v1/profile', 200, '{}', created))
+        for token, path, expires in (
+                ('tok_expired', stray, old),
+                ('tok_expired_missing', os.path.join(TMP_DIR, 'already-gone.sqlite'), old),
+                ('tok_live', live, future)):
+            con.execute('INSERT INTO import_tokens(token, account_id, profile_id, file_path, file_hash, '
+                        'source_revision, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?)',
+                        (token, 'acct_clean', 'prof_clean', path, 'h_' + token, 0, old, expires))
+        con.execute("INSERT INTO auth_rate(bucket, key, expires_at) VALUES ('auth', '198.51.100.7', ?)", (now_ts - 30,))
+        con.execute("INSERT INTO auth_rate(bucket, key, expires_at) VALUES ('auth', '198.51.100.8', ?)", (now_ts + 300,))
+        con.execute("INSERT INTO auth_login_fails(login_key, ip_key, fails, locked_until, updated_at) "
+                    "VALUES ('old-caller', '1.2.3.4', 5, ?, ?)", (now_ts - 120, now_ts - 2 * 86400))
+        con.execute("INSERT INTO auth_login_fails(login_key, ip_key, fails, locked_until, updated_at) "
+                    "VALUES ('recent-caller', '1.2.3.4', 5, ?, ?)", (now_ts - 120, now_ts))
+        con.execute("INSERT INTO auth_login_fails(login_key, ip_key, fails, locked_until, updated_at) "
+                    "VALUES ('active-caller', '1.2.3.4', 5, ?, ?)", (now_ts + 600, now_ts - 2 * 86400))
+        con.commit()
+    finally:
+        con.close()
+
+    # The replay window is enforced on read too, so an expired row that cleanup
+    # has not reached yet cannot be replayed and a fresh one still is.
+    check('an expired replay is ignored before cleanup',
+          cleaner.replay_get('acct_clean', 'stale-replay', 'PUT', '/api/v1/profile') is None)
+    check('a fresh replay is still replayed',
+          cleaner.replay_get('acct_clean', 'fresh-now', 'PUT', '/api/v1/profile') == (200, {}),
+          cleaner.replay_get('acct_clean', 'fresh-now', 'PUT', '/api/v1/profile'))
+
+    report = cleaner.cleanup_expired(now_ts)
+    check('cleanup reports sessions/revoked rows', report['sessions'] == 2, report)
+    check('cleanup reports the stale replay', report['replays'] == 1, report)
+    check('cleanup reports expired import tokens and collected file paths',
+          report['importTokens'] == 2 and report['importFiles'] == 2, report)
+    check('cleanup reports the expired rate row', report['rateRows'] == 1, report)
+    check('cleanup reports only the long-expired lock row', report['loginFails'] == 1, report)
+
+    con = sqlite3.connect(cleaner_db)
+    try:
+        sessions = sorted(row[0] for row in con.execute('SELECT session_id FROM auth_sessions'))
+        replays = sorted(row[0] for row in con.execute('SELECT request_id FROM request_replays'))
+        tokens = [row[0] for row in con.execute('SELECT token FROM import_tokens')]
+        rates = [row[0] for row in con.execute('SELECT key FROM auth_rate')]
+        fails = sorted(row[0] for row in con.execute('SELECT login_key FROM auth_login_fails'))
+    finally:
+        con.close()
+    check('expired/revoked sessions removed, lapsed-access and live sessions kept',
+          sessions == ['sid_lapsed', 'sid_live'], sessions)
+    check('replays inside the 24h window kept, older one removed',
+          replays == ['fresh-23h', 'fresh-now'], replays)
+    check('expired import tokens removed, live token kept', tokens == ['tok_live'], tokens)
+    check('expired rate row removed, live one kept', rates == ['198.51.100.8'], rates)
+    check('long-expired lock row removed, recent-expiry memory and active lock kept',
+          fails == ['active-caller', 'recent-caller'], fails)
+    check('expired import token file deleted', os.path.exists(stray) is False)
+    check('live import token file kept', os.path.exists(live) is True)
+
+    # Startup cleanup: init_db on an existing database collects expired rows
+    # before the process serves anything.
+    starter, starter_db = fresh_db('startup.db')
+    con = sqlite3.connect(starter_db)
+    try:
+        con.execute('INSERT INTO request_replays(account_id, request_id, method, path, status, response_json, created_at) '
+                    "VALUES ('acct', 'old-replay', 'PUT', '/api/v1/profile', 200, '{}', ?)", (old,))
+        con.execute('INSERT INTO request_replays(account_id, request_id, method, path, status, response_json, created_at) '
+                    "VALUES ('acct', 'live-replay', 'PUT', '/api/v1/profile', 200, '{}', ?)", (iso_at(now_ts),))
+        con.commit()
+    finally:
+        con.close()
+    restarted_cleaner = api_v1.Api(starter_db)
+    restarted_cleaner.init_db()
+    con = sqlite3.connect(starter_db)
+    try:
+        remaining = [row[0] for row in con.execute('SELECT request_id FROM request_replays')]
+    finally:
+        con.close()
+    check('startup cleanup deletes the expired replay row', remaining == ['live-replay'], remaining)
+    check('startup cleanup keeps the live replay row',
+          restarted_cleaner.replay_get('acct', 'live-replay', 'PUT', '/api/v1/profile') == (200, {}))
+
+    # The throttled opportunity path used by the handlers: default interval does
+    # nothing within the interval, interval 0 cleans on the next call.
+    throttled, throttled_db = fresh_db('throttle.db', cleanup_interval=60)
+    con = sqlite3.connect(throttled_db)
+    try:
+        con.execute('INSERT INTO request_replays(account_id, request_id, method, path, status, response_json, created_at) '
+                    "VALUES ('acct', 'throttled-old', 'PUT', '/api/v1/profile', 200, '{}', ?)", (old,))
+        con.commit()
+    finally:
+        con.close()
+    check('throttled maybe_cleanup does nothing within the interval', throttled.maybe_cleanup() is None)
+    con = sqlite3.connect(throttled_db)
+    try:
+        still = con.execute("SELECT count(*) FROM request_replays WHERE request_id = 'throttled-old'").fetchone()[0]
+    finally:
+        con.close()
+    check('throttled cleanup left the row for later', still == 1, still)
+    unthrottled, unthrottled_db = fresh_db('unthrottled.db', cleanup_interval=0)
+    con = sqlite3.connect(unthrottled_db)
+    try:
+        con.execute('INSERT INTO request_replays(account_id, request_id, method, path, status, response_json, created_at) '
+                    "VALUES ('acct', 'eager-old', 'PUT', '/api/v1/profile', 200, '{}', ?)", (old,))
+        con.commit()
+    finally:
+        con.close()
+    eager = unthrottled.maybe_cleanup()
+    check('cleanup_interval 0 cleans on the next opportunity', eager and eager['replays'] == 1, eager)
+    con = sqlite3.connect(unthrottled_db)
+    try:
+        gone = con.execute("SELECT count(*) FROM request_replays WHERE request_id = 'eager-old'").fetchone()[0]
+    finally:
+        con.close()
+    check('eager cleanup actually removed the row', gone == 0, gone)
 
     # --- forbidden fields ---
     for field in ('userId', 'accountId', 'profileId', 'passwordHash', 'sessionToken',

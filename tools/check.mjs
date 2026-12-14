@@ -43,9 +43,10 @@ const STEPS = [
   { id: 'reverse-evidence', category: 'reverse', fast: true, requiresSource: true, cmd: 'python', args: ['tools/test_reverse_evidence.py'] },
   { id: 'claims', category: 'reverse', fast: true, requiresSource: true, cmd: 'python', args: ['tools/test_claims.py'] },
   { id: 'method-evidence', category: 'reverse', fast: true, requiresSource: true, cmd: 'python', args: ['tools/test_method_evidence.py'] },
-  { id: 'pipeline-executor', category: 'reverse', fast: true, requiresSource: true, cmd: 'python', args: ['tools/test_pipeline_executor.py'] },
+  { id: 'pipeline-executor', category: 'reverse', fast: true, cmd: 'python', args: ['tools/test_pipeline_executor.py'] },
   { id: 'backup-restore', category: 'ops', fast: true, cmd: 'python', args: ['tools/test_backup_restore.py'] },
   { id: 'resource-guard', category: 'ops', fast: true, cmd: 'python', args: ['tools/test_resource_guard.py'] },
+  { id: 'deploy-templates', category: 'ops', fast: true, cmd: 'python', args: ['tools/test_deploy_templates.py'] },
 
   { id: 'api-v1', category: 'api', fast: false, cmd: 'node', args: ['tools/test_api_v1.mjs'], requires: [API_LIBS] },
   { id: 'hosted-policy', category: 'api', fast: true, cmd: 'python', args: ['tools/test_hosted_policy.py'] },
@@ -71,6 +72,7 @@ const STEPS = [
   { id: 'dual-write-entry', category: 'browser', fast: false, cmd: 'node', args: ['tools/test_dual_write_entry.mjs'], requires: [CHROME, E2E_DEPS, SQL_DEPS] },
   { id: 'plugin-host', category: 'plugin', fast: false, cmd: 'node', args: ['tools/test_plugin_host.mjs'], requires: [CHROME, E2E_DEPS] },
   { id: 'plugin-manager-ui', category: 'plugin', fast: false, cmd: 'node', args: ['tools/test_plugin_manager_ui.mjs'], requires: [CHROME, E2E_DEPS] },
+  { id: 'plugin-entry', category: 'plugin', fast: false, cmd: 'node', args: ['tools/test_plugin_entry.mjs'], requires: [CHROME, E2E_DEPS] },
 ];
 
 function parseArgs(argv) {

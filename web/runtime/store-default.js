@@ -1,10 +1,12 @@
 /**
- * Store mode resolver (ADR-0057).
+ * Store mode resolver (ADR-0057, extended by ADR-0061).
  *
- * The double-click entry defaults to v4 (sql.js + IndexedDB), which is the frozen
- * v2 target storage for standalone mode. A served page keeps the v1 path by
- * default: its designed storage is the native SQLite database behind
- * tools/serve.py, and promoting that belongs to `?store=local`, not to this flip.
+ * The double-click entry (`file://`) defaults to v4 (sql.js + IndexedDB), the
+ * frozen v2 target storage for standalone mode. A served page (`http(s)://`)
+ * defaults to `local`: LocalSqliteStore against the v4 store RPC, which
+ * tools/serve.py now mounts on the same origin (ADR-0061) so `python
+ * tools/serve.py` is still a one-command local start. The v1 native SQLite path
+ * behind that server stays reachable through the explicit `?store=v1` entry.
  *
  * This single resolver is used by both web/index.html (which decides whether to
  * load the sql.js adapters) and web/runtime/runtime-boot.js (which decides which
@@ -23,9 +25,10 @@
   }
 
   // resolve() has already consumed any explicit or observation mode; this is only
-  // the untouched-page default.
+  // the untouched-page default. http(s) has had `local` promoted from an explicit
+  // entry to the default (ADR-0061); keep `file://` on v4.
   function defaultMode() {
-    return location.protocol === 'file:' ? 'v4' : 'v1';
+    return location.protocol === 'file:' ? 'v4' : 'local';
   }
 
   function resolve(search, remembered) {

@@ -1,6 +1,8 @@
 /**
- * P8 plugin host prototype: manifest validation + sandbox iframe + postMessage
- * capability API. Classic script; not loaded by web/index.html yet.
+ * P8 plugin host: manifest validation + sandbox iframe + postMessage capability
+ * API. Classic script + IIFE; wired into the page by plugin-entry.js (via
+ * plugin-manager.js), together with plugin-source-store.js and plugin-manager.js.
+ * The AI facade (web/ai/) is deliberately not exposed here.
  */
 (() => {
   const CHANNEL = 'isekai-plugin';
@@ -34,20 +36,26 @@
   function validateManifest(input) {
     const errors = [];
     const m = input || {};
+    if (typeof m !== 'object' || Array.isArray(m)) {
+      return { ok: false, errors: [{ path: '/', message: 'manifest must be an object' }], manifest: m };
+    }
     for (const key of Object.keys(m)) {
       if (!MANIFEST_KEYS.includes(key)) errors.push({ path: '/' + key, message: 'unknown field' });
     }
     for (const key of ['id', 'name', 'version', 'apiVersion', 'entry', 'permissions']) {
       if (m[key] === undefined || m[key] === null || m[key] === '') errors.push({ path: '/' + key, message: 'required' });
     }
-    if (m.id !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._:-]{1,127}$/.test(String(m.id))) {
+    if (m.id !== undefined && (typeof m.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{1,127}$/.test(m.id))) {
       errors.push({ path: '/id', message: 'invalid id' });
     }
-    if (m.version !== undefined && !/^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.-]+)?$/.test(String(m.version))) {
+    if (m.name !== undefined && (typeof m.name !== 'string' || !m.name.trim() || m.name.length > 128)) {
+      errors.push({ path: '/name', message: 'must be 1..128 chars' });
+    }
+    if (m.version !== undefined && (typeof m.version !== 'string' || !/^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.-]+)?$/.test(m.version))) {
       errors.push({ path: '/version', message: 'invalid semver' });
     }
     if (m.apiVersion !== undefined && m.apiVersion !== 1) errors.push({ path: '/apiVersion', message: 'must be 1' });
-    if (m.entry !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]*\.js$/.test(String(m.entry))) {
+    if (m.entry !== undefined && (typeof m.entry !== 'string' || m.entry.length > 256 || !/^[A-Za-z0-9][A-Za-z0-9._-]*\.js$/.test(m.entry))) {
       errors.push({ path: '/entry', message: 'entry must be a root basename .js' });
     }
     const perms = Array.isArray(m.permissions) ? m.permissions : [];
@@ -61,17 +69,32 @@
     if (hasNetwork && !m.network) errors.push({ path: '/network', message: 'network permission requires network object' });
     if (m.network && !hasNetwork) errors.push({ path: '/network', message: 'network object requires network permission' });
     if (m.network) {
-      const domains = Array.isArray(m.network.domains) ? m.network.domains : [];
-      if (!domains.length) errors.push({ path: '/network/domains', message: 'domains required' });
-      for (const d of domains) {
-        if (!isHttpsOrigin(String(d))) errors.push({ path: '/network/domains', message: 'not an exact HTTPS origin: ' + d });
-      }
-      if (m.network.methods !== undefined) {
-        if (!Array.isArray(m.network.methods) || !m.network.methods.length) {
-          errors.push({ path: '/network/methods', message: 'methods must be non-empty' });
-        } else {
-          for (const method of m.network.methods) {
-            if (method !== 'GET' && method !== 'POST') errors.push({ path: '/network/methods', message: 'only GET/POST' });
+      if (typeof m.network !== 'object' || Array.isArray(m.network)) {
+        errors.push({ path: '/network', message: 'must be object' });
+      } else {
+        for (const key of Object.keys(m.network)) {
+          if (key !== 'domains' && key !== 'methods') errors.push({ path: '/network/' + key, message: 'unknown field' });
+        }
+        const domains = Array.isArray(m.network.domains) ? m.network.domains : [];
+        if (!domains.length) errors.push({ path: '/network/domains', message: 'domains required' });
+        if (domains.length > 32) errors.push({ path: '/network/domains', message: 'at most 32 domains' });
+        if (new Set(domains.map((d) => String(d))).size !== domains.length) {
+          errors.push({ path: '/network/domains', message: 'duplicate domain' });
+        }
+        for (const d of domains) {
+          if (!isHttpsOrigin(String(d))) errors.push({ path: '/network/domains', message: 'not an exact HTTPS origin: ' + d });
+        }
+        if (m.network.methods !== undefined) {
+          if (!Array.isArray(m.network.methods) || !m.network.methods.length) {
+            errors.push({ path: '/network/methods', message: 'methods must be non-empty' });
+          } else {
+            if (m.network.methods.length > 2) errors.push({ path: '/network/methods', message: 'at most 2 methods' });
+            if (new Set(m.network.methods).size !== m.network.methods.length) {
+              errors.push({ path: '/network/methods', message: 'duplicate method' });
+            }
+            for (const method of m.network.methods) {
+              if (method !== 'GET' && method !== 'POST') errors.push({ path: '/network/methods', message: 'only GET/POST' });
+            }
           }
         }
       }
@@ -79,8 +102,17 @@
     if (hasStorage && !m.storage) errors.push({ path: '/storage', message: 'storage permission requires storage object' });
     if (m.storage && !hasStorage) errors.push({ path: '/storage', message: 'storage object requires storage permission' });
     if (m.storage) {
-      const quota = Number(m.storage.quotaBytes);
-      if (!Number.isFinite(quota) || quota < 0 || quota > MAX_QUOTA) errors.push({ path: '/storage/quotaBytes', message: 'quota 0..10 MiB' });
+      if (typeof m.storage !== 'object' || Array.isArray(m.storage)) {
+        errors.push({ path: '/storage', message: 'must be object' });
+      } else {
+        for (const key of Object.keys(m.storage)) {
+          if (key !== 'quotaBytes') errors.push({ path: '/storage/' + key, message: 'unknown field' });
+        }
+        const quota = Number(m.storage.quotaBytes);
+        if (!Number.isFinite(quota) || quota < 0 || quota > MAX_QUOTA || Math.floor(quota) !== quota) {
+          errors.push({ path: '/storage/quotaBytes', message: 'quota 0..10 MiB' });
+        }
+      }
     }
     return { ok: errors.length === 0, errors, manifest: m };
   }
@@ -163,7 +195,10 @@
     iframe.style.width = '1px';
     iframe.style.height = '1px';
     iframe.style.opacity = '0.01';
-    iframe.srcdoc = '<!doctype html><meta charset="utf-8"><script>' + bootstrapSource() + '</script><script>' + this.code + '</script>';
+    // The plugin source is embedded in an inline <script>; escape any literal
+    // "</script" so it cannot terminate that script element early.
+    const safeCode = String(this.code || '').replace(/<\/script/gi, '<\\/script');
+    iframe.srcdoc = '<!doctype html><meta charset="utf-8"><script>' + bootstrapSource() + '</script><script>' + safeCode + '</script>';
     this.iframe = iframe;
     this._listener = (event) => this._onMessage(event);
     window.addEventListener('message', this._listener);
@@ -243,10 +278,17 @@
       this._require('write:ui');
       const text = String(payload.text || '').slice(0, 500);
       if (this.container) {
-        let node = this.container.querySelector('.plugin-notice');
+        // One notice node per plugin so several enabled plugins do not overwrite
+        // each other's notifications.
+        let node = null;
+        const existing = this.container.querySelectorAll('.plugin-notice');
+        for (const candidate of existing) {
+          if (candidate.dataset && candidate.dataset.pluginId === this.manifest.id) { node = candidate; break; }
+        }
         if (!node) {
           node = document.createElement('div');
           node.className = 'plugin-notice';
+          node.dataset.pluginId = this.manifest.id;
           this.container.appendChild(node);
         }
         node.textContent = text;

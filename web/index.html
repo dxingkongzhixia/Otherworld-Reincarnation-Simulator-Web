@@ -203,11 +203,12 @@
 <script src="store.js"></script>
 <script src="runtime/store-default.js"></script>
 <script>
-  // ADR-0057: the double-click file:// entry defaults to v4 (sql.js + IndexedDB),
-  // which is the frozen v2 storage for standalone mode. A served page keeps the
-  // v1 native-SQLite path until `?store=local` is promoted. `?store=v1` pins the
-  // legacy path and skips the WASM download entirely; `?dualwrite=1` keeps the
-  // legacy primary and only mirrors into v4 for observation.
+  // ADR-0057 / ADR-0061: the double-click file:// entry defaults to v4 (sql.js +
+  // IndexedDB), which is the frozen v2 storage for standalone mode. A served page
+  // now defaults to local (LocalSqliteStore -> the same-origin v4 store RPC, or
+  // store_server.py from file://), falling back to v1 when the store is unreachable.
+  // `?store=v1` pins the legacy path and skips the WASM download entirely;
+  // `?dualwrite=1` keeps the legacy primary and only mirrors into v4 for observation.
   var storeMode = window.IsekaiStoreMode.resolve();
   if (storeMode === 'local') {
     document.write('<script src="adapters/store/local-sqlite-store.js"><\/script>');
@@ -233,6 +234,10 @@
 <script src="core/meta/meta-entry.js"></script>
 <script src="app/run-state.js"></script>
 <script src="app/boot.js"></script>
+<script src="app/checkpoint-coordinator.js"></script>
+<script src="app/ui.js"></script>
+<script src="app/play.js"></script>
+<script src="app/meta-ui.js"></script>
 <script src="app.js"></script>
 <script src="store-mode.js"></script>
 <script>
@@ -240,5 +245,9 @@
     document.write('<script src="remote-auth.js"><\/script>');
   }
 </script>
+<script src="plugins/plugin-source-store.js"></script>
+<script src="plugins/plugin-host.js"></script>
+<script src="plugins/plugin-manager.js"></script>
+<script src="plugins/plugin-entry.js"></script>
 </body>
 </html>

@@ -120,6 +120,66 @@ async function main() {
   assert.equal(restored.get('example.plugin').code, '/* from files */');
   assert.equal(sourceStore.sources['example.plugin'].code, '/* from files */');
 
+  // Auto-resume: plugins enabled before reload come back enabled with a host.
+  {
+    const resumeStore = fakeStore();
+    const resumeSources = fakeSourceStore();
+    const resumeHosts = [];
+    const resumeFactory = (options) => {
+      const host = {
+        options,
+        started: 0,
+        stopped: 0,
+        async start() { this.started++; return this; },
+        stop() { this.stopped++; },
+      };
+      resumeHosts.push(host);
+      return host;
+    };
+    const first = PluginManager.create({ store: resumeStore, sourceStore: resumeSources, hostFactory: resumeFactory });
+    await first.install({ manifest: validManifest(), code: '/* resume */' });
+    await first.enable('example.plugin');
+    assert.equal(resumeHosts.length, 1);
+    assert.equal(resumeStore.states['isekai.plugin-manager'].state.plugins[0].enabled, true);
+
+    const second = PluginManager.create({ store: resumeStore, sourceStore: resumeSources, hostFactory: resumeFactory });
+    await second.restore();
+    assert.equal(second.get('example.plugin').enabled, true, 'enabled plugin should auto-resume on restore');
+    assert.equal(resumeHosts.length, 2);
+    assert.equal(resumeHosts[1].started, 1);
+    assert.equal(resumeHosts[1].options.manifest.id, 'example.plugin');
+    assert.equal(resumeHosts[1].options.code, '/* resume */');
+    assert.equal(second.get('example.plugin').host, resumeHosts[1]);
+
+    const third = PluginManager.create({ store: resumeStore, sourceStore: resumeSources, hostFactory: resumeFactory, autoResume: false });
+    await third.restore();
+    assert.equal(third.get('example.plugin').enabled, false, 'autoResume:false must not start a host');
+    assert.equal(resumeHosts.length, 2);
+
+    await second.uninstall('example.plugin');
+    assert.equal(resumeHosts[1].stopped, 1);
+  }
+
+  // File-import edge cases: no crash from missing files; coded errors + lastError.
+  {
+    const emptyManager = PluginManager.create({ store: fakeStore(), sourceStore: fakeSourceStore(), hostFactory: fakeHostFactory });
+    await assert.rejects(emptyManager.installFromFiles([]), (e) => e.code === 'VALIDATION_FAILED');
+    assert.equal(emptyManager.lastError.code, 'VALIDATION_FAILED');
+    await assert.rejects(emptyManager.installFromFiles([undefined, undefined]), (e) => e.code === 'VALIDATION_FAILED');
+    await assert.rejects(emptyManager.installFromJson('{bad json', '/* x */'), (e) => e.code === 'VALIDATION_FAILED');
+    assert.equal(emptyManager.lastError.code, 'VALIDATION_FAILED');
+    assert.equal(emptyManager.list().length, 0);
+  }
+
+  // Invalid manifests record structured errors so the panel can show the paths.
+  {
+    const badManager = PluginManager.create({ store: fakeStore(), hostFactory: fakeHostFactory });
+    await assert.rejects(badManager.install({ manifest: { ...validManifest(), id: '../bad' }, code: '' }), (e) => e.code === 'VALIDATION_FAILED');
+    assert.equal(badManager.lastError.code, 'VALIDATION_FAILED');
+    assert.ok(Array.isArray(badManager.lastError.errors) && badManager.lastError.errors.some((e) => e.path === '/id'));
+    assert.equal(badManager.list().length, 0);
+  }
+
   console.log('PLUGIN MANAGER TEST PASS');
 }
 

@@ -1,10 +1,16 @@
 /**
  * Store-mode control with migration preview/report.
  *
- * Since ADR-0057 v4 is the default store: a first run imports whatever the v1
- * localStorage hold and mirrors every write back to it, so `回到 v1 存档` stays a
- * one-click rollback. The v1 state is snapshotted synchronously at script start,
- * before any async v4 write can overwrite the legacy mirror.
+ * Since ADR-0057 v4 is the default store for `file://`. Since ADR-0061 (M6) v4
+ * writes are no longer mirrored back to legacy localStorage: the first run
+ * imports whatever the v1 localStorage holds and the legacy snapshot is then
+ * frozen. `回到 v1 存档` therefore returns to the pre-migration v1 copy (or an
+ * empty v1 store), not to the progress made while in v4; the v4 data itself is
+ * kept, so `启用 v4 存档` brings it back. The outgoing v1 state is snapshotted
+ * synchronously at script start, before any async read can race it.
+ *
+ * Advisory only: `?store=local` / `?store=remote` hide this control (just use
+ * `?store=v1` to reach the legacy path on a served page).
  */
 (() => {
   const KEY = 'isekai.store.mode';
@@ -143,7 +149,7 @@
     ];
     if (titleEl) titleEl.textContent = '迁移到 v4';
     if (bodyEl) bodyEl.textContent = lines.join('\n');
-    if (noteEl) noteEl.textContent = '会把当前 v1 存档导入 IndexedDB，并继续保留 localStorage 镜像。';
+    if (noteEl) noteEl.textContent = '会把当前 v1 存档导入 IndexedDB；此后 v4 写入不再回写 localStorage，v1 副本停留在导入前。';
     setButtons('preview');
     if (modal) modal.hidden = false;
   }
@@ -179,7 +185,7 @@
     ];
     if (titleEl) titleEl.textContent = 'v4 迁移完成';
     if (bodyEl) bodyEl.textContent = lines.join('\n');
-    if (noteEl) noteEl.textContent = 'v1 localStorage 镜像仍保留，可随时回到 v1。';
+    if (noteEl) noteEl.textContent = 'v1 localStorage 迁移前副本已保留；之后 v4 的写入不再镜像回 v1，回到 v1 看到的是迁移前的存档。';
     setButtons('report');
     if (modal) modal.hidden = false;
   }
@@ -205,7 +211,7 @@
 
   btn.addEventListener('click', () => {
     if (isV4) {
-      const ok = window.confirm('回到 v1 存档？\n\nv1 localStorage 副本仍在，但 v4 之后新增的经验雨状态不会写回旧格式。');
+      const ok = window.confirm('回到 v1 存档？\n\nv4 存档会保留，但 v4 期间的新进度不会再写回 v1。\n回到 v1 后会看到迁移前的旧存档（或空档）；想回来请再点「启用 v4 存档」。');
       if (!ok) return;
       writeMode('v1');
       removeMarker();
@@ -242,7 +248,7 @@
   if (closeBtn) closeBtn.addEventListener('click', () => { removeMarker(); if (modal) modal.hidden = true; });
   if (rollbackBtn) {
     rollbackBtn.addEventListener('click', () => {
-      const ok = window.confirm('回到 v1 存档？\n\nv4 之后新增的经验雨状态不会写回旧格式。');
+      const ok = window.confirm('回到 v1 存档？\n\nv4 存档会保留，但 v4 期间的新进度不会再写回 v1。\n回到 v1 后会看到迁移前的旧存档（或空档）；想回来请再点「启用 v4 存档」。');
       if (!ok) return;
       writeMode('v1');
       removeMarker();

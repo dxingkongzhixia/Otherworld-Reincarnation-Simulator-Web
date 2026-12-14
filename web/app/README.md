@@ -1,19 +1,52 @@
 # web/app
 
-P5 应用流程拆分原型。当前 `web/index.html` **只加载 `run-state.js`**；`checkpoint-coordinator.js` 仍是未接入的原型。
+P5 应用层模块。`web/app.js` 现在只是装配入口；屏幕切换、渲染、事件绑定都在这里。
 
 | 文件 | 状态 | 作用 |
 |---|---|---|
 | `run-state.js` | 已接入 | 纯函数：buildRun / restoreSession / lifeRecord |
 | `boot.js` | 已接入 | 启动/存档探测：bootPersistence |
-| `checkpoint-coordinator.js` | 未接入 | app 级 debounce、pagehide flush、critical |
+| `checkpoint-coordinator.js` | 已接入 | app 级 run checkpoint 调度：后端感知 debounce、pagehide/visibilitychange flush、critical |
+| `ui.js` | 已接入 | 屏幕切换 `show`、BGM/音频解锁、DOM 工具、主菜单导航 |
+| `play.js` | 已接入 | 世界选择 → 属性 → 天赋 → 游玩 → 结算；续玩；run checkpoint / 清 run 顺序 |
+| `meta-ui.js` | 已接入 | 灵魂强化 / 灵魂羁绊 / 礼包码 / 经验雨 / 人生流水 / Spine 立绘 |
 
-`web/app.js` 仍保留屏幕切换、渲染和事件绑定；本次只把 run 序列化/恢复/人生流水抽成可测模块。
+装载顺序（`web/index.html`）：`run-state.js → boot.js → checkpoint-coordinator.js → ui.js → play.js → meta-ui.js → app.js`；
+全部是经典脚本 IIFE（`file://` 可双击，不用 `import`）。`app.js` 创建共享 state 与 Coordinator（基于 `Store.adapter`），
+把 `ui/play/meta-ui` 装配起来，然后按原顺序初始化：`play.init() → metaUi.init()（Meta.load + refreshDaily + 绑定）→ ui.init()（initAudio + 导航）→ ui.show('home') → window.__isekai → boot()`。
 
-测试：
+## 模块边界
+
+- `app.js`：只做装配、持有共享 state、`window.__isekai` 测试钩子、`boot()` 收尾（badge / `__storageBackend` / `renderLifeHistory`）。
+- `ui.js`：不碰业务状态，只读 `state.worldKey` 决定 BGM；持有音频与导航绑定。
+- `play.js`：只碰 run 相关状态；序列化走 `AppRunState`，落盘调度走 Coordinator。
+- `meta-ui.js`：只碰 Meta / 奖励球 / 人生流水；不改 run 状态。
+
+## run checkpoint
+
+`persistRun()` 调 `CheckpointCoordinator.markRun(run, 'app-run')`；Coordinator 是唯一调度者：
+
+- run checkpoint（`markRun`）在所有后端都 **eager（0ms）**：当前这一世必须扛得住立刻刷新/关页。实测 v4 一次
+  `commitCheckpoint` 约 2–4ms；若设 400ms，事件后 400ms 内刷新会回退到上一条事件（`pagehide` 的 async flush
+  赶不上 IndexedDB 在 unload 前完成，见 ADR-0062 的 D1/S1–S3 实测）。
+- 普通 profile/plugin checkpoint（`markProfile`/`markPlugin`）按后端防抖：v1 legacy（`local`/`sqlite`）0ms
+  （`web/store.js` 已同步写 localStorage 并自带 400ms 的 SQLite 防抖）；v4 / local / remote
+  （`browser-sqlite`/`local-sqlite`/`remote-sqlite`）400ms；后端未打开前按 0ms（eager）。
+- `pagehide` / `visibilitychange → hidden` 作为同一 tick 的兜底 flush（timer 还没触发的那份）。
+- `endLife()` 用 `critical('end-life', …)`：先 flush 未落盘的 run，再 `clearRun` + `recordLife`，避免定时器在清掉后
+  回写已完成的一世；续玩恢复失败同样先 flush 再 `clearRun`。
+- 没有 Coordinator（不加载该脚本的宿主）时退回旧的 `Store.saveRun` 路径。
+
+## 测试
 
 ```powershell
 node tools\test_app_flow.mjs
+node tools\test_app_boot.mjs
+node tools\test_runtime.mjs
 ```
 
-覆盖 buildRun 的 extras/80 条历史、restoreSession 的属性/天赋/消耗集合/历史、lifeRecord 的 events `id` + `eventId` 兼容字段。浏览器 E2E 仍覆盖真实入口。
+`test_runtime.mjs` 额外锁住：run checkpoint 在 v1 legacy 与 v4 BrowserSqliteStore 下都在 50ms 内落盘（eager）、
+普通 checkpoint 的 `debounceFor` 策略（v1 0ms / v4·local·remote 400ms / 未打开 0ms）、pagehide 与
+visibilitychange→hidden 的 flush、`critical` 先 flush 再 clearRun 且定时器不会回写。
+浏览器侧由六套 v1 E2E（含 `e2e_run.mjs` 的 80ms localStorage 断言、刷新续玩、同 tick 重开不回写）与
+`e2e_v4.mjs` 覆盖。

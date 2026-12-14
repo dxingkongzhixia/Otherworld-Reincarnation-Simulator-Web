@@ -80,6 +80,58 @@ try {
   await sleep(800);
   assert.equal(await active(), 'screen-death');
   assert.equal(errors.length, 0, errors.join(' | '));
+
+  // ADR-0061: the v4 default must degrade to legacy v1 when its store cannot
+  // open (IndexedDB unavailable), instead of leaving the page on a dead port.
+  const noIdb = await browser.newPage();
+  await noIdb.setViewport({ width: 480, height: 900, deviceScaleFactor: 1 });
+  await noIdb.evaluateOnNewDocument(() => {
+    try {
+      Object.defineProperty(window, 'indexedDB', { configurable: true, get() { return undefined; } });
+    } catch (e) { /* ignore: fallback assertion below will fail if this does not stick */ }
+  });
+  const noIdbErrors = [];
+  noIdb.on('pageerror', (e) => noIdbErrors.push('pageerror: ' + e.message));
+  await noIdb.goto(PAGE, { waitUntil: 'load' });
+  await noIdb.waitForFunction(() => window.__dualWrite && window.__dualWrite.fellBack === true, { timeout: 30000 });
+  // store-mode.js polls every 200ms and then remembers v1; wait for that write.
+  await noIdb.waitForFunction(() => localStorage.getItem('isekai.store.mode') === 'v1', { timeout: 10000 });
+  const v4Fallback = await noIdb.evaluate(() => ({
+    mode: window.IsekaiStoreMode.resolve(),
+    fellBack: window.__dualWrite.fellBack,
+    mirror: window.__dualWrite.mirror,
+    backend: window.Store.backend,
+    screen: document.querySelector('.screen.active') && document.querySelector('.screen.active').id,
+    remembered: localStorage.getItem('isekai.store.mode'),
+  }));
+  // The fallback remembered v1, so by the time the poller has written that the
+  // resolver now reports v1; the v4 default was what got it into this path.
+  assert.equal(v4Fallback.mode, 'v1', 'after the fallback the resolved mode is the remembered v1');
+  assert.equal(v4Fallback.fellBack, true, 'unavailable IndexedDB must fall back to legacy');
+  assert.equal(v4Fallback.mirror, false);
+  assert.equal(v4Fallback.backend, 'local', 'the fallback runs on the legacy localStorage store');
+  assert.equal(v4Fallback.screen, 'screen-home');
+  assert.equal(v4Fallback.remembered, 'v1', 'the fallback must remember v1 so the next boot does not retry v4 forever');
+  // The next bare boot must go straight to v1: no sql.js, no dual-write port.
+  await noIdb.goto(PAGE, { waitUntil: 'load' });
+  await noIdb.waitForFunction(() => window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
+  const secondBoot = await noIdb.evaluate(() => ({
+    mode: window.IsekaiStoreMode.resolve(),
+    backend: window.Store.backend,
+    dual: typeof window.__dualWrite,
+    hasSql: typeof window.initSqlJs !== 'undefined' || typeof window.BrowserSqliteStore !== 'undefined',
+  }));
+  assert.equal(secondBoot.mode, 'v1', 'the remembered rollback must win the next bare boot');
+  assert.equal(secondBoot.backend, 'local');
+  assert.equal(secondBoot.dual, 'undefined', 'no v4 port should be created after the fallback');
+  assert.equal(secondBoot.hasSql, false, 'the next boot must not load sql.js');
+  await noIdb.click('#btn-enter');
+  await noIdb.click('.world-card[data-world="magic"]');
+  await sleep(200);
+  assert.equal(await noIdb.evaluate(() => document.querySelector('.screen.active').id), 'screen-attrs');
+  assert.equal(noIdbErrors.length, 0, noIdbErrors.join(' | '));
+  await noIdb.close();
+
   console.log('FALLBACK MODE TEST PASS');
 } finally {
   await browser.close();

@@ -7,7 +7,9 @@ import { CHROME, E2E_DEPS, API_LIBS } from './paths.mjs';
  *   - cookie mutation without X-CSRF-Token  -> 403 CSRF_FAILED;
  *   - wrong Content-Type                    -> 415 CONTENT_TYPE_DENIED;
  *   - foreign Bearer riding the cookie      -> 401 AUTH_CONFLICT;
- *   - refresh rotates the cookie session without returning tokens in the body;
+ *   - a CSRF-bearing refresh rotates the cookie session without returning tokens
+ *     in the body; a CSRF-less bootstrap refresh (the reload path) only swaps the
+ *     access cookie and keeps the CSRF token/session (ADR-0064);
  *   - logout kills the session, login() re-establishes it from credentials;
  *   - localStorage holds no accessToken/refreshToken (name- or shape-wise) and
  *     document.cookie cannot see isekai_at;
@@ -17,8 +19,10 @@ import { CHROME, E2E_DEPS, API_LIBS } from './paths.mjs';
  *     cookie's Path (/api/v1), so the origin root query is empty by design —
  *     not third-party partitioning; CDP getAllCookies sees both cookies.
  * Chrome mirrors every non-2xx response as a "Failed to load resource" console
- * line; those lines are collected by status and must match the expected
- * multiset exactly, so an unexpected 401/403 also fails the test.
+ * line; those lines are collected by status. The main flow's multiset must match
+ * exactly, so an unexpected 401/403 also fails the test; the ADR-0064 bootstrap
+ * probe after it is allowed exactly one additional 401 (the lapsed-access
+ * session probe).
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -199,12 +203,35 @@ function harnessHtml(remoteCode, baseUrl) {
 
       // 4) Refresh in cookie mode: no refreshToken in the body, no tokens back;
       //    the rotated CSRF token keeps working on the next mutation.
+      const csrfBeforeRefresh = remote.csrfToken;
       const refreshed = await remote.refresh();
       const rsession = refreshed && refreshed.session;
       check('refresh stays cookie mode', rsession && rsession.cookieAuth === true, refreshed);
       check('refresh leaks no accessToken', rsession && !('accessToken' in rsession), rsession);
       check('refresh leaks no refreshToken', rsession && !('refreshToken' in rsession), rsession);
       check('refresh keeps sessionId', rsession.sessionId === st.sessionId, rsession);
+      check('CSRF-bearing refresh rotates the CSRF token',
+        Boolean(remote.csrfToken) && remote.csrfToken !== csrfBeforeRefresh,
+        { before: csrfBeforeRefresh, after: remote.csrfToken });
+      // ADR-0064: the CSRF-less bootstrap refresh a reloaded page uses only swaps
+      // the access cookie. The CSRF token stays put (still matches what the page
+      // holds from /auth/session), and the mutation below proves it still works.
+      const bootRefresh = await fetch(API + '/auth/refresh', {
+        method: 'POST', credentials: 'include', headers: json,
+        body: JSON.stringify({ requestId: 'p7-bootstrap-refresh-' + run, clientVersion: '0.2.0' }),
+      });
+      check('CSRF-less refresh is allowed', bootRefresh.status === 200, bootRefresh.status);
+      const bootBody = await bootRefresh.json();
+      const bootSession = (bootBody.data || {}).session || {};
+      check('CSRF-less refresh keeps cookie mode', bootSession.cookieAuth === true, bootSession);
+      check('CSRF-less refresh leaks no tokens',
+        !('accessToken' in bootSession) && !('refreshToken' in bootSession), bootSession);
+      check('CSRF-less refresh keeps the CSRF token', bootSession.csrfToken === remote.csrfToken, bootSession);
+      check('CSRF-less refresh keeps the session', bootSession.sessionId === st.sessionId, bootSession);
+      const afterBoot = await fetch(API + '/auth/session', { credentials: 'include' });
+      const afterBootBody = await afterBoot.json();
+      check('session still reports the same CSRF token after bootstrap',
+        (afterBootBody.data || {}).csrfToken === remote.csrfToken, afterBootBody);
       await remote.savePluginState('example.plugin', { version: 2, state: { theme: 'light' } }, { expectedRevision: 3 });
       const plugin2 = await remote.loadPluginState('example.plugin');
       check('rotated CSRF works', plugin2.state.theme === 'light', plugin2);
@@ -259,6 +286,50 @@ function harnessHtml(remoteCode, baseUrl) {
       window.__RESULT__ = { ok: false, error: e && e.message ? e.message : String(e) };
       window.__DONE__ = true;
       out.textContent = JSON.stringify(window.__RESULT__, null, 2);
+    }
+  })();
+})();
+</script></body></html>`;
+}
+
+// ADR-0064: a fresh page/context after the access cookie lapsed. The adapter has
+// no CSRF token in memory, so GET /auth/session answers 401 and open() must renew
+// through the CSRF-less access-only refresh, take the CSRF token from that
+// response, and still be able to write.
+function bootstrapHarnessHtml(remoteCode, baseUrl) {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ADR-0064 bootstrap probe</title></head>
+<body><pre id="out">running</pre>
+<script>${remoteCode}</script>
+<script>
+(() => {
+  const API = ${JSON.stringify(baseUrl)};
+  const out = document.getElementById('out');
+  (async () => {
+    try {
+      const remote = RemoteSqliteStore.create({ baseUrl: API });
+      if (remote.csrfToken !== null) throw new Error('probe adapter must start with no CSRF token');
+      const status = await remote.open();
+      if (!status || status.authenticated !== true) throw new Error('bootstrap open failed: ' + JSON.stringify(status));
+      if (!remote.csrfToken) throw new Error('bootstrap refresh did not hand back a CSRF token');
+      const snap = await remote.loadSnapshot();
+      const nextExp = snap.profile.unExperience + 1;
+      const written = await remote.commitCheckpoint({
+        expectedRevision: snap.revision,
+        profile: Object.assign({}, snap.profile, { unExperience: nextExp }),
+        reason: 'bootstrap-probe',
+      });
+      window.__BOOTSTRAP__ = {
+        ok: true,
+        revision: written.revision,
+        unExperience: nextExp,
+        csrfTokenReturned: typeof remote.csrfToken === 'string' && remote.csrfToken.length >= 16,
+        authMode: remote.getStatus().authMode,
+      };
+      out.textContent = JSON.stringify(window.__BOOTSTRAP__, null, 2);
+    } catch (e) {
+      window.__BOOTSTRAP__ = { ok: false, error: e && e.message ? e.message : String(e) };
+      out.textContent = JSON.stringify(window.__BOOTSTRAP__, null, 2);
     }
   })();
 })();
@@ -376,8 +447,34 @@ async function main() {
     assert.ok(scopedBoth.some((c) => c.name === 'isekai_rt'), 'page.cookies(refresh url) must see isekai_rt');
     assert.ok(scopedBoth.some((c) => c.name === 'isekai_at'), 'path /api/v1 also covers the refresh url');
 
+    // ADR-0064: the browser-side bootstrap path. Drop ONLY the access cookie (the
+    // 15-minute lapse) with CDP, then load the app again in a fresh page/context.
+    // The new adapter has no CSRF token in memory, so GET /auth/session answers
+    // 401 and it must renew through the CSRF-less access-only refresh, pick the
+    // CSRF token up from that response, and keep writing. The one 401 it produces
+    // is the only extra network noise allowed from here on.
+    const mainNoise = noise.length;
+    await client.send('Network.deleteCookies', { name: 'isekai_at', url: BASE + '/auth/session' });
+    const { cookies: afterLapse } = await client.send('Network.getAllCookies');
+    assert.equal(afterLapse.some((c) => c.name === 'isekai_at'), false,
+      'the access cookie must be gone for the bootstrap probe; names=' + JSON.stringify(afterLapse.map((c) => c.name)));
+    assert.ok(afterLapse.some((c) => c.name === 'isekai_rt'),
+      'the refresh cookie must survive the access lapse');
+    const bootstrapHarness = path.join(TMP, `bootstrap-${run}.html`);
+    fs.writeFileSync(bootstrapHarness, bootstrapHarnessHtml(remoteCode, BASE), 'utf8');
+    await page.goto(pathToFileURL(bootstrapHarness).href, { waitUntil: 'load', timeout: 60000 });
+    await page.waitForFunction('window.__BOOTSTRAP__ !== undefined', { timeout: 60000 });
+    const bootstrap = await page.evaluate(() => window.__BOOTSTRAP__);
+    assert.equal(bootstrap.ok, true, JSON.stringify(bootstrap));
+    assert.equal(bootstrap.authMode, 'cookie');
+    assert.equal(bootstrap.csrfTokenReturned, true, 'the bootstrap refresh must return a usable CSRF token');
+    assert.equal(bootstrap.revision, 5, 'the bootstrapped write must land on top of revision 4');
+    assert.equal(bootstrap.unExperience, 86, 'the bootstrapped write must persist the profile it sent');
+    assert.deepEqual(noise.slice(mainNoise).sort((a, b) => a - b), [401],
+      'the bootstrap probe must add exactly one 401 (the lapsed-access session probe): ' + JSON.stringify(noise.slice(mainNoise)));
+
     assert.equal(errors.length, 0, errors.join(' | '));
-    console.log(JSON.stringify({ result, errors, noise, cookieFlags: { httpOnly: at.httpOnly, secure: at.secure, sameSite: at.sameSite, path: at.path }, fileProtocol: 'file://', allowFileAccessFlag: false }, null, 2));
+    console.log(JSON.stringify({ result, bootstrap, errors, noise, cookieFlags: { httpOnly: at.httpOnly, secure: at.secure, sameSite: at.sameSite, path: at.path }, fileProtocol: 'file://', allowFileAccessFlag: false }, null, 2));
     console.log('HOSTED BROWSER E2E PASS');
   } finally {
     if (browser) await browser.close();

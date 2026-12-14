@@ -7,10 +7,12 @@ import fs from 'node:fs';
 globalThis.window = {};
 
 const root = new URL('../web/', import.meta.url);
-for (const f of ['data/magic.js', 'data/xiuxian.js', 'data/talents.js', 'engine.js']) {
+// ADR-0062: the web/engine.js compatibility copy is gone; simulate loads the
+// same core module the page loads (core/engine/engine-core.js → window.IsekaiCore).
+for (const f of ['data/magic.js', 'data/xiuxian.js', 'data/talents.js', 'core/engine/engine-core.js']) {
   (0, eval)(fs.readFileSync(new URL(f, root), 'utf8'));
 }
-const { World, Session, ATTRS, ATTR_KEYS } = globalThis.window.Isekai;
+const { World, Session, ATTRS, ATTR_KEYS } = globalThis.window.IsekaiCore;
 
 const N = Number(process.argv[2] || 100);
 const SEEDS = Array.from({ length: N }, (_, i) => 1000 + i * 7919);

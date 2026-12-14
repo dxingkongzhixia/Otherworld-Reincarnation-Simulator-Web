@@ -1,0 +1,12 @@
+[Unit]
+Description=isekai hosted API health probe every 5 minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/5:00
+Persistent=true
+AccuracySec=30s
+RandomizedDelaySec=15
+Unit=isekai-health.service
+
+[Install]
+WantedBy=timers.target

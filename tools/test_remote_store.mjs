@@ -190,6 +190,48 @@ async function main() {
     await second.logout();
     await assert.rejects(second.loadSnapshot(), (e) => e.code === 'AUTH_REQUIRED');
 
+    // ADR-0064: a freshly loaded adapter has no CSRF token in memory - which is
+    // exactly what a page reload after the access cookie lapsed looks like. Its
+    // first refresh must still work (the server's access-only bootstrap path)
+    // and hand the adapter the session's current CSRF token, so the retried
+    // call - and the next mutation - are authorised.
+    const csrfBeforeBootstrap = remote.csrfToken;
+    const rtBeforeBootstrap = first.jar.get(BASE + '/auth/refresh', 'isekai_rt').value;
+    const reloaded = RemoteSqliteStore.create({ baseUrl: BASE });
+    assert.equal(reloaded.csrfToken, null, 'a new adapter starts with no CSRF token');
+    first.jar.jar.set(host, (first.jar.jar.get(host) || []).filter((entry) => entry.name !== 'isekai_at'));
+    const bootSnap = await reloaded.loadSnapshot();
+    assert.equal(bootSnap.revision, 4);
+    assert.equal(bootSnap.profile.unExperience, 58);
+    assert.equal(reloaded.csrfToken, csrfBeforeBootstrap,
+      'a CSRF-less bootstrap refresh must not rotate the CSRF token');
+    assert.equal(first.jar.get(BASE + '/auth/refresh', 'isekai_rt').value, rtBeforeBootstrap,
+      'a CSRF-less bootstrap refresh must not rotate the refresh cookie');
+    assert.equal(reloaded.accessToken, null, 'bootstrap must not fall back to a body token');
+    const bootWrite = await reloaded.commitCheckpoint({
+      expectedRevision: bootSnap.revision,
+      profile: Object.assign({}, bootSnap.profile, { unExperience: 59 }),
+      reason: 'bootstrap-write',
+    });
+    assert.equal(bootWrite.revision, 5, 'the bootstrapped CSRF token must authorise a mutation');
+
+    // A stale in-memory CSRF token (another tab already rotated the session) must
+    // not brick renewal: CSRF_FAILED on refresh triggers one CSRF-less retry,
+    // which only swaps the access cookie and returns the current CSRF token.
+    const staleHolder = RemoteSqliteStore.create({ baseUrl: BASE });
+    staleHolder.csrfToken = 'rotated-away-by-another-tab';
+    const csrfCurrent = remote.csrfToken;
+    first.jar.jar.set(host, (first.jar.jar.get(host) || []).filter((entry) => entry.name !== 'isekai_at'));
+    const staleSnap = await staleHolder.loadSnapshot();
+    assert.equal(staleSnap.revision, 5);
+    assert.equal(staleHolder.csrfToken, csrfCurrent, 'the fallback refresh must recover the current CSRF token');
+    const recovered = await staleHolder.commitCheckpoint({
+      expectedRevision: staleSnap.revision,
+      profile: Object.assign({}, staleSnap.profile, { unExperience: 60 }),
+      reason: 'stale-csrf-recovery',
+    });
+    assert.equal(recovered.revision, 6);
+
     assert.equal(remote.capabilities().remoteStore, true);
     console.log('REMOTE STORE TEST PASS');
   } finally {

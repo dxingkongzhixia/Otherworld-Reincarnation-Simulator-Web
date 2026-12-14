@@ -1,8 +1,8 @@
 import { CHROME, E2E_DEPS } from './paths.mjs';
 /**
  * P5 v4 entry E2E: play one full life through `index.html?store=v4`.
- * Asserts the run and life history land in BrowserSqliteStore (IndexedDB),
- * not just the legacy localStorage mirror.
+ * Asserts the run and life history land in BrowserSqliteStore (IndexedDB) and
+ * that ADR-0061 (M6) stops mirroring anything back into legacy localStorage.
  */
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -83,22 +83,30 @@ try {
     return {
       backend: window.Store.backend,
       imported: window.__dualWrite.imported,
+      mirror: window.__dualWrite.mirror,
+      secondaryReady: window.__dualWrite.secondaryReady,
       activeRun: snap.activeRun,
       level: snap.profile.level,
       lives: lives.length,
       lifeWorld: lives[0] && lives[0].world,
       awardRain: snap.awardRain,
       lastError: window.__dualWrite.lastError,
+      legacyMeta: localStorage.getItem('isekai.meta.v1'),
+      legacyRun: localStorage.getItem('isekai.run.v1'),
     };
   });
   if (result.backend !== 'sqlite') fail('backend not sqlite: ' + result.backend);
   if (result.imported) fail('fresh v4 entry should not import');
+  if (result.mirror !== false) fail('M6: v4 entry must not mirror writes: ' + result.mirror);
+  if (result.secondaryReady !== false) fail('M6: legacy secondary must be detached');
   if (result.activeRun) fail('active run was not cleared after death');
   if (result.lives < 1) fail('life history was not written to v4');
   if (!result.awardRain) fail('award rain was not written to v4');
   if (result.awardRain.status !== 'pending') fail('award rain status mismatch: ' + result.awardRain.status);
   if (result.lifeWorld !== world) fail('life world mismatch: ' + result.lifeWorld);
   if (result.lastError) fail('dual-write error: ' + JSON.stringify(result.lastError));
+  if (result.legacyMeta !== null) fail('M6: v4 writes leaked into legacy meta localStorage');
+  if (result.legacyRun !== null) fail('M6: v4 run writes leaked into legacy run localStorage');
   if (errors.length) fail('page errors: ' + errors.join(' | '));
 
   console.log(`events=${clicks} choices=${choices} lives=${result.lives} level=${result.level}`);

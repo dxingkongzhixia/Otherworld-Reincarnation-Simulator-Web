@@ -1,9 +1,9 @@
 /**
- * P5 extracted meta core. Loaded by core/meta/meta-entry.js; web/meta.js is
- * the compatibility copy. Keep both bodies identical.
+ * P5 extracted meta core: the single meta implementation.
  *
- * This file keeps behavior identical to web/meta.js but exposes MetaCore so
- * equivalence tests can compare both.
+ * Loaded by web/index.html through core/meta/meta-entry.js (which maps
+ * window.MetaCore → window.Meta) and by tools/test_runtime.mjs. The old
+ * web/meta.js compatibility copy was removed in ADR-0062.
  */
 /**
  * 元进度系统：灵魂强化（PlayerSaveData）+ 灵魂羁绊（friendship_*）

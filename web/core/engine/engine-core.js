@@ -1,9 +1,9 @@
 /**
- * P5 extracted engine core (staged copy of web/engine.js).
+ * P5 extracted engine core: the single engine implementation.
  *
- * This file is not loaded by web/index.html yet. It intentionally keeps
- * behavior identical to web/engine.js while exposing a separate global so
- * tools/test_core_equivalence.mjs can compare both implementations.
+ * Loaded by web/index.html through core/engine/engine-entry.js (which maps
+ * window.IsekaiCore → window.Isekai) and by tools/simulate.mjs. The old
+ * web/engine.js compatibility copy was removed in ADR-0062.
  */
 (() => {
 /**

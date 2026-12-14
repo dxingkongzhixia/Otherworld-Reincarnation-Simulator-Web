@@ -1,6 +1,11 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Regression test for reverse-kit/commands/run-pipeline.py."""
+"""Regression test for reverse-kit/commands/run-pipeline.py.
+
+Uses a tiny fixture APK under `_tmp/` as the pipeline source, so it does not
+need the real `source/*.apk` (which the open-source repository does not ship)
+and runs in CI.
+"""
 from __future__ import print_function
 
 import hashlib
@@ -8,6 +13,7 @@ import json
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,10 +51,19 @@ def main():
     fail = TMP / 'fail.py'
     fail.write_text('import sys\nsys.exit(7)\n', encoding='utf-8')
 
+    # The executor only needs *a* source APK; a tiny fixture keeps this test
+    # runnable without the real (not redistributable) source/*.apk.
+    source_dir = TMP / 'source'
+    source_dir.mkdir(parents=True)
+    fixture_apk = source_dir / 'fixture.apk'
+    with zipfile.ZipFile(str(fixture_apk), 'w') as zf:
+        zf.writestr('fixture.txt', 'fixture-apk\n')
+    fixture_source = '_tmp/reverse-kit/executor-test/source/*.apk'
+
     pipeline = {
         'format': 'isekai-reverse-kit-pipeline',
         'version': 1,
-        'source': 'source/*.apk',
+        'source': fixture_source,
         'stages': [
             {
                 'id': 'write-one',
@@ -68,7 +83,7 @@ def main():
     }
     pipeline_path = TMP / 'pipeline.json'
     pipeline_path.write_text(json.dumps(pipeline, ensure_ascii=False), encoding='utf-8')
-    source = sorted((ROOT / 'source').glob('*.apk'))[0]
+    source = fixture_apk
     save = ROOT / 'saves' / 'isekai.db'
     source_hash = sha(source)
     save_hash = sha(save) if save.is_file() else None

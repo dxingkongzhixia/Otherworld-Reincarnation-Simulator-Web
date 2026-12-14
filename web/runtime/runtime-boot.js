@@ -1,17 +1,24 @@
 /**
  * P5 entry bridge: wrap the existing v1 window.Store in LegacyStorePort and
  * install RuntimeContext + StoreCompat before app.js captures window.Store.
+ *
  * Since ADR-0057 the double-click file:// entry defaults to BrowserSqliteStore
- * (sql.js + IndexedDB), still mirrored into the legacy localStorage store so a
- * rollback stays possible. A served page keeps the tools/serve.py path by default;
- * `?store=v1` pins the legacy path on either.
+ * (sql.js + IndexedDB); since ADR-0061 a served page (http(s)) defaults to
+ * LocalSqliteStore, whose RPC tools/serve.py mounts on the same origin.
+ * Both v4-primary entries import the legacy store once on first open and then
+ * stop mirroring writes back to localStorage (M6): the v1 copy is frozen at the
+ * pre-migration snapshot. `?store=v1` pins the legacy path on any protocol and
+ * loads no sql.js/WASM at all. When the local store is unreachable (or, for
+ * standalone, IndexedDB cannot open) the port falls back to the legacy store so
+ * the page keeps working as v1 instead of going blank.
  *
  * Modes:
- *   (file://)     BrowserSqliteStore primary, legacy compatibility mirror
- *   (http)        legacy primary (tools/serve.py native SQLite)
+ *   (file://)     BrowserSqliteStore primary, legacy import + fallback
+ *   (http(s))     LocalSqliteStore primary (same-origin v4 RPC), legacy import + fallback
  *   ?store=v1     legacy primary only, no sql.js/WASM loaded at all
- *   ?store=v4     v4 primary, forced on a page that defaults or remembers v1
- *   ?store=local  LocalSqliteStore primary (store_server.py), legacy fallback
+ *   ?store=v4     BrowserSqliteStore primary, forced on a page that defaults elsewhere
+ *   ?store=local  LocalSqliteStore primary (same-origin on http(s), store_server.py
+ *                 default 127.0.0.1:8794 on file://); ?localBase= overrides
  *   ?store=remote RemoteSqliteStore primary (hosted API), login overlay
  *   ?dualwrite=1  legacy primary, BrowserSqliteStore observation mirror only
  */
@@ -28,7 +35,7 @@
   const params = new URLSearchParams(location.search);
   const storeMode = window.IsekaiStoreMode
     ? window.IsekaiStoreMode.resolve(location.search)
-    : (params.get('store') || (location.protocol === 'file:' ? 'v4' : 'v1'));
+    : (params.get('store') || (location.protocol === 'file:' ? 'v4' : 'local'));
   const UI_KEY = 'isekai.remote.ui.v1';
   const readRemoteUi = () => {
     try {
@@ -90,6 +97,7 @@
         primary: target,
         secondary: primary,
         seedFrom: 'secondary',
+        mirror: false,
         fallback: primary,
         onObservation: observe,
       });
@@ -107,13 +115,23 @@
   } else if (storeMode === 'local' && window.LocalSqliteStore && window.DualWriteStorePort) {
     const localOptions = {};
     const localBase = params.get('localBase');
-    if (localBase) localOptions.baseUrl = localBase;
+    if (localBase) {
+      localOptions.baseUrl = localBase;
+    } else if (location.protocol === 'http:' || location.protocol === 'https:') {
+      // ADR-0061: a served page talks to the v4 RPC mounted by tools/serve.py on
+      // the same origin; no second process and no cross-origin preflight. From
+      // file:// the adapter's own default (store_server.py on 127.0.0.1:8794)
+      // stays in charge.
+      localOptions.baseUrl = location.origin + '/api/v1/store/rpc';
+    }
     const target = window.LocalSqliteStore.create(localOptions);
     window.__localStore = target;
+    window.__localBase = target.baseUrl;
     port = window.DualWriteStorePort.create({
       primary: target,
       secondary: primary,
       seedFrom: 'secondary',
+      mirror: false,
       fallback: primary,
       onObservation: observe,
     });
@@ -126,6 +144,8 @@
       primary: target,
       secondary: primary,
       seedFrom: 'secondary',
+      mirror: false,
+      fallback: primary,
       onObservation: observe,
     });
     window.__dualWrite = port;

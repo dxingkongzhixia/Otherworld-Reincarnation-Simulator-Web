@@ -1,7 +1,8 @@
 /**
- * P8 plugin manager prototype: install / enable / disable / uninstall and
+ * P8 plugin manager: install / enable / disable / uninstall / restore and
  * persist the plugin index through StorePort plugin_state.
- * Classic script; not loaded by web/index.html yet.
+ * Classic script + IIFE; wired into the page by plugin-entry.js (which owns the
+ * panel, the permission-confirm dialog and the real StorePort / host context).
  */
 (() => {
   const MANAGER_ID = 'isekai.plugin-manager';
@@ -18,10 +19,15 @@
     this.store = opts.store || null;
     this.sourceStore = opts.sourceStore || null;
     this.showImport = opts.showImport !== false;
+    this.showTitle = opts.showTitle !== false;
     this.container = opts.container || null;
     this.hostContainer = opts.hostContainer || opts.container || null;
     this.hostFactory = opts.hostFactory || ((hostOptions) => new window.PluginHost(hostOptions));
     this.confirmInstall = opts.confirmInstall || (() => true);
+    // Restore re-enables plugins that were enabled when the page last saved
+    // state. plugin-entry passes true explicitly; the default keeps restore
+    // resuming by default so an enabled plugin is not silently shown as running.
+    this.autoResume = opts.autoResume !== false;
     this.context = opts.context || {};
     this.getSession = opts.getSession || (() => null);
     this.listHistory = opts.listHistory || (() => []);
@@ -30,16 +36,69 @@
     this.lastError = null;
   }
 
+  /** Record the last user-visible failure (code, message, optional manifest errors). */
+  PluginManager.prototype._recordError = function _recordError(error) {
+    const source = error && error.error ? error.error : error;
+    const info = {
+      code: (source && source.code) || 'PLUGIN_ERROR',
+      message: (source && source.message) || String(source || 'unknown error'),
+    };
+    const details = source && source.details;
+    if (details && Array.isArray(details.errors) && details.errors.length) {
+      info.errors = details.errors.map((item) => ({
+        path: item && item.path ? String(item.path) : '',
+        message: item && item.message ? String(item.message) : '',
+      }));
+    }
+    this.lastError = info;
+    return info;
+  };
+
+  /** Drop the notice left by a plugin iframe once it is disabled or uninstalled. */
+  PluginManager.prototype._clearNotices = function _clearNotices(pluginId) {
+    if (!this.hostContainer || typeof this.hostContainer.querySelectorAll !== 'function') return;
+    const nodes = this.hostContainer.querySelectorAll('.plugin-notice');
+    for (const node of nodes) {
+      if (!node || !node.parentNode) continue;
+      if (pluginId === undefined || (node.dataset && node.dataset.pluginId === pluginId)) {
+        node.parentNode.removeChild(node);
+      }
+    }
+  };
+
   PluginManager.prototype.install = async function install(input) {
     const manifest = input && input.manifest;
     const validation = window.PluginHost.validateManifest(manifest);
-    if (!validation.ok) throw err('VALIDATION_FAILED', 'invalid plugin manifest', { errors: validation.errors });
-    if (this.plugins.has(manifest.id)) throw err('VALIDATION_FAILED', 'plugin already installed: ' + manifest.id);
-    const approved = await this.confirmInstall(manifest);
-    if (!approved) throw err('PERMISSION_DENIED', 'plugin permissions were not approved');
+    if (!validation.ok) {
+      const failure = err('VALIDATION_FAILED', 'invalid plugin manifest', { errors: validation.errors });
+      this._recordError(failure);
+      throw failure;
+    }
+    if (this.plugins.has(manifest.id)) {
+      const failure = err('VALIDATION_FAILED', 'plugin already installed: ' + manifest.id);
+      this._recordError(failure);
+      throw failure;
+    }
+    let approved;
+    try {
+      approved = await this.confirmInstall(manifest);
+    } catch (e) {
+      this._recordError(e);
+      throw e;
+    }
+    if (!approved) {
+      const failure = err('PERMISSION_DENIED', 'plugin permissions were not approved');
+      this._recordError(failure);
+      throw failure;
+    }
     const code = input.code || '';
     if (this.sourceStore && typeof this.sourceStore.put === 'function') {
-      await this.sourceStore.put(manifest.id, { manifest: validation.manifest, code });
+      try {
+        await this.sourceStore.put(manifest.id, { manifest: validation.manifest, code });
+      } catch (e) {
+        this._recordError(e);
+        throw e;
+      }
     }
     this.plugins.set(manifest.id, {
       manifest: validation.manifest,
@@ -48,7 +107,20 @@
       host: null,
       error: null,
     });
-    await this.save();
+    try {
+      await this.save();
+    } catch (e) {
+      // Do not leave a half-installed plugin behind when the index cannot be
+      // persisted: drop the in-memory entry and its source.
+      this.plugins.delete(manifest.id);
+      if (this.sourceStore && typeof this.sourceStore.delete === 'function') {
+        try { await this.sourceStore.delete(manifest.id); } catch (cleanupError) { /* keep the original failure */ }
+      }
+      this._recordError(e);
+      this.render();
+      throw e;
+    }
+    this.lastError = null;
     this.render();
     if (input.autoEnable) await this.enable(manifest.id);
     return this.get(manifest.id);
@@ -58,13 +130,14 @@
     const plugin = this.plugins.get(pluginId);
     if (!plugin) throw err('NOT_FOUND', 'plugin not installed: ' + pluginId);
     if (plugin.enabled && plugin.host) return plugin;
-    if (!plugin.code && this.sourceStore) {
-      const source = await this.sourceStore.get(pluginId);
-      if (source && source.code) plugin.code = source.code;
-    }
-    if (!plugin.code) throw err('NOT_FOUND', 'plugin source is missing: ' + pluginId);
+    let host = null;
     try {
-      const host = this.hostFactory({
+      if (!plugin.code && this.sourceStore) {
+        const source = await this.sourceStore.get(pluginId);
+        if (source && source.code) plugin.code = source.code;
+      }
+      if (!plugin.code) throw err('NOT_FOUND', 'plugin source is missing: ' + pluginId);
+      host = this.hostFactory({
         manifest: plugin.manifest,
         code: plugin.code,
         container: this.hostContainer,
@@ -79,14 +152,20 @@
       plugin.enabled = true;
       plugin.error = null;
       await this.save();
+      this.lastError = null;
       this.render();
       return plugin;
     } catch (e) {
-      plugin.error = { code: e.code || 'PLUGIN_ERROR', message: e.message || String(e) };
-      plugin.enabled = false;
+      // A failure after host.start() (e.g. savePluginState) must not leak a
+      // running iframe: stop whatever was started and persist the disabled state.
+      const running = plugin.host || host;
+      if (running && typeof running.stop === 'function') {
+        try { running.stop(); } catch (stopError) { /* ignore */ }
+      }
       plugin.host = null;
-      this.lastError = plugin.error;
-      await this.save();
+      plugin.error = this._recordError(e);
+      plugin.enabled = false;
+      try { await this.save(); } catch (saveError) { /* keep the original failure */ }
       this.render();
       throw e;
     }
@@ -98,10 +177,12 @@
     if (plugin.host) {
       try { plugin.host.stop(); } catch (e) { /* ignore */ }
     }
+    this._clearNotices(pluginId);
     plugin.host = null;
     plugin.enabled = false;
     plugin.error = null;
     await this.save();
+    this.lastError = null;
     this.render();
     return plugin;
   };
@@ -112,11 +193,13 @@
     if (plugin.host) {
       try { plugin.host.stop(); } catch (e) { /* ignore */ }
     }
+    this._clearNotices(pluginId);
     this.plugins.delete(pluginId);
     if (this.sourceStore && typeof this.sourceStore.delete === 'function') {
       try { await this.sourceStore.delete(pluginId); } catch (e) { /* ignore */ }
     }
     await this.save();
+    this.lastError = null;
     this.render();
     return true;
   };
@@ -154,34 +237,58 @@
   };
 
   PluginManager.prototype.restore = async function restore() {
-    if (!this.store || typeof this.store.loadPluginState !== 'function') return this.list();
+    if (!this.store || typeof this.store.loadPluginState !== 'function') {
+      this.render();
+      return this.list();
+    }
     const loaded = await this.store.loadPluginState(MANAGER_ID);
-    if (!loaded || !loaded.state || !Array.isArray(loaded.state.plugins)) return this.list();
     this.plugins.clear();
-    for (const item of loaded.state.plugins) {
-      if (!item || !item.manifest) continue;
-      const validation = window.PluginHost.validateManifest(item.manifest);
-      if (!validation.ok) continue;
-      let code = item.code || '';
-      if (this.sourceStore && typeof this.sourceStore.get === 'function') {
-        const source = await this.sourceStore.get(item.manifest.id);
-        code = source && source.code ? source.code : '';
+    const pending = [];
+    if (loaded && loaded.state && Array.isArray(loaded.state.plugins)) {
+      for (const item of loaded.state.plugins) {
+        if (!item || !item.manifest) continue;
+        const validation = window.PluginHost.validateManifest(item.manifest);
+        if (!validation.ok) continue;
+        let code = item.code || '';
+        if (this.sourceStore && typeof this.sourceStore.get === 'function') {
+          try {
+            const source = await this.sourceStore.get(item.manifest.id);
+            code = source && source.code ? source.code : '';
+          } catch (e) {
+            code = '';
+          }
+        }
+        this.plugins.set(item.manifest.id, {
+          manifest: validation.manifest,
+          code,
+          enabled: false,
+          host: null,
+          error: null,
+        });
+        if (item.enabled === true && this.autoResume) pending.push(item.manifest.id);
       }
-      this.plugins.set(item.manifest.id, {
-        manifest: validation.manifest,
-        code,
-        enabled: false,
-        host: null,
-        error: null,
-      });
     }
     this.render();
+    // Enabled-before-reload plugins are started again only after the list is
+    // rebuilt; a single failing plugin records its own error and does not block
+    // the others.
+    for (const id of pending) {
+      try {
+        await this.enable(id);
+      } catch (e) { /* plugin.error + lastError are recorded by enable() */ }
+    }
     return this.list();
   };
 
   PluginManager.prototype.installFromJson = async function installFromJson(manifestText, code, autoEnable) {
     let manifest;
-    try { manifest = JSON.parse(manifestText); } catch (e) { throw err('VALIDATION_FAILED', 'manifest is not valid JSON'); }
+    try {
+      manifest = JSON.parse(manifestText);
+    } catch (e) {
+      const failure = err('VALIDATION_FAILED', 'manifest is not valid JSON');
+      this._recordError(failure);
+      throw failure;
+    }
     return this.install({ manifest, code, autoEnable });
   };
 
@@ -196,10 +303,14 @@
   };
 
   PluginManager.prototype.installFromFiles = async function installFromFiles(files, autoEnable) {
-    const list = Array.from(files || []);
+    const list = Array.from(files || []).filter(Boolean);
     const manifestFile = list.find((f) => /\.json$/i.test(f.name || ''));
     const codeFile = list.find((f) => /\.js$/i.test(f.name || ''));
-    if (!manifestFile || !codeFile) throw err('VALIDATION_FAILED', 'select one manifest .json and one .js file');
+    if (!manifestFile || !codeFile) {
+      const failure = err('VALIDATION_FAILED', 'select one manifest .json and one .js file');
+      this._recordError(failure);
+      throw failure;
+    }
     const manifestText = await this._readFile(manifestFile);
     const code = await this._readFile(codeFile);
     return this.installFromJson(manifestText, code, autoEnable);
@@ -215,10 +326,12 @@
     if (!this.container) return;
     const root = this.container;
     root.innerHTML = '';
-    const title = document.createElement('div');
-    title.className = 'plugin-manager-title';
-    title.textContent = '插件';
-    root.appendChild(title);
+    if (this.showTitle) {
+      const title = document.createElement('div');
+      title.className = 'plugin-manager-title';
+      title.textContent = '插件';
+      root.appendChild(title);
+    }
     if (this.showImport) {
       const form = document.createElement('div');
       form.className = 'plugin-import';
@@ -226,16 +339,22 @@
       manifestInput.type = 'file';
       manifestInput.accept = '.json,application/json';
       manifestInput.dataset.role = 'manifest';
+      manifestInput.title = '选择 manifest.json';
+      manifestInput.setAttribute('aria-label', '选择插件清单 manifest.json');
       const codeInput = document.createElement('input');
       codeInput.type = 'file';
       codeInput.accept = '.js,text/javascript';
       codeInput.dataset.role = 'code';
+      codeInput.title = '选择 plugin.js';
+      codeInput.setAttribute('aria-label', '选择插件代码 plugin.js');
       const button = document.createElement('button');
       button.className = 'btn';
       button.textContent = '导入插件';
+      button.type = 'button';
       button.addEventListener('click', () => {
+        this.lastError = null;
         this.installFromFiles([manifestInput.files[0], codeInput.files[0]]).catch((e) => {
-          this.lastError = { code: e.code || 'VALIDATION_FAILED', message: e.message || String(e) };
+          this._recordError(e);
           this.render();
         });
       });
@@ -244,9 +363,22 @@
       form.appendChild(button);
       root.appendChild(form);
     }
+    if (this.lastError) {
+      const info = this.lastError;
+      const box = document.createElement('div');
+      box.className = 'plugin-error';
+      box.setAttribute('role', 'alert');
+      box.dataset.code = info.code || 'PLUGIN_ERROR';
+      let text = '操作失败（' + (info.code || 'PLUGIN_ERROR') + '）：' + (info.message || '');
+      if (Array.isArray(info.errors) && info.errors.length) {
+        text += ' · ' + info.errors.map((item) => (item.path || '') + ' ' + (item.message || '')).join('；');
+      }
+      box.textContent = text;
+      root.appendChild(box);
+    }
     for (const [id, plugin] of this.plugins) {
       const card = document.createElement('div');
-      card.className = 'plugin-card';
+      card.className = 'plugin-card' + (plugin.enabled ? ' is-enabled' : '') + (plugin.error ? ' is-error' : '');
       card.dataset.pluginId = id;
       const name = document.createElement('div');
       name.className = 'plugin-name';
@@ -261,18 +393,23 @@
       actions.className = 'plugin-actions';
       const toggle = document.createElement('button');
       toggle.className = 'btn';
+      toggle.type = 'button';
       toggle.textContent = plugin.enabled ? '禁用' : '启用';
       toggle.addEventListener('click', () => {
         (plugin.enabled ? this.disable(id) : this.enable(id)).catch((e) => {
-          plugin.error = { code: e.code || 'PLUGIN_ERROR', message: e.message || String(e) };
+          this._recordError(e);
           this.render();
         });
       });
       const remove = document.createElement('button');
       remove.className = 'btn';
+      remove.type = 'button';
       remove.textContent = '卸载';
       remove.addEventListener('click', () => {
-        this.uninstall(id).catch(() => {});
+        this.uninstall(id).catch((e) => {
+          this._recordError(e);
+          this.render();
+        });
       });
       actions.appendChild(toggle);
       actions.appendChild(remove);
@@ -281,6 +418,14 @@
       card.appendChild(status);
       card.appendChild(actions);
       root.appendChild(card);
+    }
+    if (!this.plugins.size) {
+      const empty = document.createElement('p');
+      empty.className = 'plugin-entry-empty';
+      empty.textContent = this.showImport
+        ? '尚未安装插件：选择 manifest.json 与 plugin.js 后点击「导入插件」。'
+        : '尚未安装插件。';
+      root.appendChild(empty);
     }
   };
 

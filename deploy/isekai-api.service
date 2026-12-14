@@ -7,6 +7,7 @@
 Description=isekai hosted API v1 (single-instance SQLite)
 After=network.target
 Wants=network-online.target
+OnFailure=isekai-alert@%n.service
 
 [Service]
 Type=simple

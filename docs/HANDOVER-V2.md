@@ -2,8 +2,8 @@
 
 > 给下一次会话/接手开发者的入口。
 >
-> 当前项目已经完成 APK 复刻阶段和 v2 架构设计阶段，实现推进到 P11 AI Provider 第一部分（边界契约与预留接口，见 §0 与文末 §8）。
-> 当前已记录至 **ADR-0060**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
+> 当前项目已经完成 APK 复刻阶段和 v2 架构设计阶段；v2 主体 + P5/P8 收尾 + hosted 持久化加固 + reverse-kit/运维脚本已完成，P11 AI 目前只保留扩展接口（第二部分按用户决定暂缓），见 §0 与文末 §8。
+> 当前已记录至 **ADR-0065**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
 >
 > **建议新会话第一句话：**
 >
@@ -23,7 +23,7 @@
 
 ```text
 v1：APK 逆向 + 网页复刻       已完成，继续保持可玩
-v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 + P4 + P5（入口桥接/双写/v4/local/remote 主存储/经验雨持久化/file:// 默认 v4）+ P6 API v1 + 安全加固（含 Cookie/CSRF、登录失败锁定）+ P7 + P8 插件 + P9 reverse-kit + P10 运维 + P11 AI Provider 第一部分（边界契约/预留接口/门禁）已完成
+v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 + P4 + P5（入口桥接/双写/v4/local/remote 主存储/经验雨持久化/file:// 默认 v4/http 默认 local + M6 镜像收窄 + app 拆分与 checkpoint 接入 + 旧 engine/meta 副本删除）+ P6 API v1 + 安全加固（Cookie/CSRF 持久化限速与锁定/清理/IP 白名单）+ P7 + P8 插件（含正式入口）+ P9 reverse-kit（含 IL2CPP/反汇编/字符串包装命令）+ P10 运维（含健康巡检/告警模板）+ P11 AI Provider 第一部分（边界契约/预留接口/门禁；第二部分暂缓）已完成
 ```
 
 当前没有在 v2 设计阶段修改游戏代码、原始 APK、生成数据或正式存档。
@@ -184,7 +184,7 @@ contracts/
 ADR 当前连续编号：
 
 ```text
-ADR-0001 ～ ADR-0060
+ADR-0001 ～ ADR-0065
 ```
 
 ---
@@ -1076,6 +1076,95 @@ node tools/check.mjs --all              ok=true（含浏览器/hosted）
 不接路由、不上玩家 UI、不发网络请求；AI 后续需要时再启动第二部分。后续主线回到
 「把 `?store=local` 提为 http 默认」或其他任务。
 
+### P5 收尾：http 默认 local + M6 + app 拆分（ADR-0061 / ADR-0062，已完成）
+
+- `web/runtime/store-default.js`：协议默认改为 `file:// → v4`、`http(s) → local`；优先级仍
+  `显式 ?store= > ?dualwrite=1 > 记忆 > 协议默认`；`?store=v1` 仍强制旧路且不下载 sql.js/WASM；
+  local store 不可达时自动回退 v1。
+- `tools/serve.py` 同源挂载 `POST /api/v1/store/rpc`（复用 `store_server.Store/dispatch`），新增
+  `--v4-db`（默认 `saves/isekai-v4.db`；与 `--db` 同路径启动即报错；惰性建库）；`file://` 的
+  `?store=local` 仍连 `tools/store_server.py`（或 `?localBase=`）；同源 RPC 不加 CORS `*`。
+- M6 收窄：v4/local/remote 主入口 `mirror:false`，一次性导入后断开 legacy 镜像，不再长期双写；
+  `?dualwrite=1` 观察模式仍需镜像（`DualWriteStorePort` 默认 `mirror:true`）；`回到 v1 存档`
+  只看到迁移前冻结副本/空档，v4 数据保留、可再启用（ADR-0061）。旧写路径对本轮指 v4 主路径
+  镜像 legacy，`?store=v1` 与 fallback 路径保留；彻底删镜像代码/观察模式未做。
+- app 拆分：`web/app.js` 616 → 125 行，屏幕/渲染/事件拆到 `web/app/{ui,play,meta-ui}.js`（经典脚本 IIFE，
+  行为等价）；`web/app/checkpoint-coordinator.js` 接入入口成为 run checkpoint 唯一调度者：run 全后端
+  eager（0ms；实测 commit 2–4ms，400ms 防抖会让事件后 80/150/300ms 刷新回退到上一条事件，证据写入
+  ADR-0062）；profile/plugin 按后端 0/400ms debounce；pagehide/visibilitychange 兜底；
+  `endLife` 用 critical 先 flush 再 clearRun/recordLife；`e2e_run` 追加同 tick 重开断言。
+- 删除 `web/engine.js` / `web/meta.js` 旧副本；`tools/simulate.mjs`、`test_runtime.mjs` 切
+  `web/core/...`；`test_core_equivalence.mjs` 改为 core 行为摘要自检（固定时钟 + SHA-256 摘要）。
+
+验证：
+
+```text
+node tools/test_store_default.mjs / test_store_mode / test_v4_entry / test_local_entry   PASS
+node tools/e2e_v4.mjs / e2e_local.mjs / test_dual_write_entry.mjs / test_fallback_mode.mjs PASS
+node tools/simulate.mjs 60 / test_core_equivalence.mjs / test_app_boot.mjs / test_app_flow.mjs / test_runtime.mjs PASS
+六套 v1 E2E（?store=v1）PASS
+```
+
+### P8 插件正式入口（ADR-0063，已完成）
+
+- 新增 `web/plugins/plugin-entry.js`：自挂载右上角插件面板（`#isekai-plugin-toggle/panel/confirm`，无
+  index.html 预置标记），串起 `PluginSourceStore` + `PluginManager` + `PluginHost`：文件导入
+  manifest+js、安装前权限确认、启用/禁用/卸载、刷新自动恢复、真实 StorePort/session/history/fetch 接线。
+- `web/index.html` 末尾按 `plugin-source-store.js → plugin-host.js → plugin-manager.js → plugin-entry.js`
+  加载（在 runtime-boot / app.js 之后）。
+- `plugin-host.js` manifest 校验对齐 `contracts/plugin-manifest.schema.json`、`srcdoc` 转义 `</script`、
+  `ui.notify` 每插件独立节点；`restore()` 自动恢复已启用插件；`?store=v1` 下 plugin_state 不落盘会提示。
+- 测试：`node tools/test_plugin_entry.mjs`（harness + 真实 index.html，
+  `PLUGIN_ENTRY_REQUIRE_INDEX=1` 严格模式）；现有插件测试全 PASS。
+
+未做（ADR-0063 已列）：签名/来源校验、崩溃检测与自动重启、消息/请求全量限流与上限、`ui.register` slot
+渲染、插件 storage 跨刷新持久化、真实外部网络端点冒烟、`?store=v1`/`?dualwrite=1`/local 回退 v1 下
+plugin_state 不落盘（已提示）。
+
+### Hosted 安全加固补齐（ADR-0064，已完成）
+
+- 限速与登录失败锁定改为 SQLite 持久化（`auth_rate` / `auth_login_fails`），跨重启/同库多进程共享；
+  锁检查仍在 Argon2 前、锁定期响应与密码错同形（`AUTH_INVALID`、无 retryAfter）；显式设置
+  `PRAGMA journal_mode=WAL`。**单 SQLite 写者，仅同主机同库共享，不是多节点分布式限速**。
+- `cleanup_expired()`：启动清理 + 写请求节流清理（`--cleanup-interval`，0=每次）；清理过期 auth_sessions
+  （access 过期但 refresh 仍有效的保留）/request_replays（24h）/import_tokens 及临时文件/过期 rate 行/
+  过期登录失败记忆（生效锁保留）。
+- `/auth/refresh` CSRF 两档：带且匹配 `X-CSRF-Token` → 完整旋转（access/refresh/CSRF/refresh 过期）；
+  不带 → 自举只换 access、不动 CSRF/refresh；带错 → 403 `CSRF_FAILED`。`RemoteSqliteStore` 遇
+  `CSRF_FAILED` 去掉 token 重试一次自举；外部站点仍先吃 Origin 闸。
+- 新增 `--bind`（默认 `127.0.0.1`）与可选 `--ip-allowlist`（IP/CIDR，回环始终放行，默认不限制），
+  最外层 `_guard_ip` → 403 `IP_DENIED` + 审计；不信任 X-Forwarded-For。
+- 验证：`python tools/test_hosted_policy.py` / `node tools/test_api_v1.mjs`（含两进程共享锁定、两次重启
+  仍锁、`--cleanup-interval 0` 清理）/ `test_remote_store.mjs` / `test_remote_entry.mjs` /
+  `test_export_import.mjs` / `test_hosted_browser.mjs`（CDP 删 access → 无 token 自举 → 写成功）全 PASS。
+
+仍未闭合：多节点分布式限速/锁定、`--trusted-proxy`/XFF、设备指纹（协议无设备标识）、验证码、
+TLS/HSTS（部署层）、自举 refresh 不顺延 30 天 refresh 过期、`ip_denied` 审计的写入放大。
+
+### P9/P10 补齐（ADR-0065，已完成可本地验证部分）
+
+- reverse-kit 新增包装命令：`commands/il2cpp-dump.py`、`commands/disassemble.py`、
+  `commands/scan-strings.py` + `lib/cliutil.py`（默认 plan；缺输入 blocked(2)、缺工具/依赖 unresolved(3)；
+  `--execute` 才运行；拒绝写 `source/` 与仓库外）；`apk-to-web.json` 的 `il2cpp-dump` 改走包装命令，
+  `nonStages` 记录 disassemble/scan-strings 为何不列 stage；`tools/a64dis.py` 惰性导入 + `--plan`。
+- 测试改为无 APK 可跑：`test_reverse_kit.py` 始终跑包装命令 fixture 测试；`test_pipeline_executor.py` 用
+  zip fixture（不再需要 source，check.mjs 已去掉其 requiresSource）；evidence/claims/method 缺 source
+  时打印 SKIP 退出 0。
+- deploy：新增 `tools/hosted_healthcheck.py`（`/health` + 匿名 `/api/v1/auth/session` 401、`--json`、
+  退出码 0/1/2/3）、`deploy/isekai-health.{service,timer}`（5 分钟，`OnFailure=isekai-alert@%n.service`）、
+  `isekai-alert@.service`/`alert-hook.sh`/`alert.env.example`、api/backup 单元加 `OnFailure`；
+  `deploy/README.md` 增演练 runbook/告警阈值/监控指标；`tools/test_deploy_templates.py` 静态模板 +
+  dummy server 巡检测试。本地 `/health` 冒烟已做（api_v1 起在本地端口 → 200；停服务后 healthcheck exit 1）。
+- 未做：真实 Linux/Caddy/systemd 演练、真实 Il2CppDumper/反汇编（仓库无 source）、真实 webhook/on-call
+  投递与去重。
+
+### 本轮总验证
+
+```text
+node tools/check.mjs --json         ok=true（26 步：22 pass / 4 skip；新增 deploy-templates，pipeline-executor 现在无 source 也运行）
+node tools/check.mjs --all --json   ok=true（49 步：45 pass / 4 skip）
+```
+
 ---
 
 ## 5. v1 代码不变量
@@ -1187,7 +1276,7 @@ saves/
 接手后先回复：
 
 ```text
-已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切 v4）+ P6 API v1 + 安全加固（CORS/限速/审计 + HttpOnly Cookie + CSRF + 回显 Origin 收紧与登录失败锁定）+ P7 + P8 插件 + P9 reverse-kit + P10 运维 + **P11 AI Provider 第一部分（AI 边界契约 + 预留接口 + fast-gate 门禁，ADR-0060；不实现玩家 AI、不接路由；第二部分已决定暂缓，只保留扩展接口）** + 统一 check 门禁 + CI fast/full gate + 开源资源守卫/恢复已完成；默认切换的口径是 `file://` 走 v4、`http(s)` 仍走 serve.py（ADR-0057），hosted 会话凭证已经不在 localStorage 里（ADR-0058），可带凭证面已收紧、登录失败会按 `(账号, IP)` 指数退避锁定、登录后有常驻登出状态条（ADR-0059），M6 删除旧写路径、`local`/`remote` 默认晋升与 P11 其余（路由/真实适配器/UI）仍未做；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
+已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认 v4、`http(s)` 默认 local v4（ADR-0061；serve.py 同源 RPC）+ M6 镜像收窄（v4 主路径不再写 legacy，`?dualwrite=1` 观察模式保留镜像）+ app 拆分/checkpoint 接入/旧 engine-meta 副本删除（ADR-0062））+ P6 API v1 + 安全加固（CORS/限速/审计 + HttpOnly Cookie + CSRF + 回显 Origin 收紧 + 登录失败锁定 + SQLite 持久化限速/锁定与清理 + refresh 两档 CSRF 自举 + 可选 IP 白名单，ADR-0064）+ P7 + P8 插件（含正式入口，ADR-0063）+ P9 reverse-kit（含 IL2CPP/反汇编/字符串包装命令）+ P10 运维（含健康巡检/告警模板与 runbook，ADR-0065）+ **P11 AI Provider 第一部分（AI 边界契约 + 预留接口 + fast-gate 门禁，ADR-0060；不实现玩家 AI、不接路由；第二部分已决定暂缓，只保留扩展接口）** + 统一 check 门禁 + 开源资源守卫/恢复已完成；hosted 会话凭证不在 localStorage（ADR-0058），可带凭证面收紧（ADR-0059）；仍未做：`local`/`remote` 默认晋升中的 remote 默认、彻底删除镜像代码、多节点分布式限速/锁定、设备指纹/验证码/TLS-HSTS 与真实 Linux 演练、P11 其余；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
 ```
 
 然后读取对应 v2 文档和 ADR，再开始行动。

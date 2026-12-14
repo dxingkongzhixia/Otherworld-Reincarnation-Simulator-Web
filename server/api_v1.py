@@ -4,6 +4,8 @@
 P6 hosted API v1 prototype (guest binding + profile/run/life/award/reward/plugin).
 
 Single-instance SQLite, Argon2id, session cookies with CSRF (ADR-0058).
+Rate-limit and login-lock state live in the same SQLite file (ADR-0064), so it
+survives a restart and is shared by processes on that file - not across nodes.
 Not a production deployment. This server does not touch the v1 game save or
 tools/serve.py.
 
@@ -13,15 +15,22 @@ Usage:
   # public deployment: explicit origins, Secure cookies, TLS in front
   python server/api_v1.py --db /var/lib/isekai/hosted.db \
       --allow-origin https://game.example --cookie-secure on
+  # optional TCP-peer allowlist (loopback is always allowed); X-Forwarded-For is
+  # never trusted, so behind a reverse proxy allowlist the proxy address instead
+  python server/api_v1.py --db /var/lib/isekai/hosted.db --bind 10.0.0.5 \
+      --ip-allowlist 10.0.0.0/8 --allow-origin https://game.example
 """
 from __future__ import print_function
 
 import argparse
 import hmac
 import hashlib
+import ipaddress
 import json
+import math
 import os
 import secrets
+import socket
 import sqlite3
 import sys
 import tempfile
@@ -90,9 +99,45 @@ CREATE TABLE IF NOT EXISTS auth_audit (
   detail_json TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS idx_auth_audit_at ON auth_audit(at DESC);
+
+-- ADR-0064: the rate limiter and the login-failure lock used to live in process
+-- memory, so a restart wiped both. They are now rows in the same SQLite file as
+-- the sessions, which makes them survive a restart and be shared by every
+-- process that opens this database file. SQLite still allows only one writer
+-- at a time, so this is shared state for one host / one database file, not a
+-- distributed multi-node limiter.
+CREATE TABLE IF NOT EXISTS auth_rate (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  bucket     TEXT NOT NULL,
+  key        TEXT NOT NULL,
+  expires_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_auth_rate_key ON auth_rate(bucket, key, expires_at);
+CREATE INDEX IF NOT EXISTS idx_auth_rate_expires ON auth_rate(expires_at);
+CREATE TABLE IF NOT EXISTS auth_login_fails (
+  login_key    TEXT NOT NULL,
+  ip_key       TEXT NOT NULL,
+  fails        INTEGER NOT NULL,
+  locked_until REAL NOT NULL DEFAULT 0,
+  updated_at   REAL NOT NULL,
+  PRIMARY KEY (login_key, ip_key)
+);
+CREATE INDEX IF NOT EXISTS idx_auth_login_fails_updated ON auth_login_fails(updated_at);
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_refresh_expires ON auth_sessions(refresh_expires_at);
+CREATE INDEX IF NOT EXISTS idx_request_replays_created ON request_replays(created_at);
+CREATE INDEX IF NOT EXISTS idx_import_tokens_expires ON import_tokens(expires_at);
 """
 
 PASSWORDER = None
+
+# ADR-0064 retention / maintenance knobs. V2-API-SECURITY-PLUGIN 1.3 promises a
+# 24-hour idempotency fingerprint, so a replay row is only dropped after that
+# window; import tokens live for 10 minutes; a login-failure row is kept for a
+# day after its lock expired (only then is the pacing memory forgotten).
+REPLAY_TTL_SECONDS = 24 * 3600
+IMPORT_TOKEN_TTL_MINUTES = 10
+LOGIN_FAIL_RETENTION_SECONDS = 24 * 3600
+DEFAULT_CLEANUP_INTERVAL = 60
 
 
 def password_hasher():
@@ -106,6 +151,10 @@ def password_hasher():
 
 def iso_plus(**kwargs):
     return (datetime.now(timezone.utc) + timedelta(**kwargs)).replace(microsecond=0).isoformat().replace('+00:00', 'Z')
+
+
+def iso_from_epoch(epoch):
+    return datetime.fromtimestamp(float(epoch), timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z')
 
 
 def token_hash(token):
@@ -160,6 +209,77 @@ def is_loopback(host):
         return False
     parts = host.split('.')
     return len(parts) == 4 and all(part.isdigit() and 0 <= int(part) <= 255 for part in parts)
+
+
+# --- ADR-0064: optional TCP peer allowlist ---------------------------------
+def normalize_ip(value):
+    """Return an ipaddress object for a peer address, or None when unparseable.
+
+    An IPv4-mapped IPv6 peer (`::ffff:10.1.2.3`, what a dual-stack listener sees
+    for an IPv4 client) is mapped back to IPv4 so an IPv4 CIDR still matches it.
+    """
+    text = str(value or '').strip()
+    if text.startswith('[') and ']' in text:
+        text = text[1:text.find(']')]
+    if '%' in text:
+        text = text.split('%', 1)[0]
+    try:
+        addr = ipaddress.ip_address(text)
+    except ValueError:
+        return None
+    if addr.version == 6 and addr.ipv4_mapped is not None:
+        return addr.ipv4_mapped
+    return addr
+
+
+def parse_ip_allowlist(spec):
+    """Parse `--ip-allowlist` into ip_network objects; '' means no allowlist."""
+    networks = []
+    for chunk in str(spec or '').split(','):
+        entry = chunk.strip()
+        if not entry:
+            continue
+        try:
+            network = ipaddress.ip_network(entry, strict=False)
+        except ValueError:
+            raise ValueError('not an IP address or CIDR: %s' % entry)
+        # `::ffff:10.0.0.0/104` is an IPv4 CIDR written in mapped form; fold it
+        # back so it matches the normalised (IPv4) peer address.
+        if network.version == 6 and network.prefixlen >= 96 and network.network_address.ipv4_mapped is not None:
+            network = ipaddress.ip_network(
+                '%s/%d' % (network.network_address.ipv4_mapped, network.prefixlen - 96), strict=False)
+        networks.append(network)
+    return networks
+
+
+def ip_allowed(client_ip, networks):
+    """True when the allowlist is empty, the peer is loopback, or a CIDR matches.
+
+    Loopback is always allowed: it is the admin/health path and the reverse-proxy
+    hop in every documented deployment. The peer address is the TCP peer only;
+    X-Forwarded-For is never consulted (it is attacker-controlled unless a
+    trusted proxy is configured, which this prototype does not implement).
+    """
+    if not networks:
+        return True
+    addr = normalize_ip(client_ip)
+    if addr is None:
+        return False
+    if addr.is_loopback:
+        return True
+    for network in networks:
+        if addr.version == network.version and addr in network:
+            return True
+    return False
+
+
+def login_key_parts(key):
+    """Normalise a (login, ip) lock key so the in-DB key is always two strings."""
+    try:
+        login, ip = key
+    except (TypeError, ValueError):
+        raise ValueError('login lock key must be a (login, ip) pair')
+    return str(login or '').strip().lower(), '' if ip is None else str(ip)
 
 
 def origin_host(origin):
@@ -227,7 +347,8 @@ def copy_profile_rows(src, dst, table, src_profile, dst_profile):
 
 class Api(object):
     def __init__(self, db_path, allow_origins='*', cookie_secure='auto', cookie_samesite='auto',
-                 login_lock_threshold=5, login_lock_base=30, login_lock_max=3600):
+                 login_lock_threshold=5, login_lock_base=30, login_lock_max=3600,
+                 ip_allowlist='', cleanup_interval=DEFAULT_CLEANUP_INTERVAL):
         self.db_path = str(db_path)
         self.codes = self.load_codes()
         self.allow_origins = [x.strip() for x in str(allow_origins or '*').split(',') if x.strip()]
@@ -237,14 +358,19 @@ class Api(object):
         self.cookie_samesite = str(cookie_samesite or 'auto').strip().lower()
         if self.cookie_samesite not in ('auto', 'none', 'lax', 'strict'):
             raise ValueError('--cookie-samesite must be auto, none, lax or strict')
-        self.rate = {}
-        self.rate_lock = threading.Lock()
-        # (login, ip) -> (consecutive failures, locked_until epoch)
-        self.login_lock = {}
-        self.login_lock_lock = threading.Lock()
+        try:
+            self.ip_allowlist = parse_ip_allowlist(ip_allowlist)
+        except ValueError as error:
+            raise ValueError('--ip-allowlist: %s' % error)
+        self.cleanup_interval = max(0, int(cleanup_interval))
+        self._last_cleanup = 0.0
+        self._cleanup_lock = threading.Lock()
         self.login_lock_threshold = max(1, int(login_lock_threshold))
         self.login_lock_base = max(0, int(login_lock_base))
         self.login_lock_max = max(0, int(login_lock_max))
+
+    def ip_allowed(self, client_ip):
+        return ip_allowed(client_ip, self.ip_allowlist)
 
     def dev_origin(self, origin, host_header):
         # A "*" allowlist must never mint credentialed CORS for an arbitrary
@@ -294,10 +420,17 @@ class Api(object):
         return secure, SAMESITE_VALUES[same_site]
 
     def session_cookies(self, secrets, secure, same_site):
-        return [
+        cookies = [
             cookie_string(ACCESS_COOKIE, secrets['access'], ACCESS_MAX_AGE, ACCESS_PATH, True, secure, same_site),
-            cookie_string(REFRESH_COOKIE, secrets['refresh'], REFRESH_MAX_AGE, REFRESH_PATH, True, secure, same_site),
         ]
+        # ADR-0064: a CSRF-less bootstrap refresh only swaps the short-lived
+        # access cookie; the refresh cookie must not be re-issued then, because
+        # the long-lived credential is deliberately left untouched.
+        if secrets.get('refresh'):
+            cookies.append(
+                cookie_string(REFRESH_COOKIE, secrets['refresh'], REFRESH_MAX_AGE, REFRESH_PATH, True, secure, same_site),
+            )
+        return cookies
 
     def clear_cookies(self, secure, same_site):
         return [
@@ -306,46 +439,103 @@ class Api(object):
         ]
 
     def rate_allow(self, bucket, key, limit, window_seconds):
+        """Sliding-window limiter persisted in SQLite (ADR-0064).
+
+        One row per admitted hit, expiring `window_seconds` after it was written.
+        `BEGIN IMMEDIATE` makes the count-then-insert atomic across threads and
+        across processes sharing this database file (SQLite serialises writers).
+        """
         ts = time.time()
-        with self.rate_lock:
-            bucket_key = (bucket, key)
-            items = [t for t in self.rate.get(bucket_key, []) if ts - t < window_seconds]
-            if len(items) >= limit:
-                self.rate[bucket_key] = items
+        con = self.connect()
+        try:
+            con.execute('BEGIN IMMEDIATE')
+            con.execute('DELETE FROM auth_rate WHERE expires_at <= ?', (ts,))
+            count = q1(con, 'SELECT count(*) AS c FROM auth_rate WHERE bucket = ? AND key = ? AND expires_at > ?',
+                       (bucket, key, ts))['c']
+            if count >= limit:
+                con.commit()
                 return False
-            items.append(ts)
-            self.rate[bucket_key] = items
+            con.execute('INSERT INTO auth_rate(bucket, key, expires_at) VALUES (?, ?, ?)',
+                        (bucket, key, ts + window_seconds))
+            con.commit()
             return True
+        except Exception:
+            try:
+                con.rollback()
+            except Exception:
+                pass
+            raise
+        finally:
+            con.close()
+
+    def login_state(self, key):
+        """(consecutive failures, locked_until epoch) for this (login, ip) pair."""
+        login_key, ip_key = login_key_parts(key)
+        con = self.connect()
+        try:
+            row = q1(con, 'SELECT fails, locked_until FROM auth_login_fails WHERE login_key = ? AND ip_key = ?',
+                     (login_key, ip_key))
+            return (row['fails'], row['locked_until']) if row else (0, 0)
+        finally:
+            con.close()
 
     def login_locked(self, key):
         """Seconds still locked for this (login, ip) pair; 0 when it is usable."""
-        with self.login_lock_lock:
-            entry = self.login_lock.get(key)
-            if not entry:
-                return 0
-            left = entry[1] - time.time()
-            if left <= 0:
-                # The window expired, so the failure count restarts from the
-                # threshold rather than from zero: an attacker who paces attempts
-                # to exactly the lock length still pays it every time.
-                self.login_lock[key] = (max(1, entry[0]), 0)
-                return 0
-            return int(left)
+        fails, locked_until = self.login_state(key)
+        if not fails or not locked_until:
+            return 0
+        left = locked_until - time.time()
+        if left <= 0:
+            # The window expired. The stored failure count is deliberately not
+            # reset here (and never to zero): an attacker who paces attempts to
+            # exactly the lock length still re-locks on the next failure.
+            return 0
+        # Round up: a lock with 0.4s left is still a lock, and returning 0 there
+        # would let a caller through for that fraction of a second.
+        return int(math.ceil(left))
 
     def login_failed(self, key):
-        with self.login_lock_lock:
-            fails, until = self.login_lock.get(key) or (0, 0)
+        login_key, ip_key = login_key_parts(key)
+        ts = time.time()
+        con = self.connect()
+        try:
+            con.execute('BEGIN IMMEDIATE')
+            row = q1(con, 'SELECT fails, locked_until FROM auth_login_fails WHERE login_key = ? AND ip_key = ?',
+                     (login_key, ip_key))
+            fails = row['fails'] if row else 0
+            if row and row['locked_until'] and row['locked_until'] <= ts:
+                # Expired window: keep the accumulated memory (at least one), so
+                # the next failure lands at or above the threshold again.
+                fails = max(1, fails)
             fails += 1
-            locked_until = 0
+            locked_until = 0.0
             if fails >= self.login_lock_threshold:
                 window = self.login_lock_base * (2 ** min(fails - self.login_lock_threshold, 16))
-                locked_until = time.time() + min(window, self.login_lock_max)
-            self.login_lock[key] = (fails, locked_until)
+                locked_until = ts + min(window, self.login_lock_max)
+            con.execute(
+                'INSERT OR REPLACE INTO auth_login_fails(login_key, ip_key, fails, locked_until, updated_at) '
+                'VALUES (?, ?, ?, ?, ?)',
+                (login_key, ip_key, fails, locked_until, ts),
+            )
+            con.commit()
             return fails, locked_until
+        except Exception:
+            try:
+                con.rollback()
+            except Exception:
+                pass
+            raise
+        finally:
+            con.close()
 
     def login_succeeded(self, key):
-        with self.login_lock_lock:
-            self.login_lock.pop(key, None)
+        login_key, ip_key = login_key_parts(key)
+        con = self.connect()
+        try:
+            con.execute('DELETE FROM auth_login_fails WHERE login_key = ? AND ip_key = ?', (login_key, ip_key))
+            con.commit()
+        finally:
+            con.close()
 
     def audit(self, event, audit=None, detail=None, ok=True, account_id=None, session_id=None):
         audit = audit or {}
@@ -367,6 +557,82 @@ class Api(object):
         finally:
             con.close()
 
+    def cleanup_expired(self, now_epoch=None):
+        """Drop expired rows from the auth/session side tables (ADR-0064).
+
+        Runs at startup (`init_db`) and opportunistically from writes through
+        `maybe_cleanup`. Every read path also ignores expired rows on its own, so
+        a late cleanup never extends a window: the replay fingerprint window is
+        enforced by `replay_get` as well, and an expired import token is refused
+        by `commit_import` whether or not its row was collected yet.
+
+        `auth_sessions` rows are only removed once the long-lived refresh side is
+        gone (or the session was revoked): an access cookie lapsing after 15
+        minutes is the normal case that `/auth/refresh` exists for, so such a row
+        has to survive cleanup.
+        """
+        ts = time.time() if now_epoch is None else float(now_epoch)
+        current = iso_from_epoch(ts)
+        replay_cutoff = iso_from_epoch(ts - REPLAY_TTL_SECONDS)
+        login_cutoff = ts - LOGIN_FAIL_RETENTION_SECONDS
+        con = self.connect()
+        import_files = []
+        try:
+            con.execute('BEGIN IMMEDIATE')
+            sessions = con.execute(
+                'DELETE FROM auth_sessions WHERE revoked_at IS NOT NULL '
+                'OR (refresh_expires_at IS NOT NULL AND refresh_expires_at <= ?) '
+                'OR (refresh_expires_at IS NULL AND expires_at <= ?)',
+                (current, current),
+            ).rowcount
+            replays = con.execute('DELETE FROM request_replays WHERE created_at <= ?', (replay_cutoff,)).rowcount
+            import_files = [row['file_path'] for row in
+                            con.execute('SELECT file_path FROM import_tokens WHERE expires_at <= ?', (current,)).fetchall()]
+            tokens = con.execute('DELETE FROM import_tokens WHERE expires_at <= ?', (current,)).rowcount
+            rates = con.execute('DELETE FROM auth_rate WHERE expires_at <= ?', (ts,)).rowcount
+            fails = con.execute(
+                'DELETE FROM auth_login_fails WHERE locked_until <= ? AND updated_at <= ?',
+                (ts, login_cutoff),
+            ).rowcount
+            con.commit()
+        except Exception:
+            try:
+                con.rollback()
+            except Exception:
+                pass
+            raise
+        finally:
+            con.close()
+        for path in import_files:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+        return {
+            'sessions': sessions,
+            'replays': replays,
+            'importTokens': tokens,
+            'importFiles': len(import_files),
+            'rateRows': rates,
+            'loginFails': fails,
+        }
+
+    def maybe_cleanup(self):
+        """Run `cleanup_expired` at most once per `cleanup_interval` seconds.
+
+        `cleanup_interval == 0` means "at every write opportunity" (used by the
+        tests to prove the handler wiring); the default throttles it to once a
+        minute so a busy server is not doing maintenance on every request.
+        """
+        ts = time.time()
+        if ts - self._last_cleanup < self.cleanup_interval:
+            return None
+        with self._cleanup_lock:
+            if ts - self._last_cleanup < self.cleanup_interval:
+                return None
+            self._last_cleanup = ts
+        return self.cleanup_expired(ts)
+
     def connect(self):
         con = sqlite3.connect(self.db_path)
         con.row_factory = sqlite3.Row
@@ -379,6 +645,9 @@ class Api(object):
         path.parent.mkdir(parents=True, exist_ok=True)
         con = self.connect()
         try:
+            # WAL keeps readers from blocking on the new per-request auth writes
+            # (rate hits, lock rows, cleanup); it is still a single-writer engine.
+            con.execute('PRAGMA journal_mode = WAL')
             has_meta = q1(con, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_meta'")
             if not has_meta:
                 schema = (PROJECT_ROOT / 'db' / 'schema-v4.sql').read_text(encoding='utf-8')
@@ -400,6 +669,10 @@ class Api(object):
             con.commit()
         finally:
             con.close()
+        # ADR-0064: startup is the one moment every deployment is guaranteed to
+        # pass through, so expired state is collected here as well.
+        self.cleanup_expired()
+        self._last_cleanup = time.time()
 
     def load_codes(self):
         path = PROJECT_ROOT / 'assets' / 'textassets' / 'gift_codes.txt'
@@ -620,7 +893,7 @@ class Api(object):
         finally:
             con.close()
 
-    def refresh(self, body, audit=None, cookie_refresh=None):
+    def refresh(self, body, audit=None, cookie_refresh=None, csrf_header=None):
         # The HttpOnly refresh cookie is the normal credential. A refreshToken
         # in the body only ever comes from a client that asked for a Bearer
         # session, and that client keeps managing it itself.
@@ -634,27 +907,64 @@ class Api(object):
             row = q1(con, 'SELECT * FROM auth_sessions WHERE refresh_hash = ?', (token_hash(token),))
             if not row or row['revoked_at'] or row['refresh_expires_at'] <= now():
                 raise StoreError('AUTH_EXPIRED', 'refresh token invalid', 401)
+            header = str(csrf_header or '')
+            if bearer:
+                rotation = 'full'
+            elif header:
+                # ADR-0064: a cookie-mode refresh that presents the session's
+                # CSRF token may rotate the long-lived credentials as well.
+                # A token was offered but does not match, so refuse it rather
+                # than silently downgrading to the access-only path.
+                if not row['csrf_token'] or not hmac.compare_digest(header, row['csrf_token']):
+                    self.audit('csrf_failed', audit, {'path': '/api/v1/auth/refresh',
+                                                      'sessionId': row['session_id']}, False)
+                    raise StoreError('CSRF_FAILED', 'X-CSRF-Token must match the session CSRF token', 403)
+                rotation = 'full'
+            else:
+                # Bootstrap path: a reloaded page lost the in-memory CSRF token
+                # but still holds the Path-scoped refresh cookie. Without a token
+                # it only gets a fresh access cookie - the refresh hash, CSRF
+                # token and refresh expiry stay put, so a caller that merely rode
+                # the cookie (no CSRF) cannot rotate or extend the long-lived
+                # credential. The response still carries the current CSRF token,
+                # which only an allowed origin can read (CORS), so the page can
+                # bootstrap its next mutation from it.
+                rotation = 'access-only'
             access = new_token(32)
-            refresh = new_token(48)
-            csrf = new_token(24)
-            con.execute(
-                'UPDATE auth_sessions SET access_hash = ?, refresh_hash = ?, csrf_token = ?, last_seen_at = ?, expires_at = ?, refresh_expires_at = ? WHERE session_id = ?',
-                (token_hash(access), token_hash(refresh), csrf, now(), iso_plus(minutes=15), iso_plus(days=30), row['session_id']),
-            )
+            if rotation == 'full':
+                refresh = new_token(48)
+                csrf = new_token(24)
+                refresh_expires = iso_plus(days=30)
+                con.execute(
+                    'UPDATE auth_sessions SET access_hash = ?, refresh_hash = ?, csrf_token = ?, last_seen_at = ?, expires_at = ?, refresh_expires_at = ? WHERE session_id = ?',
+                    (token_hash(access), token_hash(refresh), csrf, now(), iso_plus(minutes=15), refresh_expires, row['session_id']),
+                )
+            else:
+                refresh = None
+                csrf = row['csrf_token']
+                refresh_expires = row['refresh_expires_at']
+                con.execute(
+                    'UPDATE auth_sessions SET access_hash = ?, last_seen_at = ?, expires_at = ? WHERE session_id = ?',
+                    (token_hash(access), now(), iso_plus(minutes=15), row['session_id']),
+                )
             con.commit()
-            self.audit('refresh', audit, {'via': 'bearer' if bearer else 'cookie'}, True, row['account_id'], row['session_id'])
+            self.audit('refresh', audit, {'via': 'bearer' if bearer else 'cookie', 'rotation': rotation},
+                       True, row['account_id'], row['session_id'])
             payload = {
                 'sessionId': row['session_id'],
                 'cookieAuth': not bearer,
                 'csrfToken': csrf,
                 'expiresAt': iso_plus(minutes=15),
-                'refreshExpiresAt': iso_plus(days=30),
+                'refreshExpiresAt': refresh_expires,
             }
             if bearer:
                 payload['accessToken'] = access
                 payload['refreshToken'] = refresh
             else:
-                payload['_secrets'] = {'access': access, 'refresh': refresh}
+                secrets = {'access': access}
+                if refresh:
+                    secrets['refresh'] = refresh
+                payload['_secrets'] = secrets
             return {'session': payload}
         finally:
             con.close()
@@ -670,10 +980,13 @@ class Api(object):
         return {'revoked': True}
 
     def replay_get(self, account_id, request_id, method, path):
+        # The 24-hour fingerprint window is enforced on read as well as on write,
+        # so an expired row that cleanup has not reached yet cannot be replayed.
+        cutoff = iso_from_epoch(time.time() - REPLAY_TTL_SECONDS)
         con = self.connect()
         try:
-            row = q1(con, 'SELECT status, response_json FROM request_replays WHERE account_id = ? AND request_id = ? AND method = ? AND path = ?',
-                     (account_id, request_id, method, path))
+            row = q1(con, 'SELECT status, response_json FROM request_replays WHERE account_id = ? AND request_id = ? AND method = ? AND path = ? AND created_at > ?',
+                     (account_id, request_id, method, path, cutoff))
             if not row:
                 return None
             return row['status'], json.loads(row['response_json'])
@@ -771,20 +1084,30 @@ class Api(object):
                 con.close()
             digest = hashlib.sha256(raw).hexdigest()
             token = new_token(32)
+            current = now()
             con = self.connect()
+            expired_files = []
             try:
-                con.execute('DELETE FROM import_tokens WHERE expires_at <= ?', (now(),))
+                expired_files = [row['file_path'] for row in
+                                 con.execute('SELECT file_path FROM import_tokens WHERE expires_at <= ?', (current,)).fetchall()]
+                con.execute('DELETE FROM import_tokens WHERE expires_at <= ?', (current,))
                 con.execute(
                     'INSERT INTO import_tokens(token, account_id, profile_id, file_path, file_hash, source_revision, created_at, expires_at) '
                     'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                    (token, session['account_id'], session['profile_id'], tmp.name, digest, source_revision, now(), iso_plus(minutes=10)),
+                    (token, session['account_id'], session['profile_id'], tmp.name, digest, source_revision,
+                     current, iso_plus(minutes=IMPORT_TOKEN_TTL_MINUTES)),
                 )
                 con.commit()
             finally:
                 con.close()
+            for stale in expired_files:
+                try:
+                    os.unlink(stale)
+                except OSError:
+                    pass
             return {
                 'importToken': token,
-                'expiresAt': iso_plus(minutes=10),
+                'expiresAt': iso_plus(minutes=IMPORT_TOKEN_TTL_MINUTES),
                 'sourceRevision': source_revision,
                 'summary': summary,
                 'warnings': [],
@@ -1002,6 +1325,24 @@ class Handler(BaseHTTPRequestHandler):
     def _audit_meta(self):
         return {'ip': self.client_address[0], 'userAgent': self.headers.get('User-Agent')}
 
+    def _guard_ip(self):
+        # ADR-0064: the optional allowlist is the outermost gate - no session
+        # lookup, no rate bucket and no CSRF work happens for a peer that is not
+        # on it. Loopback is always admitted (see ip_allowed).
+        if self.api.ip_allowed(self.client_address[0]):
+            return
+        self.api.audit('ip_denied', self._audit_meta(), {'path': urlparse(self.path).path}, False)
+        raise StoreError('IP_DENIED', 'client address is not allowed', 403)
+
+    def _maintain(self):
+        # Expired-row cleanup is best effort: maintenance must never turn a
+        # normal request into a 500, and every read path already ignores expired
+        # rows on its own. The next write opportunity retries.
+        try:
+            self.api.maybe_cleanup()
+        except Exception:
+            pass
+
     def _rate_limit(self, bucket, limit, window_seconds=60):
         if not self.api.rate_allow(bucket, self.client_address[0], limit, window_seconds):
             self.api.audit('rate_limit', self._audit_meta(), {'bucket': bucket, 'path': urlparse(self.path).path}, False)
@@ -1102,11 +1443,17 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, payload)
 
     def do_OPTIONS(self):
+        try:
+            self._guard_ip()
+        except StoreError as e:
+            self._send(e.status, self._error(e))
+            return
         self._send(204, {'ok': True})
 
     def do_GET(self):
         path = urlparse(self.path).path
         try:
+            self._guard_ip()
             if path == '/health':
                 self._send(200, {'ok': True, 'backend': 'hosted-sqlite', 'schema': '4'})
                 return
@@ -1155,8 +1502,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         try:
+            self._guard_ip()
             if path.startswith('/api/v1/auth/'):
                 self._rate_limit('auth', 20, 60)
+            self._maintain()
             if path == '/api/v1/save/import/preview':
                 session = self._session_mutation(path)
                 data = self.api.preview_import(session, self._raw_body())
@@ -1176,13 +1525,16 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, self._envelope(data, None, body.get('requestId')), cookies=cookies)
                 return
             if path == '/api/v1/auth/refresh':
-                # Refresh is how a page gets a live session back, so it cannot
-                # demand that session's CSRF token up front. The origin gate,
-                # plus a refresh cookie scoped to exactly this path, is what
-                # stands in for it here.
+                # ADR-0064: the Origin gate still runs first, so a foreign page
+                # cannot trigger a refresh at all. A cookie-mode refresh that
+                # presents the session CSRF token rotates the long-lived
+                # credentials; one that does not (a reloaded page that lost the
+                # in-memory token) only swaps the access cookie. A wrong token is
+                # a CSRF_FAILED, never a silent downgrade.
                 self._guard_origin(path)
                 data = self.api.refresh(body, self._audit_meta(),
-                                        cookie_refresh=parse_cookies(self.headers.get('Cookie')).get(REFRESH_COOKIE))
+                                        cookie_refresh=parse_cookies(self.headers.get('Cookie')).get(REFRESH_COOKIE),
+                                        csrf_header=self.headers.get('X-CSRF-Token'))
                 cookies = self._take_cookies(data)
                 self._send(200, self._envelope(data, None, body.get('requestId')), cookies=cookies)
                 return
@@ -1228,7 +1580,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self):
         path = urlparse(self.path).path
         try:
+            self._guard_ip()
             self._rate_limit('write', 240, 60)
+            self._maintain()
             body = self._body()
             session = self._session_mutation(path)
             store = self.api.store(session['profile_id'], session['guest_id'], session['display_name'], session['account_id'])
@@ -1273,7 +1627,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self):
         path = urlparse(self.path).path
         try:
+            self._guard_ip()
             self._rate_limit('write', 240, 60)
+            self._maintain()
             body = self._body()
             session = self._session_mutation(path)
             store = self.api.store(session['profile_id'], session['guest_id'], session['display_name'], session['account_id'])
@@ -1290,10 +1646,25 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class HostedHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer whose address family follows the --bind literal."""
+    address_family = socket.AF_INET
+
+
+class HostedHTTPServer6(HostedHTTPServer):
+    address_family = socket.AF_INET6
+
+
+def server_class_for(bind_host):
+    return HostedHTTPServer6 if ':' in str(bind_host or '') else HostedHTTPServer
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description='P6 hosted API v1 prototype')
     parser.add_argument('--db', required=True)
     parser.add_argument('--port', type=int, default=8896)
+    parser.add_argument('--bind', default='127.0.0.1',
+                        help='address to listen on; loopback by default (IPv6 literal selects AF_INET6)')
     parser.add_argument('--allow-origin', default='*',
                         help='comma-separated allowed origins, or * for development')
     parser.add_argument('--cookie-secure', default='auto', choices=('auto', 'on', 'off'),
@@ -1306,27 +1677,56 @@ def main(argv=None):
                         help='first lock length in seconds; each further failure doubles it')
     parser.add_argument('--login-lock-max', type=int, default=3600,
                         help='ceiling for the exponential login backoff in seconds')
+    parser.add_argument('--ip-allowlist', default='',
+                        help='optional comma-separated IP/CIDR allowlist for TCP peers; '
+                             'empty allows every address, loopback is always allowed')
+    parser.add_argument('--cleanup-interval', type=int, default=DEFAULT_CLEANUP_INTERVAL,
+                        help='seconds between opportunistic expired-row cleanups on writes; '
+                             '0 cleans on every write')
     args = parser.parse_args(argv)
-    api = Api(args.db, allow_origins=args.allow_origin,
-              cookie_secure=args.cookie_secure, cookie_samesite=args.cookie_samesite,
-              login_lock_threshold=args.login_lock_threshold,
-              login_lock_base=args.login_lock_base, login_lock_max=args.login_lock_max)
+    try:
+        api = Api(args.db, allow_origins=args.allow_origin,
+                  cookie_secure=args.cookie_secure, cookie_samesite=args.cookie_samesite,
+                  login_lock_threshold=args.login_lock_threshold,
+                  login_lock_base=args.login_lock_base, login_lock_max=args.login_lock_max,
+                  ip_allowlist=args.ip_allowlist, cleanup_interval=args.cleanup_interval)
+    except ValueError as error:
+        parser.error(str(error))
     api.init_db()
     Handler.api = api
-    server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
-    secure, same_site = api.cookie_policy('http', '127.0.0.1:%d' % args.port)
+    try:
+        server = server_class_for(args.bind)((args.bind, args.port), Handler)
+    except OSError as error:
+        parser.error('cannot listen on %s:%d: %s' % (args.bind, args.port, error))
+    host_header = ('[%s]' % args.bind if ':' in args.bind else args.bind) + ':%d' % args.port
+    secure, same_site = api.cookie_policy(None, host_header)
+    display_host = args.bind
+    if display_host in ('0.0.0.0', '::', ''):
+        display_host = '127.0.0.1'
+    elif ':' in display_host and not display_host.startswith('['):
+        display_host = '[%s]' % display_host
     warnings = (['allow-origin is *; credentialed CORS stays limited to loopback origins and file:// only while reached on a loopback Host']
                 if '*' in api.allow_origins else [])
     if not secure:
         warnings.append('session cookies are not Secure; serve the API over TLS or pass --cookie-secure on')
+    if not is_loopback(args.bind):
+        warnings.append('server is listening on a non-loopback address (%s); put TLS in front and keep --allow-origin explicit' % args.bind)
+    if api.ip_allowlist:
+        warnings.append('--ip-allowlist matches the TCP peer address only; X-Forwarded-For is not trusted, '
+                        'so allowlist a reverse proxy address or enforce end-user IPs at the proxy/firewall')
     print(json.dumps({
         'ok': True,
-        'url': 'http://127.0.0.1:%d/api/v1' % args.port,
+        'url': 'http://%s:%d/api/v1' % (display_host, args.port),
+        'bind': args.bind,
         'db': args.db,
         'allowOrigin': api.allow_origins,
+        'ipAllowlist': [str(net) for net in api.ip_allowlist],
         'cookies': {'secure': secure, 'sameSite': same_site},
         'loginLock': {'threshold': api.login_lock_threshold, 'baseSeconds': api.login_lock_base,
                       'maxSeconds': api.login_lock_max},
+        'persistence': {'engine': 'sqlite', 'sharedState': ['auth_rate', 'auth_login_fails'],
+                        'replayTtlSeconds': REPLAY_TTL_SECONDS,
+                        'cleanupIntervalSeconds': api.cleanup_interval},
         'warnings': warnings,
     }))
     server.serve_forever()

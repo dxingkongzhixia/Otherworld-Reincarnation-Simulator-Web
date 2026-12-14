@@ -1,6 +1,10 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Regression test for reverse-kit/commands/evidence.py."""
+"""Regression test for reverse-kit/commands/evidence.py.
+
+Needs a local research checkout (`source/*.apk` plus `reverse/dump.cs` and
+`reverse/script.json`); prints an explicit SKIP and exits 0 otherwise.
+"""
 from __future__ import print_function
 
 import hashlib
@@ -33,7 +37,13 @@ def run(args):
 
 
 def main():
-    source = sorted((ROOT / 'source').glob('*.apk'))[0]
+    source_files = sorted((ROOT / 'source').glob('*.apk'))
+    reverse_missing = [p for p in ('reverse/dump.cs', 'reverse/script.json') if not (ROOT / p).is_file()]
+    if not source_files or reverse_missing:
+        print('SKIP: source/*.apk or reverse/ IL2CPP artifacts not present; '
+              'evidence checks need a local research checkout')
+        return
+    source = source_files[0]
     save = ROOT / 'saves' / 'isekai.db'
     source_hash = sha(source)
     save_hash = sha(save) if save.is_file() else None

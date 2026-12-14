@@ -2,6 +2,23 @@
   "format": "isekai-reverse-kit-pipeline",
   "version": 1,
   "source": "source/*.apk",
+  "notes": [
+    "il2cpp-dump runs through reverse-kit/commands/il2cpp-dump.py, which locates the external Il2CppDumper via this stage's toolPath. The wrapper is a dry-run plan by default; the stage passes --execute because run-pipeline.py already gates execution.",
+    "disassemble and scan-strings are on-demand query/evidence commands, not pipeline stages: they do not produce committed web artifacts. See nonStages and reverse-kit/README.md.",
+    "source/*.apk is read-only; the executor and every wrapper compare source/input hashes before and after."
+  ],
+  "nonStages": [
+    {
+      "id": "disassemble",
+      "command": "python reverse-kit/commands/disassemble.py --method <substring> --json",
+      "reason": "Query/evidence command: writes per-method disassembly under _tmp/reverse-kit/disasm/; not needed to generate committed web artifacts."
+    },
+    {
+      "id": "scan-strings",
+      "command": "python reverse-kit/commands/scan-strings.py --json",
+      "reason": "Exploratory text/string scan under _tmp/reverse-kit/strings/; diagnostic output only, not a committed build artifact."
+    }
+  ],
   "stages": [
     {
       "id": "apk-unpack",
@@ -31,11 +48,12 @@
     },
     {
       "id": "il2cpp-dump",
-      "command": "Il2CppDumper.exe unpacked/lib/arm64-v8a/libil2cpp.so unpacked/assets/bin/Data/Managed/Metadata/global-metadata.dat reverse",
+      "command": "python reverse-kit/commands/il2cpp-dump.py --execute --json",
       "toolPath": "_tmp/il2cpp-tools/dumper/Il2CppDumper.exe",
       "inputs": [
         "unpacked/lib/arm64-v8a/libil2cpp.so",
-        "unpacked/assets/bin/Data/Managed/Metadata/global-metadata.dat"
+        "unpacked/assets/bin/Data/Managed/Metadata/global-metadata.dat",
+        "reverse-kit/commands/il2cpp-dump.py"
       ],
       "outputs": ["reverse/dump.cs", "reverse/script.json"]
     },

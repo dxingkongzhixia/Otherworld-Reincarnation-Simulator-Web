@@ -1,8 +1,9 @@
 import { CHROME, E2E_DEPS } from './paths.mjs';
 /**
  * P5/P4 v4 entry test: `?store=v4` imports an existing v1 localStorage
- * profile + active run into BrowserSqliteStore, then keeps writing there while
- * mirroring the legacy store for compatibility.
+ * profile + active run into BrowserSqliteStore, then keeps writing there.
+ * ADR-0061 (M6): the import is one-time; v4 writes are no longer mirrored back
+ * to legacy localStorage, so the v1 copy stays frozen at the imported snapshot.
  */
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -82,6 +83,8 @@ try {
     return {
       imported: window.__dualWrite.imported,
       seedFrom: window.__dualWrite.seedFrom,
+      mirror: window.__dualWrite.mirror,
+      secondaryReady: window.__dualWrite.secondaryReady,
       backend: window.Store.backend,
       statusBackend: window.Store.getStatus().backend,
       detail: window.Store.detail,
@@ -94,6 +97,8 @@ try {
 
   if (!imported.imported) fail('v1 profile was not imported: ' + JSON.stringify(imported.lastError));
   if (imported.seedFrom !== 'secondary') fail('wrong seed direction');
+  if (imported.mirror !== false) fail('M6: v4 primary must not mirror writes: ' + imported.mirror);
+  if (imported.secondaryReady !== false) fail('M6: legacy secondary must be detached after the seed');
   if (imported.backend !== 'sqlite') fail('backend not sqlite: ' + imported.backend);
   if (imported.snapshot.profile.level !== 5) fail('profile level not imported: ' + imported.snapshot.profile.level);
   if (!imported.snapshot.profile.usedCodes.includes('SEED')) fail('usedCodes not imported');
@@ -111,10 +116,17 @@ try {
   });
   const afterWrite = await page.evaluate(async () => {
     const snap = await window.__v4Store.loadSnapshot();
-    return { level: snap.profile.level, usedCodes: snap.profile.usedCodes, metaLevel: window.Meta.data.level };
+    return {
+      level: snap.profile.level,
+      usedCodes: snap.profile.usedCodes,
+      metaLevel: window.Meta.data.level,
+      legacyMeta: JSON.parse(localStorage.getItem('isekai.meta.v1') || 'null'),
+    };
   });
   if (afterWrite.level !== 6) fail('v4 primary did not persist profile write: ' + afterWrite.level);
   if (!afterWrite.usedCodes.includes('NEXT')) fail('v4 primary lost usedCodes write');
+  if (afterWrite.legacyMeta.level !== 5) fail('M6: v4 write leaked into legacy localStorage: ' + afterWrite.legacyMeta.level);
+  if (afterWrite.legacyMeta.usedCodes.includes('NEXT')) fail('M6: v4 usedCodes leaked into legacy localStorage');
 
   await page.goto(V4_PAGE, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__dualWrite && window.Store && window.Store.getStatus && window.Store.getStatus().status === 'open', { timeout: 20000 });
@@ -122,15 +134,19 @@ try {
     const snap = await window.__v4Store.loadSnapshot();
     return {
       imported: window.__dualWrite.imported,
+      mirror: window.__dualWrite.mirror,
       level: snap.profile.level,
       usedCodes: snap.profile.usedCodes,
       metaLevel: window.Meta.data.level,
+      legacyLevel: JSON.parse(localStorage.getItem('isekai.meta.v1') || '{}').level,
     };
   });
   if (reload.imported) fail('existing v4 profile was overwritten by import');
+  if (reload.mirror !== false) fail('M6: reload changed the mirror contract');
   if (reload.level !== 6) fail('v4 profile did not survive reload: ' + reload.level);
   if (!reload.usedCodes.includes('NEXT')) fail('usedCodes did not survive reload');
   if (reload.metaLevel !== 6) fail('Meta did not hydrate from v4: ' + reload.metaLevel);
+  if (reload.legacyLevel !== 5) fail('M6: legacy localStorage changed across a v4 reload: ' + reload.legacyLevel);
 
   const rainWrite = await page.evaluate(async () => {
     const rain = window.Meta.beginAwardRain(300, { seed: 4242, count: 8 });

@@ -542,14 +542,15 @@ node tools\test_remote_store.mjs # 掉 access cookie 后自动 refresh 并重试
 未做：分布式限速、TLS/反向代理（由部署层负责，见 `deploy/README.md`）。
 HttpOnly Cookie + CSRF 已由 ADR-0058 完成；登录失败锁定与 `file://` 回显收紧已由 ADR-0059 完成（下一小节）。
 
-### 30.1 纯逻辑策略单测（fast gate，无需数据库 / 浏览器 / argon2）
+### 30.1 纯逻辑策略单测（fast gate，无需浏览器 / argon2 / 网络）
 
 ```powershell
 python tools\test_hosted_policy.py
 ```
 
-`server/api_v1.py` 的判定函数拆出来单测（`Api(':memory:')`，只调 `allowed_origin` /
-`dev_origin` / `cookie_policy` / `login_locked` / `reject_forbidden`），约 1.4 秒，已注册为
+`server/api_v1.py` 的判定函数拆出来单测（用一次性临时 SQLite 文件建 `Api(...)`，不碰正式库；
+只调 `allowed_origin` / `dev_origin` / `cookie_policy` / `login_locked` / `rate_allow` / `cleanup_expired` /
+`_guard_ip` / `reject_forbidden`），已注册为
 `tools/check.mjs` 的 fast 步骤 `hosted-policy`，因此每次 push 的 CI fast gate 都会跑：
 
 - `file://` / `null` Origin 只在 `Host` 为回环时回显，命名主机与 LAN 主机拒绝；显式白名单里写
@@ -561,6 +562,9 @@ python tools\test_hosted_policy.py
   两个 Path 的分工、`Max-Age=0` 的登出清除；
 - 登录退避：阈值、翻倍、上限、成功清除、按 `(账号, IP)` 分键、窗口过期后仍回到阈值而非归零；
 - 12 个禁用顶层字段逐个拒绝、`auth/login` 的 `refreshToken` 例外、嵌套插件 state 不受影响。
+- ADR-0064：锁定/限速跨 `Api` 实例与「重启」共享（SQLite 持久化）、窗口过期重放、`cleanup_expired`
+  删除/保留矩阵、`replay_get` 过期过滤、`maybe_cleanup` 节流、自举 refresh 只发 access cookie、
+  `login_locked` 向上取整、IP 白名单（回环始终放行）与 `Handler._guard_ip` 拒绝/审计。
 
 ### 30.2 AI Provider 边界单测（P11 第一部分，fast gate）
 
@@ -610,6 +614,18 @@ python tools\restore_hosted.py --backup _tmp/backups/hosted-....db --db _tmp/hos
 
 真实 Linux/Caddy/systemd 演练仍需在目标机执行；单实例 SQLite 不支持多 API 写入者。
 
+新增（ADR-0065）：
+
+```powershell
+python tools\test_deploy_templates.py
+python tools\hosted_healthcheck.py --base-url http://127.0.0.1:8896 --json
+```
+
+- 部署模板静态检查：Caddyfile 的 HSTS/安全头/`/api/*` 与 `/health` 反代、api/backup/health/alert 单元的
+  安全项、`Restart`、`OnFailure`、`ExecStart` 引用的仓库文件存在、timer 周期、README 的 runbook/阈值/指标；
+- `hosted_healthcheck.py` 的 dummy server 分支：healthy / 5xx / 坏 payload / 慢响应 / session 401 / 传输失败 / 用法错误
+  （退出码 0/1/2/3，`--json` 单行）。
+
 ## 32. reverse-kit 复现门禁（P9）
 
 ```powershell
@@ -626,7 +642,10 @@ python tools\test_reverse_kit.py
 - 连续两次复现输出 hash 稳定；
 - source APK 与正式存档 hash 不变。
 
-范围：网页生成数据复现；APK 解包/IL2CPP/反汇编命令仍待迁入 `reverse-kit/commands/`。
+范围：网页生成数据复现，加上 ADR-0065 迁入的包装命令 `il2cpp-dump.py` / `disassemble.py` / `scan-strings.py`
+（默认 plan，缺输入 blocked(2)、缺工具/依赖 unresolved(3)，`--execute` 才运行，拒绝写 `source/` 与仓库外）。
+`test_reverse_kit.py` 在无 APK 时仍跑包装命令 fixture 测试并打印 SKIP 退出 0；`test_pipeline_executor.py`
+改用 `_tmp` zip fixture（不再需要真实 source）；evidence/claims/method 缺 source 时打印 SKIP 退出 0。
 
 APK 流水线预检：
 
@@ -708,12 +727,28 @@ node tools\test_store_mode.mjs
 - `回到 v1 存档`：写 `isekai.store.mode=v1`，继续使用 localStorage 镜像；
 - v4 打开失败自动回退 v1，并显示失败报告。
 
-测试覆盖迁移预览、完成报告、无参数默认 v4、回滚和 localStorage 镜像。
+测试覆盖迁移预览、完成报告、无参数默认 v4、回滚（ADR-0061 起回滚只看到迁移前冻结副本，不再有 v4 期间的
+localStorage 镜像）、`http(s)` 默认 local（`test_local_entry.mjs` 含 `serve.py` 同源 RPC 段，`e2e_local.mjs`
+用 bare http 默认走完一生）、local 不可达回退 v1、`?store=v1` 仍不加载 sql.js/WASM。
+
+## 33.1 应用拆分与插件正式入口（ADR-0062 / ADR-0063）
+
+```powershell
+node tools\test_runtime.mjs          # Coordinator：run eager、profile/plugin 0/400ms、critical 先 flush
+node tools\test_core_equivalence.mjs # core 行为摘要自检（旧 engine/meta 副本已删除）
+node tools\test_plugin_entry.mjs     # 插件正式入口（harness + 真实 index.html）
+```
+
+- `test_runtime.mjs` 锁 run checkpoint 在 v1/v4 均 50ms 内落盘、profile debounce 0/400、pagehide、
+  `visibilitychange→hidden`、critical（endLife）先 flush 再 clearRun/recordLife 且定时器不回写；
+- `test_core_equivalence.mjs` 固定时钟 + SHA-256 行为摘要，是玩法行为的冻结锁；有意改玩法需同步摘要并写 ADR；
+- `test_plugin_entry.mjs` 验证面板自动挂载、坏 manifest/坏 JSON/拒绝确认不落盘、安装→启用→禁用→卸载、
+  刷新自动恢复、`?store=v1` 下持久化提示；`PLUGIN_ENTRY_REQUIRE_INDEX=1` 会要求真实 `index.html` 含四个插件脚本。
 
 ## 34. 统一 check.mjs 总门禁
 
 ```powershell
-node tools\check.mjs                 # 默认 fast（25 步：20 pass / 5 skip，skip 全是缺 APK 的 reverse）
+node tools\check.mjs                 # 默认 fast（26 步：22 pass / 4 skip，skip 全是缺 APK 的 reverse）
 node tools\check.mjs --all           # 含浏览器 E2E 与 hosted API
 node tools\check.mjs --dry-run --json
 node tools\check.mjs --only contracts --json
@@ -728,7 +763,8 @@ node tools\test_check.mjs            # 总门禁自测
 - 依赖缺失默认 skip，`--strict` 视为失败；
 - `--fail-fast` 首个失败停止。
 
-默认 fast 当前 25 步：20 pass / 5 skip（skip 全是缺 `source/*.apk` 的 reverse 步骤；新增 `ai-policy`、`ai-service`）。
+默认 fast 当前 26 步：22 pass / 4 skip（skip 全是缺 `source/*.apk` 的 reverse 步骤；新增 `deploy-templates`，
+`pipeline-executor` 去掉 requiresSource 后无 source 也运行；全量 `--all` 49 步 45 pass / 4 skip）。
 
 ## 35. CI fast gate
 
