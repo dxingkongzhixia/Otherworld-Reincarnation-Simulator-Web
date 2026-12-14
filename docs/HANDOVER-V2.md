@@ -18,7 +18,7 @@
 
 ```text
 v1：APK 逆向 + 网页复刻       已完成，继续保持可玩
-v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 + P4 + P5（入口桥接/双写/v4/local/remote 主存储/经验雨持久化/file:// 默认 v4）+ P6 API v1 + 安全加固 + P7 + P8 插件 + P9 reverse-kit + P10 运维已完成
+v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 + P4 + P5（入口桥接/双写/v4/local/remote 主存储/经验雨持久化/file:// 默认 v4）+ P6 API v1 + 安全加固（含 Cookie/CSRF）+ P7 + P8 插件 + P9 reverse-kit + P10 运维已完成
 ```
 
 当前没有在 v2 设计阶段修改游戏代码、原始 APK、生成数据或正式存档。
@@ -41,7 +41,7 @@ v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 
 12. `docs/human/V2-MIGRATION-OPS-UX.md` —— 代码迁移、运维、导入导出 UX
 13. `docs/human/V2-CONTRACT-CHECK.md` —— 契约门禁
 14. `docs/human/V2-TEST-GATES.md` —— 总测试门禁
-15. `docs/decisions/` —— ADR-0001 至 ADR-0057
+15. `docs/decisions/` —— ADR-0001 至 ADR-0058
 16. `docs/ai/V2-CONTEXT.md` —— AI 工作规则
 
 ---
@@ -178,7 +178,7 @@ contracts/
 ADR 当前连续编号：
 
 ```text
-ADR-0001 ～ ADR-0057
+ADR-0001 ～ ADR-0058
 ```
 
 ---
@@ -794,12 +794,58 @@ node tools/test_remote_entry.mjs  PASS
 - `--allow-origin` CORS 白名单 + `Vary: Origin`；
 - auth 20 次/分、写 240 次/分的内存限速；
 - `auth_audit` 表记录 bind/login/refresh/logout/auth_failed/rate_limit；
-- RemoteSqliteStore 自动 refresh + `onSession` 回写 token；
+- RemoteSqliteStore 自动 refresh + `onSession` 回写 token；（ADR-0058 起续期走 HttpOnly cookie，`onSession` 不再携带凭证）
 - 测试覆盖 CORS、429、审计事件和自动续期。
 
-未做：HttpOnly Cookie + CSRF、分布式限速/审计、登录锁定、TLS/反向代理、正式默认切换。CORS 默认仍是 `*`，部署必须显式白名单。
+未做：~~HttpOnly Cookie + CSRF~~（已由 ADR-0058 完成，见下一节）、分布式限速/审计、登录锁定、TLS/反向代理、正式默认切换。CORS 默认仍是 `*`，部署必须显式白名单。
 
 下一步：Cookie/CSRF 或 P9 reverse-kit / P10 运维。
+
+### P6 Hosted 会话 Cookie 化与 CSRF（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0058-cookie-csrf-session.md`。
+
+- 会话凭证改为服务端下发的两个 `HttpOnly` cookie：`isekai_at`（`Path=/api/v1`，15 分钟）、
+  `isekai_rt`（`Path=/api/v1/auth/refresh`，30 天，旋转）；cookie 模式下响应体**不再出现**
+  access/refresh token；
+- CSRF 用服务端会话绑定的 token（`auth_sessions.csrf_token`，随 refresh 旋转，页面在所有非 GET 上带
+  `X-CSRF-Token`），不是双提交 cookie——`file://` 页面读不到 API 域的 cookie，双提交在默认入口上不成立；
+- `Secure` / `SameSite` 按请求上下文推导（`--cookie-secure` / `--cookie-samesite`，默认 auto）：
+  `X-Forwarded-Proto=https` 或 loopback Host → `Secure; SameSite=None`，否则 `Lax` 不带 Secure。
+  这是对冻结设计「SameSite=Lax」的**有意偏离**，依据是真实 Chrome 实测：`file://` → `http://127.0.0.1`
+  属于跨站，Lax 的 cookie 根本不会被发送，hosted 在双击入口上会直接失效；
+- 三道闸按固定顺序：Origin/Referer 允许集（`ORIGIN_DENIED`）→ 凭证有效性（`AUTH_REQUIRED`/`AUTH_EXPIRED`）
+  → CSRF（`CSRF_FAILED`）；写请求还要求 `Content-Type: application/json`（`CONTENT_TYPE_DENIED`），
+  一条就挡掉跨站表单提交；
+- 一个请求只能有一个身份：Bearer 与 cookie 并存时，不同会话、或其中一个查无此值，都判 `AUTH_CONFLICT`
+  （第一版曾静默放过「假 Bearer + 真 cookie」，已修）；
+- `--allow-origin '*'` 保留给本机开发，但 `*` 下只对 `file://` / loopback / API 自身 host 回显
+  credentialed CORS；启动 JSON 输出解析后的 cookie 策略与 `warnings`；
+- 客户端：`RemoteSqliteStore` 默认 cookie 模式、对象上不持有任何 token；`runtime-boot.js` 开机
+  **删除** `localStorage['isekai.remote.session.v1']`（升级前它可能是活凭证），非敏感状态改存
+  `isekai.remote.ui.v1`；remote 入口用 `ui.sessionId` 这个非敏感提示位决定是否把 hosted 提为
+  primary——没有提示位就完全不碰 API（实测干净首屏 `boot401=0`，零 console 错误），
+  有提示位才探测、失败照旧回退；新增 `window.__remoteAuth.logout()` 与 `#remote-logout` 按钮；
+- 附带闭合一处既有缺口：请求 body 顶层出现 `userId/accountId/profileId/...` 现在直接
+  `400 VALIDATION_FAILED`（ADR-0019 §5 早要求，此前只是被忽略；`refreshToken` 例外，嵌套不扫）；
+- 新增 `tools/lib/fetch-cookie.mjs`：Node 的 fetch 没有 cookie store，`test_api_v1` /
+  `test_remote_store` / `test_export_import` 靠它跑 cookie 流程，且**每个账号一份 jar**。
+
+验证：
+
+```text
+node tools/test_api_v1.mjs        API V1 TEST PASS（含 CSRF/Origin/bearer 冲突矩阵）
+node tools/test_remote_store.mjs  REMOTE STORE TEST PASS
+node tools/test_export_import.mjs EXPORT IMPORT TEST PASS
+node tools/test_remote_entry.mjs / node tools/test_hosted_browser.mjs
+                                  真实 Chrome：断言 localStorage 与 document.cookie 里都没有凭证
+```
+
+未做：分布式限速、登录锁定、TLS/反向代理（部署层负责）、多实例。
+**本项完成不等于 hosted 可以公网暴露**——仍缺 TLS/HSTS 与运维演练，且默认 `*` 配置下任何在本机打开的
+HTML 都能以 `file://` 身份读到 `/auth/session`。
+
+下一步：`?store=local` 提为 http 默认，或 P11 AI Provider。
 
 ### P10 运维模板与备份恢复（已完成）
 
@@ -1039,7 +1085,7 @@ saves/
 接手后先回复：
 
 ```text
-已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切 v4）+ P6 API v1 + 安全加固 + P7 + P8 插件 + P9 reverse-kit + P10 运维 + 统一 check 门禁 + CI fast/full gate + 开源资源守卫/恢复已完成；默认切换的口径是 `file://` 走 v4、`http(s)` 仍走 serve.py（ADR-0057），M6 删除旧写路径仍未做；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
+已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切 v4）+ P6 API v1 + 安全加固（CORS/限速/审计 + HttpOnly Cookie + CSRF）+ P7 + P8 插件 + P9 reverse-kit + P10 运维 + 统一 check 门禁 + CI fast/full gate + 开源资源守卫/恢复已完成；默认切换的口径是 `file://` 走 v4、`http(s)` 仍走 serve.py（ADR-0057），hosted 会话凭证已经不在 localStorage 里（ADR-0058），M6 删除旧写路径与 `local`/`remote` 默认晋升仍未做；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
 ```
 
 然后读取对应 v2 文档和 ADR，再开始行动。

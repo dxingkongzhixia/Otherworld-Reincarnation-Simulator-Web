@@ -408,6 +408,10 @@ aiKey
 
 身份、权限和用户范围从服务器 session 中确定。
 
+> ADR-0058 起 `server/api_v1.py` 对请求 body **顶层**这些字段直接 `400 VALIDATION_FAILED`
+> （不再是静默忽略）。`refreshToken` 是唯一例外：bearer 模式的 `POST /auth/refresh` 本就用它作凭证。
+> 嵌套结构不扫——插件 state 里 `permissions` / `network` 是 manifest 的正当词汇，由 P8 那层校验。
+
 ## 10. 幂等与重试
 
 以下接口必须支持 requestId 幂等：

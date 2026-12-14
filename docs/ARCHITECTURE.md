@@ -62,6 +62,11 @@ data/magic.js → data/xiuxian.js → data/talents.js → data/meta-data.js → 
   `?store=v4` 在任何协议下强制 v4；`?dualwrite=1` 是「legacy 为 primary + v4 只观察」。
 - `?store=local` 只额外插入 `local-sqlite-store.js`，`?store=remote` 插入
   `remote-sqlite-store.js` 和 `remote-auth.js`。
+- `?store=remote` 的身份是服务端下发的 `HttpOnly` cookie，不是页面持有的 token（ADR-0058）：
+  「有没有登录」只能问服务端，所以由非敏感提示位 `isekai.remote.ui.v1.sessionId` 决定是否把 hosted
+  提为 primary——没提示位就完全不碰 API（干净首屏零请求），有提示位才探测、失败回退 legacy 并弹层。
+  `window.__remoteStore` 始终存在（浮层要拿它登录/退出），但没提示位时不包 DualWrite。
+  写请求由适配器自动带 `X-CSRF-Token`；服务端同时校验 Origin/Referer 与 `Content-Type`。
 
 无论走哪个模式，`store.js` 都仍在底层；`runtime-boot.js` 把它包成 LegacyStorePort（再按需包一层 DualWriteStorePort），并通过 StoreCompat 替换 `window.Store`。因此页面里的 `window.Store` 永远是 StoreCompat facade，不是原始 v1 Store。
 

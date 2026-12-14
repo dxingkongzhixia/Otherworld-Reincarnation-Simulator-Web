@@ -5,6 +5,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createCookieFetch } from './lib/fetch-cookie.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TMP = path.join(ROOT, '_tmp', 'api-v1');
@@ -15,13 +16,17 @@ const DEPS = API_LIBS;
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
+// ADR-0058: the session is an HttpOnly cookie, so each account under test needs
+// its own jar. One shared jar would let the second login silently replace the
+// first session, and the adapter object itself must stay credential-free.
 function loadRemote() {
+  const jar = createCookieFetch({ origin: `http://127.0.0.1:${PORT}` });
   const ctx = {
     window: {},
     console,
     setTimeout,
     clearTimeout,
-    fetch,
+    fetch: jar,
     Date,
     Math,
     JSON,
@@ -33,7 +38,7 @@ function loadRemote() {
   };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'web', 'adapters', 'store', 'remote-sqlite-store.js'), 'utf8'), ctx, { filename: 'remote-sqlite-store.js' });
-  return ctx.window.RemoteSqliteStore;
+  return { RemoteSqliteStore: ctx.window.RemoteSqliteStore, jar };
 }
 
 function lifePayload(profile) {
@@ -80,7 +85,8 @@ async function main() {
     }
     assert.equal(ready, true, 'server did not start: ' + stderr.join(''));
 
-    const RemoteSqliteStore = loadRemote();
+    const first = loadRemote();
+    const RemoteSqliteStore = first.RemoteSqliteStore;
     const renewed = [];
     const remote = RemoteSqliteStore.create({ baseUrl: BASE, onSession: (s) => renewed.push(s) });
     const suffix = Date.now();
@@ -93,10 +99,17 @@ async function main() {
       confirm: 'bind-and-upload',
       uploadLocalSave: false,
     });
-    assert.ok(bound.session.accessToken);
+    assert.equal(bound.session.cookieAuth, true);
+    assert.ok(bound.session.csrfToken, 'the adapter needs the CSRF token to mutate');
+    assert.equal(JSON.stringify(bound).includes('accessToken'), false, 'no credential may reach the adapter');
+    assert.equal(JSON.stringify(bound).includes('refreshToken'), false, 'no credential may reach the adapter');
+    assert.equal(remote.accessToken, null, 'cookie mode must not hold an access token');
+    assert.equal(remote.refreshToken, null, 'cookie mode must not hold a refresh token');
     await remote.open();
     assert.equal(remote.getStatus().mode, 'hosted');
     assert.equal(remote.getStatus().authenticated, true);
+    assert.equal(remote.getStatus().authMode, 'cookie');
+    assert.ok(first.jar.cookieHeader(BASE).includes('isekai_at='), 'the credential stays in the cookie jar');
 
     let snap = await remote.loadSnapshot();
     assert.equal(snap.revision, 0);
@@ -124,15 +137,17 @@ async function main() {
     assert.equal(snap.awardRain.id, 'rain-remote-cp');
     assert.equal(snap.awardRain.balls.length, 2);
 
-    // Expired/invalid access token: refresh automatically and retry once.
-    const oldAccess = remote.accessToken;
-    remote.accessToken = 'invalid-access-token';
+    // A lapsed access cookie: drop only isekai_at, keep the refresh cookie, and
+    // the adapter must renew itself and replay the call once.
+    const host = new URL(BASE).host;
+    const staleCsrf = remote.csrfToken;
+    first.jar.jar.set(host, (first.jar.jar.get(host) || []).filter((entry) => entry.name !== 'isekai_at'));
     const renewedSnap = await remote.loadSnapshot();
     assert.equal(renewedSnap.profile.level, 2);
-    assert.notEqual(remote.accessToken, oldAccess);
-    assert.ok(remote.accessToken && remote.accessToken !== 'invalid-access-token');
+    assert.ok(remote.csrfToken && remote.csrfToken !== staleCsrf, 'the CSRF token must rotate with the session');
+    assert.equal(remote.accessToken, null, 'self-healing must not fall back to a body token');
     assert.ok(renewed.length >= 1);
-    assert.ok(renewed[renewed.length - 1].accessToken);
+    assert.ok(renewed[renewed.length - 1].cookieAuth);
 
     const life = lifePayload(Object.assign({}, snap.profile));
     const result = await remote.recordLife({
@@ -164,9 +179,11 @@ async function main() {
     const bundle = await remote.exportBundle();
     assert.ok(bundle.length > 1000);
 
-    const second = RemoteSqliteStore.create({ baseUrl: BASE });
+    const isolate = loadRemote();
+    const second = isolate.RemoteSqliteStore.create({ baseUrl: BASE });
     const logged = await second.login({ login: displayName, password });
-    assert.ok(logged.session.accessToken);
+    assert.equal(logged.session.cookieAuth, true);
+    assert.notEqual(isolate.jar.cookieHeader(BASE), first.jar.cookieHeader(BASE), 'a second adapter must not ride the first cookie');
     await second.open();
     assert.equal((await second.loadSnapshot()).revision, 4);
     await second.refresh();

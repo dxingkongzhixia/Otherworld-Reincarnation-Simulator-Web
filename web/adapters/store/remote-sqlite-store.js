@@ -1,6 +1,13 @@
 /**
  * RemoteSqliteStore: StorePort client for server/api_v1.py (hosted API v1).
- * Classic script; not loaded by web/index.html yet.
+ * Classic script.
+ *
+ * ADR-0058: the session credential is an HttpOnly cookie, not a value this
+ * script can hold. `cookieAuth` (the default) sends `credentials: 'include'`,
+ * keeps no token anywhere, and echoes the session CSRF token on every mutating
+ * request. Passing an explicit `accessToken` switches the adapter to bearer
+ * mode for non-browser hosts; a bearer token lives in this object's memory and
+ * is never persisted, so a page reload means logging in again.
  */
 (() => {
   function err(code, message, details) {
@@ -20,6 +27,9 @@
     this.clientVersion = this.options.clientVersion || '0.2.0';
     this.accessToken = this.options.accessToken || null;
     this.refreshToken = this.options.refreshToken || null;
+    this.cookieAuth = this.options.cookieAuth !== false && !this.accessToken;
+    this.csrfToken = this.options.csrfToken || null;
+    this.authenticated = false;
     this.onSession = this.options.onSession || null;
     this.status = 'closed';
     this.revision = 0;
@@ -27,10 +37,18 @@
     this.account = null;
   }
 
+  RemoteSqliteStore.prototype._mode = function _mode() {
+    return this.cookieAuth ? 'cookie' : 'bearer';
+  };
+
   RemoteSqliteStore.prototype._setSession = function _setSession(payload) {
     const session = payload && payload.session ? payload.session : (payload || {});
     if (session.accessToken) this.accessToken = session.accessToken;
     if (session.refreshToken) this.refreshToken = session.refreshToken;
+    if (session.csrfToken) this.csrfToken = session.csrfToken;
+    if (typeof session.cookieAuth === 'boolean') this.cookieAuth = session.cookieAuth;
+    if (!this.cookieAuth && !this.accessToken) this.cookieAuth = true;
+    this.authenticated = true;
     this.session = session;
     this.status = 'open';
     if (this.onSession) {
@@ -39,15 +57,26 @@
     return session;
   };
 
-  RemoteSqliteStore.prototype._request = async function _request(method, path, body, allowRefresh) {
-    const headers = { 'Content-Type': 'application/json' };
+  RemoteSqliteStore.prototype._headers = function _headers(method, contentType) {
+    const headers = { 'Content-Type': contentType || 'application/json' };
     if (this.accessToken) headers.Authorization = 'Bearer ' + this.accessToken;
+    // The server only demands this when the credential rode a cookie, but
+    // sending it whenever we have one keeps both modes on one code path.
+    if (this.csrfToken && method !== 'GET' && method !== 'HEAD') {
+      headers['X-CSRF-Token'] = this.csrfToken;
+    }
+    return headers;
+  };
+
+  RemoteSqliteStore.prototype._request = async function _request(method, path, body, allowRefresh) {
+    const headers = this._headers(method);
     let res;
     try {
       res = await fetch(this.baseUrl + path, {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
+        credentials: this.cookieAuth ? 'include' : 'omit',
       });
     } catch (e) {
       throw err('NETWORK_ERROR', e && e.message ? e.message : 'hosted API unreachable');
@@ -61,13 +90,18 @@
     if (!res.ok || !payload.ok) {
       const info = payload && payload.error ? payload.error : {};
       const code = info.code || 'SERVER_UNAVAILABLE';
-      if (allowRefresh !== false && (code === 'AUTH_REQUIRED' || code === 'AUTH_EXPIRED') && this.refreshToken) {
+      const canRefresh = allowRefresh !== false
+        && (code === 'AUTH_REQUIRED' || code === 'AUTH_EXPIRED')
+        && (this.cookieAuth || this.refreshToken);
+      if (canRefresh) {
         try {
           await this.refresh();
           return this._request(method, path, body, false);
         } catch (refreshError) {
           this.accessToken = null;
           this.refreshToken = null;
+          this.csrfToken = null;
+          this.authenticated = false;
           this.status = 'closed';
           throw refreshError;
         }
@@ -79,12 +113,12 @@
   };
 
   RemoteSqliteStore.prototype._requestRaw = async function _requestRaw(method, path, body, contentType) {
-    const headers = {};
-    if (contentType) headers['Content-Type'] = contentType;
-    if (this.accessToken) headers.Authorization = 'Bearer ' + this.accessToken;
+    const headers = this._headers(method, contentType || 'application/octet-stream');
     let res;
     try {
-      res = await fetch(this.baseUrl + path, { method, headers, body });
+      res = await fetch(this.baseUrl + path, {
+        method, headers, body, credentials: this.cookieAuth ? 'include' : 'omit',
+      });
     } catch (e) {
       throw err('NETWORK_ERROR', e && e.message ? e.message : 'hosted API unreachable');
     }
@@ -103,6 +137,7 @@
       confirm: 'bind-and-upload',
       uploadLocalSave: false,
     }, input || {});
+    if (!this.cookieAuth) body.sessionMode = 'bearer';
     const payload = await this._request('POST', '/auth/bind', body);
     this._setSession(payload.data);
     this.account = payload.data && payload.data.account;
@@ -111,6 +146,7 @@
 
   RemoteSqliteStore.prototype.login = async function login(input) {
     const body = Object.assign({ requestId: requestId(), clientVersion: this.clientVersion }, input || {});
+    if (!this.cookieAuth) body.sessionMode = 'bearer';
     const payload = await this._request('POST', '/auth/login', body);
     this._setSession(payload.data);
     this.account = payload.data && payload.data.account;
@@ -118,10 +154,12 @@
   };
 
   RemoteSqliteStore.prototype.refresh = async function refresh() {
-    if (!this.refreshToken) throw err('AUTH_REQUIRED', 'refresh token is missing');
-    const payload = await this._request('POST', '/auth/refresh', {
-      requestId: requestId(), clientVersion: this.clientVersion, refreshToken: this.refreshToken,
-    }, false);
+    if (!this.cookieAuth && !this.refreshToken) throw err('AUTH_REQUIRED', 'refresh token is missing');
+    const body = { requestId: requestId(), clientVersion: this.clientVersion };
+    // Cookie mode lets the HttpOnly refresh cookie do the work; only a bearer
+    // client has to hand the token over itself.
+    if (!this.cookieAuth) body.refreshToken = this.refreshToken;
+    const payload = await this._request('POST', '/auth/refresh', body, false);
     this._setSession(payload.data);
     return payload.data;
   };
@@ -132,6 +170,8 @@
     });
     this.accessToken = null;
     this.refreshToken = null;
+    this.csrfToken = null;
+    this.authenticated = false;
     this.status = 'closed';
     return payload.data;
   };
@@ -141,10 +181,34 @@
     if (this.options.baseUrl) this.baseUrl = this.options.baseUrl.replace(/\/$/, '');
     if (this.options.accessToken) this.accessToken = this.options.accessToken;
     if (this.options.refreshToken) this.refreshToken = this.options.refreshToken;
-    if (!this.accessToken) throw err('AUTH_REQUIRED', 'access token is required');
+    if (typeof this.options.cookieAuth === 'boolean') this.cookieAuth = this.options.cookieAuth;
+    if (!this.cookieAuth && !this.accessToken) {
+      throw err('AUTH_REQUIRED', 'a cookie session or an access token is required');
+    }
+    // runtime-boot probes the session and StoreCompat opens it too; one live
+    // lookup keeps the AUTH_REQUIRED signal honest instead of racing two calls.
+    if (this._opening) return this._opening;
+    this._opening = this._openSession().then((status) => {
+      this._opening = null;
+      return status;
+    }, (e) => {
+      this._opening = null;
+      throw e;
+    });
+    return this._opening;
+  };
+
+  RemoteSqliteStore.prototype._openSession = async function _openSession() {
     const payload = await this._request('GET', '/auth/session');
-    this.session = payload.data;
+    const data = payload.data || {};
+    this.session = data;
+    if (data.csrfToken) this.csrfToken = data.csrfToken;
+    this.account = data.account || this.account;
+    this.authenticated = data.authenticated !== false;
     this.status = 'open';
+    if (this.onSession) {
+      try { this.onSession(data); } catch (e) { /* ignore */ }
+    }
     return this.getStatus();
   };
 
@@ -269,7 +333,9 @@
       mode: 'hosted',
       revision: this.revision,
       account: this.account,
-      authenticated: Boolean(this.accessToken),
+      authenticated: this.authenticated,
+      authMode: this._mode(),
+      sessionId: this.session && this.session.sessionId ? this.session.sessionId : null,
     };
   };
 

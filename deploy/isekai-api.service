@@ -1,3 +1,8 @@
+# ADR-0058: ISEKAI_ORIGIN must be an explicit comma-separated list. The default "*"
+# only echoes file:// / loopback / the API's own host for credentialed CORS, which is
+# a development convenience and is wrong on a public host. --cookie-secure on is
+# explicit here even though auto would also turn Secure on behind the TLS proxy, so
+# that a misconfigured X-Forwarded-Proto cannot silently downgrade the session cookie.
 [Unit]
 Description=isekai hosted API v1 (single-instance SQLite)
 After=network.target
@@ -9,7 +14,7 @@ User=isekai
 Group=isekai
 WorkingDirectory=/opt/isekai
 EnvironmentFile=/etc/isekai/api.env
-ExecStart=/opt/isekai/.venv/bin/python /opt/isekai/server/api_v1.py --db /var/lib/isekai/hosted.db --port 8896 --allow-origin ${ISEKAI_ORIGIN}
+ExecStart=/opt/isekai/.venv/bin/python /opt/isekai/server/api_v1.py --db /var/lib/isekai/hosted.db --port 8896 --allow-origin ${ISEKAI_ORIGIN} --cookie-secure on
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true

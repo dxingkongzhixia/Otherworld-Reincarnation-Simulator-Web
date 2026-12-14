@@ -23,6 +23,8 @@
    - `RemoteSqliteStore` 遇到 `AUTH_REQUIRED` / `AUTH_EXPIRED` 时自动用 refreshToken 调 `/auth/refresh` 并重试一次；
    - 新增 `onSession` 回调；runtime-boot 用它把新 token 写回
      `localStorage['isekai.remote.session.v1']`；
+     （ADR-0058 起：续期凭证改为 HttpOnly cookie，`onSession` 只回传非敏感会话元数据，
+     该 localStorage 键在开机时被删除）
    - refresh 失败则清空 token、标记 closed，页面回退 v1 并提示重新登录。
 
 ## 证据
@@ -44,10 +46,13 @@ node tools/test_export_import.mjs PASS
 
 ## 仍未做
 
-- HttpOnly Cookie + CSRF；当前 token 仍在 localStorage。
+- ~~HttpOnly Cookie + CSRF；当前 token 仍在 localStorage。~~ 已由 ADR-0058 完成：会话凭证是
+  `HttpOnly` 的 `isekai_at` / `isekai_rt` cookie，页面拿不到，写请求必须带会话绑定的 `X-CSRF-Token`。
 - 分布式限速/审计（多实例需要 Redis/DB 共享）。
 - 登录失败锁定、IP 白名单、验证码。
-- CORS 默认仍是 `*`，部署时必须显式传 `--allow-origin`。
+- CORS 默认仍是 `*`，部署时必须显式传 `--allow-origin`。ADR-0058 起 `*` 不再等于「谁都能带凭证」：
+  只有 `file://`、loopback 与 API 自身 host 能拿到精确 Origin 回显 + `Allow-Credentials`，
+  启动 JSON 会打印警告；显式白名单仍是公网部署的硬性要求。
 - 正式默认切换、TLS、反向代理、备份演练仍未做。
 
 这些限制意味着当前 hosted API 仍不能直接暴露公网。

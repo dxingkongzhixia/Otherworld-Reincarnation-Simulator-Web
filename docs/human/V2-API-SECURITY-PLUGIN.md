@@ -167,6 +167,12 @@ Bearer 令牌和 cookie 二选一，服务端禁止同时接受两个不同身�
 - 登出、改密、撤销设备立即使 token 失效；过期返回 `AUTH_EXPIRED`，客户端只能走登录/刷新，不自动重放写请求。
 - Cookie 模式所有修改请求校验 CSRF token（双提交或服务端 session token）；检查 Origin/Referer。
 
+> 实现落点（ADR-0058）：本节按「服务端 session token」分支落地，不是双提交——`file://` 页面读不到
+> API 域的 cookie，双提交在默认入口上不可用。`Secure`/`SameSite` 取值按请求上下文推导，
+> 可信上下文（`X-Forwarded-Proto=https` 或 loopback Host）下用 `Secure; SameSite=None` 而非原文的
+> `Lax`，否则 `file://` → 本机 hosted 直接失效。cookie 模式的 bind/login/refresh 响应不再返回
+> access/refresh token（同时满足 §1.2 的禁令与 §3.3 的优先项）。
+
 ### 3.4 传输与审计
 
 TLS 1.2+，生产强制 HTTPS/HSTS；拒绝明文 hosted API。审计记录 requestId、accountId、sessionId、结果码和耗时，不记录密码、完整存档、令牌或插件网络响应正文。

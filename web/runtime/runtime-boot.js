@@ -29,12 +29,27 @@
   const storeMode = window.IsekaiStoreMode
     ? window.IsekaiStoreMode.resolve(location.search)
     : (params.get('store') || (location.protocol === 'file:' ? 'v4' : 'v1'));
-  const readRemoteSession = () => {
+  const UI_KEY = 'isekai.remote.ui.v1';
+  const readRemoteUi = () => {
     try {
-      const raw = localStorage.getItem('isekai.remote.session.v1');
+      const raw = localStorage.getItem(UI_KEY);
       return raw ? JSON.parse(raw) : null;
     } catch (e) { return null; }
   };
+  const writeRemoteUi = (patch) => {
+    try {
+      const next = Object.assign({}, readRemoteUi() || {}, patch);
+      // Belt and braces: this key must never grow a credential back.
+      delete next.accessToken;
+      delete next.refreshToken;
+      localStorage.setItem(UI_KEY, JSON.stringify(next));
+      return next;
+    } catch (e) { return null; }
+  };
+  // ADR-0043 left the hosted session token in localStorage; ADR-0058 moved it
+  // into an HttpOnly cookie. Anything still sitting there is a loose credential,
+  // so boot drops it instead of reading it, whatever mode the page is in.
+  try { localStorage.removeItem('isekai.remote.session.v1'); } catch (e) { /* ignore */ }
   const defaultRemoteBase = (location.protocol === 'http:' || location.protocol === 'https:')
     ? location.origin + '/api/v1'
     : 'http://127.0.0.1:8896/api/v1';
@@ -48,28 +63,29 @@
     }
   };
   if (storeMode === 'remote' && window.RemoteSqliteStore && window.DualWriteStorePort) {
-    const session = readRemoteSession();
-    const remoteBase = params.get('remoteBase') || (session && session.baseUrl) || undefined;
-    if (!session || !session.accessToken) {
-      window.__remoteAuthRequired = true;
-      window.__remoteAuthConfig = { baseUrl: remoteBase || defaultRemoteBase };
-    } else {
-      const target = window.RemoteSqliteStore.create({
-        baseUrl: remoteBase || session.baseUrl,
-        accessToken: session.accessToken,
-        refreshToken: session.refreshToken,
-        onSession: (next) => {
-          try {
-            const current = readRemoteSession() || {};
-            localStorage.setItem('isekai.remote.session.v1', JSON.stringify(Object.assign({}, current, {
-              baseUrl: remoteBase || current.baseUrl,
-              accessToken: next.accessToken || current.accessToken || null,
-              refreshToken: next.refreshToken || current.refreshToken || null,
-            })));
-          } catch (e) { /* ignore */ }
-        },
-      });
-      window.__remoteStore = target;
+    const ui = readRemoteUi() || {};
+    const baseUrl = params.get('remoteBase') || ui.baseUrl || defaultRemoteBase;
+    const target = window.RemoteSqliteStore.create({
+      baseUrl,
+      onSession: (next) => writeRemoteUi({
+        baseUrl,
+        sessionId: next.sessionId || null,
+        expiresAt: next.expiresAt || null,
+      }),
+    });
+    window.__remoteStore = target;
+    window.__remoteAuthConfig = { baseUrl };
+    // ADR-0058: the credential is an HttpOnly cookie, so only the server can say
+    // whether a session lives. Asking it costs a request, and on a profile that
+    // has never logged in that probe answers 401 twice (session, then the refresh
+    // attempt) - which Chrome mirrors into the console as failed resource loads.
+    // So a non-secret hint decides whether hosted is promoted at all: sessionId is
+    // written on a successful login and nulled by logout. It authenticates nothing;
+    // it only records "this profile has hosted state worth asking about". Without
+    // it the page stays on legacy storage and the overlay asks for credentials,
+    // which is also what the old synchronous token check used to mean. With a
+    // stale hint the probe still falls back and reopens the overlay.
+    if (ui.sessionId) {
       port = window.DualWriteStorePort.create({
         primary: target,
         secondary: primary,
@@ -79,6 +95,14 @@
       });
       window.__dualWrite = port;
       detail = 'remote v4';
+      target.open().catch((e) => {
+        const code = e && e.code;
+        if (code === 'AUTH_REQUIRED' || code === 'AUTH_EXPIRED' || code === 'ORIGIN_DENIED') {
+          window.__remoteAuthRequired = true;
+        }
+      });
+    } else {
+      window.__remoteAuthRequired = true;
     }
   } else if (storeMode === 'local' && window.LocalSqliteStore && window.DualWriteStorePort) {
     const localOptions = {};

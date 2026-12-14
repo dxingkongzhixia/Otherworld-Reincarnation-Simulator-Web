@@ -3,16 +3,21 @@
 """
 P6 hosted API v1 prototype (guest binding + profile/run/life/award/reward/plugin).
 
-Single-instance SQLite, Bearer tokens, Argon2id. Not a production deployment.
-This server does not touch the v1 game save or tools/serve.py.
+Single-instance SQLite, Argon2id, session cookies with CSRF (ADR-0058).
+Not a production deployment. This server does not touch the v1 game save or
+tools/serve.py.
 
 Usage:
   pip install -r server/requirements.txt
   python server/api_v1.py --db _tmp/api-v1/api.db --port 8896
+  # public deployment: explicit origins, Secure cookies, TLS in front
+  python server/api_v1.py --db /var/lib/isekai/hosted.db \
+      --allow-origin https://game.example --cookie-secure on
 """
 from __future__ import print_function
 
 import argparse
+import hmac
 import hashlib
 import json
 import os
@@ -45,6 +50,7 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
   profile_id         TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   access_hash        TEXT NOT NULL UNIQUE,
   refresh_hash       TEXT UNIQUE,
+  csrf_token         TEXT,
   created_at         TEXT NOT NULL,
   last_seen_at       TEXT NOT NULL,
   expires_at         TEXT NOT NULL,
@@ -114,10 +120,87 @@ def new_id(prefix):
     return prefix + secrets.token_hex(8)
 
 
+ACCESS_COOKIE = 'isekai_at'
+REFRESH_COOKIE = 'isekai_rt'
+ACCESS_PATH = '/api/v1'
+REFRESH_PATH = '/api/v1/auth/refresh'
+ACCESS_MAX_AGE = 15 * 60
+REFRESH_MAX_AGE = 30 * 24 * 3600
+SAMESITE_VALUES = {'none': 'None', 'lax': 'Lax', 'strict': 'Strict'}
+LOOPBACK_NAMES = ('localhost', '127.0.0.1', '::1', '[::1]')
+
+
+def parse_cookies(header):
+    out = {}
+    for chunk in (header or '').split(';'):
+        if '=' not in chunk:
+            continue
+        name, _, value = chunk.strip().partition('=')
+        if name:
+            out[name] = value
+    return out
+
+
+def request_host(host_header):
+    value = str(host_header or '').strip()
+    if value.startswith('['):
+        return value[1:value.find(']')] if ']' in value else value
+    return value.split(':')[0].strip().lower()
+
+
+def is_loopback(host):
+    host = str(host or '').strip().lower()
+    if host.startswith('[') and host.endswith(']'):
+        host = host[1:-1]
+    return host in LOOPBACK_NAMES or host.startswith('127.')
+
+
+def origin_host(origin):
+    if not origin or origin == 'null' or origin.startswith('file:'):
+        return None
+    return (urlparse(str(origin)).hostname or '').lower() or None
+
+
+def referer_origin(referer):
+    parsed = urlparse(str(referer or ''))
+    if not parsed.scheme or not parsed.netloc:
+        return None
+    return parsed.scheme + '://' + parsed.netloc
+
+
+def cookie_string(name, value, max_age, path, http_only, secure, same_site):
+    parts = ['%s=%s' % (name, value), 'Path=%s' % path, 'Max-Age=%d' % max_age]
+    if secure:
+        parts.append('Secure')
+    parts.append('SameSite=%s' % same_site)
+    if http_only:
+        parts.append('HttpOnly')
+    return '; '.join(parts)
+
+
 def require_fields(body, fields):
     for key in fields:
         if key not in body or body[key] in (None, ''):
             raise StoreError('VALIDATION_FAILED', 'missing field: %s' % key, 400)
+
+
+# ADR-0019 section 5 and V2-API-V1 section 9 require these to be rejected rather
+# than ignored, so a client never believes a field it sent had an effect.
+# refreshToken is deliberately absent: in bearer mode it is the documented body
+# credential of /auth/refresh. Scanning is top-level only by design - a nested
+# plugin state legitimately owns keys like "permissions" or "network", and the
+# manifest layer validates those.
+FORBIDDEN_FIELDS = ('userId', 'accountId', 'profileId', 'passwordHash', 'sessionToken',
+                    'accessToken', 'serverInternalId', 'admin', 'permissions', 'network',
+                    'ownerId', 'aiKey')
+
+
+def reject_forbidden(body):
+    if not isinstance(body, dict):
+        return
+    hit = [key for key in FORBIDDEN_FIELDS if key in body]
+    if hit:
+        raise StoreError('VALIDATION_FAILED', 'client may not submit: ' + ', '.join(hit), 400)
 
 
 def table_columns(con, table):
@@ -136,19 +219,72 @@ def copy_profile_rows(src, dst, table, src_profile, dst_profile):
 
 
 class Api(object):
-    def __init__(self, db_path, allow_origins='*'):
+    def __init__(self, db_path, allow_origins='*', cookie_secure='auto', cookie_samesite='auto'):
         self.db_path = str(db_path)
         self.codes = self.load_codes()
         self.allow_origins = [x.strip() for x in str(allow_origins or '*').split(',') if x.strip()]
+        self.cookie_secure = str(cookie_secure or 'auto').strip().lower()
+        if self.cookie_secure not in ('auto', 'on', 'off'):
+            raise ValueError('--cookie-secure must be auto, on or off')
+        self.cookie_samesite = str(cookie_samesite or 'auto').strip().lower()
+        if self.cookie_samesite not in ('auto', 'none', 'lax', 'strict'):
+            raise ValueError('--cookie-samesite must be auto, none, lax or strict')
         self.rate = {}
         self.rate_lock = threading.Lock()
 
-    def cors_origin(self, origin):
-        if '*' in self.allow_origins:
-            return '*'
+    def dev_origin(self, origin, host_header):
+        # A "*" allowlist must never mint credentialed CORS for an arbitrary
+        # site, or the session cookie becomes readable from any page. Under "*"
+        # only origins that cannot reach a public deployment are echoed: the
+        # double-click file:// entry, loopback pages, and the API's own host.
+        if not origin or origin == 'null' or origin.startswith('file:'):
+            return True
+        host = origin_host(origin)
+        if not host:
+            return False
+        return is_loopback(host) or host == request_host(host_header)
+
+    def cors_origin(self, origin, host_header=None):
         if origin and origin in self.allow_origins:
             return origin
+        if '*' in self.allow_origins and self.dev_origin(origin, host_header):
+            return origin or '*'
         return None
+
+    def origin_allowed(self, origin, referer, host_header):
+        candidate = origin or referer_origin(referer)
+        if not candidate:
+            return False
+        if candidate in self.allow_origins:
+            return True
+        return '*' in self.allow_origins and self.dev_origin(candidate, host_header)
+
+    def cookie_policy(self, forwarded_proto, host_header):
+        # Secure needs a trustworthy context. Behind a TLS proxy the page scheme
+        # only survives in X-Forwarded-Proto; on this loopback-only prototype the
+        # host name decides, which keeps the double-click entry working (Chrome
+        # treats http://127.0.0.1 as trustworthy).
+        proto = str(forwarded_proto or '').split(',')[0].strip().lower()
+        trustworthy = proto == 'https' or is_loopback(request_host(host_header))
+        secure = self.cookie_secure == 'on' or (self.cookie_secure == 'auto' and trustworthy)
+        same_site = self.cookie_samesite
+        if same_site == 'auto':
+            same_site = 'none' if secure else 'lax'
+        if same_site == 'none':
+            secure = True
+        return secure, SAMESITE_VALUES[same_site]
+
+    def session_cookies(self, secrets, secure, same_site):
+        return [
+            cookie_string(ACCESS_COOKIE, secrets['access'], ACCESS_MAX_AGE, ACCESS_PATH, True, secure, same_site),
+            cookie_string(REFRESH_COOKIE, secrets['refresh'], REFRESH_MAX_AGE, REFRESH_PATH, True, secure, same_site),
+        ]
+
+    def clear_cookies(self, secure, same_site):
+        return [
+            cookie_string(ACCESS_COOKIE, '', 0, ACCESS_PATH, True, secure, same_site),
+            cookie_string(REFRESH_COOKIE, '', 0, REFRESH_PATH, True, secure, same_site),
+        ]
 
     def rate_allow(self, bucket, key, limit, window_seconds):
         ts = time.time()
@@ -206,6 +342,12 @@ class Api(object):
             if not version or version['value'] != '4':
                 raise StoreError('MIGRATION_REQUIRED', 'database is not v4', 409)
             con.executescript(AUTH_SCHEMA)
+            # ADR-0058: a database written before the CSRF column existed must
+            # not orphan the sessions already in it, so backfill one token each.
+            if 'csrf_token' not in table_columns(con, 'auth_sessions'):
+                con.execute('ALTER TABLE auth_sessions ADD COLUMN csrf_token TEXT')
+            con.execute('UPDATE auth_sessions SET csrf_token = ? WHERE csrf_token IS NULL',
+                        (new_token(24),))
             con.commit()
         finally:
             con.close()
@@ -231,53 +373,98 @@ class Api(object):
             source='hosted',
         )
 
-    def session(self, account_id, profile_id):
+    def session(self, account_id, profile_id, bearer=False):
         sid = new_id('sid_')
         access = new_token(32)
         refresh = new_token(48)
+        csrf = new_token(24)
         ts = now()
         con = self.connect()
         try:
             con.execute(
-                'INSERT INTO auth_sessions(session_id, account_id, profile_id, access_hash, refresh_hash, created_at, last_seen_at, expires_at, refresh_expires_at) '
-                'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                (sid, account_id, profile_id, token_hash(access), token_hash(refresh), ts, ts,
+                'INSERT INTO auth_sessions(session_id, account_id, profile_id, access_hash, refresh_hash, csrf_token, created_at, last_seen_at, expires_at, refresh_expires_at) '
+                'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                (sid, account_id, profile_id, token_hash(access), token_hash(refresh), csrf, ts, ts,
                  iso_plus(minutes=15), iso_plus(days=30)),
             )
             con.commit()
         finally:
             con.close()
-        return {
+        # Cookie mode keeps both tokens out of the body: section 1.2 of
+        # V2-API-SECURITY-PLUGIN forbids accessToken/refreshToken in responses.
+        # Only a client that explicitly asks for a Bearer session sees them.
+        # The CSRF token stays in the body, and unlike the two credentials it is
+        # stored in the clear: the page is handed it either way, so a hash would
+        # be replayed just as readily and buys nothing. It authorises nothing on
+        # its own - it only proves the caller could read a response of this
+        # session, which is exactly what a cross-site page cannot do.
+        payload = {
             'sessionId': sid,
-            'accessToken': access,
-            'refreshToken': refresh,
+            'cookieAuth': not bearer,
+            'csrfToken': csrf,
             'expiresAt': iso_plus(minutes=15),
             'refreshExpiresAt': iso_plus(days=30),
         }
+        if bearer:
+            payload['accessToken'] = access
+            payload['refreshToken'] = refresh
+        else:
+            payload['_secrets'] = {'access': access, 'refresh': refresh}
+        return payload
 
-    def authenticate(self, authorization):
-        if not authorization or not authorization.startswith('Bearer '):
-            raise StoreError('AUTH_REQUIRED', 'Bearer token required', 401)
-        token = authorization[7:].strip()
-        if not token:
-            raise StoreError('AUTH_REQUIRED', 'Bearer token required', 401)
+    def lookup(self, con, token):
+        return q1(con,
+            'SELECT s.*, a.display_name, a.guest_id, a.status FROM auth_sessions s '
+            'JOIN accounts a ON a.id = s.account_id WHERE s.access_hash = ?', (token_hash(token),))
+
+    def usable(self, row):
+        return bool(row) and not row['revoked_at'] and row['status'] == 'active'
+
+    def authenticate(self, headers):
+        authorization = str(headers.get('Authorization') or '').strip()
+        bearer = None
+        if authorization:
+            if not authorization.lower().startswith('bearer '):
+                raise StoreError('AUTH_REQUIRED', 'Authorization must be a Bearer token', 401)
+            bearer = authorization[7:].strip() or None
+        cookie = parse_cookies(headers.get('Cookie')).get(ACCESS_COOKIE) or None
+        if not bearer and not cookie:
+            raise StoreError('AUTH_REQUIRED', 'session credential required', 401)
         con = self.connect()
         try:
-            row = q1(con,
-                'SELECT s.*, a.display_name, a.guest_id, a.status FROM auth_sessions s '
-                'JOIN accounts a ON a.id = s.account_id WHERE s.access_hash = ?', (token_hash(token),))
-            if not row or row['revoked_at'] or row['status'] != 'active':
+            found = [(via, token, self.lookup(con, token))
+                     for via, token in (('bearer', bearer), ('cookie', cookie)) if token]
+            valid = [(via, row) for via, _, row in found if self.usable(row)]
+            known = [via for via, _, row in found if row is not None]
+            if len(set(str(row['session_id']) for _, row in valid)) > 1:
+                # ADR-0019: one request may not carry two different identities.
+                raise StoreError('AUTH_CONFLICT', 'Bearer token and session cookie name different sessions', 401)
+            if len(found) > 1 and len(known) < len(found):
+                # One credential resolves, the other names a session that never
+                # existed. Silently answering as whichever one worked would let a
+                # forged token ride somebody else's cookie, so fail closed. An
+                # lapsed-but-known cookie alongside a live Bearer is the one
+                # legitimate mismatch and stays allowed.
+                raise StoreError('AUTH_CONFLICT', 'a presented credential names an unknown session', 401)
+            if not valid:
+                if known:
+                    raise StoreError('AUTH_EXPIRED', 'session expired', 401)
                 raise StoreError('AUTH_REQUIRED', 'session is invalid', 401)
+            via, row = valid[0]
             if row['expires_at'] <= now():
                 raise StoreError('AUTH_EXPIRED', 'session expired', 401)
             con.execute('UPDATE auth_sessions SET last_seen_at = ? WHERE session_id = ?', (now(), row['session_id']))
             con.commit()
-            return row
+            session = dict(row)
+            session['authVia'] = via
+            session['csrfToken'] = row['csrf_token']
+            return session
         finally:
             con.close()
 
     def bind(self, body, audit=None):
         require_fields(body, ['requestId', 'clientVersion', 'guestId', 'displayName', 'password'])
+        bearer = body.get('sessionMode') == 'bearer'
         if body.get('confirm') != 'bind-and-upload':
             raise StoreError('VALIDATION_FAILED', 'confirm must be bind-and-upload', 400)
         password = str(body.get('password') or '')
@@ -333,7 +520,7 @@ class Api(object):
                 })
                 accepted = True
                 revision = result.get('revision', 0)
-        session = self.session(account_id, profile_id)
+        session = self.session(account_id, profile_id, bearer=bearer)
         self.audit('bind', audit, {'guestId': guest_id, 'displayName': display_name}, True, account_id, session['sessionId'])
         return {
             'account': {'displayName': display_name, 'guestId': guest_id, 'status': 'active'},
@@ -344,6 +531,7 @@ class Api(object):
     def login(self, body, audit=None):
         require_fields(body, ['requestId', 'clientVersion', 'login', 'password'])
         login = str(body.get('login') or '')
+        bearer = body.get('sessionMode') == 'bearer'
         con = self.connect()
         try:
             account = q1(con, 'SELECT * FROM accounts WHERE display_name = ? OR guest_id = ?', (login, login))
@@ -358,7 +546,7 @@ class Api(object):
                 raise StoreError('NOT_FOUND', 'profile not found', 404)
             con.execute('UPDATE accounts SET last_login_at = ? WHERE id = ?', (now(), account['id']))
             con.commit()
-            session = self.session(account['id'], profile['id'])
+            session = self.session(account['id'], profile['id'], bearer=bearer)
             self.audit('login', audit, {'login': login}, True, account['id'], session['sessionId'])
             return {
                 'account': {'displayName': account['display_name'], 'guestId': account['guest_id'], 'status': account['status']},
@@ -367,23 +555,42 @@ class Api(object):
         finally:
             con.close()
 
-    def refresh(self, body, audit=None):
-        require_fields(body, ['requestId', 'clientVersion', 'refreshToken'])
+    def refresh(self, body, audit=None, cookie_refresh=None):
+        # The HttpOnly refresh cookie is the normal credential. A refreshToken
+        # in the body only ever comes from a client that asked for a Bearer
+        # session, and that client keeps managing it itself.
+        require_fields(body, ['requestId', 'clientVersion'])
+        bearer = bool(body.get('refreshToken'))
+        token = body.get('refreshToken') or cookie_refresh
+        if not token:
+            raise StoreError('AUTH_REQUIRED', 'refresh credential required', 401)
         con = self.connect()
         try:
-            row = q1(con, 'SELECT * FROM auth_sessions WHERE refresh_hash = ?', (token_hash(body['refreshToken']),))
+            row = q1(con, 'SELECT * FROM auth_sessions WHERE refresh_hash = ?', (token_hash(token),))
             if not row or row['revoked_at'] or row['refresh_expires_at'] <= now():
                 raise StoreError('AUTH_EXPIRED', 'refresh token invalid', 401)
             access = new_token(32)
             refresh = new_token(48)
+            csrf = new_token(24)
             con.execute(
-                'UPDATE auth_sessions SET access_hash = ?, refresh_hash = ?, last_seen_at = ?, expires_at = ?, refresh_expires_at = ? WHERE session_id = ?',
-                (token_hash(access), token_hash(refresh), now(), iso_plus(minutes=15), iso_plus(days=30), row['session_id']),
+                'UPDATE auth_sessions SET access_hash = ?, refresh_hash = ?, csrf_token = ?, last_seen_at = ?, expires_at = ?, refresh_expires_at = ? WHERE session_id = ?',
+                (token_hash(access), token_hash(refresh), csrf, now(), iso_plus(minutes=15), iso_plus(days=30), row['session_id']),
             )
             con.commit()
-            self.audit('refresh', audit, {}, True, row['account_id'], row['session_id'])
-            return {'session': {'sessionId': row['session_id'], 'accessToken': access, 'refreshToken': refresh,
-                                'expiresAt': iso_plus(minutes=15), 'refreshExpiresAt': iso_plus(days=30)}}
+            self.audit('refresh', audit, {'via': 'bearer' if bearer else 'cookie'}, True, row['account_id'], row['session_id'])
+            payload = {
+                'sessionId': row['session_id'],
+                'cookieAuth': not bearer,
+                'csrfToken': csrf,
+                'expiresAt': iso_plus(minutes=15),
+                'refreshExpiresAt': iso_plus(days=30),
+            }
+            if bearer:
+                payload['accessToken'] = access
+                payload['refreshToken'] = refresh
+            else:
+                payload['_secrets'] = {'access': access, 'refresh': refresh}
+            return {'session': payload}
         finally:
             con.close()
 
@@ -686,19 +893,46 @@ class Api(object):
 class Handler(BaseHTTPRequestHandler):
     api = None
 
-    def _send(self, status, payload):
+    def _cookie_policy(self):
+        return self.api.cookie_policy(self.headers.get('X-Forwarded-Proto'), self.headers.get('Host'))
+
+    def _take_cookies(self, data):
+        # Pop the tokens that must never reach the response body and turn them
+        # into Set-Cookie headers instead.
+        session = (data or {}).get('session')
+        if not isinstance(session, dict) or '_secrets' not in session:
+            return None
+        secrets = session.pop('_secrets')
+        secure, same_site = self._cookie_policy()
+        return self.api.session_cookies(secrets, secure, same_site)
+
+    def _cors(self):
+        origin = self.api.cors_origin(self.headers.get('Origin'), self.headers.get('Host'))
+        if not origin:
+            return
+        self.send_header('Access-Control-Allow-Origin', origin)
+        self.send_header('Vary', 'Origin')
+        if origin != '*':
+            self.send_header('Access-Control-Allow-Credentials', 'true')
+
+    def _send(self, status, payload, cookies=None):
         body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
-        self.send_header('Content-Type', 'application/json; charset=utf-8')
-        self.send_header('Content-Length', str(len(body)))
-        origin = self.api.cors_origin(self.headers.get('Origin'))
-        if origin:
-            self.send_header('Access-Control-Allow-Origin', origin)
-            self.send_header('Vary', 'Origin')
-        self.send_header('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Request-Id, X-Client-Version')
+        if status != 204:
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+        self._cors()
+        self.send_header('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Request-Id, X-Client-Version, X-CSRF-Token')
         self.send_header('Access-Control-Allow-Methods', 'GET, PUT, POST, DELETE, OPTIONS')
+        self.send_header('Access-Control-Max-Age', '600')
+        for cookie in cookies or []:
+            self.send_header('Set-Cookie', cookie)
         self.end_headers()
-        self.wfile.write(body)
+        # A 204 carries no body by definition; writing one is a protocol
+        # violation that Chrome reports as a console error, and the browser E2E
+        # tests assert a clean console.
+        if status != 204:
+            self.wfile.write(body)
 
     def _audit_meta(self):
         return {'ip': self.client_address[0], 'userAgent': self.headers.get('User-Agent')}
@@ -726,10 +960,17 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get('Content-Length') or 0)
         if not length:
             return {}
+        # A cross-site form post cannot set application/json, so this gate alone
+        # removes the simplest class of CSRF attempts.
+        content_type = (self.headers.get('Content-Type') or '').split(';')[0].strip().lower()
+        if content_type != 'application/json':
+            raise StoreError('CONTENT_TYPE_DENIED', 'mutations require application/json', 415)
         try:
-            return json.loads(self.rfile.read(length).decode('utf-8') or '{}')
+            body = json.loads(self.rfile.read(length).decode('utf-8') or '{}')
         except Exception:
             raise StoreError('VALIDATION_FAILED', 'invalid JSON body', 400)
+        reject_forbidden(body)
+        return body
 
     def _raw_body(self):
         length = int(self.headers.get('Content-Length') or 0)
@@ -746,15 +987,37 @@ class Handler(BaseHTTPRequestHandler):
         for key, value in headers.items():
             if key.lower() not in ('content-type', 'content-length'):
                 self.send_header(key, value)
-        origin = self.api.cors_origin(self.headers.get('Origin'))
-        if origin:
-            self.send_header('Access-Control-Allow-Origin', origin)
-            self.send_header('Vary', 'Origin')
+        self._cors()
         self.end_headers()
         self.wfile.write(data)
 
     def _session(self):
-        return self.api.authenticate(self.headers.get('Authorization'))
+        return self.api.authenticate(self.headers)
+
+    def _guard_origin(self, path):
+        if self.api.origin_allowed(self.headers.get('Origin'), self.headers.get('Referer'), self.headers.get('Host')):
+            return
+        self.api.audit('origin_denied', self._audit_meta(), {'path': path, 'origin': self.headers.get('Origin')}, False)
+        raise StoreError('ORIGIN_DENIED', 'origin is not allowed to mutate a session', 403)
+
+    def _guard_csrf(self, session, path):
+        # A Bearer credential cannot be forged cross-site, so CSRF only needs to
+        # guard requests that rode the cookie. The token belongs to the session,
+        # and rotates on every refresh.
+        if session.get('authVia') != 'cookie':
+            return
+        header = str(self.headers.get('X-CSRF-Token') or '')
+        expected = session.get('csrfToken') or ''
+        # Constant-time: this is the one value an attacker is trying to guess.
+        if not header or not expected or not hmac.compare_digest(header, expected):
+            self.api.audit('csrf_failed', self._audit_meta(), {'path': path, 'sessionId': session.get('session_id')}, False)
+            raise StoreError('CSRF_FAILED', 'X-CSRF-Token must match the session CSRF token', 403)
+
+    def _session_mutation(self, path):
+        self._guard_origin(path)
+        session = self.api.authenticate(self.headers)
+        self._guard_csrf(session, path)
+        return session
 
     def _write_replay(self, session, method, path, body, fn):
         request_id = body.get('requestId')
@@ -774,7 +1037,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, payload)
 
     def do_OPTIONS(self):
-        self._send(200, {'ok': True})
+        self._send(204, {'ok': True})
 
     def do_GET(self):
         path = urlparse(self.path).path
@@ -794,7 +1057,7 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 return
             if path == '/api/v1/auth/session':
-                self._send(200, self._envelope({'authenticated': True, 'account': {'displayName': session['display_name'], 'guestId': session['guest_id']}, 'sessionId': session['session_id'], 'expiresAt': session['expires_at']}))
+                self._send(200, self._envelope({'authenticated': True, 'account': {'displayName': session['display_name'], 'guestId': session['guest_id']}, 'sessionId': session['session_id'], 'expiresAt': session['expires_at'], 'authVia': session['authVia'], 'csrfToken': session['csrfToken']}))
                 return
             if path == '/api/v1/profile':
                 snap = store.dispatch('snapshot', {})
@@ -830,24 +1093,35 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith('/api/v1/auth/'):
                 self._rate_limit('auth', 20, 60)
             if path == '/api/v1/save/import/preview':
-                session = self._session()
+                session = self._session_mutation(path)
                 data = self.api.preview_import(session, self._raw_body())
                 self._send(200, self._envelope(data, None, None))
                 return
             body = self._body()
             if path == '/api/v1/auth/bind':
+                self._guard_origin(path)
                 data, account_id, profile_id = self.api.bind(body, self._audit_meta())
-                self._send(201, self._envelope(data, None, body.get('requestId')))
+                cookies = self._take_cookies(data)
+                self._send(201, self._envelope(data, None, body.get('requestId')), cookies=cookies)
                 return
             if path == '/api/v1/auth/login':
+                self._guard_origin(path)
                 data, account_id, profile_id = self.api.login(body, self._audit_meta())
-                self._send(200, self._envelope(data, None, body.get('requestId')))
+                cookies = self._take_cookies(data)
+                self._send(200, self._envelope(data, None, body.get('requestId')), cookies=cookies)
                 return
             if path == '/api/v1/auth/refresh':
-                data = self.api.refresh(body, self._audit_meta())
-                self._send(200, self._envelope(data, None, body.get('requestId')))
+                # Refresh is how a page gets a live session back, so it cannot
+                # demand that session's CSRF token up front. The origin gate,
+                # plus a refresh cookie scoped to exactly this path, is what
+                # stands in for it here.
+                self._guard_origin(path)
+                data = self.api.refresh(body, self._audit_meta(),
+                                        cookie_refresh=parse_cookies(self.headers.get('Cookie')).get(REFRESH_COOKIE))
+                cookies = self._take_cookies(data)
+                self._send(200, self._envelope(data, None, body.get('requestId')), cookies=cookies)
                 return
-            session = self._session()
+            session = self._session_mutation(path)
             store = self.api.store(session['profile_id'], session['guest_id'], session['display_name'], session['account_id'])
             if path == '/api/v1/save/import/commit':
                 self._write_replay(session, 'POST', path, body, lambda: (
@@ -856,7 +1130,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == '/api/v1/auth/logout':
                 data = self.api.logout(session, self._audit_meta())
-                self._send(200, self._envelope(data, None, body.get('requestId')))
+                secure, same_site = self._cookie_policy()
+                self._send(200, self._envelope(data, None, body.get('requestId')),
+                           cookies=self.api.clear_cookies(secure, same_site))
                 return
             if path == '/api/v1/lives/complete':
                 self._write_replay(session, 'POST', path, body, lambda: (
@@ -889,7 +1165,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self._rate_limit('write', 240, 60)
             body = self._body()
-            session = self._session()
+            session = self._session_mutation(path)
             store = self.api.store(session['profile_id'], session['guest_id'], session['display_name'], session['account_id'])
             if path == '/api/v1/checkpoint':
                 params = {
@@ -934,7 +1210,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self._rate_limit('write', 240, 60)
             body = self._body()
-            session = self._session()
+            session = self._session_mutation(path)
             store = self.api.store(session['profile_id'], session['guest_id'], session['display_name'], session['account_id'])
             if path == '/api/v1/run':
                 self._write_replay(session, 'DELETE', path, body, lambda: (store.dispatch('clearRun', {'expectedRevision': body.get('expectedRevision'), 'reason': body.get('reason') or 'clear-run'}), store.dispatch('snapshot', {})['revision']))
@@ -955,12 +1231,27 @@ def main(argv=None):
     parser.add_argument('--port', type=int, default=8896)
     parser.add_argument('--allow-origin', default='*',
                         help='comma-separated allowed origins, or * for development')
+    parser.add_argument('--cookie-secure', default='auto', choices=('auto', 'on', 'off'),
+                        help='Secure flag on session cookies; auto follows https or loopback')
+    parser.add_argument('--cookie-samesite', default='auto', choices=('auto', 'none', 'lax', 'strict'),
+                        help='SameSite on session cookies; auto picks None whenever Secure is on')
     args = parser.parse_args(argv)
-    api = Api(args.db, allow_origins=args.allow_origin)
+    api = Api(args.db, allow_origins=args.allow_origin,
+              cookie_secure=args.cookie_secure, cookie_samesite=args.cookie_samesite)
     api.init_db()
     Handler.api = api
     server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
-    print(json.dumps({'ok': True, 'url': 'http://127.0.0.1:%d/api/v1' % args.port, 'db': args.db}))
+    secure, same_site = api.cookie_policy('http', '127.0.0.1:%d' % args.port)
+    print(json.dumps({
+        'ok': True,
+        'url': 'http://127.0.0.1:%d/api/v1' % args.port,
+        'db': args.db,
+        'allowOrigin': api.allow_origins,
+        'cookies': {'secure': secure, 'sameSite': same_site},
+        'warnings': (['allow-origin is *; credentialed CORS stays limited to file:// and loopback origins']
+                     if '*' in api.allow_origins else [])
+                    + ([] if secure else ['session cookies are not Secure; serve the API over TLS or pass --cookie-secure on']),
+    }))
     server.serve_forever()
 
 

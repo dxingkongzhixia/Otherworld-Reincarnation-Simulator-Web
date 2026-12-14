@@ -281,12 +281,21 @@ node tools\test_api_v1.mjs
 
 - 游客 bind / login / refresh / logout / session；
 - Argon2id 密码（数据库只存 `$argon2id$...`）；
-- Bearer 认证、未认证 401、错误密码 401；
+- 会话凭证走 HttpOnly cookie：响应体不含 accessToken/refreshToken，两个 cookie 的
+  `HttpOnly` / `Secure` / `SameSite=None` / Path 分工（`/api/v1` 与 `/api/v1/auth/refresh`）都断言；
+- cookie 认证的写请求必须带 `X-CSRF-Token`：缺失、错误、refresh 轮换后复用旧值一律 403 `CSRF_FAILED`；
+- Origin 闸：外站 Origin 403 `ORIGIN_DENIED`；无 Origin 时 Referer 可代行；两者皆无也拒；
+- 表单式 `Content-Type` 415 `CONTENT_TYPE_DENIED`；
+- `sessionMode: 'bearer'` 才回 token 且不种 cookie；假 Bearer 骑真 cookie、或两个已知会话并存
+  → 401 `AUTH_CONFLICT`；
+- 未认证 401、错误密码 401；
 - profile / run / lives.complete / award / reward / plugin state；
 - `expectedRevision` 冲突 409；
 - 写接口 requestId 重放。
 
-依赖 `argon2-cffi`；测试使用 `D:\dshWork\_tmp\api-v1\pylibs`，生产按 `server/requirements.txt` 安装。当前未实现 `/save/export|import`、Cookie/CSRF、限速和多实例。
+依赖 `argon2-cffi`；测试使用 `D:\dshWork\_tmp\api-v1\pylibs`，生产按 `server/requirements.txt` 安装。
+Node 的 fetch 没有 cookie store，cookie 流程靠 `tools/lib/fetch-cookie.mjs`（按 host + Path 保存、
+支持 `Max-Age=0` 删除、可关闭 Origin、可共享 jar）。当前未实现分布式限速与多实例。
 
 ## 19. RemoteSqliteStore（P6/P7 客户端）
 
@@ -334,6 +343,10 @@ node tools\test_export_import.mjs
 - `POST /save/import/preview` 返回 importToken、sourceRevision、counts；
 - `POST /save/import/commit` 按 expectedRevision 事务替换；
 - 另一个账号导入同一 bundle 时映射到自己的 profile，互不影响。
+
+ADR-0058 起，这里每个账号都用**独立的 cookie jar**（`loadRemote()` 每次建一份）：共用一份 jar 的话，
+第二个账号的 bind 会静默顶掉第一个账号的会话，「互不影响」就成了假断言。测试同时比较两个 jar 的
+`Cookie` 头，确认它们确实不是同一个会话。
 
 导入会重映射 lives/award rain 的 ID，避免跨用户主键冲突。
 
@@ -481,11 +494,16 @@ node tools\e2e_local.mjs         # 真实 Chrome 走完一生
 ?store=remote&remoteBase=http://127.0.0.1:8899/api/v1
 ```
 
-- 无 token 时先以 v1 启动，显示登录/绑定浮层；
-- 绑定或登录成功后 token 存 `isekai.remote.session.v1` 并 reload；
+- remote 入口乐观启动（登录前 `window.__remoteStore` 已存在），`/auth/session` 探测到
+  `AUTH_REQUIRED` / `AUTH_EXPIRED` / `ORIGIN_DENIED` 时才置 `__remoteAuthRequired` 并弹登录层；
+- 绑定或登录成功后**不在任何地方存 token**，靠 HttpOnly cookie 跨 reload 保持登录；
 - 首次 remote 打开从 v1 导入 profile + active run；
 - profile / activeRun / lives / awardRain 写 Hosted API；
-- token 无效或网络失败自动回退 v1。
+- 会话失效或网络失败自动回退 v1，浮层重新出现；退出走 `window.__remoteStore.logout()`。
+
+安全断言（本 ADR 的目的，必须留在测试里）：登录后运行期
+`localStorage['isekai.remote.session.v1'] === null`、`document.cookie` 不含 `isekai_at`，
+而 `page.cookies()` 里服务端种下的那个 cookie 是 `httpOnly && secure && sameSite === 'None'`。
 
 ```powershell
 node tools\test_remote_entry.mjs
@@ -496,17 +514,25 @@ node tools\test_remote_entry.mjs
 ## 30. Hosted API 安全加固
 
 ```powershell
-node tools\test_api_v1.mjs      # CORS 白名单 + 限速 + 审计
-node tools\test_remote_store.mjs # access token 自动 refresh + onSession
+node tools\test_api_v1.mjs       # CORS 白名单 + cookie/CSRF 矩阵 + 限速 + 审计
+node tools\test_remote_store.mjs # 掉 access cookie 后自动 refresh 并重试 + onSession
 ```
 
-- `--allow-origin`：逗号分隔白名单；默认 `*` 仅限本地开发；
+- `--allow-origin`：逗号分隔白名单；默认 `*` 仅限本地开发，且 `*` 下只对 `file://` / loopback /
+  API 自身 host 回显精确 Origin + `Access-Control-Allow-Credentials`，不给任意站点带凭证；
+- `--cookie-secure` / `--cookie-samesite`：auto 按 `X-Forwarded-Proto` 与 Host 是否 loopback 推导，
+  启动 JSON 输出解析后的策略与 `warnings`；
 - auth 限速 20 次/分/IP，写入限速 240 次/分/IP；
-- `auth_audit` 记录 bind/login/refresh/logout/auth_failed/rate_limit；
-- RemoteSqliteStore 遇到 AUTH_REQUIRED/AUTH_EXPIRED 自动 refresh 并重试一次；
-- runtime-boot 的 `onSession` 把新 token 写回 localStorage。
+- `auth_audit` 记录 bind/login/refresh/logout/auth_failed/rate_limit，加固后新增
+  `csrf_failed` / `origin_denied`；测试另外断言 `detail_json` 里不含 cookie 或 CSRF 值；
+- RemoteSqliteStore 遇到 AUTH_REQUIRED/AUTH_EXPIRED 自动 refresh 并重试一次；测试通过
+  「只从 jar 里删掉 `isekai_at`、保留 `isekai_rt`」来模拟 15 分钟到期，而不是篡改一个本不该存在的
+  token 字段；
+- runtime-boot 的 `onSession` 只写非敏感会话元数据到 `isekai.remote.ui.v1`，
+  并在开机时删除历史遗留的 `isekai.remote.session.v1`。
 
-未做：HttpOnly Cookie + CSRF、分布式限速、登录锁定、TLS/反向代理。
+未做：分布式限速、登录锁定、TLS/反向代理（由部署层负责，见 `deploy/README.md`）。
+HttpOnly Cookie + CSRF 已由 ADR-0058 完成。
 
 ## 31. 运维模板与备份恢复（P10）
 

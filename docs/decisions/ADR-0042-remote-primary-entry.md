@@ -52,8 +52,18 @@ test_local_entry / e2e_local / test_v4_entry / e2e_v4 PASS
 
 ## 安全与限制
 
-- token 存在 localStorage，仍是原型；正式版应改 HttpOnly Cookie + CSRF。
+- token 存在 localStorage，仍是原型；正式版应改 HttpOnly Cookie + CSRF。（已由 ADR-0058 完成）
 - Hosted API 当前 CORS 为 `*`，无 CSRF、限速、审计；不能直接公网暴露。
 - 没有自动 refresh；token 过期后回退本地并提示重新登录。
 - 没有账号切换/退出入口；只有登录、绑定、先用本地。
 - 正式默认切换、Cookie/CSRF、限速、审计、多实例仍未做。
+
+## 已被取代（ADR-0058）
+
+上面第 2、3 条「同步读 localStorage 里的 token」的机制已被 ADR-0058 作废：会话凭证改为
+`HttpOnly` 的 `isekai_at` / `isekai_rt` cookie，页面读不到也存不了，
+`localStorage['isekai.remote.session.v1']` 在开机时被删除，非敏感状态改存 `isekai.remote.ui.v1`。
+连带两条行为变化：「无 token → 不建 RemoteSqliteStore」的同步判定，改为 store 照建、
+但是否把 hosted 提为 primary 由非敏感提示位 `isekai.remote.ui.v1.sessionId` 决定（无提示位则同步弹层、
+不碰 API）；以及新增 `logout` 入口（本节第 4 条限制随之解除）。
+remote 入口的其余设计（primary/fallback 拓扑、首次导入、仅 remote 加载这两个脚本）不变。

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createCookieFetch } from './lib/fetch-cookie.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TMP = path.join(ROOT, '_tmp', 'api-v1');
@@ -11,16 +12,31 @@ const DB = path.join(TMP, 'api.db');
 const PORT = 8896;
 const BASE = `http://127.0.0.1:${PORT}`;
 const DEPS = API_LIBS;
+// The server is started with an explicit origin allowlist, so this test also
+// proves the ADR-0058 Origin gate follows the same list as CORS.
+const ALLOWED = 'http://allowed.test';
+const cookie = createCookieFetch({ origin: ALLOWED });
+const bearerless = createCookieFetch({ origin: ALLOWED, storeCookies: false });
+// Same session store, no Origin header, to exercise the Referer fallback.
+const jarNoOrigin = createCookieFetch({ origin: false, jar: cookie.jar });
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
-async function call(method, p, body, token) {
-  const headers = { 'Content-Type': 'application/json' };
-  if (token) headers.Authorization = 'Bearer ' + token;
-  const res = await fetch(BASE + p, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+async function req(fetcher, method, p, body, headers) {
+  const send = fetcher || cookie;
+  const init = { method, headers: Object.assign({ 'Content-Type': 'application/json' }, headers || {}) };
+  if (body !== undefined) init.body = JSON.stringify(body);
+  const res = await send(BASE + p, init);
   let json = null;
   try { json = await res.json(); } catch (e) { /* ignore */ }
-  return { status: res.status, json };
+  const setCookies = typeof res.headers.getSetCookie === 'function'
+    ? res.headers.getSetCookie()
+    : [res.headers.get('set-cookie')].filter(Boolean);
+  return { status: res.status, json, headers: res.headers, setCookies };
+}
+
+function cookieFlags(lines) {
+  return lines.map((line) => line.toLowerCase());
 }
 
 async function main() {
@@ -30,13 +46,14 @@ async function main() {
   }
   const env = Object.assign({}, process.env);
   env.PYTHONPATH = DEPS + (env.PYTHONPATH ? ';' + env.PYTHONPATH : '');
-  const child = spawn('python', [path.join(ROOT, 'server', 'api_v1.py'), '--db', DB, '--port', String(PORT), '--allow-origin', 'http://allowed.test'], {
+  const child = spawn('python', [path.join(ROOT, 'server', 'api_v1.py'), '--db', DB, '--port', String(PORT), '--allow-origin', ALLOWED], {
     cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'],
   });
   const stderr = [];
   child.stderr.on('data', (d) => stderr.push(d.toString()));
   try {
     let ready = false;
+    let startup = '';
     for (let i = 0; i < 80; i++) {
       try {
         const res = await fetch(BASE + '/health');
@@ -46,19 +63,21 @@ async function main() {
     }
     assert.equal(ready, true, 'server did not start: ' + stderr.join(''));
 
-    const corsAllowed = await fetch(BASE + '/health', { headers: { Origin: 'http://allowed.test' } });
-    assert.equal(corsAllowed.headers.get('access-control-allow-origin'), 'http://allowed.test');
+    const corsAllowed = await fetch(BASE + '/health', { headers: { Origin: ALLOWED } });
+    assert.equal(corsAllowed.headers.get('access-control-allow-origin'), ALLOWED);
+    assert.equal(corsAllowed.headers.get('access-control-allow-credentials'), 'true');
     const corsBlocked = await fetch(BASE + '/health', { headers: { Origin: 'http://blocked.test' } });
     assert.equal(corsBlocked.headers.get('access-control-allow-origin'), null);
+    const preflight = await fetch(BASE + '/api/v1/checkpoint', { method: 'OPTIONS', headers: { Origin: ALLOWED } });
+    assert.match(preflight.headers.get('access-control-allow-headers'), /X-CSRF-Token/);
 
     const suffix = Date.now();
     const displayName = 'tester-' + suffix;
     const password = 'correct horse battery staple';
-    const guestId = 'guest-' + suffix;
-    const bind = await call('POST', '/api/v1/auth/bind', {
+    const bind = await req(null, 'POST', '/api/v1/auth/bind', {
       requestId: 'req-bind',
       clientVersion: '0.2.0',
-      guestId,
+      guestId: 'guest-' + suffix,
       displayName,
       password,
       confirm: 'bind-and-upload',
@@ -66,31 +85,70 @@ async function main() {
     });
     assert.equal(bind.status, 201, JSON.stringify(bind.json));
     assert.equal(bind.json.ok, true);
-    const token = bind.json.data.session.accessToken;
-    const refreshToken = bind.json.data.session.refreshToken;
-    assert.ok(token && refreshToken);
 
-    const session = await call('GET', '/api/v1/auth/session', undefined, token);
+    // ADR-0058: the session credential is an HttpOnly cookie, never a body value.
+    const dumped = JSON.stringify(bind.json);
+    assert.equal(dumped.includes('"accessToken"'), false, 'accessToken leaked into the bind body');
+    assert.equal(dumped.includes('"refreshToken"'), false, 'refreshToken leaked into the bind body');
+    assert.equal(bind.json.data.session.cookieAuth, true);
+    const csrf = bind.json.data.session.csrfToken;
+    assert.ok(csrf, 'bind must hand back the session CSRF token');
+    assert.equal(bind.setCookies.length, 2, JSON.stringify(bind.setCookies));
+    const flags = cookieFlags(bind.setCookies);
+    assert.ok(flags.every((line) => line.includes('httponly')), JSON.stringify(flags));
+    assert.ok(flags.every((line) => line.includes('secure') && line.includes('samesite=none')), JSON.stringify(flags));
+    assert.ok(flags.some((line) => line.startsWith('isekai_at=') && line.includes('path=/api/v1;')), JSON.stringify(flags));
+    assert.ok(flags.some((line) => line.startsWith('isekai_rt=') && line.includes('path=/api/v1/auth/refresh;')), JSON.stringify(flags));
+    assert.ok(cookie.get(BASE + '/api/v1/profile', 'isekai_at'), 'access cookie must be held for /api/v1');
+
+    const session = await req(null, 'GET', '/api/v1/auth/session');
     assert.equal(session.status, 200);
     assert.equal(session.json.data.authenticated, true);
+    assert.equal(session.json.data.authVia, 'cookie');
     assert.equal(session.json.data.account.displayName, displayName);
+    assert.equal(session.json.data.csrfToken, csrf, 'session must report the CSRF token the page holds');
 
-    let profileRes = await call('GET', '/api/v1/profile', undefined, token);
+    // The mutation gates, in the order a hostile page would try them.
+    const noCsrf = await req(null, 'PUT', '/api/v1/profile', {
+      requestId: 'req-no-csrf', clientVersion: '0.2.0', expectedRevision: 0, profile: { level: 1 },
+    });
+    assert.equal(noCsrf.status, 403, JSON.stringify(noCsrf.json));
+    assert.equal(noCsrf.json.error.code, 'CSRF_FAILED');
+
+    const badCsrf = await req(null, 'PUT', '/api/v1/profile', {
+      requestId: 'req-bad-csrf', clientVersion: '0.2.0', expectedRevision: 0, profile: { level: 1 },
+    }, { 'X-CSRF-Token': 'not-the-session-token' });
+    assert.equal(badCsrf.status, 403);
+    assert.equal(badCsrf.json.error.code, 'CSRF_FAILED');
+
+    const badOrigin = await req(cookie, 'PUT', '/api/v1/profile', {
+      requestId: 'req-bad-origin', clientVersion: '0.2.0', expectedRevision: 0, profile: { level: 1 },
+    }, { 'X-CSRF-Token': csrf, Origin: 'http://evil.test' });
+    assert.equal(badOrigin.status, 403, JSON.stringify(badOrigin.json));
+    assert.equal(badOrigin.json.error.code, 'ORIGIN_DENIED');
+
+    const formPost = await req(cookie, 'PUT', '/api/v1/profile', {
+      requestId: 'req-form', clientVersion: '0.2.0', expectedRevision: 0, profile: { level: 1 },
+    }, { 'X-CSRF-Token': csrf, 'Content-Type': 'application/x-www-form-urlencoded' });
+    assert.equal(formPost.status, 415, JSON.stringify(formPost.json));
+    assert.equal(formPost.json.error.code, 'CONTENT_TYPE_DENIED');
+
+    const profileRes = await req(null, 'GET', '/api/v1/profile');
     assert.equal(profileRes.status, 200);
     assert.equal(profileRes.json.revision, 0);
     const profile = Object.assign({}, profileRes.json.data.profile, { unExperience: 100, level: 1 });
 
-    const putProfile = await call('PUT', '/api/v1/profile', {
+    const putProfile = await req(cookie, 'PUT', '/api/v1/profile', {
       requestId: 'req-profile',
       clientVersion: '0.2.0',
       expectedRevision: 0,
       profile,
       reason: 'test-profile',
-    }, token);
+    }, { 'X-CSRF-Token': csrf });
     assert.equal(putProfile.status, 200, JSON.stringify(putProfile.json));
     assert.equal(putProfile.json.revision, 1);
 
-    const putRun = await call('PUT', '/api/v1/run', {
+    const putRun = await req(cookie, 'PUT', '/api/v1/run', {
       requestId: 'req-run',
       clientVersion: '0.2.0',
       expectedRevision: 1,
@@ -102,11 +160,11 @@ async function main() {
         extras: { talentIds: [89], consumed: ['1000001'], eventsPlayed: 3, history: [] },
       },
       reason: 'test-run',
-    }, token);
+    }, { 'X-CSRF-Token': csrf });
     assert.equal(putRun.status, 200, JSON.stringify(putRun.json));
     assert.equal(putRun.json.revision, 2);
 
-    const complete = await call('POST', '/api/v1/lives/complete', {
+    const complete = await req(cookie, 'POST', '/api/v1/lives/complete', {
       requestId: 'req-life',
       clientVersion: '0.2.0',
       expectedRevision: 2,
@@ -126,88 +184,169 @@ async function main() {
           { id: 1, value: 12, kind: 'gold', side: 'right', collectedAt: null },
         ],
       },
-    }, token);
+    }, { 'X-CSRF-Token': csrf });
     assert.equal(complete.status, 200, JSON.stringify(complete.json));
     assert.equal(complete.json.revision, 3);
     const lifeId = complete.json.data.lifeId;
 
-    const collect = await call('POST', '/api/v1/awards/collect', {
+    const collect = await req(cookie, 'POST', '/api/v1/awards/collect', {
       requestId: 'req-award',
       clientVersion: '0.2.0',
       expectedRevision: 3,
       rainId: 'rain-1',
       ballId: 0,
-    }, token);
+    }, { 'X-CSRF-Token': csrf });
     assert.equal(collect.status, 200, JSON.stringify(collect.json));
     assert.equal(collect.json.revision, 4);
 
-    const redeem = await call('POST', '/api/v1/rewards/redeem', {
+    const redeem = await req(cookie, 'POST', '/api/v1/rewards/redeem', {
       requestId: 'req-reward',
       clientVersion: '0.2.0',
       expectedRevision: 4,
       code: 'test',
-    }, token);
+    }, { 'X-CSRF-Token': csrf });
     assert.equal(redeem.status, 200, JSON.stringify(redeem.json));
     assert.equal(redeem.json.revision, 5);
 
-    const lives = await call('GET', '/api/v1/lives', undefined, token);
+    const lives = await req(null, 'GET', '/api/v1/lives');
     assert.equal(lives.status, 200);
     assert.equal(lives.json.data.lives.length, 1);
-    const life = await call('GET', '/api/v1/lives/' + lifeId, undefined, token);
+    const life = await req(null, 'GET', '/api/v1/lives/' + lifeId);
     assert.equal(life.status, 200);
     assert.equal(life.json.data.life.events.length, 2);
 
-    const plugin = await call('PUT', '/api/v1/plugins/state/example.plugin', {
+    const plugin = await req(cookie, 'PUT', '/api/v1/plugins/state/example.plugin', {
       requestId: 'req-plugin',
       clientVersion: '0.2.0',
       expectedRevision: 5,
       pluginId: 'example.plugin',
       version: 1,
       state: { theme: 'dark' },
-    }, token);
+    }, { 'X-CSRF-Token': csrf });
     assert.equal(plugin.status, 200, JSON.stringify(plugin.json));
     assert.equal(plugin.json.revision, 6);
-    const pluginGet = await call('GET', '/api/v1/plugins/state/example.plugin', undefined, token);
+    const pluginGet = await req(null, 'GET', '/api/v1/plugins/state/example.plugin');
     assert.equal(pluginGet.status, 200);
     assert.equal(pluginGet.json.data.pluginState.state.theme, 'dark');
 
-    const refreshed = await call('POST', '/api/v1/auth/refresh', {
-      requestId: 'req-refresh', clientVersion: '0.2.0', refreshToken,
-    });
-    assert.equal(refreshed.status, 200);
-    const token2 = refreshed.json.data.session.accessToken;
-    assert.ok(token2);
+    // ADR-0019 section 5: identity fields are rejected, not silently ignored.
+    const submittedIdentity = await req(cookie, 'PUT', '/api/v1/profile', {
+      requestId: 'req-identity', clientVersion: '0.2.0', expectedRevision: 6, profile,
+      accountId: 'acct_someone_else',
+    }, { 'X-CSRF-Token': csrf });
+    assert.equal(submittedIdentity.status, 400, JSON.stringify(submittedIdentity.json));
+    assert.equal(submittedIdentity.json.error.code, 'VALIDATION_FAILED');
+    assert.match(submittedIdentity.json.error.message, /may not submit/);
 
-    const login = await call('POST', '/api/v1/auth/login', {
+    // The gate must not eat the plugin vocabulary: permissions/network are
+    // legitimate keys inside a manifest-shaped state, so only top level is scanned.
+    const nestedVocab = await req(cookie, 'PUT', '/api/v1/plugins/state/example.plugin', {
+      requestId: 'req-nested',
+      clientVersion: '0.2.0',
+      expectedRevision: 6,
+      pluginId: 'example.plugin',
+      version: 1,
+      state: { permissions: ['storage'], network: { domains: [] } },
+    }, { 'X-CSRF-Token': csrf });
+    assert.equal(nestedVocab.status, 200, JSON.stringify(nestedVocab.json));
+    assert.equal(nestedVocab.json.revision, 7);
+    const nestedRead = await req(null, 'GET', '/api/v1/plugins/state/example.plugin');
+    assert.deepEqual(nestedRead.json.data.pluginState.state.permissions, ['storage']);
+
+    // Refresh rides the path-scoped HttpOnly cookie, and rotates the CSRF token.
+    const refreshed = await req(cookie, 'POST', '/api/v1/auth/refresh', {
+      requestId: 'req-refresh', clientVersion: '0.2.0',
+    });
+    assert.equal(refreshed.status, 200, JSON.stringify(refreshed.json));
+    assert.equal(refreshed.json.data.session.cookieAuth, true);
+    assert.equal(JSON.stringify(refreshed.json).includes('"accessToken"'), false);
+    const csrf2 = refreshed.json.data.session.csrfToken;
+    assert.ok(csrf2 && csrf2 !== csrf, 'refresh must rotate the CSRF token');
+    assert.equal(refreshed.setCookies.length, 2, 'refresh must re-issue both cookies');
+
+    const staleCsrf = await req(cookie, 'PUT', '/api/v1/profile', {
+      requestId: 'req-stale-csrf', clientVersion: '0.2.0', expectedRevision: 6, profile,
+    }, { 'X-CSRF-Token': csrf });
+    assert.equal(staleCsrf.status, 403);
+    assert.equal(staleCsrf.json.error.code, 'CSRF_FAILED', 'the rotated token must stop working');
+
+    // Referer stands in when Origin is absent, which is what some browsers do
+    // for same-origin navigation-initiated posts.
+    const viaReferer = await req(jarNoOrigin, 'PUT', '/api/v1/profile', {
+      requestId: 'req-referer', clientVersion: '0.2.0', expectedRevision: 7,
+      profile: Object.assign({}, profile, { level: 2 }),
+    }, { 'X-CSRF-Token': csrf2, Referer: ALLOWED + '/play' });
+    assert.equal(viaReferer.status, 200, JSON.stringify(viaReferer.json));
+    assert.equal(viaReferer.json.revision, 8);
+
+    const noProof = await req(jarNoOrigin, 'PUT', '/api/v1/profile', {
+      requestId: 'req-no-proof', clientVersion: '0.2.0', expectedRevision: 8, profile,
+    }, { 'X-CSRF-Token': csrf2 });
+    assert.equal(noProof.status, 403, JSON.stringify(noProof.json));
+    assert.equal(noProof.json.error.code, 'ORIGIN_DENIED', 'neither Origin nor Referer means no browser proven it');
+
+    // One request may never speak for two identities.
+    const bearerBind = await req(bearerless, 'POST', '/api/v1/auth/bind', {
+      requestId: 'req-bearer',
+      clientVersion: '0.2.0',
+      guestId: 'guest-bearer-' + suffix,
+      displayName: 'bearer-' + suffix,
+      password,
+      confirm: 'bind-and-upload',
+      uploadLocalSave: false,
+      sessionMode: 'bearer',
+    });
+    assert.equal(bearerBind.status, 201, JSON.stringify(bearerBind.json));
+    const bearerToken = bearerBind.json.data.session.accessToken;
+    assert.ok(bearerToken, 'an explicit bearer session still gets its token');
+    assert.equal(bearerBind.setCookies.length, 0, 'a bearer session must not plant cookies');
+    assert.equal(bearerBind.json.data.session.cookieAuth, false);
+
+    const bearerOnly = await req(bearerless, 'GET', '/api/v1/profile', undefined, { Authorization: 'Bearer ' + bearerToken });
+    assert.equal(bearerOnly.status, 200, JSON.stringify(bearerOnly.json));
+
+    const riding = await req(cookie, 'GET', '/api/v1/profile', undefined, { Authorization: 'Bearer ' + bearerToken });
+    assert.equal(riding.status, 401, JSON.stringify(riding.json));
+    assert.equal(riding.json.error.code, 'AUTH_CONFLICT', 'a second identity may not ride the victim cookie');
+
+    const forgedAlone = await req(bearerless, 'GET', '/api/v1/profile', undefined, { Authorization: 'Bearer never-issued' });
+    assert.equal(forgedAlone.status, 401);
+    assert.equal(forgedAlone.json.error.code, 'AUTH_REQUIRED');
+
+    const conflict = await req(cookie, 'PUT', '/api/v1/profile', {
+      requestId: 'req-conflict', clientVersion: '0.2.0', expectedRevision: 0, profile,
+    }, { 'X-CSRF-Token': csrf2 });
+    assert.equal(conflict.status, 409);
+    assert.equal(conflict.json.error.code, 'REVISION_CONFLICT');
+
+    const unauth = await req(createCookieFetch({ origin: ALLOWED, storeCookies: false }), 'GET', '/api/v1/profile');
+    assert.equal(unauth.status, 401);
+    assert.equal(unauth.json.error.code, 'AUTH_REQUIRED');
+
+    const logout = await req(cookie, 'POST', '/api/v1/auth/logout', { requestId: 'req-logout', clientVersion: '0.2.0' }, { 'X-CSRF-Token': csrf2 });
+    assert.equal(logout.status, 200);
+    assert.ok(logout.setCookies.every((line) => /max-age=0/i.test(line)), JSON.stringify(logout.setCookies));
+    const afterLogout = await req(null, 'GET', '/api/v1/auth/session');
+    assert.equal(afterLogout.status, 401);
+
+    const login = await req(cookie, 'POST', '/api/v1/auth/login', {
       requestId: 'req-login', clientVersion: '0.2.0', login: displayName, password,
     });
-    assert.equal(login.status, 200);
-    assert.ok(login.json.data.session.accessToken);
+    assert.equal(login.status, 200, JSON.stringify(login.json));
+    assert.equal(JSON.stringify(login.json).includes('"accessToken"'), false);
+    const reopened = await req(cookie, 'GET', '/api/v1/profile');
+    assert.equal(reopened.status, 200);
+    assert.equal(reopened.json.data.profile.level, 2, 'the session must come back through the cookie alone');
 
-    const wrong = await call('POST', '/api/v1/auth/login', {
+    const wrong = await req(bearerless, 'POST', '/api/v1/auth/login', {
       requestId: 'req-wrong', clientVersion: '0.2.0', login: displayName, password: 'not-the-password',
     });
     assert.equal(wrong.status, 401);
     assert.equal(wrong.json.error.code, 'AUTH_INVALID');
 
-    const conflict = await call('PUT', '/api/v1/profile', {
-      requestId: 'req-conflict', clientVersion: '0.2.0', expectedRevision: 0, profile,
-    }, token2);
-    assert.equal(conflict.status, 409);
-    assert.equal(conflict.json.error.code, 'REVISION_CONFLICT');
-
-    const unauth = await call('GET', '/api/v1/profile');
-    assert.equal(unauth.status, 401);
-    assert.equal(unauth.json.error.code, 'AUTH_REQUIRED');
-
-    const logout = await call('POST', '/api/v1/auth/logout', { requestId: 'req-logout', clientVersion: '0.2.0' }, token2);
-    assert.equal(logout.status, 200);
-    const afterLogout = await call('GET', '/api/v1/auth/session', undefined, token2);
-    assert.equal(afterLogout.status, 401);
-
     let limited = false;
     for (let i = 0; i < 25; i++) {
-      const r = await call('POST', '/api/v1/auth/login', {
+      const r = await req(bearerless, 'POST', '/api/v1/auth/login', {
         requestId: 'req-rate-' + i, clientVersion: '0.2.0', login: 'nobody-' + suffix, password: 'bad',
       });
       if (r.status === 429) limited = true;
@@ -223,9 +362,18 @@ async function main() {
     const audit = spawnSync('python', ['-c', auditScript, DB], { encoding: 'utf8' });
     assert.equal(audit.status, 0, audit.stderr);
     const events = new Set(JSON.parse(audit.stdout).map((r) => r[0]));
-    for (const event of ['bind', 'login', 'refresh', 'logout', 'auth_failed', 'rate_limit']) {
+    for (const event of ['bind', 'login', 'refresh', 'logout', 'auth_failed', 'rate_limit', 'csrf_failed', 'origin_denied']) {
       assert.ok(events.has(event), 'missing audit event: ' + event + ' in ' + JSON.stringify([...events]));
     }
+    // A rejected request must never become a way to read a secret back.
+    const secrets = spawnSync('python', ['-c', [
+      'import sqlite3, sys',
+      'con = sqlite3.connect(sys.argv[1])',
+      'rows = con.execute("SELECT detail_json FROM auth_audit").fetchall()',
+      'blob = " ".join(r[0] for r in rows)',
+      'print("leak" if ("isekai_at" in blob or "csrf=" in blob.lower()) else "clean")',
+    ].join('\n'), DB], { encoding: 'utf8' });
+    assert.match(secrets.stdout, /clean/, 'audit rows must not carry cookie or CSRF values');
 
     console.log('API V1 TEST PASS');
   } finally {

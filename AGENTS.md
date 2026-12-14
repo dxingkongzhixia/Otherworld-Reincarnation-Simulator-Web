@@ -14,6 +14,7 @@
   - `python tools/serve.py`（`http://`）→ **默认仍是 v1 原生 SQLite**：存档落 `saves/isekai.db`，还能记录每一世流水；把 http 默认改成浏览器 IndexedDB 会静默推翻这条承诺，所以没有这么做
   - 页面自动探测后端，页脚会显示当前用的是哪个；**两条路都必须能跑**，别只保一条
   - 显式入口：`?store=v1` 强制旧路径（且完全不下载 sql.js/WASM）、`?store=v4` 强制 v4、`?store=local` 改用 `tools/store_server.py` 的 v4 库、`?store=remote` 用 `server/api_v1.py` 的云端库并显示登录/绑定浮层；主页 `启用 v4 存档 / 回到 v1 存档` 会把选择记进 `isekai.store.mode`，记忆优先于协议默认
+  - `?store=remote` 的会话凭证（ADR-0058）是服务端下发的 `HttpOnly` cookie（`isekai_at` / `isekai_rt`），**页面读不到、任何地方都不存**：响应体不含 access/refresh token，`runtime-boot.js` 开机还会删掉历史遗留的 `localStorage['isekai.remote.session.v1']`。非敏感状态存 `isekai.remote.ui.v1`（`baseUrl` / `displayName` / `sessionId` / `expiresAt`），写入路径会显式 `delete` token 字段。**不要把 token 加回 localStorage**，也不要把 hosted 提升判定改回「先提升、open 失败再回退」——那会让每个从未登录的 profile 首屏白发一对 401 并写进用户控制台；现在是由 `ui.sessionId` 提示位闸住是否提升
   - 模式判定只有一处实现：`web/runtime/store-default.js` 的 `window.IsekaiStoreMode.resolve()`，优先级为 `显式 ?store= > ?dualwrite=1 > 记忆 > 协议默认`；改默认值改这个文件，别在 `index.html` 或 `runtime-boot.js` 里各写一份
 
 ## 2. 目录职责
@@ -46,6 +47,10 @@
    - `web/data/meta-data.js` ← `tools/build_web_meta.py`
    - `web/data/spine.js` ← `tools/build_web_spine.py`
 4. **网页版必须保持「双击可开」**：`file://` 下 ES module 会被 Chrome 拦，所以所有 `web/*.js` 都是**经典脚本 + IIFE**，别改成 `import`
+   - hosted 的写请求要过三道服务端闸：Origin/Referer 在允许集内（`ORIGIN_DENIED`）、凭证有效、
+     且凭证是 cookie 时带匹配的 `X-CSRF-Token`（`CSRF_FAILED`）；`Content-Type` 必须是
+     `application/json`（`CONTENT_TYPE_DENIED`，`/save/import/preview` 的存档二进制体除外）。
+     `RemoteSqliteStore` 已自动带这些，新增请求别绕开它自己 `fetch`
    - 入口已切到 `web/core/engine/` + `web/core/meta/`；`web/engine.js` / `web/meta.js` 是兼容副本，改玩法逻辑要同步两处，直到旧副本删除
    - `window.Store` 现在是 **StoreCompat facade**，底层由 `compat/legacy-store-port.js` 包着 v1 `store.js`；改存储路径要同时看 `runtime-boot.js`、`legacy-store-port.js`、`dual-write-store-port.js` 和 `store.js`
    - ADR-0057 起：`file://` 默认就把 `BrowserSqliteStore` 设为主存储并下载 sql.js（内嵌 base64，不发 `.wasm` 请求）；`http(s)` 默认仍不加载；`?store=v1` 在任何协议下都强制旧路径且不下载 sql.js/WASM；`?dualwrite=1` 是「旧路径为主 + v4 只观察」

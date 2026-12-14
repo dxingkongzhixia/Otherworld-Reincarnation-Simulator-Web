@@ -116,6 +116,10 @@ sudo systemctl start isekai-api
 ## 8. 限制
 
 - 单实例 SQLite，不支持多 API 进程共享写入；
-- token 仍在 localStorage，Cookie/CSRF 未做；
+- 会话凭证已是 `HttpOnly` cookie + 会话绑定 CSRF（ADR-0058），页面侧读不到 token；
+  但 `--allow-origin` 若留成默认 `*`，本机任何 HTML 都能以 `file://` 身份带凭证读
+  `/auth/session`，所以生产必须写死 `ISEKAI_ORIGIN`；
+- `--cookie-secure` 留 `auto` 时依赖反代正确传 `X-Forwarded-Proto`；`isekai-api.service`
+  已显式传 `--cookie-secure on`，避免反代配置漏项时静默降级成非 Secure；
 - 限速/审计是内存 + 单库，不跨实例；
 - 不要直接暴露 `127.0.0.1:8896` 到公网。

@@ -31,11 +31,12 @@
     <p class="remote-auth-status" id="remote-auth-status">需要登录或绑定账号</p>
     <label>显示名<input id="remote-display" maxlength="32" autocomplete="username" placeholder="2–32 个字符"></label>
     <label>密码<input id="remote-password" type="password" autocomplete="current-password" placeholder="至少 12 位"></label>
-    <div class="remote-auth-actions">
-      <button class="btn primary" type="submit" id="remote-login">登录</button>
-      <button class="btn small" type="button" id="remote-bind">绑定新账号</button>
-      <button class="btn small ghost" type="button" id="remote-local">先用本地</button>
-    </div>
+  <div class="remote-auth-actions">
+    <button class="btn primary" type="submit" id="remote-login">登录</button>
+    <button class="btn small" type="button" id="remote-bind">绑定新账号</button>
+    <button class="btn small ghost" type="button" id="remote-local">先用本地</button>
+    <button class="btn small ghost" type="button" id="remote-logout" hidden>退出云端</button>
+  </div>
   </form>
 </div>
 <div id="app">
@@ -236,4 +237,3 @@
 </script>
 </body>
 </html>
-

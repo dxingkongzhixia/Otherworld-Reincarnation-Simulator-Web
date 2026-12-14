@@ -5,6 +5,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createCookieFetch } from './lib/fetch-cookie.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TMP = path.join(ROOT, '_tmp', 'api-v1');
@@ -15,14 +16,18 @@ const DEPS = API_LIBS;
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
+// One ADR-0058 session lives in an HttpOnly cookie, so every account under test
+// needs its own jar; sharing one would let the second bind silently replace the
+// first account's session and the isolation assertions would mean nothing.
 function loadRemote() {
+  const jar = createCookieFetch({ origin: `http://127.0.0.1:${PORT}` });
   const ctx = {
-    window: {}, console, setTimeout, clearTimeout, fetch,
+    window: {}, console, setTimeout, clearTimeout, fetch: jar,
     Date, Math, JSON, Object, Array, Number, String, Boolean,
   };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'web', 'adapters', 'store', 'remote-sqlite-store.js'), 'utf8'), ctx, { filename: 'remote-sqlite-store.js' });
-  return ctx.window.RemoteSqliteStore;
+  return { RemoteSqliteStore: ctx.window.RemoteSqliteStore, jar };
 }
 
 async function main() {
@@ -48,7 +53,8 @@ async function main() {
     }
     assert.equal(ready, true, 'server did not start: ' + stderr.join(''));
 
-    const RemoteSqliteStore = loadRemote();
+    const first = loadRemote();
+    const RemoteSqliteStore = first.RemoteSqliteStore;
     const remote = RemoteSqliteStore.create({ baseUrl: BASE });
     const suffix = Date.now();
     const displayName = 'export-' + suffix;
@@ -123,9 +129,13 @@ async function main() {
 
     // Prove per-user mapping: another account can import the same bundle
     // without touching the first account.
-    const second = RemoteSqliteStore.create({ baseUrl: BASE });
+    const isolate = loadRemote();
+    const second = isolate.RemoteSqliteStore.create({ baseUrl: BASE });
     await second.bind({ guestId: 'guest-second-' + suffix, displayName: 'second-' + suffix, password, confirm: 'bind-and-upload', uploadLocalSave: false });
     await second.open();
+    assert.ok(first.jar.cookieHeader(BASE), 'the first account must still hold a cookie session');
+    assert.ok(isolate.jar.cookieHeader(BASE), 'the second account must hold a cookie session');
+    assert.notEqual(isolate.jar.cookieHeader(BASE), first.jar.cookieHeader(BASE), 'two accounts must not share a session cookie');
     const bundle2 = await remote.exportBundle();
     const preview2 = await second.previewImport(bundle2);
     const secondBefore = await second.loadSnapshot();

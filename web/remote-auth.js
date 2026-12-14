@@ -1,6 +1,8 @@
 /**
  * Hosted store auth overlay for `?store=remote`.
- * The game still boots on legacy storage until a session token exists; after
+ * ADR-0058: the session credential is an HttpOnly cookie the page cannot read,
+ * so nothing here stores a token. What stays in localStorage is non-secret UI
+ * state (which API host, which display name) used to prefill the form. After
  * login/bind the page reloads and runtime-boot promotes RemoteSqliteStore.
  */
 (() => {
@@ -14,9 +16,10 @@
   const loginBtn = document.getElementById('remote-login');
   const bindBtn = document.getElementById('remote-bind');
   const localBtn = document.getElementById('remote-local');
+  const logoutBtn = document.getElementById('remote-logout');
   if (!panel || !form || !statusEl || !displayEl || !passwordEl) return;
 
-  const SESSION_KEY = 'isekai.remote.session.v1';
+  const UI_KEY = 'isekai.remote.ui.v1';
   const GUEST_KEY = 'isekai.remote.guest.v1';
   const DEFAULT_BASE = (location.protocol === 'http:' || location.protocol === 'https:')
     ? location.origin + '/api/v1'
@@ -33,7 +36,7 @@
   function baseUrl() {
     return params.get('remoteBase') ||
       (window.__remoteAuthConfig && window.__remoteAuthConfig.baseUrl) ||
-      (readJson(SESSION_KEY) && readJson(SESSION_KEY).baseUrl) ||
+      (readJson(UI_KEY) && readJson(UI_KEY).baseUrl) ||
       DEFAULT_BASE;
   }
 
@@ -52,13 +55,13 @@
     if (statusEl) statusEl.textContent = text || '';
   }
 
-  function saveSession(data, displayName) {
+  function saveUi(data, displayName) {
     const session = (data && data.session) || {};
-    writeJson(SESSION_KEY, {
+    writeJson(UI_KEY, {
       baseUrl: baseUrl(),
-      accessToken: session.accessToken || null,
-      refreshToken: session.refreshToken || null,
       displayName: displayName || (data && data.account && data.account.displayName) || '',
+      sessionId: session.sessionId || null,
+      expiresAt: session.expiresAt || null,
     });
   }
 
@@ -66,8 +69,13 @@
     if (panel) panel.hidden = false;
     if (statusEl) statusEl.textContent = text || '需要登录或绑定账号';
     if (displayEl && !displayEl.value) {
-      const session = readJson(SESSION_KEY);
-      if (session && session.displayName) displayEl.value = session.displayName;
+      const ui = readJson(UI_KEY);
+      if (ui && ui.displayName) displayEl.value = ui.displayName;
+    }
+    if (logoutBtn) {
+      // Only useful when a session is actually live; a stale cookie still lands
+      // here after the server revokes it.
+      logoutBtn.hidden = !window.__remoteStore || !window.__remoteStore.authenticated;
     }
   }
 
@@ -86,7 +94,7 @@
     try {
       const remote = window.RemoteSqliteStore.create({ baseUrl: baseUrl() });
       const data = await remote.login({ login, password });
-      saveSession(data, login);
+      saveUi(data, login);
       location.reload();
     } catch (e) {
       setBusy(false, '登录失败：' + (e.message || e));
@@ -114,10 +122,24 @@
         confirm: 'bind-and-upload',
         uploadLocalSave: false,
       });
-      saveSession(data, displayName);
+      saveUi(data, displayName);
       location.reload();
     } catch (e) {
       setBusy(false, '绑定失败：' + (e.message || e));
+    }
+  }
+
+  async function doLogout() {
+    setBusy(true, '退出中…');
+    try {
+      if (window.__remoteStore) await window.__remoteStore.logout();
+      writeJson(UI_KEY, Object.assign({}, readJson(UI_KEY), { sessionId: null, expiresAt: null }));
+      location.reload();
+    } catch (e) {
+      // The cookie may already be gone server-side; drop the local hints either
+      // way so the next load starts from the login form.
+      writeJson(UI_KEY, Object.assign({}, readJson(UI_KEY), { sessionId: null, expiresAt: null }));
+      setBusy(false, '已清除本机登录状态：' + (e.message || e));
     }
   }
 
@@ -126,6 +148,7 @@
     doLogin();
   });
   if (bindBtn) bindBtn.addEventListener('click', doBind);
+  if (logoutBtn) logoutBtn.addEventListener('click', doLogout);
   if (localBtn) {
     localBtn.addEventListener('click', () => {
       panel.hidden = true;
@@ -134,11 +157,12 @@
   }
 
   window.__remoteAuth = {
-    sessionKey: SESSION_KEY,
+    uiKey: UI_KEY,
     guestKey: GUEST_KEY,
     baseUrl,
     login: doLogin,
     bind: doBind,
+    logout: doLogout,
     show,
   };
 

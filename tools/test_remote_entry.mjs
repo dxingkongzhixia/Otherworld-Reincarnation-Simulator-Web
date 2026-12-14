@@ -3,6 +3,25 @@ import { CHROME, E2E_DEPS, API_LIBS } from './paths.mjs';
  * P5 remote entry test: `?store=remote` shows the auth overlay, binds a new
  * hosted account, imports the local v1 save, and keeps profile + award rain in
  * the hosted API after reload/login.
+ *
+ * ADR-0058: the session credential is an HttpOnly cookie (isekai_at / isekai_rt)
+ * that the page can neither read nor store. These tests therefore bind and log
+ * in through the real overlay (never by writing a token into localStorage) and
+ * assert the security posture directly:
+ *   - boot is hint-gated: with no prior session the page still exists as an
+ *     optimistic __remoteStore (cookie mode, closed) and __remoteAuthRequired
+ *     flips synchronously, so the overlay does not wait on an async 401;
+ *   - the bind/login wire response carries cookieAuth:true and NO token;
+ *   - no credential ever appears in localStorage or document.cookie;
+ *   - the cookie jar holds isekai_at with HttpOnly + Secure + SameSite=None;
+ *   - a live cookie restores the session across reload with NO AUTH_REQUIRED
+ *     probe (0 new 401s); a stale hint + dead cookie re-raises the overlay.
+ *
+ * Chrome mirrors every non-2xx fetch response as a "Failed to load resource"
+ * console line. Those status lines are counted separately from real errors:
+ * an unexpected CORS block, script exception, or console error still fails the
+ * test through realErrors.length === 0, while the AUTH_REQUIRED probe 401s and
+ * the deliberate CSRF-gate 403 are scoped/asserted by phase.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -68,6 +87,92 @@ const child = spawn('python', [path.join(PROJECT, 'server', 'api_v1.py'), '--db'
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 
+// ADR-0058 security scan, run inside the page while a session is live: the
+// credential must be unreachable from page-readable storage.
+const PAGE_SECURITY_SCAN = () => {
+  const dump = Object.keys(localStorage)
+    .map((k) => k + '=' + (localStorage.getItem(k) || ''))
+    .join('\n');
+  return {
+    dump,
+    sessionKey: localStorage.getItem('isekai.remote.session.v1'),
+    docCookie: document.cookie,
+    ui: JSON.parse(localStorage.getItem('isekai.remote.ui.v1') || 'null'),
+  };
+};
+
+function assertNoPageCredentials(scan, stage) {
+  assert.equal(scan.sessionKey, null, stage + ': legacy isekai.remote.session.v1 key must be gone');
+  assert.ok(!/accessToken|refreshToken/i.test(scan.dump), stage + ': localStorage must not name accessToken/refreshToken');
+  // server tokens are secrets.token_urlsafe(32/48) -> 43/64 base64url chars;
+  // nothing page-stored may look like one.
+  assert.ok(!/[A-Za-z0-9_-]{40,}/.test(scan.dump), stage + ': localStorage holds a token-shaped value');
+  assert.ok(scan.docCookie.indexOf('isekai_at') === -1, stage + ': isekai_at must be invisible to the page (HttpOnly)');
+  assert.ok(scan.docCookie.indexOf('isekai_rt') === -1, stage + ': isekai_rt must be invisible to the page (HttpOnly)');
+  if (scan.ui) {
+    assert.ok(!('accessToken' in scan.ui) && !('refreshToken' in scan.ui), stage + ': ui state must not grow a credential back');
+  }
+}
+
+async function assertSessionCookieFlags(client, page, stage) {
+  // ADR-0058 cookies are plain host-only (partitionKey null). page.cookies(url)
+  // returns nothing for the API *origin root* because both cookies carry
+  // Path=/api/v1 (and isekai_rt is scoped deeper to /api/v1/auth/refresh), so
+  // the query URL's path must fall under /api/v1 to match — not cookie
+  // partitioning. CDP Network.getAllCookies is used to see both cookies plus
+  // their exact flags; a path-scoped page.cookies() query is also checked to
+  // confirm the two views agree.
+  const { cookies } = await client.send('Network.getAllCookies');
+  const names = cookies.map((c) => c.name);
+  const at = cookies.find((c) => c.name === 'isekai_at');
+  const rt = cookies.find((c) => c.name === 'isekai_rt');
+  assert.ok(at, stage + ': server must have set the isekai_at cookie; names=' + JSON.stringify(names));
+  assert.equal(at.httpOnly, true, stage + ': isekai_at must be HttpOnly');
+  assert.equal(at.secure, true, stage + ': isekai_at must be Secure');
+  assert.equal(at.sameSite, 'None', stage + ': isekai_at must be SameSite=None');
+  assert.equal(at.path, '/api/v1', stage + ': isekai_at must be scoped to /api/v1');
+  assert.equal(at.domain, '127.0.0.1', stage + ': isekai_at must stay on the API host');
+  assert.equal(at.partitionKey ?? null, null, stage + ': no cookie partitioning involved');
+  assert.ok(rt, stage + ': server must have set the isekai_rt cookie');
+  assert.equal(rt.httpOnly, true, stage + ': isekai_rt must be HttpOnly');
+  assert.equal(rt.secure, true, stage + ': isekai_rt must be Secure');
+  assert.equal(rt.sameSite, 'None', stage + ': isekai_rt must be SameSite=None');
+  assert.equal(rt.path, '/api/v1/auth/refresh', stage + ': isekai_rt must be scoped to the refresh path');
+  assert.equal(rt.partitionKey ?? null, null, stage + ': no cookie partitioning involved');
+  assert.notEqual(at.value, rt.value, stage + ': access and refresh are distinct credentials');
+  // Positive control: a path-scoped page.cookies() query does see isekai_at,
+  // matching the CDP view, confirming Path (not partitioning) explains the root miss.
+  const scoped = await page.cookies(API + '/auth/session');
+  const scopedAt = scoped.find((c) => c.name === 'isekai_at');
+  assert.ok(scopedAt, stage + ': page.cookies(/api/v1/...) must see isekai_at');
+  assert.equal(scopedAt.sameSite, 'None');
+  assert.equal(scopedAt.httpOnly, true);
+  assert.equal(scopedAt.value, at.value, stage + ': page.cookies and CDP must agree');
+  return { at, rt, names };
+}
+
+async function waitForSessionCookieGone(client, stage, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const { cookies } = await client.send('Network.getAllCookies');
+    if (!cookies.some((c) => c.name === 'isekai_at' || c.name === 'isekai_rt')) return;
+    if (Date.now() > deadline) assert.fail(stage + ': session cookies survived logout');
+    await sleep(200);
+  }
+}
+
+// The auth wire contract (cookie mode, no leaked tokens, credentialed CORS echo)
+// is probed with raw in-page fetches against a throwaway account so it is
+// checked from the real response, not a body Chrome drops on reload.
+function assertCookieModeSession(session, kind) {
+  assert.ok(session, kind + ': missing session in auth response');
+  assert.equal(session.cookieAuth, true, kind + ': must default to cookie mode');
+  assert.ok(session.sessionId, kind + ': must return a sessionId');
+  assert.ok(!('accessToken' in session), kind + ': cookie-mode response must not leak an accessToken');
+  assert.ok(!('refreshToken' in session), kind + ': cookie-mode response must not leak a refreshToken');
+  assert.equal(typeof session.csrfToken, 'string', kind + ': must return a CSRF token');
+}
+
 let browser;
 try {
   let ready = false;
@@ -87,9 +192,24 @@ try {
   });
   const page = await browser.newPage();
   await page.setViewport({ width: 480, height: 900, deviceScaleFactor: 1 });
-  const errors = [];
-  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+
+  // realErrors = anything a correct cookie implementation should never produce
+  // (CORS blocks, script exceptions, unhandled rejections). Must stay empty.
+  const realErrors = [];
+  // statusNoise = Chrome's per-status "Failed to load resource" lines for the
+  // AUTH_REQUIRED probes and the deliberate CSRF gate. Counted per phase.
+  const statusNoise = [];
+  const STATUS_LINE = /Failed to load resource: the server responded with a status of (\d{3})/;
+  page.on('pageerror', (e) => realErrors.push('pageerror: ' + e.message));
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    const text = m.text();
+    const st = STATUS_LINE.exec(text);
+    if (st) { statusNoise.push(Number(st[1])); return; }
+    realErrors.push('console: ' + text);
+  });
+  const count401 = () => statusNoise.filter((c) => c === 401).length;
+  const client = await page.createCDPSession();
 
   // Seed the v1 keys on the pinned legacy path (ADR-0057 makes a bare load v4).
   await page.goto(DEFAULT_PAGE + '?store=v1', { waitUntil: 'load' });
@@ -97,20 +217,52 @@ try {
     localStorage.setItem('isekai.meta.v1', JSON.stringify(meta));
     localStorage.setItem('isekai.run.v1', JSON.stringify(run));
     localStorage.removeItem('isekai.remote.session.v1');
+    localStorage.removeItem('isekai.remote.ui.v1');
   }, META, RUN);
 
+  const boot401Before = count401();
   await page.goto(REMOTE_PAGE, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__remoteAuthRequired === true, { timeout: 20000 });
+  // The hint gate means a fresh profile has NO prior session, so boot sets the
+  // flag synchronously during script parse — the overlay must not depend on an
+  // async 401 round-trip. Assert it immediately after load, before any waitFor.
+  const syncBoot = await page.evaluate(() => ({
+    required: window.__remoteAuthRequired,
+    hasStore: typeof window.__remoteStore !== 'undefined',
+    status: window.__remoteStore && window.__remoteStore.getStatus(),
+    authConfig: window.__remoteAuthConfig,
+    sessionKey: localStorage.getItem('isekai.remote.session.v1'),
+    docCookie: document.cookie,
+  }));
+  assert.equal(syncBoot.required, true, 'clean boot must set __remoteAuthRequired synchronously (hint gate)');
+  assert.equal(syncBoot.hasStore, true, 'remote store must exist before bind (optimistic boot)');
+  assert.equal(syncBoot.status.authMode, 'cookie');
+  assert.equal(syncBoot.status.authenticated, false);
+  assert.equal(syncBoot.status.status, 'closed');
+  assert.equal(syncBoot.authConfig && syncBoot.authConfig.baseUrl, API);
+  assert.equal(syncBoot.sessionKey, null);
+  assert.ok(syncBoot.docCookie.indexOf('isekai_at') === -1);
+
   await page.waitForFunction(() => {
     const el = document.getElementById('remote-auth');
     return el && !el.hidden;
   }, { timeout: 10000 });
-  const beforeBind = await page.evaluate(() => ({
-    backend: window.Store.backend,
-    hasRemoteStore: typeof window.__remoteStore !== 'undefined',
-  }));
-  assert.equal(beforeBind.backend, 'local');
-  assert.equal(beforeBind.hasRemoteStore, false);
+  // ADR-0058 hint gate: with no sessionId hint the page never promotes hosted at
+  // all, so there is no DualWriteStorePort and nothing ever asks the API whether a
+  // session exists. (An earlier core revision promoted hosted and let the open fail
+  // into a fallback, which proved the same end state but burned a 401 pair and wrote
+  // two console errors on every fresh profile.)
+  assert.equal(await page.evaluate(() => typeof window.__dualWrite), 'undefined',
+    'clean boot must not promote hosted storage without a session hint');
+  await page.waitForFunction(() => window.Store && window.Store.backend === 'local', { timeout: 20000 });
+  {
+    const { cookies } = await client.send('Network.getAllCookies');
+    assert.ok(!cookies.some((c) => c.name === 'isekai_at'), 'no session cookie before bind');
+  }
+  // A fresh profile must not touch the API for credentials at all: zero 401s, and
+  // no CORS error anywhere. This pins the hint gate; relaxing it back to an eager
+  // probe makes this red instead of quietly logging errors into the user console.
+  const boot401 = count401() - boot401Before;
+  assert.equal(boot401, 0, 'clean boot fired ' + boot401 + ' AUTH_REQUIRED 401s (expected none)');
 
   const suffix = Date.now().toString(36);
   const displayName = 'web-' + suffix;
@@ -121,7 +273,6 @@ try {
     page.waitForNavigation({ waitUntil: 'load', timeout: 30000 }),
     page.click('#remote-bind'),
   ]);
-
   await page.waitForFunction(() => window.__remoteStore && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
   const imported = await page.evaluate(async () => {
     const snap = await window.__remoteStore.loadSnapshot();
@@ -129,12 +280,16 @@ try {
       imported: window.__dualWrite.imported,
       fellBack: window.__dualWrite.fellBack,
       backend: window.Store.backend,
+      auth: window.__remoteStore.getStatus(),
       snapshot: snap,
     };
   });
   assert.equal(imported.fellBack, false);
   assert.equal(imported.imported, true);
   assert.equal(imported.backend, 'sqlite');
+  assert.equal(imported.auth.authMode, 'cookie');
+  assert.equal(imported.auth.authenticated, true);
+  assert.ok(imported.auth.sessionId, 'open session must expose a sessionId');
   assert.equal(imported.snapshot.profile.level, 5);
   assert.ok(imported.snapshot.profile.usedCodes.includes('SEED'));
   assert.equal(imported.snapshot.activeRun.world, 'magic');
@@ -165,8 +320,18 @@ try {
   assert.equal(rainWrite.rain.collectedExp, rainWrite.value);
   assert.equal(rainWrite.rain.status, 'active');
 
+  // Security posture while the session is live: nothing credential-shaped in
+  // page storage, the cookie HttpOnly to the page but real in the jar.
+  assertNoPageCredentials(await page.evaluate(PAGE_SECURITY_SCAN), 'after bind');
+  await assertSessionCookieFlags(client, page, 'after bind');
+
+  // Live-cookie reload: the session must come back from the cookie alone, with
+  // NO new AUTH_REQUIRED probe (0 new 401s). This proves the cookie path works.
+  const reload401Before = count401();
   await page.goto(REMOTE_PAGE, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__remoteStore && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
+  const reload401 = count401() - reload401Before;
+  assert.equal(reload401, 0, 'live cookie must restore the session without an AUTH_REQUIRED probe (' + reload401 + ' new 401s)');
   const reload = await page.evaluate(() => ({
     imported: window.__dualWrite.imported,
     level: window.Meta.data.level,
@@ -180,15 +345,26 @@ try {
   assert.ok(reload.rain);
   assert.equal(reload.rainId, rainWrite.rainId);
   assert.equal(reload.rain.collected, rainWrite.value);
+  assertNoPageCredentials(await page.evaluate(PAGE_SECURITY_SCAN), 'after reload');
 
-  // Login path: remove the token, reload, log in through the same overlay.
-  await page.evaluate(() => localStorage.removeItem('isekai.remote.session.v1'));
+  // Stale hint + dead cookie: log out via the store (server revokes + clears the
+  // cookie, but the non-secret UI hint still names the old sessionId), then reload.
+  // Boot must probe -> 401 -> re-raise the overlay -> re-login restores the data.
+  await page.evaluate(async () => { await window.__remoteStore.logout(); });
+  await waitForSessionCookieGone(client, 'after logout');
+  const dead401Before = count401();
   await page.goto(REMOTE_PAGE, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__remoteAuthRequired === true, { timeout: 20000 });
   await page.waitForFunction(() => {
     const el = document.getElementById('remote-auth');
     return el && !el.hidden;
   }, { timeout: 10000 });
+  const dead401 = count401() - dead401Before;
+  assert.ok(dead401 >= 2, 'stale hint with dead cookie must fire an AUTH_REQUIRED probe (' + dead401 + ' 401s)');
+  assert.ok(dead401 <= 4, 'stale-hint probe must stay bounded (' + dead401 + ' 401s)');
+  assertNoPageCredentials(await page.evaluate(PAGE_SECURITY_SCAN), 'after logout');
+  // remote-auth prefills the display name from the non-secret UI state.
+  await page.$eval('#remote-display', (el) => { el.value = ''; });
   await page.type('#remote-display', displayName);
   await page.type('#remote-password', password);
   await Promise.all([
@@ -199,12 +375,100 @@ try {
   const loggedIn = await page.evaluate(async () => ({
     level: window.Meta.data.level,
     rain: window.Meta.awardRainState(),
+    auth: window.__remoteStore.getStatus(),
     revision: (await window.__remoteStore.loadSnapshot()).revision,
   }));
   assert.equal(loggedIn.level, 6);
   assert.ok(loggedIn.rain);
-  assert.equal(errors.length, 0, errors.join(' | '));
+  assert.equal(loggedIn.auth.authMode, 'cookie');
+  assert.equal(loggedIn.auth.authenticated, true);
+  assert.ok(loggedIn.revision > 0);
+  assertNoPageCredentials(await page.evaluate(PAGE_SECURITY_SCAN), 'after re-login');
+  await assertSessionCookieFlags(client, page, 'after re-login');
 
+  // Wire contract: bind/login default to cookie mode, never leak a token in the
+  // body, credentialed CORS echoes the exact file:// origin, and the CSRF gate
+  // refuses a cookie mutation with no X-CSRF-Token. Raw fetches on a throwaway
+  // account, run last, so the live game session and its cookie are untouched.
+  const wireNoiseBefore = statusNoise.length;
+  // CORS response headers are invisible to page fetch (not safelisted); read
+  // the raw headers from the CDP-side response captured the moment it arrives.
+  const wireBindHeaders = page
+    .waitForResponse((r) => r.url() === API + '/auth/bind' && r.status() === 201, { timeout: 30000 })
+    .then((r) => r.headers())
+    .catch(() => null);
+  const wire = await page.evaluate(async (api, pw) => {
+    const rnd = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    const json = { 'Content-Type': 'application/json' };
+    const bind = await fetch(api + '/auth/bind', {
+      method: 'POST', headers: json, credentials: 'include',
+      body: JSON.stringify({
+        requestId: 'req-wire-bind-' + rnd, clientVersion: '0.2.0',
+        guestId: 'guest-wire-' + rnd, displayName: 'wire-' + rnd,
+        password: pw, confirm: 'bind-and-upload', uploadLocalSave: false,
+      }),
+    });
+    const bindBody = await bind.json();
+    const login = await fetch(api + '/auth/login', {
+      method: 'POST', headers: json, credentials: 'include',
+      body: JSON.stringify({ requestId: 'req-wire-login-' + rnd, clientVersion: '0.2.0', login: 'wire-' + rnd, password: pw }),
+    });
+    const loginBody = await login.json();
+    const bearer = await fetch(api + '/auth/login', {
+      method: 'POST', headers: json, credentials: 'include',
+      body: JSON.stringify({ requestId: 'req-wire-bearer-' + rnd, clientVersion: '0.2.0', login: 'wire-' + rnd, password: pw, sessionMode: 'bearer' }),
+    });
+    const bearerBody = await bearer.json();
+    const noCsrf = await fetch(api + '/profile', {
+      method: 'PUT', headers: json, credentials: 'include',
+      body: JSON.stringify({ requestId: 'req-wire-csrf-' + rnd, clientVersion: '0.2.0', expectedRevision: 0, profile: { level: 1 } }),
+    });
+    const noCsrfBody = await noCsrf.json().catch(() => ({}));
+    // Top-level identity fields are rejected outright (400), even with a valid
+    // CSRF token — the client never gets to name accounts/profiles itself.
+    const identity = await fetch(api + '/profile', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': (loginBody.data && loginBody.data.session || {}).csrfToken || '' },
+      credentials: 'include',
+      body: JSON.stringify({ requestId: 'req-wire-identity-' + rnd, clientVersion: '0.2.0', expectedRevision: 0, userId: 'acct_x', profile: { level: 1 } }),
+    });
+    const identityBody = await identity.json().catch(() => ({}));
+    return {
+      bind: { status: bind.status, session: bindBody.data && bindBody.data.session },
+      login: { status: login.status, session: loginBody.data && loginBody.data.session },
+      bearer: { status: bearer.status, session: bearerBody.data && bearerBody.data.session },
+      noCsrf: { status: noCsrf.status, code: (noCsrfBody.error || {}).code },
+      identity: { status: identity.status, code: (identityBody.error || {}).code, message: (identityBody.error || {}).message },
+    };
+  }, API, password);
+  // The two negative gates emit exactly one 403 and one 400 status line each.
+  assert.deepEqual(statusNoise.slice(wireNoiseBefore).sort(), [400, 403], 'wire probe must add only the expected 403 + 400 status lines');
+  assert.equal(wire.bind.status, 201);
+  assertCookieModeSession(wire.bind.session, 'bind');
+  assert.equal(wire.login.status, 200);
+  assertCookieModeSession(wire.login.session, 'login');
+  // Bearer mode is the explicit opt-out: only sessionMode:'bearer' returns tokens.
+  assert.equal(wire.bearer.status, 200);
+  assert.equal(wire.bearer.session.cookieAuth, false);
+  assert.ok(wire.bearer.session.accessToken, 'bearer mode must return an accessToken');
+  assert.ok(wire.bearer.session.refreshToken, 'bearer mode must return a refreshToken');
+  // CSRF gate: a cookie-auth mutation without X-CSRF-Token is refused.
+  assert.equal(wire.noCsrf.status, 403);
+  assert.equal(wire.noCsrf.code, 'CSRF_FAILED');
+  // Identity-field gate: a top-level userId is refused before any write.
+  assert.equal(wire.identity.status, 400);
+  assert.equal(wire.identity.code, 'VALIDATION_FAILED');
+  assert.ok(/userId/.test(wire.identity.message || ''), 'rejection must name the offending field');
+
+  // Credentialed CORS: exact origin echo + Allow-Credentials on the wire bind.
+  const wireHeaders = await wireBindHeaders;
+  assert.ok(wireHeaders, 'wire bind CORS response was not captured');
+  const allowOrigin = wireHeaders['access-control-allow-origin'];
+  assert.ok(allowOrigin === 'file://' || allowOrigin === 'null', 'credentialed CORS echoes exact origin, got ' + allowOrigin);
+  assert.equal(wireHeaders['access-control-allow-credentials'], 'true');
+
+  assert.equal(realErrors.length, 0, realErrors.join(' | '));
+  console.log(JSON.stringify({ boot401, reload401, dead401, statusNoise, realErrors: realErrors.length }, null, 2));
   console.log('REMOTE ENTRY TEST PASS');
 } finally {
   if (browser) await browser.close();
