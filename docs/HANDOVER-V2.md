@@ -2,13 +2,18 @@
 
 > 给下一次会话/接手开发者的入口。
 >
-> 当前项目已经完成 APK 复刻阶段和 v2 架构设计阶段，下一步进入实现阶段。
+> 当前项目已经完成 APK 复刻阶段和 v2 架构设计阶段，实现推进到 P6 安全加固收尾（见 §0 与文末 §8）。
+> 当前已记录至 **ADR-0059**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
 >
 > **建议新会话第一句话：**
 >
 > ```text
-> 读 isekai-rebirth-simulator/docs/HANDOVER-V2.md，先不要改代码，按 P0 继续。
+> 读 isekai-rebirth-simulator-web/docs/HANDOVER-V2.md，先不要改代码：
+> 先看 main 最新提交和 CI，再按文档继续；不要覆盖本地研究目录 isekai-rebirth-simulator。
 > ```
+>
+> 想直接指定下一步，就在后面补一句，例如
+> 「把 `?store=local` 提为 http 默认」或「做 P11 AI Provider 的第一部分」。
 
 ---
 
@@ -1110,6 +1115,29 @@ saves/
 
 完整研究项目换机包只在本地 `_staging` 保存，不要推送到公开仓库。
 
+### 7.1 本机环境与 CI 核查（换会话别重新摸一遍）
+
+- **测试依赖在仓库之外**：`D:\dshWork\_tmp\e2e`（puppeteer-core）、`_tmp\contract-check`（ajv）、
+  `_tmp\sqlite-wasm-validation`（sql.js + fake-indexeddb）、`_tmp\api-v1\pylibs`（argon2-cffi）。
+  `_tmp` 随时可能被整体删除，缺了就按项目 `AGENTS.md` §4 重装，**不要**装进仓库内（会撞资源守卫）。
+- Chrome 在 `C:\Program Files\Google\Chrome\Application\chrome.exe`，浏览器测试跑 headless。
+  端口占用只按端口定位 PID 再杀（`8896`–`8905`），**不要**全局 `Stop-Process node/python`——
+  误杀过用户自己的 `mcp-for-blender` python 进程。
+- 本机没有 `gh` CLI；`web_fetch` 打 `api.github.com` 会证书失败。查 CI 用 PowerShell：
+
+  ```powershell
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  Invoke-RestMethod -Headers @{ 'User-Agent' = 'dsh-check'; 'Accept' = 'application/vnd.github+json' } `
+    -Uri 'https://api.github.com/repos/dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web/commits/<sha>/check-runs'
+  ```
+
+  push 触发的是 `fast-gate`（应 success）；`full-gate` 在 push 上是 **skipped**，那是设计如此
+  （只手动 dispatch），别当成失败，也别为了好看把它接进 push。
+- `git push` 偶发 `408` / `502`（远端挂断，不是本地问题），按 20 秒间隔重试即可推上。
+  推完用 `git ls-remote origin main` 确认真落上去了——失败的那次里 git 也会打印
+  `Everything up-to-date`，那句话不可信。
+- `tools/check.mjs` 的报告落在仓库内 `_tmp\check\`（已 gitignore），提交前 `git status` 里不该有它。
+
 ---
 
 ## 8. 接手时的标准回复
@@ -1117,7 +1145,7 @@ saves/
 接手后先回复：
 
 ```text
-已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切 v4）+ P6 API v1 + 安全加固（CORS/限速/审计 + HttpOnly Cookie + CSRF + 回显 Origin 收紧与登录失败锁定）+ P7 + P8 插件 + P9 reverse-kit + P10 运维 + 统一 check 门禁 + CI fast/full gate + 开源资源守卫/恢复已完成；默认切换的口径是 `file://` 走 v4、`http(s)` 仍走 serve.py（ADR-0057），hosted 会话凭证已经不在 localStorage 里（ADR-0058），M6 删除旧写路径与 `local`/`remote` 默认晋升仍未做；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
+已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切 v4）+ P6 API v1 + 安全加固（CORS/限速/审计 + HttpOnly Cookie + CSRF + 回显 Origin 收紧与登录失败锁定）+ P7 + P8 插件 + P9 reverse-kit + P10 运维 + 统一 check 门禁 + CI fast/full gate + 开源资源守卫/恢复已完成；默认切换的口径是 `file://` 走 v4、`http(s)` 仍走 serve.py（ADR-0057），hosted 会话凭证已经不在 localStorage 里（ADR-0058），可带凭证面已收紧、登录失败会按 `(账号, IP)` 指数退避锁定、登录后有常驻登出状态条（ADR-0059），M6 删除旧写路径与 `local`/`remote` 默认晋升仍未做；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
 ```
 
 然后读取对应 v2 文档和 ADR，再开始行动。

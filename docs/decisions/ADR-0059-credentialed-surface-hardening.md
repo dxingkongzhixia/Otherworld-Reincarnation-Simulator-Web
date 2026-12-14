@@ -111,8 +111,15 @@ node tools/test_remote_entry.mjs
   PASS 页面上仍然没有任何可读凭证
 
 node tools/test_remote_store.mjs / test_export_import.mjs / test_hosted_browser.mjs   PASS
-node tools/check.mjs --all      ok=true（hosted-policy 已进 fast gate）
+node tools/check.mjs --all      ok=true（45 步：40 pass / 5 skip，skip 全是缺 APK 的 reverse 步骤；
+                                fast gate 23 步：18 pass / 5 skip，hosted-policy 在内）
 ```
+
+状态条断言第一次跑是红的（`the chip must be visible while a session is live`），我先给出的解释是
+「10 秒就放弃观察」——**那只是它可能红的理由之一，不是这次的红**。真正原因是测试在
+`Store.getStatus()` 翻成 `open` 的同一 tick 就读了 DOM，而页面是 200 毫秒轮询对齐的。
+处理方式是把两者分开：测试改为等待状态条（对齐真实用户看到的延迟），10 秒放弃这个真缺陷单独修。
+如果当时只是把断言放宽让它变绿，§3 那个「登录后登不出去」的时序洞会一路留在代码里。
 
 ## 仍未闭合
 
