@@ -156,6 +156,14 @@ file:// 页面 → http://127.0.0.1 的 fetch（credentials: 'include'）
     reload 即失效——这是设计允许并要求的形态（V2-API-SECURITY-PLUGIN §3.3「若使用内存 Bearer，
     禁止写 localStorage」）。
 
+12. **附带闭合一处既有缺口：客户端提交身份字段改为拒绝。** ADR-0019 §5 与
+    `docs/human/V2-API-V1.md` §9 早就写了「`userId/accountId/profileId/permissions/...` 出现即
+    `VALIDATION_FAILED`」，但 `api_v1.py` 一直没有实现——这些字段只是被忽略（`store.dispatch` 只取
+    白名单键），不构成越权，却让人误以为契约已到位。现在 `_body()` 统一做**顶层**拒绝，
+    并明确 `refreshToken` 不在名单内（bearer 模式的 `/auth/refresh` 就该带它），
+    嵌套的插件 state 不扫（`permissions` / `network` 是 manifest 的正当词汇，由 P8 那层校验）。
+    测试同时钉住这两侧：顶层 `accountId` → 400，嵌套 `permissions` → 200。
+
 ## 与冻结设计的偏离
 
 | 设计原文 | 本实现 | 原因 |
@@ -166,14 +174,6 @@ file:// 页面 → http://127.0.0.1 的 fetch（credentials: 'include'）
 
 `docs/human/V2-API-SECURITY-PLUGIN.md` 与 ADR-0019 的意图（cookie 优先、CSRF 必做、
 禁止响应回 token）全部落地，上面三条是实现取值上的偏离，不是放松要求。
-
-12. **附带闭合一处既有缺口：客户端提交身份字段改为拒绝。** ADR-0019 §5 与
-    `docs/human/V2-API-V1.md` §9 早就写了「`userId/accountId/profileId/permissions/...` 出现即
-    `VALIDATION_FAILED`」，但 `api_v1.py` 一直没有实现——这些字段只是被忽略（`store.dispatch` 只取
-    白名单键），不构成越权，却让人误以为契约已到位。现在 `_body()` 统一做**顶层**拒绝，
-    并明确 `refreshToken` 不在名单内（bearer 模式的 `/auth/refresh` 就该带它），
-    嵌套的插件 state 不扫（`permissions` / `network` 是 manifest 的正当词汇，由 P8 那层校验）。
-    测试同时钉住这两侧：顶层 `accountId` → 400，嵌套 `permissions` → 200。
 
 ## 挡住什么、没挡住什么
 
@@ -226,7 +226,6 @@ file:// 页面 → http://127.0.0.1 的 fetch（credentials: 'include'）
 ## 证据
 
 ```text
-python _tmp/cookiesamesite/smoke.py        SMOKE: ALL PASS（31 项协议断言）
 node tools/test_api_v1.mjs                 API V1 TEST PASS
 node tools/test_remote_store.mjs           REMOTE STORE TEST PASS
 node tools/test_export_import.mjs          EXPORT IMPORT TEST PASS
