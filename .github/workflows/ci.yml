@@ -24,6 +24,7 @@ jobs:
     env:
       ISEKAI_DEPS_ROOT: ${{ github.workspace }}/_ci_deps
       STORE_DEPS: ${{ github.workspace }}/_ci_deps/sqlite-wasm-validation
+      CONTRACT_DEPS: ${{ github.workspace }}/_ci_deps/contract-check
     steps:
       - uses: actions/checkout@v4
 
@@ -47,10 +48,13 @@ jobs:
       - name: Install SQL test dependencies
         shell: bash
         run: |
-          mkdir -p "$ISEKAI_DEPS_ROOT/sqlite-wasm-validation"
+          mkdir -p "$ISEKAI_DEPS_ROOT/sqlite-wasm-validation" "$CONTRACT_DEPS"
           cd "$ISEKAI_DEPS_ROOT/sqlite-wasm-validation"
           npm init -y >/dev/null 2>&1
           npm install --no-audit --no-fund sql.js@1.13.0 fake-indexeddb@6
+          cd "$CONTRACT_DEPS"
+          npm init -y >/dev/null 2>&1
+          npm install --no-audit --no-fund ajv@8.20.0 ajv-formats@3.0.1
 
       - name: Run fast check gate
         shell: bash
@@ -75,6 +79,7 @@ jobs:
       STORE_DEPS: ${{ github.workspace }}/_ci_deps/sqlite-wasm-validation
       E2E_DEPS: ${{ github.workspace }}/_ci_deps/e2e
       API_LIBS: ${{ github.workspace }}/_ci_deps/api-v1/pylibs
+      CONTRACT_DEPS: ${{ github.workspace }}/_ci_deps/contract-check
       CHROME_PATH: /usr/bin/google-chrome
       ISEKAI_ASSET_RELAY: ${{ secrets.ISEKAI_ASSET_RELAY }}
     steps:
@@ -105,10 +110,13 @@ jobs:
       - name: Install test dependencies
         shell: bash
         run: |
-          mkdir -p "$ISEKAI_DEPS_ROOT/sqlite-wasm-validation" "$E2E_DEPS" "$API_LIBS"
+          mkdir -p "$ISEKAI_DEPS_ROOT/sqlite-wasm-validation" "$E2E_DEPS" "$API_LIBS" "$CONTRACT_DEPS"
           cd "$ISEKAI_DEPS_ROOT/sqlite-wasm-validation"
           npm init -y >/dev/null 2>&1
           npm install --no-audit --no-fund sql.js@1.13.0 fake-indexeddb@6
+          cd "$CONTRACT_DEPS"
+          npm init -y >/dev/null 2>&1
+          npm install --no-audit --no-fund ajv@8.20.0 ajv-formats@3.0.1
           cd "$E2E_DEPS"
           npm init -y >/dev/null 2>&1
           npm install --no-audit --no-fund puppeteer-core
