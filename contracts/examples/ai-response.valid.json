@@ -1,0 +1,18 @@
+{
+  "format": "isekai-ai-response",
+  "version": 1,
+  "requestId": "ai-req-0001",
+  "task": "event-text",
+  "providerId": "primary",
+  "model": "writer-v2",
+  "outputs": [
+    "雪落无声，你在寒山剑派的废剑冢里咳出血来，老者替你拂去肩上的雪。",
+    "他说他年轻时也败过一次，败在山下，败在心上。",
+    "你握着断剑站起来，那夜之后，再没人叫你废材。"
+  ],
+  "finishReason": "stop",
+  "truncated": false,
+  "cached": false,
+  "usage": { "inputTokens": 96, "outputTokens": 132, "latencyMs": 1840 },
+  "createdAt": "2026-12-14T12:00:05Z"
+}

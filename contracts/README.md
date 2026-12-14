@@ -14,6 +14,9 @@
 | `plugin-manifest.schema.json` | 玩家插件清单和权限 |
 | `api-v1.schema.json` | API v1 统一成功/失败响应封套 |
 | `api-life-complete.schema.json` | `/lives/complete` 请求体（含 `awardRain`） |
+| `ai-capability.schema.json` | 预留 AI 能力描述（provider 清单、task、styleTag、限额；不含 Key），ADR-0060 |
+| `ai-request.schema.json` | 预留 AI generate 请求（有界文本，无存档/凭据/system prompt） |
+| `ai-response.schema.json` | 预留 AI generate 成功响应 `data`（outputs、usage、cached） |
 
 样例位于 `contracts/examples/`，包括合法和非法输入。样例文件名以 schema 基名开头：`<schema-base>.valid.json`、`<schema-base>.<variant>.valid.json` 或 `<schema-base>.invalid-*.json`；例如 `plugin-manifest-network.valid.json` 对应 `plugin-manifest.schema.json`。检查器按最长 schema 文件名前缀匹配，找不到对应 schema 视为契约失败。业务 API 的完整请求体设计见 `docs/human/V2-API-V1.md`。
 
@@ -26,6 +29,19 @@
 - 时间统一使用 UTC ISO 8601；
 - 现有 v1 数据必须经过迁移后才能声明符合 v2 schema；
 - 修改 schema 必须同时新增 ADR、迁移说明和契约测试。
+
+### AI 边界（ADR-0060）
+
+- `ai-*.schema.json` 里**不得**出现凭据字段名（`apiKey` / `api_key` / `clientSecret` / `authorization` 等）——
+  `contract-check` 的 `schema-meta` 阶段直接判失败；
+- `save-snapshot.schema.json` 与 `save-bundle.schema.json` 里不得出现 AI 词名字段
+  （`ai` / `aiChat` / `prompt` / `model` / `provider` / `usage` 等），bundle `sections` 也不得有 AI 段：
+  AI 对话不进存档是门禁不是口号；
+- 业务样例规则：`defaultProviderId` 必须指向 enabled provider、provider `tasks` ⊆ 根 `tasks`、
+  `baseUrl` 必须裸 HTTPS origin、`defaultModel` 必须在 `models` 里、请求不得含控制字符、
+  响应 `finishReason=stop` 不得 `truncated=true`、`outputs` 不得出现凭据形状；
+- 非法样例变体名与预期失败关键字：`secret`→`additionalProperties`、`url`→`pattern`、`task`→`enum`、
+  `oversize`→`maxLength`、`negative`→`minimum`。
 
 ## 校验顺序
 

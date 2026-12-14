@@ -1,0 +1,13 @@
+{
+  "format": "isekai-ai-response",
+  "version": 1,
+  "requestId": "ai-req-0005",
+  "task": "event-text",
+  "providerId": "primary",
+  "model": "writer-v2",
+  "outputs": ["一段文案"],
+  "finishReason": "stop",
+  "truncated": false,
+  "usage": { "inputTokens": -5, "outputTokens": 12, "latencyMs": 300 },
+  "createdAt": "2026-12-14T12:00:05Z"
+}

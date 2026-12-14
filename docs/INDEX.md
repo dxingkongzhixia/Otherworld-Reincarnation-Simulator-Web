@@ -39,6 +39,7 @@
 | `human/V2-SCHEMA-V4.md` | SQLite schema v4 表结构、事务和 v3 迁移设计 | 人工 |
 | `human/V2-API-V1.md` | 在线 API v1 认证、存档、人生、导入导出和插件接口 | 人工 |
 | `human/V2-API-SECURITY-PLUGIN.md` | API 请求/响应包络、游客绑定/密码/session 安全、插件沙箱/权限/联网/postMessage 协议 | 人工 |
+| `human/V2-AI-PROVIDER.md` | AI Provider 边界：预留路由、三份 `ai-*.schema.json`、凭证/配额/幂等、不进存档（P11 第一部分，ADR-0060） | 人工 |
 | `human/V2-VALIDATION.md` | v2 契约校验分层、样例和测试门禁设计 | 人工 |
 | `human/V2-CONTRACT-CHECK.md` | contract-check 命令、输出、退出码和 CI 门禁设计 | 人工 |
 | `human/V2-TEST-GATES.md` | tools/check.mjs 分层测试门禁和报告设计 | 人工 |

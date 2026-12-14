@@ -1,0 +1,17 @@
+{
+  "requestId": "ai-req-0001",
+  "clientVersion": "0.2.0",
+  "task": "event-text",
+  "providerId": "primary",
+  "input": {
+    "prompt": "修仙世界：筑基失败的剑修在雪夜遇到一位无名老者，写出三段可选事件正文。",
+    "styleTag": "wuxia",
+    "world": "xiuxian",
+    "stage": 24,
+    "vars": [
+      { "key": "sect", "text": "寒山剑派" },
+      { "key": "weather", "text": "大雪" }
+    ]
+  },
+  "options": { "candidates": 3, "maxTokens": 512, "temperature": 0.7 }
+}

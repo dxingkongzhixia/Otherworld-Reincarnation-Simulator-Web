@@ -98,8 +98,22 @@ python tools\test_hosted_policy.py
 
 ## 暂未实现
 
+- AI 预留面（`server/ai_service.py`，ADR-0060，P11 第一部分）：**未接路由**（不服务 `/api/ai/v1/*`），
+  只提供 `AiService` / provider 归一化 / 请求校验 / 配额与 replay / 出站计划 / 凭据擦除等纯逻辑；
+  默认关闭，Key 只从环境变量 `ISEKAI_AI_KEY_<ID>` 读；没有真实 provider adapter、没有出网。
+  路由、真实适配器与审计属 P11 后续，边界说明见 `docs/human/V2-AI-PROVIDER.md`。
 - 速率限制、账户锁定与审计已有内存/单实例版本（`auth_audit`，含 `csrf_failed` / `origin_denied` /
   `login_locked`），但 session/replay 清理、跨实例共享的限速与锁定仍未做。
 - 设计里的「设备指纹」维度没有落地：协议不携带设备标识，锁定键只有 `(账号, IP)`。
 - 多实例部署；当前只支持单实例 SQLite WAL。
 - 生产 CORS 仍靠部署方显式配置；TLS/HSTS 由反向代理负责，见 `deploy/README.md`。
+
+## AI 预留面测试
+
+```powershell
+python tools\test_ai_policy.py
+```
+
+纯逻辑单测（无需数据库/浏览器/argon2/网络）：provider origin 规则与归一化、能力描述一致性、请求拒绝矩阵、
+凭证不外泄（capability/响应/错误/启动报告）、配额与 replay 幂等、出站计划与 `public_plan`。
+已在 `tools/check.mjs` 注册为 fast 步骤 `ai-policy`。客户端门面对应测试是 `node tools/test_ai_service.mjs`。

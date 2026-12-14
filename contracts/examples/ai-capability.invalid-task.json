@@ -1,0 +1,24 @@
+{
+  "format": "isekai-ai-capability",
+  "version": 1,
+  "enabled": true,
+  "providers": [
+    {
+      "id": "primary",
+      "kind": "local-template",
+      "label": "离线模板",
+      "enabled": true,
+      "models": ["template"],
+      "tasks": ["free-form-prompt"],
+      "styleTags": ["neutral"]
+    }
+  ],
+  "tasks": ["free-form-prompt"],
+  "limits": {
+    "maxPromptChars": 8000,
+    "maxOutputItems": 4,
+    "maxOutputChars": 2000,
+    "requestsPerMinute": 12,
+    "tokensPerDay": 200000
+  }
+}

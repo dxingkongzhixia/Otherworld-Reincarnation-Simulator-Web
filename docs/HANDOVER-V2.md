@@ -2,8 +2,8 @@
 
 > 给下一次会话/接手开发者的入口。
 >
-> 当前项目已经完成 APK 复刻阶段和 v2 架构设计阶段，实现推进到 P6 安全加固收尾（见 §0 与文末 §8）。
-> 当前已记录至 **ADR-0059**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
+> 当前项目已经完成 APK 复刻阶段和 v2 架构设计阶段，实现推进到 P11 AI Provider 第一部分（边界契约与预留接口，见 §0 与文末 §8）。
+> 当前已记录至 **ADR-0060**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
 >
 > **建议新会话第一句话：**
 >
@@ -23,7 +23,7 @@
 
 ```text
 v1：APK 逆向 + 网页复刻       已完成，继续保持可玩
-v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 + P4 + P5（入口桥接/双写/v4/local/remote 主存储/经验雨持久化/file:// 默认 v4）+ P6 API v1 + 安全加固（含 Cookie/CSRF、登录失败锁定）+ P7 + P8 插件 + P9 reverse-kit + P10 运维已完成
+v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 + P4 + P5（入口桥接/双写/v4/local/remote 主存储/经验雨持久化/file:// 默认 v4）+ P6 API v1 + 安全加固（含 Cookie/CSRF、登录失败锁定）+ P7 + P8 插件 + P9 reverse-kit + P10 运维 + P11 AI Provider 第一部分（边界契约/预留接口/门禁）已完成
 ```
 
 当前没有在 v2 设计阶段修改游戏代码、原始 APK、生成数据或正式存档。
@@ -40,14 +40,15 @@ v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 
 6. `docs/human/V2-SCHEMA-V4.md` —— SQLite schema v4
 7. `docs/human/V2-API-V1.md` —— 在线 API v1
 8. `docs/human/V2-API-SECURITY-PLUGIN.md` —— 账号安全和插件协议
-9. `docs/human/V2-SQLITE-WASM-VALIDATION.md` —— file:// SQLite WASM 验证矩阵
-10. `docs/human/V2-MIGRATION-V3-V4.md` —— 数据迁移协议
-11. `docs/human/V2-STOREPORT-COMPAT.md` —— 旧 Store 兼容层
-12. `docs/human/V2-MIGRATION-OPS-UX.md` —— 代码迁移、运维、导入导出 UX
-13. `docs/human/V2-CONTRACT-CHECK.md` —— 契约门禁
-14. `docs/human/V2-TEST-GATES.md` —— 总测试门禁
-15. `docs/decisions/` —— ADR-0001 至 ADR-0059
-16. `docs/ai/V2-CONTEXT.md` —— AI 工作规则
+9. `docs/human/V2-AI-PROVIDER.md` —— AI Provider 边界（预留路由/契约/凭证/配额/不进存档；P11 第一部分）
+10. `docs/human/V2-SQLITE-WASM-VALIDATION.md` —— file:// SQLite WASM 验证矩阵
+11. `docs/human/V2-MIGRATION-V3-V4.md` —— 数据迁移协议
+12. `docs/human/V2-STOREPORT-COMPAT.md` —— 旧 Store 兼容层
+13. `docs/human/V2-MIGRATION-OPS-UX.md` —— 代码迁移、运维、导入导出 UX
+14. `docs/human/V2-CONTRACT-CHECK.md` —— 契约门禁
+15. `docs/human/V2-TEST-GATES.md` —— 总测试门禁
+16. `docs/decisions/` —— ADR-0001 至 ADR-0060
+17. `docs/ai/V2-CONTEXT.md` —— AI 工作规则
 
 ---
 
@@ -183,7 +184,7 @@ contracts/
 ADR 当前连续编号：
 
 ```text
-ADR-0001 ～ ADR-0059
+ADR-0001 ～ ADR-0060
 ```
 
 ---
@@ -1034,6 +1035,42 @@ python tools/test_claims.py  PASS
 
 下一步：安装 capstone 增加 instruction window，或 Cookie/CSRF。
 
+### P11：AI Provider 第一部分（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0060-ai-provider-contract.md`，边界说明见
+`docs/human/V2-AI-PROVIDER.md`。**只冻结边界与预留接口：不实现玩家 AI、不发网络请求、不接路由。**
+
+- 三份契约：`contracts/ai-capability.schema.json`（能力描述：provider/task/styleTag/限额，不含 Key）、
+  `contracts/ai-request.schema.json`（有界文本请求，无 system prompt/存档/revision/凭据字段）、
+  `contracts/ai-response.schema.json`（outputs/usage/cached）；
+- 7 个 AI 错误码进 `contracts/store-error.schema.json`（`AI_DISABLED` / `AI_PROVIDER_DENIED` /
+  `AI_INPUT_DENIED` / `AI_QUOTA_EXCEEDED` / `AI_TIMEOUT` / `AI_PROVIDER_ERROR` / `AI_OUTPUT_DENIED`）；
+- `tools/contract-check.mjs`：凭据字段名扩充（apiKey/api_key/clientSecret…），`schema-meta` 新增结构性守卫
+  （AI 契约不得声明凭据字段；save-snapshot/save-bundle 不得出现 AI 词名字段或 AI section），
+  业务规则新增 AI 校验（provider/task/style 一致性、裸 HTTPS origin、控制字符、stop+truncated 矛盾、凭据形状输出）；
+- `server/ai_service.py`：预留服务端（纯标准库、Python 3.8+、无网络/数据库）——`AiService`、`clean_provider`、
+  `build_capability`、`validate_shape`、`pick_provider`、`Quota`（单实例内存态）、`ReplayCache`（requestId 600s）、
+  `plan_request`/`public_plan`、`redact`/`find_secret_material`；Key 只从 `ISEKAI_AI_KEY_<ID>` 读；
+  默认关闭（`ISEKAI_AI_ENABLED`）；`startup_report()` 输出 `routed:false`；
+- `web/ai/ai-service.js`：预留客户端门面（经典脚本 IIFE，`window.IsekaiAiService`），**未**被 `web/index.html` 加载；
+  请求里带凭据/身份/存档字段在 fetch 之前拒绝；cookie + `X-CSRF-Token` 走 ADR-0058 会话规则；
+- 两个 fast-gate 测试：`python tools/test_ai_policy.py`、`node tools/test_ai_service.mjs`；
+- **未改** `web/index.html`、`server/api_v1.py`、`web/runtime/*` 与存档 schema；API v1 仍不路由 `/api/*`，
+  「API v1 暂不提供 AI 接口」成立；无迁移需求。
+
+验证：
+
+```text
+node tools/contract-check.mjs --all     CONTRACT CHECK PASS（31 文件 / 20 样例）
+python tools/test_ai_policy.py          AI POLICY TEST PASS
+node tools/test_ai_service.mjs          AI SERVICE TEST PASS
+node tools/check.mjs --json             ok=true（25 步：20 pass / 5 skip，skip 全是缺 APK 的 reverse）
+node tools/check.mjs --all              ok=true（含浏览器/hosted）
+```
+
+未做（P11 后续）：路由挂载、真实 openai-compatible/opencode 适配器与超时重试、AI 审计落库、
+配额/replay 持久化与多实例、提示词版本管理、输出过滤、UI 入口、插件可达性、成本告警。
+
 ---
 
 ## 5. v1 代码不变量
@@ -1145,7 +1182,7 @@ saves/
 接手后先回复：
 
 ```text
-已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切 v4）+ P6 API v1 + 安全加固（CORS/限速/审计 + HttpOnly Cookie + CSRF + 回显 Origin 收紧与登录失败锁定）+ P7 + P8 插件 + P9 reverse-kit + P10 运维 + 统一 check 门禁 + CI fast/full gate + 开源资源守卫/恢复已完成；默认切换的口径是 `file://` 走 v4、`http(s)` 仍走 serve.py（ADR-0057），hosted 会话凭证已经不在 localStorage 里（ADR-0058），可带凭证面已收紧、登录失败会按 `(账号, IP)` 指数退避锁定、登录后有常驻登出状态条（ADR-0059），M6 删除旧写路径与 `local`/`remote` 默认晋升仍未做；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
+已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切 v4）+ P6 API v1 + 安全加固（CORS/限速/审计 + HttpOnly Cookie + CSRF + 回显 Origin 收紧与登录失败锁定）+ P7 + P8 插件 + P9 reverse-kit + P10 运维 + **P11 AI Provider 第一部分（AI 边界契约 + 预留接口 + fast-gate 门禁，ADR-0060；不实现玩家 AI、不接路由）** + 统一 check 门禁 + CI fast/full gate + 开源资源守卫/恢复已完成；默认切换的口径是 `file://` 走 v4、`http(s)` 仍走 serve.py（ADR-0057），hosted 会话凭证已经不在 localStorage 里（ADR-0058），可带凭证面已收紧、登录失败会按 `(账号, IP)` 指数退避锁定、登录后有常驻登出状态条（ADR-0059），M6 删除旧写路径、`local`/`remote` 默认晋升与 P11 其余（路由/真实适配器/UI）仍未做；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
 ```
 
 然后读取对应 v2 文档和 ADR，再开始行动。

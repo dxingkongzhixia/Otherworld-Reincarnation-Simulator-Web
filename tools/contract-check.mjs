@@ -30,6 +30,9 @@ const REPORT_DIR = path.resolve(ROOT, '..', '_tmp', 'contract-check', 'reports')
 const SECRET_KEYS = new Set([
   'password', 'passwordhash', 'sessiontoken', 'accesstoken',
   'refreshtoken', 'aikey', 'serverinternalid',
+  'apikey', 'api_key', 'clientsecret', 'client_secret',
+  'providerkey', 'provider_key', 'openaikey', 'openai_api_key',
+  'authorization', 'bearer',
 ]);
 const ALLOWED_WORLDS = new Set(['magic', 'xiuxian', 'city']);
 const ALLOWED_SECTIONS = new Set([
@@ -41,7 +44,22 @@ const EXPECTED_INVALID_KEYWORD = {
   secret: 'additionalProperties',
   network: 'required',
   entry: 'pattern',
+  url: 'pattern',
+  task: 'enum',
+  oversize: 'maxLength',
 };
+
+// ADR-0060: the AI boundary is text in / text out, and the credential stays
+// server-side. These sets turn those two sentences into gates.
+const AI_SCHEMAS = new Set([
+  'ai-capability.schema.json', 'ai-request.schema.json', 'ai-response.schema.json',
+]);
+const AI_SAVE_BANNED = new Set([
+  'ai', 'aistate', 'aichat', 'aiconversation', 'aiprompt', 'aimessages',
+  'llm', 'gpt', 'prompt', 'prompts', 'systemprompt', 'completion', 'completions',
+  'model', 'models', 'provider', 'providerid', 'usage', 'tokenusage',
+]);
+const AI_BOUNDARY_SCHEMAS = ['save-snapshot.schema.json', 'save-bundle.schema.json'];
 
 const args = process.argv.slice(2);
 const options = parseArgs(args);
@@ -307,6 +325,121 @@ function checkLifeComplete(body, phaseErrors) {
   checkAwardRain(body.awardRain, '/awardRain', phaseErrors);
 }
 
+function walkSchemaPropertyNames(node, visit, trail = '#', seen = new Set()) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (let i = 0; i < node.length; i++) walkSchemaPropertyNames(node[i], visit, `${trail}/${i}`, seen);
+    return;
+  }
+  if (seen.has(node)) return;
+  seen.add(node);
+  for (const [key, value] of Object.entries(node)) {
+    if (key === 'properties' && value && typeof value === 'object' && !Array.isArray(value)) {
+      for (const name of Object.keys(value)) {
+        visit(name, `${trail}.properties.${name}`);
+        walkSchemaPropertyNames(value[name], visit, `${trail}.properties.${name}`, seen);
+      }
+    } else {
+      walkSchemaPropertyNames(value, visit, `${trail}.${key}`, seen);
+    }
+  }
+}
+
+// ADR-0060 schema-level rules: the AI contracts may never describe a place for a
+// credential, and the save contracts may never describe a place for AI text.
+function checkAiSchemaBoundary(schemaFiles, schemas, phaseErrors) {
+  for (const file of schemaFiles) {
+    const schema = schemas.get(file);
+    if (!schema) continue;
+    const isAi = AI_SCHEMAS.has(file);
+    const isSave = AI_BOUNDARY_SCHEMAS.includes(file);
+    if (!isAi && !isSave) continue;
+    walkSchemaPropertyNames(schema, (name, at) => {
+      const key = name.toLowerCase();
+      if (isAi && SECRET_KEYS.has(key)) {
+        phaseErrors.push(fail(`${file}: AI contract must not declare a credential field`, { file, path: at }));
+      }
+      if (isSave && AI_SAVE_BANNED.has(key)) {
+        phaseErrors.push(fail(`${file}: save contract must stay AI-free (ADR-0060)`, { file, path: at }));
+      }
+    });
+    if (!isSave) continue;
+    const sections = schema.properties?.sections?.items?.enum;
+    if (Array.isArray(sections)) {
+      for (const section of sections) {
+        if (AI_SAVE_BANNED.has(String(section).toLowerCase())) {
+          phaseErrors.push(fail(`${file}: bundle section ${section} would persist AI text into the save`, { file, path: '/sections/items' }));
+        }
+      }
+    }
+  }
+}
+
+function checkAiCapability(cap, phaseErrors) {
+  const providers = Array.isArray(cap.providers) ? cap.providers : [];
+  const tasks = new Set(cap.tasks || []);
+  const ids = new Set();
+  for (const p of providers) {
+    const at = `/providers/${p.id}`;
+    if (ids.has(p.id)) phaseErrors.push(fail(`duplicate provider id ${p.id}`, { path: at }));
+    ids.add(p.id);
+    for (const t of p.tasks || []) {
+      if (!tasks.has(t)) phaseErrors.push(fail(`provider ${p.id} offers ${t} outside capability.tasks`, { path: `${at}/tasks` }));
+    }
+    if (p.baseUrl) {
+      let url = null;
+      try {
+        url = new URL(p.baseUrl);
+      } catch {
+        url = null;
+      }
+      if (!url || url.protocol !== 'https:' || url.username || url.password
+          || url.pathname !== '/' || url.search || url.hash) {
+        phaseErrors.push(fail(`provider ${p.id} baseUrl must be a bare HTTPS origin`, { path: `${at}/baseUrl` }));
+      }
+    }
+    if (p.defaultModel && !(p.models || []).includes(p.defaultModel)) {
+      phaseErrors.push(fail(`provider ${p.id} defaultModel is not in models`, { path: `${at}/defaultModel` }));
+    }
+  }
+  if (cap.defaultProviderId !== undefined) {
+    const hit = providers.find((p) => p.id === cap.defaultProviderId);
+    if (!hit || !hit.enabled) {
+      phaseErrors.push(fail('defaultProviderId must name an enabled provider', { path: '/defaultProviderId' }));
+    }
+  }
+  const anyEnabled = providers.some((p) => p.enabled);
+  if (cap.enabled && !anyEnabled) {
+    phaseErrors.push(fail('an enabled capability must advertise at least one enabled provider', { path: '/enabled' }));
+  }
+  if (!cap.enabled && anyEnabled) {
+    phaseErrors.push(fail('a disabled capability must not advertise an enabled provider', { path: '/enabled' }));
+  }
+}
+
+function checkAiRequest(req, phaseErrors) {
+  const texts = [];
+  if (req.input && typeof req.input.prompt === 'string') texts.push(['/input/prompt', req.input.prompt]);
+  for (const v of (req.input && req.input.vars) || []) {
+    if (typeof v.text === 'string') texts.push([`/input/vars/${v.key}`, v.text]);
+  }
+  for (const [at, text] of texts) {
+    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)) {
+      phaseErrors.push(fail(`${at}: control characters are not allowed in AI text`, { path: at }));
+    }
+  }
+}
+
+function checkAiResponse(res, phaseErrors) {
+  if (res.finishReason === 'stop' && res.truncated === true) {
+    phaseErrors.push(fail('a stopped response must not be marked truncated', { path: '/truncated' }));
+  }
+  const joined = (res.outputs || []).join('\n');
+  if (/\bBearer\s|api[_-]?key|sk-[A-Za-z0-9_-]{8,}/i.test(joined)) {
+    phaseErrors.push(fail('AI output must not carry credential-shaped text; the server redacts it', { path: '/outputs' }));
+  }
+}
+
 function runDiscovery() {
   const phaseErrors = [];
   if (!fs.existsSync(CONTRACTS_DIR)) {
@@ -385,6 +518,7 @@ function runSchemaMeta(schemaFiles, schemas) {
       phaseErrors.push(fail(`${file}: definitions must be an object`, { file }));
     }
   }
+  checkAiSchemaBoundary(schemaFiles, schemas, phaseErrors);
   addPhase('schema-meta', {
     ok: phaseErrors.length === 0,
     checked: schemaFiles.length,
@@ -557,6 +691,15 @@ function runBusiness(exampleFiles, schemas) {
     }
     if (schemaFile === 'api-life-complete.schema.json') {
       checkLifeComplete(data, phaseErrors);
+    }
+    if (schemaFile === 'ai-capability.schema.json') {
+      checkAiCapability(data, phaseErrors);
+    }
+    if (schemaFile === 'ai-request.schema.json') {
+      checkAiRequest(data, phaseErrors);
+    }
+    if (schemaFile === 'ai-response.schema.json') {
+      checkAiResponse(data, phaseErrors);
     }
   }
   addPhase('business', {

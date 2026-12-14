@@ -438,3 +438,7 @@ PUT /plugins/state/:pluginId
 - 管理员 API；
 - 自动合并存档；
 - 多实例分布式写入。
+
+> ADR-0060 起，AI 的边界与预留路由（`/api/ai/v1/capability`、`/api/ai/v1/generate`）单独记录在
+> `docs/human/V2-AI-PROVIDER.md` 与三份 `contracts/ai-*.schema.json`。`server/api_v1.py` 不路由
+> `/api/ai/*`，上面「AI 接口」不属于 API v1 的口径不变；AI 对话也不进入存档（contract-check 有结构守卫）。

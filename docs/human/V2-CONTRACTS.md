@@ -143,11 +143,16 @@ PERMISSION_DENIED / NETWORK_ERROR / SERVER_UNAVAILABLE
 DATABASE_LOCKED / QUOTA_EXCEEDED / PLUGIN_STATE_INVALID
 PLUGIN_NETWORK_DENIED / PLUGIN_NETWORK_TIMEOUT
 PLUGIN_QUOTA_EXCEEDED / PLUGIN_TIMEOUT / PLUGIN_METHOD_UNSUPPORTED
+AI_DISABLED / AI_PROVIDER_DENIED / AI_INPUT_DENIED / AI_QUOTA_EXCEEDED
+AI_TIMEOUT / AI_PROVIDER_ERROR / AI_OUTPUT_DENIED
 ```
 
 HTTP 包络以 `contracts/api-v1.schema.json` 和 `contracts/store-error.schema.json` 为准：成功为 `{ok:true, requestId?, revision?, data?, meta?}`，失败为 `{ok:false, requestId?, error, meta?}`；`meta.serverTime` 为 UTC ISO 8601。错误对象内的 `requestId` 仍允许，但顶层 `requestId` 是推荐位置。
 
 网络错误、服务器不可用和数据库锁可以有限重试；冲突、格式错误、权限错误和 schema 不兼容不能自动重试。
+
+AI 错误码（ADR-0060）里 `AI_QUOTA_EXCEEDED / AI_TIMEOUT / AI_PROVIDER_ERROR` 可重试，
+其余不可；`AI_DISABLED` 表示能力面关闭，`AI_PROVIDER_DENIED` 对未知/禁用/不支持该 task 的 provider 同形。
 
 ## 8. Plugin Manifest
 
@@ -219,6 +224,9 @@ store-error.schema.json
 plugin-manifest.schema.json
 api-v1.schema.json
 api-life-complete.schema.json
+ai-capability.schema.json
+ai-request.schema.json
+ai-response.schema.json
 ```
 
 下一步是增加合法/非法样例和实际校验器，再实现 StorePort 兼容层。

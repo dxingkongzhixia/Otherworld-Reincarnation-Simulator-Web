@@ -37,6 +37,8 @@ const STEPS = [
   { id: 'plugin-manifest', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_plugin_manifest.mjs'] },
   { id: 'plugin-manager', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_plugin_manager.mjs'] },
   { id: 'plugin-source', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_plugin_source.mjs'], requires: [SQL_DEPS] },
+  { id: 'ai-policy', category: 'ai', fast: true, cmd: 'python', args: ['tools/test_ai_policy.py'] },
+  { id: 'ai-service', category: 'ai', fast: true, cmd: 'node', args: ['tools/test_ai_service.mjs'] },
   { id: 'reverse-kit', category: 'reverse', fast: true, requiresSource: true, cmd: 'python', args: ['tools/test_reverse_kit.py'] },
   { id: 'reverse-evidence', category: 'reverse', fast: true, requiresSource: true, cmd: 'python', args: ['tools/test_reverse_evidence.py'] },
   { id: 'claims', category: 'reverse', fast: true, requiresSource: true, cmd: 'python', args: ['tools/test_claims.py'] },

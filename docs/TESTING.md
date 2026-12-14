@@ -562,6 +562,31 @@ python tools\test_hosted_policy.py
 - 登录退避：阈值、翻倍、上限、成功清除、按 `(账号, IP)` 分键、窗口过期后仍回到阈值而非归零；
 - 12 个禁用顶层字段逐个拒绝、`auth/login` 的 `refreshToken` 例外、嵌套插件 state 不受影响。
 
+### 30.2 AI Provider 边界单测（P11 第一部分，fast gate）
+
+```powershell
+python tools\test_ai_policy.py
+node tools\test_ai_service.mjs
+```
+
+`server/ai_service.py` 与 `web/ai/ai-service.js` 的纯逻辑测试（不联网、不接路由、不需要数据库/浏览器/argon2），
+已注册为 `tools/check.mjs` fast 步骤 `ai-policy` / `ai-service`，因此每次 push 的 CI fast gate 都会跑。覆盖：
+
+- 契约枚举与模块常量逐项对齐（task/styleTag/kind/world/finish/限额/错误码都在 `store-error` 枚举里）；
+- provider origin 规则（裸 HTTPS、允许端口、拒 userinfo/path/IP/loopback）、坏配置降级为 disabled + 告警；
+- capability 一致性（id 唯一、`defaultProviderId` 指向 enabled、tasks 子集、defaultModel 在 models 里、开关与 provider 一致性）；
+- 请求拒绝矩阵：凭据字段（含 snake_case）、身份/存档/revision/systemPrompt/messages 字段、task 枚举、越界文本、
+  控制字符、var/options 非法值、task 未在能力面声明、能力面关闭（`AI_DISABLED`）；
+- 未知/禁用/不支持该 task 或 style 的 provider 统一 `AI_PROVIDER_DENIED`（不给枚举信号）；
+- 凭证边界：capability/响应/错误/启动报告都不含 key；provider 异常回显 key 会被包装时擦除；
+  `plan_request` 是唯一合法带 key 的对象，`public_plan` 把所有 header 值替换为 `***`；
+- 配额（分钟/日、按账号隔离、形状错误不计数）与 replay（同 requestId 不二次调用适配器、不二次计费）；
+- 响应构建（条数/长度截断 + `truncated`/`finishReason`、空/非文本/带凭据形状拒绝、usage 取整且不为负）；
+- 客户端门面：capability 才开面、拒绝密钥/存档字段且不触 fetch、cookie + `X-CSRF-Token` 传输、错误包络与超时。
+
+契约侧由 `node tools/contract-check.mjs --all` 的 `schema-meta` / `business` 阶段守（AI 契约不得声明凭据字段；
+存档契约不得出现 AI 词名字段或 AI section）。
+
 ## 31. 运维模板与备份恢复（P10）
 
 ```powershell
@@ -688,7 +713,7 @@ node tools\test_store_mode.mjs
 ## 34. 统一 check.mjs 总门禁
 
 ```powershell
-node tools\check.mjs                 # 默认 fast（19 步）
+node tools\check.mjs                 # 默认 fast（25 步：20 pass / 5 skip，skip 全是缺 APK 的 reverse）
 node tools\check.mjs --all           # 含浏览器 E2E 与 hosted API
 node tools\check.mjs --dry-run --json
 node tools\check.mjs --only contracts --json
@@ -696,14 +721,14 @@ node tools\check.mjs --browser
 node tools\test_check.mjs            # 总门禁自测
 ```
 
-- 分类：contract / logic / storage / api / plugin / reverse / ops / browser；
+- 分类：contract / logic / storage / api / plugin / ai / reverse / ops / browser；
 - 报告：`_tmp/check/<run-id>/report.json`；
 - 每步记录 status / exitCode / duration / stdout/stderr tail；
 - 运行前后校验 source APK 与正式存档 hash；
 - 依赖缺失默认 skip，`--strict` 视为失败；
 - `--fail-fast` 首个失败停止。
 
-默认 fast 当前 21/21 PASS。
+默认 fast 当前 25 步：20 pass / 5 skip（skip 全是缺 `source/*.apk` 的 reverse 步骤；新增 `ai-policy`、`ai-service`）。
 
 ## 35. CI fast gate
 

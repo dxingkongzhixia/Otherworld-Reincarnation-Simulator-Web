@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://isekai-rebirth.local/contracts/ai-response.schema.json",
+  "title": "Isekai v2 AI generate response data",
+  "description": "Successful generate payload, i.e. the data member of the api-v1 success envelope. A replay of the same requestId returns the same outputs with cached=true (ADR-0060).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "requestId", "task", "providerId", "model", "outputs", "finishReason", "truncated", "usage", "createdAt"],
+  "properties": {
+    "format": { "const": "isekai-ai-response" },
+    "version": { "$ref": "common.schema.json#/definitions/version" },
+    "requestId": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "task": { "$ref": "ai-capability.schema.json#/definitions/task" },
+    "providerId": { "$ref": "common.schema.json#/definitions/id" },
+    "model": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "outputs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": { "type": "string", "minLength": 1, "maxLength": 2000 }
+    },
+    "finishReason": { "type": "string", "enum": ["stop", "length", "filtered"] },
+    "truncated": { "type": "boolean" },
+    "cached": { "type": "boolean" },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inputTokens": { "type": "integer", "minimum": 0 },
+        "outputTokens": { "type": "integer", "minimum": 0 },
+        "latencyMs": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "createdAt": { "$ref": "common.schema.json#/definitions/timestamp" }
+  }
+}

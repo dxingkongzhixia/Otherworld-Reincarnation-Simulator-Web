@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://isekai-rebirth.local/contracts/ai-request.schema.json",
+  "title": "Isekai v2 AI generate request",
+  "description": "Client request for POST /api/ai/v1/generate. Bounded text in, bounded text out. No save snapshot, no revision, never a credential: ADR-0060.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["requestId", "clientVersion", "task", "input"],
+  "properties": {
+    "requestId": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "clientVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "task": { "$ref": "ai-capability.schema.json#/definitions/task" },
+    "providerId": { "$ref": "common.schema.json#/definitions/id" },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prompt"],
+      "properties": {
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "styleTag": { "$ref": "ai-capability.schema.json#/definitions/styleTag" },
+        "world": { "type": "string", "enum": ["magic", "xiuxian", "city"] },
+        "stage": { "type": "integer", "minimum": 0, "maximum": 999 },
+        "vars": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "#/definitions/var" }
+        }
+      }
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "candidates": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "maxTokens": { "type": "integer", "minimum": 1, "maximum": 2048 },
+        "temperature": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    }
+  },
+  "definitions": {
+    "var": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "text"],
+      "properties": {
+        "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,23}$" },
+        "text": { "type": "string", "minLength": 0, "maxLength": 400 }
+      }
+    }
+  }
+}

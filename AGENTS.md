@@ -100,6 +100,8 @@ node tools/test_local_entry.mjs        # local store server：导入/写入/fall
 node tools/e2e_local.mjs               # local store server：真实 Chrome 走完一生
 node tools/test_remote_entry.mjs       # remote hosted：登录/绑定/导入/写入
 python tools/test_hosted_policy.py     # hosted 策略纯逻辑单测：Origin 回显、cookie 推导、登录锁定、字段拒绝（fast gate）
+python tools/test_ai_policy.py         # AI 边界纯逻辑单测：凭证/拒绝矩阵/配额/replay/plan（fast gate，ADR-0060）
+node tools/test_ai_service.mjs         # web/ai/ai-service.js 客户端门面测试（假 fetch，fast gate）
 node tools/test_store_mode.mjs         # file:// 默认 v4：自动导入/备份/报告/回滚/记忆优先级
 python tools/test_backup_restore.py    # hosted SQLite 备份/恢复
 python tools/test_resource_guard.py    # 开源资源守卫/relay/APK dry-run

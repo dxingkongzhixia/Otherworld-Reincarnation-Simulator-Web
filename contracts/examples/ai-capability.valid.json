@@ -1,0 +1,37 @@
+{
+  "format": "isekai-ai-capability",
+  "version": 1,
+  "enabled": true,
+  "defaultProviderId": "primary",
+  "providers": [
+    {
+      "id": "primary",
+      "kind": "openai-compatible",
+      "label": "主模型",
+      "enabled": true,
+      "baseUrl": "https://api.example.com",
+      "models": ["writer-v2", "writer-v2-mini"],
+      "defaultModel": "writer-v2",
+      "tasks": ["event-text", "npc-dialogue", "life-summary"],
+      "styleTags": ["neutral", "wuxia", "xianxia", "comedic", "tragic"]
+    },
+    {
+      "id": "offline",
+      "kind": "local-template",
+      "label": "离线模板",
+      "enabled": false,
+      "models": ["template"],
+      "tasks": ["life-summary"],
+      "styleTags": ["neutral"]
+    }
+  ],
+  "tasks": ["event-text", "npc-dialogue", "life-summary"],
+  "limits": {
+    "maxPromptChars": 8000,
+    "maxOutputItems": 4,
+    "maxOutputChars": 2000,
+    "requestsPerMinute": 12,
+    "tokensPerDay": 200000
+  },
+  "updatedAt": "2026-12-14T12:00:00Z"
+}

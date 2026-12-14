@@ -1,6 +1,6 @@
 # v2 总体设计完成度报告
 
-> 状态：设计阶段完成，P0-0～P0-4 + P4 完成，P5 engine/meta/run-state/boot + Runtime 入口桥接 + 双写观察 + `?store=v4` / `?store=local` / `?store=remote` 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + **`file://` 默认切到 v4（ADR-0057）** 完成，P6 API v1 + 安全加固（CORS/限速/审计 + **HttpOnly Cookie + CSRF，ADR-0058** + **回显 Origin 收紧与登录失败锁定，ADR-0059**）完成，P7 RemoteStore/hosted E2E/export-import 完成，P8 插件沙箱/管理器/source 存储原型完成，P9 reverse-kit 复现门禁 + APK 预检 + stage executor + evidence + claim registry + method claims、P10 运维模板/备份恢复、统一 check 门禁、CI fast/full gate、开源资源守卫/恢复完成；P11、`local`/`remote` 默认晋升与 M6 删除旧写路径未完成。
+> 状态：设计阶段完成，P0-0～P0-4 + P4 完成，P5 engine/meta/run-state/boot + Runtime 入口桥接 + 双写观察 + `?store=v4` / `?store=local` / `?store=remote` 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + **`file://` 默认切到 v4（ADR-0057）** 完成，P6 API v1 + 安全加固（CORS/限速/审计 + **HttpOnly Cookie + CSRF，ADR-0058** + **回显 Origin 收紧与登录失败锁定，ADR-0059**）完成，P7 RemoteStore/hosted E2E/export-import 完成，P8 插件沙箱/管理器/source 存储原型完成，P9 reverse-kit 复现门禁 + APK 预检 + stage executor + evidence + claim registry + method claims、P10 运维模板/备份恢复、统一 check 门禁、CI fast/full gate、开源资源守卫/恢复、**P11 AI Provider 第一部分（边界契约 + 预留接口 + 门禁，ADR-0060）** 完成；P11 其余（路由/真实适配器/UI）、`local`/`remote` 默认晋升与 M6 删除旧写路径未完成。
 >
 > 本文是所有 v2 设计文档的汇总入口。设计阶段没有修改现有游戏代码、正式 saves、source 或生成数据。
 
@@ -145,7 +145,7 @@ migration failure rollback
 9. app/engine/meta/store 渐进拆分（engine/meta/run-state/boot + Runtime 入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化完成；安全加固和正式默认切换未做）；
 10. reverse-kit 工具整理；
 11. Linux 服务部署脚本；
-12. AI Provider（后续阶段）；
+12. AI Provider（P11 第一部分已完成：三份 `ai-*.schema.json`、`server/ai_service.py`、`web/ai/ai-service.js`、两个 fast-gate 测试；路由/真实适配器/UI 未做，ADR-0060）；
 13. `collectAwardBall` / `/awards/collect` 的经验雨收集实现（已完成 P4 原型）；
 14. BrowserSqliteStore / LocalSqliteStore（已完成 P4 原型，见 `web/adapters/store/`）。
 
@@ -164,7 +164,7 @@ P7  RemoteSqliteStore + hosted E2E + export/import（已完成）
 P8  插件 sandbox（已完成沙箱/capability/管理器/source 存储原型；正式入口未接）
 P9  reverse-kit 整理
 P10 运维部署和备份演练
-P11 AI Provider
+P11 AI Provider（边界契约 + 预留接口 + 门禁已完成，路由/真实适配器/UI 未做）
 ```
 
 ## 8. 设计完成判定
@@ -199,4 +199,11 @@ localStorage 里都没有 token；写请求要过 Origin/Referer、CSRF、`appli
 主页加了常驻「云端 · 名字 · 退出云端」状态条，因为 ADR-0058 之后会话跨 reload 存活，
 登出入口却只长在会自动隐藏的登录浮层里——登录后就登不出去不是改进。
 
-下一步：把 `?store=local` 提为 http 默认，或 P11 AI Provider。
+AI Provider 的准确口径（ADR-0060，P11 第一部分）：**只冻结边界与预留接口，不实现玩家 AI，不发网络请求，
+不接路由**。`contracts/ai-capability|request|response.schema.json` 冻结了能力描述/有界文本请求/有界响应；
+凭证只从服务端环境变量读、不进 capability/响应/错误/日志；请求不收 system prompt/存档/revision/凭据；
+`server/api_v1.py` 不路由 `/api/ai/v1/*`（「API v1 暂不提供 AI 接口」仍成立）；AI 不进存档有
+`contract-check` 结构守卫；配额与 `requestId` replay 都是单实例内存态。真实 provider adapter、路由、
+审计、UI 入口属 P11 后续。
+
+下一步：P11 AI Provider 第二部分（路由 + 真实适配器），或把 `?store=local` 提为 http 默认。

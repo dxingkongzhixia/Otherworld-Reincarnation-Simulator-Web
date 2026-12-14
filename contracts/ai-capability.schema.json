@@ -1,0 +1,87 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://isekai-rebirth.local/contracts/ai-capability.schema.json",
+  "title": "Isekai v2 AI capability advertisement",
+  "description": "Server answer to GET /api/ai/v1/capability: which providers exist, what they accept, what they cost. The credential never appears here; see ADR-0060.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "enabled", "providers", "tasks", "limits"],
+  "properties": {
+    "format": { "const": "isekai-ai-capability" },
+    "version": { "$ref": "common.schema.json#/definitions/version" },
+    "enabled": { "type": "boolean" },
+    "defaultProviderId": { "$ref": "common.schema.json#/definitions/id" },
+    "providers": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 16,
+      "items": { "$ref": "#/definitions/provider" }
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": { "$ref": "#/definitions/task" }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxPromptChars", "maxOutputItems", "maxOutputChars", "requestsPerMinute", "tokensPerDay"],
+      "properties": {
+        "maxPromptChars": { "type": "integer", "minimum": 1, "maximum": 32000 },
+        "maxOutputItems": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "maxOutputChars": { "type": "integer", "minimum": 1, "maximum": 8000 },
+        "requestsPerMinute": { "type": "integer", "minimum": 0, "maximum": 60 },
+        "tokensPerDay": { "type": "integer", "minimum": 0, "maximum": 2000000 }
+      }
+    },
+    "updatedAt": { "$ref": "common.schema.json#/definitions/timestamp" }
+  },
+  "definitions": {
+    "task": {
+      "type": "string",
+      "enum": ["event-text", "npc-dialogue", "life-summary"]
+    },
+    "styleTag": {
+      "type": "string",
+      "enum": ["neutral", "wuxia", "xianxia", "comedic", "tragic", "dark"]
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "label", "enabled", "models", "tasks", "styleTags"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/definitions/id" },
+        "kind": {
+          "type": "string",
+          "enum": ["openai-compatible", "opencode", "local-template"]
+        },
+        "label": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "enabled": { "type": "boolean" },
+        "baseUrl": {
+          "type": "string",
+          "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{2,5})?$"
+        },
+        "models": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "defaultModel": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "tasks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": { "$ref": "#/definitions/task" }
+        },
+        "styleTags": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": { "$ref": "#/definitions/styleTag" }
+        }
+      }
+    }
+  }
+}
