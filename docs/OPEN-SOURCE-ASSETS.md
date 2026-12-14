@@ -103,6 +103,39 @@ copy web/assets/*.png from assets/textures
 
 可用 `--dry-run` 只打印命令。
 
+## 5.1 自动加载链
+
+推荐用 `--auto`：
+
+```powershell
+python tools/restore_assets.py --auto --relay-base $env:ISEKAI_ASSET_RELAY
+```
+
+顺序：
+
+```text
+已有本地资源
+  → relay
+  → 本地 APK 解析
+  → 程序化简易模式
+```
+
+服务器版使用：
+
+```powershell
+python tools/restore_assets.py --auto --server
+```
+
+服务器模式**不会请求 relay**，只检查同源 `web/data` / `web/assets`；
+缺失时直接走程序化简易模式，避免占用中转带宽。
+
+`--auto` 在两处都失败时返回 `mode=fallback` 且退出码为 0；
+如果要强制要求完整资源，随后执行：
+
+```powershell
+python tools/restore_assets.py --verify
+```
+
 ## 6. 从中转服务恢复
 
 中转服务只需按相对路径镜像**未提交资源**，并保证 SHA-256 与

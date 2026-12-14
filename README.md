@@ -2,7 +2,7 @@
 
 对 `source/异世界转生模拟器.apk`（33.97 MB）的完整逆向工程，以及在 `web/` 下复刻的可玩网页版。
 
-> 本仓库是安全公开发布：不提交 APK、解包产物、素材、Spine、存档和截图。克隆后双击可进入程序化简易模式；完整资源用 `python tools/restore_assets.py` 从 APK 或 relay 恢复，详见 [docs/OPEN-SOURCE-ASSETS.md](docs/OPEN-SOURCE-ASSETS.md)。
+> 本仓库是安全公开发布：不提交 APK、解包产物、素材、Spine、存档和截图。克隆后双击可进入程序化简易模式；完整资源用 `python tools/restore_assets.py --auto --relay-base <url>`（relay → APK → fallback）或 `--from-apk` 恢复，详见 [docs/OPEN-SOURCE-ASSETS.md](docs/OPEN-SOURCE-ASSETS.md)。
 
 **直接开始玩**：双击 `web/index.html`（无构建、无服务器、无网络依赖）。
 

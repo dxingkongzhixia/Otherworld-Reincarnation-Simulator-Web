@@ -184,12 +184,60 @@ def apk_restore(root, manifest, apk, dry_run, skip_unpack):
     return {'ok': True, 'mode': 'apk', 'apk': str(apk)}
 
 
+def auto_restore(root, manifest, relay_base, apk, server_mode):
+    current = verify(root, manifest)
+    if current['ok']:
+        return {'ok': True, 'mode': 'local', 'missing': [], 'mismatch': []}
+
+    if server_mode:
+        return {
+            'ok': True,
+            'mode': 'fallback',
+            'reason': 'server mode: same-origin assets missing; use procedural fallback',
+            'missing': current['missing'],
+            'mismatch': current['mismatch'],
+        }
+
+    reasons = []
+    if relay_base:
+        try:
+            result = relay_restore(root, manifest, relay_base, False)
+            current = verify(root, manifest)
+            if current['ok']:
+                return {'ok': True, 'mode': 'relay', 'downloaded': result.get('downloaded', [])}
+            reasons.append('relay verify failed: missing=%s mismatch=%s' % (current['missing'], current['mismatch']))
+        except Exception as exc:
+            reasons.append('relay failed: ' + str(exc))
+
+    if apk and Path(apk).is_file():
+        try:
+            apk_restore(root, manifest, Path(apk), False, False)
+            current = verify(root, manifest)
+            if current['ok']:
+                return {'ok': True, 'mode': 'apk', 'apk': str(apk)}
+            reasons.append('apk verify failed: missing=%s mismatch=%s' % (current['missing'], current['mismatch']))
+        except Exception as exc:
+            reasons.append('apk failed: ' + str(exc))
+    else:
+        reasons.append('apk not available')
+
+    return {
+        'ok': True,
+        'mode': 'fallback',
+        'reason': '; '.join(reasons),
+        'missing': current['missing'],
+        'mismatch': current['mismatch'],
+    }
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description='restore non-committed game resources')
     parser.add_argument('--root', default=str(ROOT))
     parser.add_argument('--manifest', default=str(MANIFEST))
     parser.add_argument('--verify', action='store_true')
     parser.add_argument('--write-manifest', action='store_true')
+    parser.add_argument('--auto', action='store_true', help='local -> relay -> APK -> fallback')
+    parser.add_argument('--server', action='store_true', help='server mode: never use relay/APK, fall back if missing')
     parser.add_argument('--relay-base')
     parser.add_argument('--from-apk', action='store_true')
     parser.add_argument('--apk')
@@ -209,7 +257,13 @@ def main(argv=None):
             result = {'ok': True, 'mode': 'write-manifest', 'manifest': str(manifest_path), 'files': len(data['files'])}
         else:
             manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-            if args.verify:
+            if args.auto:
+                apk = Path(args.apk) if args.apk else None
+                if not apk:
+                    apks = sorted((root / 'source').glob('*.apk'))
+                    apk = apks[0] if apks else None
+                result = auto_restore(root, manifest, args.relay_base, apk, args.server)
+            elif args.verify:
                 result = verify(root, manifest)
                 result['mode'] = 'verify'
             elif args.relay_base:
@@ -234,6 +288,10 @@ def main(argv=None):
         print(json.dumps(result, ensure_ascii=False))
     else:
         print('restore_assets: %s' % ('PASS' if result.get('ok') else 'FAIL'))
+        if result.get('mode'):
+            print('mode: ' + result['mode'])
+        if result.get('reason'):
+            print('reason: ' + result['reason'])
         if result.get('missing'):
             print('missing: ' + ', '.join(result['missing']))
         if result.get('mismatch'):

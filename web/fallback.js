@@ -6,6 +6,9 @@
 (() => {
   const fallback = { data: [], assets: false };
   const ATTRS = ['str', 'wit', 'mag', 'fam', 'phy', 'lick', 'agi', 'charm'];
+  window.__ISEKAI_RESOURCE_CHAIN__ = location.protocol === 'file:'
+    ? 'local -> fallback (restore via APK/relay)'
+    : 'same-origin -> fallback (server does not use relay)';
 
   function row(id, pid, years, content, opts) {
     const o = opts || {};
