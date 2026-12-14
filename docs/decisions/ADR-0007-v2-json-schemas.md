@@ -28,7 +28,7 @@ Draft-07 在浏览器、Python 和常见校验工具中兼容性较好；将契�
 
 - schema 改动必须增加版本或同步 ADR；
 - 新增必填字段属于兼容性变更，必须提供 migration；
-- 未知可选字段可忽略；
+- 未知字段默认拒绝（schema 使用 `additionalProperties: false`）；确需扩展时显式增加字段并升版本，不做静默忽略；
 - 密码、Token、AI Key 不得出现在 SaveSnapshot 和 SaveBundle；
 - JSON Schema 通过不等于业务数据一定合法，还必须执行范围、权限和 revision 校验。
 

@@ -1,6 +1,6 @@
 # v2 总测试门禁设计
 
-> 状态：设计完成，尚未实现。
+> 状态：设计完成，P0-0 契约定版已完成，P0-1 `contract-check` 已实现；`check.mjs` 总门禁尚未实现。
 >
 > 总入口计划为 `node tools/check.mjs`。它负责编排现有测试和 v2 新门禁，不把所有测试逻辑塞进一个大函数。
 
@@ -103,13 +103,45 @@ Plugin command tests
 覆盖：
 
 ```text
-schema v4 migration
+schema v4 migration（tools/test_migrate_v3_v4.py）
+StorePort compat（tools/test_store_compat.mjs）
+双写观察（tools/test_dual_write.mjs、test_dual_write_browser.mjs、test_dual_write_entry.mjs）
+v4 主存储入口（tools/test_v4_entry.mjs、tools/e2e_v4.mjs）
+local 主存储入口（tools/test_local_entry.mjs、tools/e2e_local.mjs）
+remote 主存储入口（tools/test_remote_entry.mjs）
+默认 v1/v4 切换（tools/test_store_mode.mjs）
+统一 check 门禁（tools/test_check.mjs、tools/check.mjs）
+CI fast gate（.github/workflows/ci.yml、deploy/CI.md）
+CI full gate / 浏览器依赖参数化（tools/paths.mjs）
+开源资源守卫/恢复（tools/repo_guard.py、tools/restore_assets.py、resource-manifest.json）
+Hosted 安全加固（tools/test_api_v1.mjs、tools/test_remote_store.mjs）
+运维模板/备份恢复（tools/test_backup_restore.py）
+reverse-kit 复现门禁（tools/test_reverse_kit.py）
+APK 流水线预检（unpack-apk.py --info、plan.py）
+reverse-kit stage executor（tools/test_pipeline_executor.py）
+reverse-kit evidence（tools/test_reverse_evidence.py）
+reverse-kit claim registry（tools/test_claims.py）
+reverse-kit method evidence（tools/test_method_evidence.py）
+claim × method evidence（tools/test_claims.py）
+经验雨持久化（test_v4_entry / e2e_v4 / test_store_compat / test_store_ports / test_remote_store）
+Browser/Local StorePort（tools/test_store_ports.mjs）
+Runtime/Coordinator（tools/test_runtime.mjs）
+engine/meta core 等价性（tools/test_core_equivalence.mjs）
+app run-state（tools/test_app_flow.mjs）
+app boot（tools/test_app_boot.mjs）
+hosted API v1（tools/test_api_v1.mjs）
+RemoteSqliteStore（tools/test_remote_store.mjs）
+Hosted 浏览器 E2E（tools/test_hosted_browser.mjs）
+Hosted 导出/导入（tools/test_export_import.mjs）
+插件 manifest/host（tools/test_plugin_manifest.mjs、tools/test_plugin_host.mjs）
+插件 manager/UI（tools/test_plugin_manager.mjs、tools/test_plugin_manager_ui.mjs）
+插件 source 存储（tools/test_plugin_source.mjs）
 profile 读写
 active_run 保存和清除
 recordLife 原子性
 revision 成功和冲突
-life_events 顺序
-award ball 幂等
+life_events 顺序与 profile_id 一致
+award ball 原子入账和幂等
 plugin_state 隔离
 导入导出
 损坏数据库拒绝
@@ -220,7 +252,7 @@ Gate 6 浏览器
 
 ## 9. 实施顺序
 
-1. 先实现 Gate 1 `contract-check`；
+1. Gate 1 `contract-check` 已完成（`tools/contract-check.mjs`）；
 2. 再实现 Gate 0、Gate 2、Gate 3 的轻量检查；
 3. 增加 StorePort contract tests；
 4. 最后接入现有 E2E，不替换现有脚本。

@@ -36,6 +36,18 @@
       ]
     }
   },
+  "awardRain": {
+    "id": "rain-0001",
+    "seed": 12345,
+    "level": 2,
+    "totalExp": 20,
+    "collectedExp": 8,
+    "status": "active",
+    "balls": [
+      { "id": 0, "value": 8, "kind": "white", "side": "left", "collectedAt": "2026-12-13T15:00:00Z" },
+      { "id": 1, "value": 12, "kind": "gold", "side": "right", "collectedAt": null }
+    ]
+  },
   "pluginState": {
     "example.plugin": { "version": 1, "state": { "theme": "dark" } }
   }

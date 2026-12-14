@@ -7,6 +7,7 @@
   "required": ["ok", "error"],
   "properties": {
     "ok": { "const": false },
+    "requestId": { "type": "string", "maxLength": 128 },
     "error": {
       "type": "object",
       "additionalProperties": false,
@@ -17,9 +18,11 @@
           "enum": [
             "NOT_OPEN", "NOT_FOUND", "VALIDATION_FAILED", "CORRUPT_DATABASE",
             "SCHEMA_UNSUPPORTED", "MIGRATION_REQUIRED", "REVISION_CONFLICT",
-            "AUTH_REQUIRED", "PERMISSION_DENIED", "NETWORK_ERROR",
-            "SERVER_UNAVAILABLE", "DATABASE_LOCKED", "QUOTA_EXCEEDED",
-            "PLUGIN_STATE_INVALID"
+            "AUTH_REQUIRED", "AUTH_INVALID", "AUTH_EXPIRED", "GUEST_ALREADY_BOUND",
+            "PERMISSION_DENIED", "NETWORK_ERROR", "SERVER_UNAVAILABLE",
+            "DATABASE_LOCKED", "QUOTA_EXCEEDED", "PLUGIN_STATE_INVALID",
+            "PLUGIN_NETWORK_DENIED", "PLUGIN_NETWORK_TIMEOUT",
+            "PLUGIN_QUOTA_EXCEEDED", "PLUGIN_TIMEOUT", "PLUGIN_METHOD_UNSUPPORTED"
           ]
         },
         "message": { "type": "string", "maxLength": 1000 },
@@ -30,6 +33,7 @@
         "userAction": { "type": "string", "maxLength": 128 },
         "details": { "type": "object", "additionalProperties": true }
       }
-    }
+    },
+    "meta": { "$ref": "common.schema.json#/definitions/serverMeta" }
   }
 }

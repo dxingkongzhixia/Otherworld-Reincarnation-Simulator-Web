@@ -1,0 +1,29 @@
+[
+ {
+  "color": "ffffffc3",
+  "curve": 0.25,
+  "c3": 0.75
+ },
+ {
+  "time": 1,
+  "color": "ffffffff",
+  "curve": 0.25,
+  "c3": 0.75
+ },
+ {
+  "time": 2,
+  "color": "ffffffc3",
+  "curve": 0.25,
+  "c3": 0.75
+ },
+ {
+  "time": 3,
+  "color": "ffffffff",
+  "curve": 0.25,
+  "c3": 0.75
+ },
+ {
+  "time": 4,
+  "color": "ffffffc3"
+ }
+]

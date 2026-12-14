@@ -1,7 +1,7 @@
 # ADR-0017：Linux 单实例 SQLite 运维基线
 
 ## 状态
-Accepted（设计，未实施）
+Accepted（P10 模板已落地，见 ADR-0044）
 
 ## 决策
 采用 `Caddy :443 → 127.0.0.1:8793 Python API → /var/lib/isekai/isekai.db`。systemd 以低权限 `isekai` 用户运行，API 只监听 loopback；SQLite 开 WAL、外键、busy timeout，禁止 NFS 与多实例共享写入。每日使用 SQLite backup API 生成分层备份，备份后 integrity/foreign-key 检查并定期恢复演练。migration 未完成时 API 拒绝启动而不自动猜测修复。

@@ -1,0 +1,136 @@
+[
+ {
+  "name": "26",
+  "bone": "50",
+  "attachment": "26"
+ },
+ {
+  "name": "25",
+  "bone": "41",
+  "attachment": "25"
+ },
+ {
+  "name": "24",
+  "bone": "36",
+  "attachment": "24"
+ },
+ {
+  "name": "23",
+  "bone": "26",
+  "attachment": "23"
+ },
+ {
+  "name": "20",
+  "bone": "30",
+  "attachment": "20"
+ },
+ {
+  "name": "21",
+  "bone": "21",
+  "attachment": "21"
+ },
+ {
+  "name": "19",
+  "bone": "19",
+  "attachment": "19"
+ },
+ {
+  "name": "18",
+  "bone": "18",
+  "attachment": "18"
+ },
+ {
+  "name": "17",
+  "bone": "64",
+  "attachment": "17"
+ },
+ {
+  "name": "16",
+  "bone": "65",
+  "attachment": "16"
+ },
+ {
+  "name": "15",
+  "bone": "63"
+ },
+ {
+  "name": "12",
+  "bone": "66",
+  "attachment": "12"
+ },
+ {
+  "name": "11",
+  "bone": "root",
+  "attachment": "11"
+ },
+ {
+  "name": "10",
+  "bone": "root",
+  "attachment": "10"
+ },
+ {
+  "name": "09",
+  "bone": "09",
+  "attachment": "09"
+ },
+ {
+  "name": "08",
+  "bone": "08",
+  "attachment": "08"
+ },
+ {
+  "name": "06",
+  "bone": "02",
+  "attachment": "06",
+  "blend": "additive"
+ },
+ {
+  "name": "04",
+  "bone": "21"
+ },
+ {
+  "name": "02",
+  "bone": "02",
+  "attachment": "02"
+ },
+ {
+  "name": "01",
+  "bone": "01",
+  "attachment": "01"
+ },
+ {
+  "name": "0002",
+  "bone": "0002",
+  "attachment": "0002"
+ },
+ {
+  "name": "7",
+  "bone": "71",
+  "attachment": "0002"
+ },
+ {
+  "name": "8",
+  "bone": "72",
+  "attachment": "0002"
+ },
+ {
+  "name": "4",
+  "bone": "68",
+  "attachment": "0002"
+ },
+ {
+  "name": "5",
+  "bone": "69",
+  "attachment": "0002"
+ },
+ {
+  "name": "6",
+  "bone": "70",
+  "attachment": "0002"
+ },
+ {
+  "name": "3",
+  "bone": "67",
+  "attachment": "0002"
+ }
+]

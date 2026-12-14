@@ -1,0 +1,99 @@
+{
+  "format": "isekai-reverse-kit-pipeline",
+  "version": 1,
+  "source": "source/*.apk",
+  "stages": [
+    {
+      "id": "apk-unpack",
+      "command": "python reverse-kit/commands/unpack-apk.py --out unpacked --force",
+      "tool": "python",
+      "destructive": true,
+      "inputs": ["source/*.apk"],
+      "outputs": [
+        "unpacked/AndroidManifest.xml",
+        "unpacked/lib/arm64-v8a/libil2cpp.so",
+        "unpacked/assets/bin/Data"
+      ]
+    },
+    {
+      "id": "manifest-decode",
+      "command": "python tools/axml.py unpacked/AndroidManifest.xml docs/AndroidManifest.txt",
+      "tool": "python",
+      "inputs": ["unpacked/AndroidManifest.xml", "tools/axml.py"],
+      "outputs": ["docs/AndroidManifest.txt"]
+    },
+    {
+      "id": "extract-json",
+      "command": "python tools/extract_json.py unpacked/assets/bin/Data data",
+      "tool": "python",
+      "inputs": ["unpacked/assets/bin/Data", "tools/extract_json.py"],
+      "outputs": ["data/fdd8e736__blob0__0.json", "data/bbdf549f__blob0__0.json"]
+    },
+    {
+      "id": "il2cpp-dump",
+      "command": "Il2CppDumper.exe unpacked/lib/arm64-v8a/libil2cpp.so unpacked/assets/bin/Data/Managed/Metadata/global-metadata.dat reverse",
+      "toolPath": "_tmp/il2cpp-tools/dumper/Il2CppDumper.exe",
+      "inputs": [
+        "unpacked/lib/arm64-v8a/libil2cpp.so",
+        "unpacked/assets/bin/Data/Managed/Metadata/global-metadata.dat"
+      ],
+      "outputs": ["reverse/dump.cs", "reverse/script.json"]
+    },
+    {
+      "id": "dump-api",
+      "command": "python tools/dump_to_api.py reverse/dump.cs docs/API-MAP.md 3694",
+      "tool": "python",
+      "inputs": ["reverse/dump.cs", "tools/dump_to_api.py"],
+      "outputs": ["docs/API-MAP.md"]
+    },
+    {
+      "id": "unity-export-textures",
+      "command": "python tools/unity_export.py unpacked/assets/bin/Data assets/textures . texture",
+      "tool": "python",
+      "inputs": ["unpacked/assets/bin/Data", "tools/unity_export.py"],
+      "outputs": ["assets/textures"]
+    },
+    {
+      "id": "unity-export-audio",
+      "command": "python tools/unity_export.py unpacked/assets/bin/Data assets/audio . audio",
+      "tool": "python",
+      "inputs": ["unpacked/assets/bin/Data", "tools/unity_export.py"],
+      "outputs": ["assets/audio"]
+    },
+    {
+      "id": "unity-export-text",
+      "command": "python tools/unity_export.py unpacked/assets/bin/Data assets/textassets . text",
+      "tool": "python",
+      "inputs": ["unpacked/assets/bin/Data", "tools/unity_export.py"],
+      "outputs": ["assets/textassets"]
+    },
+    {
+      "id": "build-web-data",
+      "command": "python tools/build_web_data.py data web/data",
+      "tool": "python",
+      "inputs": ["data", "tools/build_web_data.py"],
+      "outputs": ["web/data/magic.js", "web/data/xiuxian.js", "web/data/talents.js"]
+    },
+    {
+      "id": "build-web-meta",
+      "command": "python tools/build_web_meta.py assets/textassets web/data",
+      "tool": "python",
+      "inputs": ["assets/textassets", "tools/build_web_meta.py"],
+      "outputs": ["web/data/meta-data.js"]
+    },
+    {
+      "id": "build-web-spine",
+      "command": "python tools/build_web_spine.py assets/textassets assets/textures web",
+      "tool": "python",
+      "inputs": ["assets/textassets", "assets/textures", "tools/build_web_spine.py"],
+      "outputs": ["web/data/spine.js", "web/assets/spine/bailuozu.png"]
+    },
+    {
+      "id": "build-web-audio",
+      "command": "python tools/build_web_audio.py assets/audio web/assets/audio",
+      "tool": "python",
+      "inputs": ["assets/audio", "tools/build_web_audio.py"],
+      "outputs": ["web/assets/audio"]
+    }
+  ]
+}

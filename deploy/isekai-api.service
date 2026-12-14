@@ -1,0 +1,23 @@
+[Unit]
+Description=isekai hosted API v1 (single-instance SQLite)
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=isekai
+Group=isekai
+WorkingDirectory=/opt/isekai
+EnvironmentFile=/etc/isekai/api.env
+ExecStart=/opt/isekai/.venv/bin/python /opt/isekai/server/api_v1.py --db /var/lib/isekai/hosted.db --port 8896 --allow-origin ${ISEKAI_ORIGIN}
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/isekai
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

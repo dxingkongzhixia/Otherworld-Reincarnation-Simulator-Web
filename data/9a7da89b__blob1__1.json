@@ -1,0 +1,106 @@
+[
+ {
+  "name": "mawei",
+  "bone": "mawei",
+  "attachment": "mawei"
+ },
+ {
+  "name": "fasu2",
+  "bone": "fasu2",
+  "attachment": "fasu2"
+ },
+ {
+  "name": "fazhanzhui2",
+  "bone": "fazhanzhui4",
+  "attachment": "fazhanzhui2"
+ },
+ {
+  "name": "fazhanzhui1",
+  "bone": "fazhanzhui1",
+  "attachment": "fazhanzhui1"
+ },
+ {
+  "name": "fazhan",
+  "bone": "fazhan",
+  "attachment": "fazhan"
+ },
+ {
+  "name": "fasu",
+  "bone": "fasu",
+  "attachment": "fasu"
+ },
+ {
+  "name": "fahou",
+  "bone": "fahou",
+  "attachment": "fahou"
+ },
+ {
+  "name": "fa2",
+  "bone": "fa10",
+  "attachment": "fa2"
+ },
+ {
+  "name": "zhui1",
+  "bone": "zhui1",
+  "attachment": "zhui1"
+ },
+ {
+  "name": "zu1",
+  "bone": "zu1",
+  "attachment": "zu1"
+ },
+ {
+  "name": "zhui2",
+  "bone": "zhui4",
+  "attachment": "zhui2"
+ },
+ {
+  "name": "zu2",
+  "bone": "zu2",
+  "attachment": "zu2"
+ },
+ {
+  "name": "shou_hou",
+  "bone": "shou_hou",
+  "attachment": "shou_hou"
+ },
+ {
+  "name": "lianzi",
+  "bone": "lianzi3",
+  "attachment": "lianzi"
+ },
+ {
+  "name": "zhuti",
+  "bone": "zhuti",
+  "attachment": "zhuti"
+ },
+ {
+  "name": "guabu",
+  "bone": "guabu",
+  "attachment": "guabu"
+ },
+ {
+  "name": "z_4",
+  "bone": "z_4",
+  "attachment": "z_2"
+ },
+ {
+  "name": "hongyun",
+  "bone": "hongyun"
+ },
+ {
+  "name": "yan_zheng",
+  "bone": "yan_zheng",
+  "attachment": "yan_zheng"
+ },
+ {
+  "name": "bizi",
+  "bone": "bizi",
+  "attachment": "bizi"
+ },
+ {
+  "name": "fa1",
+  "bone": "fa1",
+  "attachment": "fa1"
+ }
+]

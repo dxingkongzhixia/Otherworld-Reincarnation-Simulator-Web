@@ -1,21 +1,22 @@
+import { CHROME, E2E_DEPS, TMP_ROOT } from './paths.mjs';
 /**
  * 经验雨端到端测试：逐球收集、账本守恒、重复点击幂等。
  * 用法：node tools/e2e_award.mjs
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 
-const require = createRequire('D:/dshWork/_tmp/e2e/');
+const require = createRequire(path.join(E2E_DEPS, 'package.json'));
 const puppeteer = require('puppeteer-core');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
 const INDEX = path.join(PROJECT, 'web', 'index.html');
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = 8794;
 const BASE = `http://127.0.0.1:${PORT}/`;
-const DB = 'D:\\dshWork\\_tmp\\isekai_e2e_award.db';
+const DB = path.join(TMP_ROOT, 'isekai_e2e_award.db');
 let failures = 0;
 const check = (name, ok, detail = '') => {
   console.log(`  ${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : ' -> ' + detail}`);
@@ -90,6 +91,7 @@ async function runPage(browser, url, backend) {
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--allow-file-access-from-files', '--no-sandbox', '--disable-gpu'] });
 try {
   await runPage(browser, 'file:///' + INDEX.replace(/\\/g, '/'), 'local');
+  if (fs.existsSync(DB)) fs.unlinkSync(DB);
   const server = spawn('python', [path.join(PROJECT, 'tools', 'serve.py'), '--port', String(PORT), '--no-open', '--db', DB], { cwd: PROJECT, stdio: 'ignore' });
   try {
     const ready = await waitFor(async () => { const r = await fetch(BASE + 'api/health').catch(() => null); return r && r.ok; }, 20000);

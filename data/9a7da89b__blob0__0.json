@@ -1,0 +1,591 @@
+[
+ {
+  "name": "root"
+ },
+ {
+  "name": "zhuti",
+  "parent": "root",
+  "length": 52,
+  "rotation": 74.23,
+  "x": -101.17,
+  "y": 615.61
+ },
+ {
+  "name": "zhuti2",
+  "parent": "zhuti",
+  "length": 123.63,
+  "rotation": -15.71,
+  "x": 52
+ },
+ {
+  "name": "zhuti3",
+  "parent": "zhuti2",
+  "length": 40.99,
+  "rotation": 27.57,
+  "x": 41.3,
+  "y": 27.79
+ },
+ {
+  "name": "zhuti4",
+  "parent": "zhuti2",
+  "length": 149.16,
+  "rotation": -137,
+  "x": 138.11,
+  "y": -46.51
+ },
+ {
+  "name": "zhuti5",
+  "parent": "zhuti4",
+  "length": 116.73,
+  "rotation": 10.36,
+  "x": 149.16
+ },
+ {
+  "name": "zhuti6",
+  "parent": "zhuti5",
+  "length": 37.48,
+  "rotation": 21.07,
+  "x": 116.73
+ },
+ {
+  "name": "zhuti7",
+  "parent": "zhuti6",
+  "length": 41.98,
+  "rotation": -9.44,
+  "x": 37.48
+ },
+ {
+  "name": "zhuti8",
+  "parent": "zhuti6",
+  "length": 11.5,
+  "rotation": -46.02,
+  "x": 10.37,
+  "y": -23.46
+ },
+ {
+  "name": "zhuti9",
+  "parent": "zhuti8",
+  "length": 20.73,
+  "rotation": 11.6,
+  "x": 11.5
+ },
+ {
+  "name": "guabu",
+  "parent": "zhuti",
+  "length": 56.58,
+  "rotation": 13.86,
+  "x": -23.05,
+  "y": -79.41
+ },
+ {
+  "name": "guabu2",
+  "parent": "guabu",
+  "length": 58.48,
+  "rotation": 170.98,
+  "x": -39.32,
+  "y": -2.38
+ },
+ {
+  "name": "guabu3",
+  "parent": "guabu2",
+  "length": 68.33,
+  "rotation": -19.35,
+  "x": 58.48
+ },
+ {
+  "name": "guabu4",
+  "parent": "guabu3",
+  "length": 74.94,
+  "rotation": 7.92,
+  "x": 69.26,
+  "y": 0.79
+ },
+ {
+  "name": "guabu5",
+  "parent": "guabu4",
+  "length": 68.43,
+  "rotation": 34.39,
+  "x": 76.55,
+  "y": 0.24
+ },
+ {
+  "name": "guabu6",
+  "parent": "guabu5",
+  "length": 71.13,
+  "rotation": -29.86,
+  "x": 70.4,
+  "y": -0.16
+ },
+ {
+  "name": "guabu7",
+  "parent": "guabu6",
+  "length": 81.03,
+  "rotation": 0.19,
+  "x": 71.13
+ },
+ {
+  "name": "guabu8",
+  "parent": "guabu7",
+  "length": 69.89,
+  "rotation": 13.41,
+  "x": 81.03
+ },
+ {
+  "name": "guabu9",
+  "parent": "zhuti2",
+  "length": 27.63,
+  "rotation": 30.11,
+  "x": 133.6,
+  "y": -6.56
+ },
+ {
+  "name": "guabu10",
+  "parent": "guabu9",
+  "length": 96.5,
+  "rotation": 4.53,
+  "x": 30.05,
+  "y": 0.5
+ },
+ {
+  "name": "fa1",
+  "parent": "guabu10",
+  "length": 20.31,
+  "rotation": -0.72,
+  "x": 113.76,
+  "y": 10.49
+ },
+ {
+  "name": "fa2",
+  "parent": "fa1",
+  "length": 20.6,
+  "rotation": 166.63,
+  "x": -18.01,
+  "y": 38.01
+ },
+ {
+  "name": "fa3",
+  "parent": "fa2",
+  "length": 26.6,
+  "rotation": 15.34,
+  "x": 20.77,
+  "y": 0.03
+ },
+ {
+  "name": "fa4",
+  "parent": "fa1",
+  "length": 23.47,
+  "rotation": 175.91,
+  "x": -12.92,
+  "y": 13.64
+ },
+ {
+  "name": "fa5",
+  "parent": "fa4",
+  "length": 19.91,
+  "rotation": 9.51,
+  "x": 23.47
+ },
+ {
+  "name": "fa6",
+  "parent": "fa1",
+  "length": 42.94,
+  "rotation": -176.65,
+  "x": -6.47,
+  "y": -20.26
+ },
+ {
+  "name": "fa7",
+  "parent": "fa6",
+  "length": 34.56,
+  "rotation": -6.17,
+  "x": 42.94
+ },
+ {
+  "name": "fa8",
+  "parent": "fa7",
+  "length": 37.26,
+  "rotation": -2.93,
+  "x": 34.56
+ },
+ {
+  "name": "fa9",
+  "parent": "fa8",
+  "length": 39.19,
+  "rotation": -21.67,
+  "x": 37.26
+ },
+ {
+  "name": "fa10",
+  "parent": "guabu10",
+  "length": 57.59,
+  "rotation": 167.66,
+  "x": 104.99,
+  "y": 47.44
+ },
+ {
+  "name": "fa11",
+  "parent": "fa10",
+  "length": 32.19,
+  "rotation": 9.93,
+  "x": 58.27,
+  "y": -0.31
+ },
+ {
+  "name": "fa12",
+  "parent": "fa11",
+  "length": 28.65,
+  "rotation": 0.93,
+  "x": 33.02,
+  "y": -0.01
+ },
+ {
+  "name": "fa13",
+  "parent": "fa12",
+  "length": 28.76,
+  "rotation": 7.11,
+  "x": 28.65
+ },
+ {
+  "name": "fahou",
+  "parent": "guabu10",
+  "length": 35.15,
+  "rotation": -81.02,
+  "x": 74.57,
+  "y": -15.97
+ },
+ {
+  "name": "fasu2",
+  "parent": "guabu10",
+  "length": 35.75,
+  "rotation": -40.9,
+  "x": 113.08,
+  "y": -24.77
+ },
+ {
+  "name": "fasu",
+  "parent": "guabu10",
+  "length": 22.86,
+  "rotation": -142.14,
+  "x": 93.02,
+  "y": -45.1
+ },
+ {
+  "name": "fasu3",
+  "parent": "fasu",
+  "length": 17.27,
+  "rotation": -6.63,
+  "x": 22.86
+ },
+ {
+  "name": "fasu4",
+  "parent": "fasu3",
+  "length": 23.26,
+  "rotation": -7.54,
+  "x": 17.27
+ },
+ {
+  "name": "fazhan",
+  "parent": "guabu10",
+  "length": 87.27,
+  "rotation": -69.81,
+  "x": 77.24,
+  "y": -2.23
+ },
+ {
+  "name": "fazhanzhui1",
+  "parent": "fazhan",
+  "length": 17.16,
+  "rotation": -112.79,
+  "x": 107.94,
+  "y": -20.05
+ },
+ {
+  "name": "fazhanzhui2",
+  "parent": "fazhanzhui1",
+  "length": 16.34,
+  "rotation": 0.03,
+  "x": 17.49
+ },
+ {
+  "name": "fazhanzhui3",
+  "parent": "fazhanzhui2",
+  "length": 15.18,
+  "rotation": 0.04,
+  "x": 16.34
+ },
+ {
+  "name": "fazhanzhui4",
+  "parent": "fazhan",
+  "length": 20.49,
+  "rotation": -110.11,
+  "x": 86.09,
+  "y": -16.56
+ },
+ {
+  "name": "fazhanzhui5",
+  "parent": "fazhanzhui4",
+  "length": 22.01,
+  "rotation": 1.07,
+  "x": 20.82,
+  "y": -0.02
+ },
+ {
+  "name": "fazhanzhui6",
+  "parent": "fazhanzhui5",
+  "length": 12.25,
+  "rotation": 0.34,
+  "x": 22.01
+ },
+ {
+  "name": "fazhanzhui7",
+  "parent": "fazhanzhui6",
+  "length": 17.91,
+  "rotation": 1.18,
+  "x": 12.25
+ },
+ {
+  "name": "mawei",
+  "parent": "guabu10",
+  "length": 77.36,
+  "rotation": -158.35,
+  "x": 70.36,
+  "y": -36.47
+ },
+ {
+  "name": "mawei2",
+  "parent": "mawei",
+  "length": 107.76,
+  "rotation": -31.89,
+  "x": 77.36
+ },
+ {
+  "name": "mawei3",
+  "parent": "mawei2",
+  "length": 148.99,
+  "rotation": -42.11,
+  "x": 107.76
+ },
+ {
+  "name": "mawei4",
+  "parent": "mawei3",
+  "length": 150.72,
+  "rotation": -0.26,
+  "x": 149.64,
+  "y": -1.15
+ },
+ {
+  "name": "mawei5",
+  "parent": "mawei4",
+  "length": 167.84,
+  "rotation": 16.37,
+  "x": 153.64,
+  "y": -1.45
+ },
+ {
+  "name": "mawei6",
+  "parent": "mawei5",
+  "length": 152.52,
+  "rotation": 31.61,
+  "x": 167.84
+ },
+ {
+  "name": "mawei7",
+  "parent": "mawei6",
+  "length": 69.25,
+  "rotation": 22.19,
+  "x": 152.52
+ },
+ {
+  "name": "zu2",
+  "parent": "zhuti",
+  "length": 157.34,
+  "rotation": -160.95,
+  "x": -318.47,
+  "y": -226.34
+ },
+ {
+  "name": "zu3",
+  "parent": "zu2",
+  "length": 84.5,
+  "rotation": -5.19,
+  "x": 157.34
+ },
+ {
+  "name": "zu1",
+  "parent": "zhuti",
+  "length": 160,
+  "rotation": -152.48,
+  "x": -369.84,
+  "y": -120.16
+ },
+ {
+  "name": "zu4",
+  "parent": "zu1",
+  "length": 88.71,
+  "rotation": 1.19,
+  "x": 161.85,
+  "y": 0.72
+ },
+ {
+  "name": "zhui1",
+  "parent": "zu1",
+  "length": 17.85,
+  "rotation": -12.52,
+  "x": 138.35,
+  "y": -14.47
+ },
+ {
+  "name": "zhui2",
+  "parent": "zhui1",
+  "length": 14.59,
+  "rotation": -4.85,
+  "x": 18.57,
+  "y": 0.01
+ },
+ {
+  "name": "zhui3",
+  "parent": "zhui2",
+  "length": 37.32,
+  "rotation": -0.24,
+  "x": 15.09,
+  "y": -0.19
+ },
+ {
+  "name": "zhui4",
+  "parent": "zu2",
+  "length": 16.98,
+  "rotation": 2.35,
+  "x": 141.58,
+  "y": 15.82
+ },
+ {
+  "name": "zhui5",
+  "parent": "zhui4",
+  "length": 14.88,
+  "rotation": 1.72,
+  "x": 16.98
+ },
+ {
+  "name": "zhui6",
+  "parent": "zhui5",
+  "length": 36.55,
+  "rotation": 0.88,
+  "x": 14.88
+ },
+ {
+  "name": "z_4",
+  "parent": "guabu10",
+  "length": 10.51,
+  "rotation": 4.28,
+  "x": 21.8,
+  "y": 30.2
+ },
+ {
+  "name": "yan_zheng",
+  "parent": "guabu10",
+  "length": 16.24,
+  "rotation": 15.28,
+  "x": 50.05,
+  "y": 32.42
+ },
+ {
+  "name": "hongyun",
+  "parent": "guabu10",
+  "length": 10.04,
+  "rotation": 12.56,
+  "x": 35.63,
+  "y": 34.12
+ },
+ {
+  "name": "bizi",
+  "parent": "guabu10",
+  "length": 7.71,
+  "rotation": 2.11,
+  "x": 41.65,
+  "y": 39.53
+ },
+ {
+  "name": "shou_hou",
+  "parent": "zhuti2",
+  "length": 106.01,
+  "rotation": -174.03,
+  "x": -69.66,
+  "y": 2.07
+ },
+ {
+  "name": "shou_hou2",
+  "parent": "shou_hou",
+  "length": 54.24,
+  "rotation": 7.6,
+  "x": 106.01
+ },
+ {
+  "name": "zhuti10",
+  "parent": "zhuti",
+  "length": 136.87,
+  "rotation": 177.93,
+  "x": -6.64,
+  "y": 41.64
+ },
+ {
+  "name": "zhuti11",
+  "parent": "zhuti10",
+  "length": 180.33,
+  "rotation": 14.15,
+  "x": 136.87
+ },
+ {
+  "name": "zhuti12",
+  "parent": "zhuti11",
+  "length": 158.32,
+  "rotation": 7.19,
+  "x": 185.08,
+  "y": 0.95
+ },
+ {
+  "name": "zhuti13",
+  "parent": "zhuti",
+  "length": 142.64,
+  "rotation": -140.21,
+  "x": 21.5,
+  "y": -80.32
+ },
+ {
+  "name": "zhuti14",
+  "parent": "zhuti13",
+  "length": 157.11,
+  "rotation": -12.89,
+  "x": 142.64
+ },
+ {
+  "name": "zhuti15",
+  "parent": "zhuti14",
+  "length": 150.06,
+  "rotation": -2.47,
+  "x": 158.98,
+  "y": 0.29
+ },
+ {
+  "name": "lianzi",
+  "parent": "zhuti2",
+  "length": 19.99,
+  "rotation": 31.48,
+  "x": 44.69,
+  "y": -30.93
+ },
+ {
+  "name": "lianzi3",
+  "parent": "lianzi",
+  "length": 13.94,
+  "x": -38.92,
+  "y": -30.77
+ },
+ {
+  "name": "lianzi2",
+  "parent": "lianzi",
+  "length": 27.35,
+  "rotation": -0.55,
+  "x": -83.63,
+  "y": 9.47
+ }
+]

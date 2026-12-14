@@ -37,6 +37,13 @@
       },
       "additionalProperties": false
     },
+    "serverMeta": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "serverTime": { "$ref": "#/definitions/timestamp" }
+      }
+    },
     "jsonObject": {
       "type": "object",
       "additionalProperties": true

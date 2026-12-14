@@ -164,7 +164,7 @@
     save() {
       // Store 负责落盘：localStorage 一定写，SQLite 后端下再异步推一份进库
       if (window.Store) {
-        window.Store.push(this.data);
+        window.Store.push(this.data, this.awardRain);
         return;
       }
       try { localStorage.setItem(STORE_KEY, JSON.stringify(this.data)); } catch (e) { /* 忽略隐私模式 */ }
@@ -334,23 +334,30 @@
       return gain;
     },
 
-    /** 开始一轮待收集的经验雨；过程只在内存中，单颗收集时才写元存档。 */
+    /** 开始一轮待收集的经验雨；有 StorePort 时会随 Meta.save 落盘。 */
     beginAwardRain(total, opts) {
       const options = opts || {};
       const seed = options.seed === undefined ? Date.now() : options.seed;
+      const totalExp = Math.max(0, Math.floor(Number(total) || 0));
       this.awardRain = {
-        total: Math.max(0, Math.floor(Number(total) || 0)),
+        id: 'rain-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e6).toString(36),
+        total: totalExp,
         collected: 0,
         active: false,
-        balls: buildAwardRain(total, this.data.level, seed, options.count),
+        status: 'pending',
+        level: this.data.level,
+        balls: buildAwardRain(totalExp, this.data.level, seed, options.count),
         seed,
       };
+      this.save();
       return this.awardRain;
     },
 
     startAwardRain() {
       if (!this.awardRain || !this.awardRain.balls.length) return false;
       this.awardRain.active = true;
+      this.awardRain.status = 'active';
+      this.save();
       return true;
     },
 
@@ -362,8 +369,11 @@
       ball.collected = true;
       rain.collected += ball.value;
       this.data.unExperience += ball.value;
+      if (rain.balls.every((b) => b.collected)) {
+        rain.active = false;
+        rain.status = 'completed';
+      }
       this.save();
-      if (rain.balls.every((b) => b.collected)) rain.active = false;
       return { ok: true, value: ball.value, done: !rain.active };
     },
 
@@ -373,6 +383,34 @@
       return { total: r.total, collected: r.collected, active: r.active,
         remaining: r.balls.filter((b) => !b.collected).length,
         balls: r.balls.map((b) => Object.assign({}, b)) };
+    },
+
+    /** 从 StorePort 快照恢复经验雨（v4 主存储 / 远程存档）。 */
+    adoptAwardRain(record) {
+      if (!record || !Array.isArray(record.balls) || !record.balls.length) return false;
+      const balls = record.balls.map((b, i) => ({
+        id: Number(b.id === undefined || b.id === null ? i + 1 : b.id),
+        value: Number(b.value || 0),
+        gold: b.kind ? String(b.kind) === 'gold' : !!b.gold,
+        side: b.side === 'right' ? 'right' : 'left',
+        collected: !!b.collectedAt || !!b.collected,
+      }));
+      const total = Number(record.totalExp !== undefined && record.totalExp !== null ? record.totalExp : (record.total || 0));
+      const collected = Number(record.collectedExp !== undefined && record.collectedExp !== null
+        ? record.collectedExp
+        : (record.collected !== undefined ? record.collected : balls.reduce((s, b) => s + (b.collected ? b.value : 0), 0)));
+      const status = record.status || (balls.every((b) => b.collected) ? 'completed' : 'pending');
+      this.awardRain = {
+        id: record.id || null,
+        total,
+        collected,
+        active: status === 'active',
+        status,
+        level: Number(record.level === undefined ? this.data.level : record.level),
+        balls,
+        seed: record.seed === undefined ? null : record.seed,
+      };
+      return true;
     },
 
     expForLevel,

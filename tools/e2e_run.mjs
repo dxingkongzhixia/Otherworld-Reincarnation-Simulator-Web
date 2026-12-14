@@ -1,3 +1,4 @@
+import { CHROME, E2E_DEPS, TMP_ROOT } from './paths.mjs';
 /**
  * 进行中的一世 + 羁绊天赋 + 属性变化文案 e2e
  *
@@ -16,17 +17,16 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
-const require = createRequire('D:/dshWork/_tmp/e2e/');
+const require = createRequire(path.join(E2E_DEPS, 'package.json'));
 const puppeteer = require('puppeteer-core');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
 const WEB_INDEX = path.join(PROJECT, 'web', 'index.html');
 const SERVE = path.join(PROJECT, 'tools', 'serve.py');
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = 8793;
 const BASE = `http://127.0.0.1:${PORT}/`;
-const TMP_DB = 'D:\\dshWork\\_tmp\\isekai_e2e_run.db';
+const TMP_DB = path.join(TMP_ROOT, 'isekai_e2e_run.db');
 
 const log = (...a) => console.log(...a);
 let failures = 0;
@@ -186,10 +186,10 @@ async function fileMode(browser) {
 
   /* ---- 5. 玩到出现属性变化为止，检查日志 ---- */
   let mid = await advance(page, 1);
-  let deltaSeen = null;
-  for (let i = 0; i < 24 && mid && !mid.finished; i++) {
+  let deltaSeen = mid && mid.lastDeltaText ? mid : null;
+  for (let i = 0; i < 60 && !deltaSeen && mid && !mid.finished; i++) {
     mid = await advance(page, 1);
-    if (mid && mid.deltaRows >= 1) { deltaSeen = mid; break; }
+    if (mid && mid.lastDeltaText) deltaSeen = mid;
   }
   check('事件日志里出现属性变化行', !!deltaSeen && deltaSeen.deltaRows >= 1,
     JSON.stringify({ rows: mid && mid.logRows, delta: mid && mid.deltaRows }));

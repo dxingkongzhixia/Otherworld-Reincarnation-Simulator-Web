@@ -1,6 +1,6 @@
 # SQLite schema v4 设计
 
-> 状态：设计完成，尚未实现。
+> 状态：设计完成，P0-3 已落地 `db/schema-v4.sql` 和迁移原型；正式应用尚未接入。
 >
 > v4 是 v2 浏览器服务化的目标 schema。当前 v3 数据库和代码不在本轮修改范围内。
 
@@ -159,7 +159,6 @@ gift_day            TEXT NOT NULL DEFAULT ''
 play_event_number   INTEGER NOT NULL DEFAULT 0
 local_award_number INTEGER NOT NULL DEFAULT 0
 award_frequency    INTEGER NOT NULL DEFAULT 0
-reset_date          TEXT NOT NULL DEFAULT ''
 updated_at          TEXT NOT NULL
 ```
 
@@ -168,7 +167,9 @@ updated_at          TEXT NOT NULL
 - 没有 `currency` 字段；
 - `un_experience` 仍然是灵元/未使用经验同一池；
 - 原版字符串字段 `unUsedTime`、`upDateTime` 如无业务用途暂存到迁移 extras，不伪造新语义；
-- 基础属性默认值必须由应用初始化策略决定，不在 schema 中伪造原版观测值。
+- 原版 `resetDate` 在 v1 中已映射为 `gift_day`，v4 不再保留重复的 `reset_date` 列；
+- `play_event_number`、`local_award_number`、`award_frequency` 是原版字段，v1 未消费；迁移时置 0，v2 先保留字段但不改变现有玩法；
+- 基础属性默认值由应用初始化策略决定。v2 新档沿用 v1 `Meta.blank()` 的 `8 / 0 / 8 / 4` 作为产品默认值（这是界面观测铺底，不是原版新档事实）；迁移档保留源值；schema 里的 `DEFAULT 0` 只是列默认值。
 
 ## 8. bond_roles / used_codes
 
@@ -261,6 +262,7 @@ created_at     TEXT NOT NULL
 
 ```text
 id        INTEGER PRIMARY KEY AUTOINCREMENT
+profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE
 life_id   TEXT NOT NULL REFERENCES lives(id) ON DELETE CASCADE
 seq       INTEGER NOT NULL
 year      INTEGER
@@ -269,6 +271,8 @@ content   TEXT NOT NULL
 delta     TEXT NOT NULL DEFAULT ''
 UNIQUE(life_id, seq)
 ```
+
+`profile_id` 用于直接按档案隔离和查询；迁移时必须与所属 `lives.profile_id` 一致。索引至少覆盖 `(profile_id, life_id, seq)`。
 
 `delta` 保存属性变化文案，方便复盘，不重新依赖当前文案常量。
 
@@ -321,7 +325,7 @@ PRIMARY KEY(rain_id, ball_id)
 递增 profile revision
 ```
 
-重复收集同一 ball 必须被主键和状态检查拒绝。
+重复收集同一 ball 必须被主键和状态检查拒绝，或幂等返回已有结果，不能重复加经验。StorePort 使用 `collectAwardBall(input)`；在线 API 使用 `POST /api/v1/awards/collect`。`SaveSnapshot.awardRain` 表示当前待收集/进行中的雨。
 
 ## 12. plugin_state
 
@@ -363,6 +367,8 @@ plugin
 
 默认保留最近 30～100 个 revision，具体由部署配置决定。
 
+`snapshot_hash` 只用于冲突诊断和审计，不是可恢复的快照本体。真正恢复依赖 `V2-MIGRATION-OPS-UX.md` 的备份/导出流程；不能声称仅凭该表就能回滚。
+
 ## 14. 一世结算事务
 
 `recordLife` 必须执行：
@@ -395,20 +401,21 @@ bond_roles   → bond_roles.profile_id
 used_codes   → used_codes.profile_id
 run_save     → active_runs
 lives        → lives.profile_id
-life_events  → life_events（增加 delta 默认空串）
+life_events  → life_events（增加 profile_id；delta 默认空串）
 ```
 
 迁移步骤：
 
 1. 创建 v4 新表；
-2. 为每个 v3 slot 生成 `local:<slot.name>` profile_id；
-3. 复制 player_state、bond_roles、used_codes；
-4. 复制 run_save 为 active_runs；
-5. 给 lives 和 life_events 补 profile_id；
-6. 保留旧表只读备份；
-7. 校验行数和关键金额；
-8. 写入 schema_migrations；
-9. 将 schema_version 设置为 4。
+2. 为每个 v3 slot 生成 `profile_id`：优先 `local:<slot.name>`；若名称不符合 `common.id` 或超长，使用 `local:slot-<slot.id>`；
+3. 为每个 profile 生成确定性 `guest_id`：`local-guest:<slot.id>`；无 slot 表时为 `local-guest:main`，不得随机导致重跑不一致；
+4. 复制 player_state、bond_roles、used_codes；
+5. 复制 run_save 为 active_runs；
+6. 给 lives 和 life_events 补 profile_id，并校验 `life_events.profile_id == lives.profile_id`；
+7. 保留旧表只读备份；
+8. 校验行数和关键金额；
+9. 写入 schema_migrations；
+10. 将 schema_version 设置为 4。
 
 迁移校验至少包括：
 
@@ -419,6 +426,8 @@ used_codes 数量
 active_run 数量
 lives 数量
 life_events 数量
+guest_id 唯一且重跑一致
+life_events.profile_id 与 lives.profile_id 一致
 ```
 
 ## 16. 暂不放进 v4 的内容
@@ -432,3 +441,18 @@ life_events 数量
 - PostgreSQL 特有字段。
 
 这些内容以后通过独立服务或迁移增加，不污染核心游戏存档。
+
+### 16.1 服务器认证表（不进入游戏存档）
+
+hosted 模式需要单独的 auth 库或 server-only 表，至少包含：
+
+```text
+auth_sessions(session_id, account_id, token_hash, created_at, last_seen_at, expires_at, revoked_at)
+request_replays(account_id, guest_id, request_id, method, path, response_hash, created_at)
+```
+
+这些表不进入 `isekai-save.sqlite` 导出，不进入 SaveSnapshot；具体部署可以放在同一 SQLite 实例的独立库文件，但不得混入玩家存档表。`request_replays` 用于 24 小时幂等指纹，`auth_sessions` 只存 token hash，不存明文。
+
+## 17. P0-3 落地说明
+
+v4 DDL 已落在 `db/schema-v4.sql`；迁移原型为 `tools/migrate_v3_v4.py`，回归测试为 `tools/test_migrate_v3_v4.py`。当前只处理本地 v3 SQLite，默认 dry-run，`--apply` 才备份并原子替换；正式 `saves/isekai.db` 未迁移。

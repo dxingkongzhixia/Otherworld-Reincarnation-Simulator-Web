@@ -1,0 +1,137 @@
+# isekai-rebirth-simulator · 项目规则
+
+> 本项目是「异世界转生模拟器」APK 的逆向工程 + 网页复刻。
+> **任何新会话 / 接手的人，先读这份，再读 `docs/HANDOVER.md`（现状 + 下一步），最后按需查 `docs/INDEX.md`。**
+
+---
+
+## 1. 这是什么
+
+- `source/` 里的 APK 是**原始输入，永不修改**
+- 其余目录都是可重新生成的派生物，或用它做的复刻实现
+- 网页版在 `web/`，**两种打开方式**：
+  - 双击 `web/index.html`（`file://`）→ 存档走 localStorage，无构建、无服务器、无网络依赖
+  - `python tools/serve.py`（`http://`）→ 存档走 SQLite，还能记录每一世流水
+  - 页面自动探测后端，页脚会显示当前用的是哪个；**两条路都必须能跑**，别只保一条
+  - v2 原型：`web/index.html?store=v4` 使用 sql.js + IndexedDB 主存储，首次自动导入 v1 localStorage 档案，经验雨也写入 v4；主页“启用 v4 存档 / 回到 v1 存档”会记住选择，之后无参数打开也使用 v4；`?store=local` 改用 `tools/store_server.py` 的 v4 库；`?store=remote` 用 `server/api_v1.py` 的云端库并显示登录/绑定浮层；默认路径在未确认迁移前不变
+
+## 2. 目录职责
+
+| 目录 | 内容 | 能否重新生成 |
+|---|---|---|
+| `source/` | 原始 APK（33.97 MB） | ❌ 唯一不可再生的东西 |
+| `unpacked/` | APK 解包结果 | ✅ 重新解压即可 |
+| `reverse/` | Il2CppDumper 产物（dump.cs、script.json、DummyDll） | ✅ 重跑 dumper（见 docs/PIPELINE.md） |
+| `data/` | 从 Unity SerializedFile 抠出来的原始 JSON | ✅ `tools/extract_json.py` |
+| `assets/` | 从 Unity 导出的纹理 / 音频 / TextAsset | ✅ `tools/unity_export.py` |
+| `db/` | `schema.sql`（v3 现状）+ `schema-v4.sql`（v2 目标） | 人工维护 |
+| `saves/` | 运行期 SQLite 存档库（`isekai.db`） | ✅ 删掉自动重建，**别提交、别备份** |
+| `vendor/pylibs/` | 项目私有 Pillow 10.4（系统是 7.2，太旧） | ✅ pip 重装 |
+| `web/` | **网页复刻版成品** | 人工维护 |
+| `web/vendor/` | pixi 7.4.2 + pixi-spine 4.0.6 + sql.js 1.13.0（均 MIT，可随项目分发） | ✅ 从 `arknights-faction-battle` / npm 复制 |
+| `tools/` | 全部脚本 | 人工维护 |
+| `server/` | hosted API v1 原型（P6；不接正式存档） | 人工维护 |
+| `deploy/` | Linux/Caddy/systemd 与备份恢复模板 | 人工维护 |
+| `reverse-kit/` | 可复现生成链、manifest/evidence 门禁 | 人工维护 |
+| `resource-manifest.json` | 运行时资源 path/hash 清单（不含素材字节） | 人工维护 |
+| `docs/` | 文档 | 人工维护 |
+
+## 3. 改动前必读
+
+1. **不要动 `source/`**
+2. **开源仓库不提交游戏资源**：`source/`、`unpacked/`、`reverse/`、`assets/`、`saves/`、`web/assets/`、`web/data/spine.js`、`docs/shots/` 都在 `.gitignore` 中；事件/天赋/礼物/对话文字（`data/`、`web/data/*.js`，spine 除外）允许提交。提交前跑 `python tools/repo_guard.py --staged`，资源用 `tools/restore_assets.py` 从 APK 或 relay 恢复，详见 `docs/OPEN-SOURCE-ASSETS.md`
+3. **不要动 `web/data/*.js`**——它们由脚本生成，改脚本再重跑：
+   - `web/data/magic.js` / `xiuxian.js` / `talents.js` ← `tools/build_web_data.py`
+   - `web/data/meta-data.js` ← `tools/build_web_meta.py`
+   - `web/data/spine.js` ← `tools/build_web_spine.py`
+4. **网页版必须保持「双击可开」**：`file://` 下 ES module 会被 Chrome 拦，所以所有 `web/*.js` 都是**经典脚本 + IIFE**，别改成 `import`
+   - 入口已切到 `web/core/engine/` + `web/core/meta/`；`web/engine.js` / `web/meta.js` 是兼容副本，改玩法逻辑要同步两处，直到旧副本删除
+   - `window.Store` 现在是 **StoreCompat facade**，底层由 `compat/legacy-store-port.js` 包着 v1 `store.js`；改存储路径要同时看 `runtime-boot.js`、`legacy-store-port.js`、`dual-write-store-port.js` 和 `store.js`
+   - `?dualwrite=1` 才加载 sql.js / `DualWriteStorePort` 做观察；`?store=v4` 才把 `BrowserSqliteStore` 设为主存储；默认双击路径不加载 sql.js/WASM
+5. 所有 Python 脚本都做了 **Python 3.8 兼容**（`functools.cache` polyfill）和**私有 Pillow 注入**，新增脚本请照抄文件头的兼容块
+6. **灵元 ＝ 未使用经验**，是同一个字段（原版 `PlayerSaveData.unExperience`，偏移 0x24）。
+   `Meta.data` 里**没有 `currency`**，SQLite 里也**没有 `currency` 列**。别再把它拆成两个值，证据见 `docs/SAVE-FORMAT.md §3`
+7. **Spine 的加载方式别改回 URL**：`file://` 下 fetch 被拦，`web/spine.js` 是自己接管
+   fetch 适配器 + 手工建 TextureAtlas + `<img>` 载贴图的，改成 `PIXI.Assets.load('xxx.json')` 会在双击场景下挂
+8. **加存档字段要改四处**：`core/meta/meta-core.js` 的 `blank()`、`store.js` 的 `STATE_KEYS`、
+   `serve.py` 的 `PLAYER_COLS`/`DEFAULTS`、`db/schema.sql`（并升 `schema_version`）
+9. **进行中的一世是另一份存档**（`run_save` 表 / `localStorage['isekai.run.v1']`），
+   改它要同时动 `core/engine/engine-core.js` 的 `toSaveData`/`restore`、`store.js` 的 `loadRun`/`saveRun`、
+   `serve.py` 的 `read_run`/`write_run`、`db/schema.sql` 的 `run_save`
+
+## 4. 跑测试
+
+```powershell
+cd D:\dshWork\isekai-rebirth-simulator
+node tools/simulate.mjs 60      # 引擎无头模拟（不需要浏览器）
+node tools/e2e.mjs xiuxian      # 主流程（Chrome 真实点击）
+node tools/e2e_meta.mjs         # 灵魂强化 + 灵魂羁绊
+node tools/e2e_gift.mjs         # 礼包码
+node tools/e2e_media.mjs        # 音频 + Spine + SQLite（临时库，自己拉起 serve.py）
+node tools/e2e_run.mjs          # 继续上一世 + 羁绊天赋 + 属性变化文案（自己拉起 serve.py）
+node tools/e2e_award.mjs       # 经验雨逐球收集 + 灵元增量守恒（自己拉起 serve.py）
+node tools/contract-check.mjs --all   # v2 契约门禁（依赖在 _tmp/contract-check）
+python tools/test_migrate_v3_v4.py     # v3 → v4 迁移回归（不碰正式存档）
+node tools/test_store_compat.mjs       # StorePort 兼容层（已接入入口）
+node tools/test_store_ports.mjs        # Browser/Local StorePort 适配器
+node tools/test_runtime.mjs            # Runtime/Coordinator（已接入入口）
+node tools/test_dual_write.mjs         # 双写观察：内存 + coercion
+node tools/test_dual_write_browser.mjs # 双写观察：Legacy → BrowserSqlite
+node tools/test_dual_write_entry.mjs   # 双写观察：真实 Chrome ?dualwrite=1
+node tools/test_v4_entry.mjs           # v4 主存储：v1 导入 + 刷新
+node tools/e2e_v4.mjs                  # v4 主存储：真实 Chrome 走完一生
+node tools/test_local_entry.mjs        # local store server：导入/写入/fallback
+node tools/e2e_local.mjs               # local store server：真实 Chrome 走完一生
+node tools/test_remote_entry.mjs       # remote hosted：登录/绑定/导入/写入
+node tools/test_store_mode.mjs         # 默认 v1/v4 切换与回滚 UI
+python tools/test_backup_restore.py    # hosted SQLite 备份/恢复
+python tools/test_resource_guard.py    # 开源资源守卫/relay/APK dry-run
+node tools/test_resource_chain.mjs     # 浏览器 local→relay→server→placeholder
+node tools/test_resource_cache_protocols.mjs # http/https 缓存持久化
+python tools/test_reverse_kit.py       # reverse-kit 生成数据复现门禁
+python tools/test_pipeline_executor.py # reverse-kit stage executor
+python tools/test_reverse_evidence.py  # reverse-kit evidence
+python tools/test_claims.py           # reverse-kit claim registry
+python tools/test_method_evidence.py  # reverse-kit method VA/offset
+node tools/test_check.mjs           # 总门禁自测
+node tools/check.mjs                # 默认 fast 总门禁
+node tools/check.mjs --all          # 全量门禁（含浏览器/hosted）
+node tools/test_core_equivalence.mjs   # 旧/新 engine+meta 等价性
+node tools/test_app_flow.mjs           # run 序列化/恢复/人生流水
+node tools/test_app_boot.mjs           # 启动/存档探测
+node tools/test_api_v1.mjs             # hosted API v1（游客绑定）
+node tools/test_remote_store.mjs       # RemoteSqliteStore + hosted API
+node tools/test_hosted_browser.mjs     # 真实浏览器 + hosted API E2E
+node tools/test_export_import.mjs      # hosted 按用户 export/import
+node tools/test_plugin_manifest.mjs    # 插件 manifest 校验
+node tools/test_plugin_host.mjs        # 插件 sandbox/postMessage
+node tools/test_plugin_manager.mjs     # 插件安装/启用/状态
+node tools/test_plugin_manager_ui.mjs  # 插件管理 UI
+node tools/test_plugin_source.mjs      # 独立插件 source 存储
+```
+
+`e2e*.mjs` 依赖 `puppeteer-core`，它装在 **`D:\dshWork\_tmp\e2e`**（不在项目内）。
+如果 `_tmp` 被清空，重装：
+
+```powershell
+mkdir D:\dshWork\_tmp\e2e; cd D:\dshWork\_tmp\e2e
+npm init -y; npm install puppeteer-core
+```
+
+## 5. 已知偏差（别当成 bug）
+
+| 项 | 现状 |
+|---|---|
+| 存档载体 | 原版三个文件（`PlayerData.dat`/`friendship_save.json`/`isekai_save.json`，都是 JSON）；网页版 localStorage 或 SQLite，字段语义一致 |
+| 经验来源 | 网页版每世按事件数发经验；原版是「经验雨」小游戏点球收集 |
+| 天赋数值字段 | 原版 `TalentData` 虽有八维字段，但当前 native 开局调用链只注册天赋 id，未发现消费；网页端现按 id 处理，不再直接加属性 |
+| 天赋 89–93 | ✅ 已接：`apply_talents` 阈值 5/15/20（SR）与 5/15（SSR），开局并进本局天赋 id 列表 |
+| 属性变化文案 | 结构与反汇编一致（`属性 力量+3，魅力-1`），前缀/分隔符两个字面量未静态解析 |
+| 中途续玩 | ✅ 已做；注意原版 `save_system.save` **从没被调用过**，网页版是按 `restore` 语义接的 |
+| 都市世界 | 原版自身「游玩页面待接入」，网页版同样禁用 |
+
+完整清单见 `docs/REVERSE.md §6`。
+
+## 6. 版权
+
+素材版权归原作者（aogenai）。本目录仅本地研究用途，**不对外分发、不提交任何仓库**。

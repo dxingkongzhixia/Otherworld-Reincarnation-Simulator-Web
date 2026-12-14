@@ -1,0 +1,8 @@
+{
+  "id": "example.plugin",
+  "name": "目录穿越示例",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "entry": "../evil.js",
+  "permissions": ["read:session"]
+}

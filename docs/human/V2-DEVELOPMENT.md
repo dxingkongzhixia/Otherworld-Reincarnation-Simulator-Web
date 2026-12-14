@@ -1,6 +1,6 @@
 # v2 开发方案（浏览器服务化 + SQLite 存档）
 
-> 状态：已确认，尚未进入代码实施。
+> 状态：已确认，P0-0 契约定版和 P0-1 `contract-check` 已完成，游戏代码尚未实施。
 >
 > 本文是 v2 的真人开发入口。当前 APK 复刻成果继续保留，v2 只调整架构、存档、在线服务、插件和 AI 扩展边界。
 
@@ -252,6 +252,7 @@ capabilities()
 loadSnapshot()
 commitCheckpoint(input)
 recordLife(input)
+collectAwardBall(input)
 clearRun(options)
 listLives(options)
 loadLife(lifeId)
@@ -269,6 +270,7 @@ format
 formatVersion
 profile
 activeRun
+awardRain
 pluginState
 revision
 updatedAt
@@ -284,11 +286,24 @@ updatedAt
 写入人生记录
 写入 life_events
 更新 profile
+如有经验雨，写入 award_rains / award_balls
 删除 active_run
 递增 revision
 ```
 
 不能出现经验已增加但人生未记录，或人生已记录但 active_run 仍存在的部分成功状态。
+
+`collectAwardBall()` 必须在一个事务中完成：
+
+```text
+校验 rain/ball 存在且未收集
+标记 ball collected
+增加 profile.un_experience
+增加 award_rains.collected_exp
+递增 revision
+```
+
+重复收集同一 ball 必须幂等，不能重复加经验。
 
 ### 11.4 错误契约
 
@@ -297,9 +312,11 @@ updatedAt
 ```text
 NOT_OPEN / NOT_FOUND / VALIDATION_FAILED / CORRUPT_DATABASE
 SCHEMA_UNSUPPORTED / MIGRATION_REQUIRED / REVISION_CONFLICT
-AUTH_REQUIRED / PERMISSION_DENIED / NETWORK_ERROR
-SERVER_UNAVAILABLE / DATABASE_LOCKED / QUOTA_EXCEEDED
-PLUGIN_STATE_INVALID
+AUTH_REQUIRED / AUTH_INVALID / AUTH_EXPIRED / GUEST_ALREADY_BOUND
+PERMISSION_DENIED / NETWORK_ERROR / SERVER_UNAVAILABLE
+DATABASE_LOCKED / QUOTA_EXCEEDED / PLUGIN_STATE_INVALID
+PLUGIN_NETWORK_DENIED / PLUGIN_NETWORK_TIMEOUT
+PLUGIN_QUOTA_EXCEEDED / PLUGIN_TIMEOUT / PLUGIN_METHOD_UNSUPPORTED
 ```
 
 网络错误、服务器不可用和数据库锁可以有限重试；revision 冲突、格式错误、权限错误和 schema 不兼容不能自动重试，必须交给界面处理。
@@ -312,7 +329,7 @@ PLUGIN_STATE_INVALID
 文件检查 → integrity_check → schema 校验 → 版本迁移 → 预览 → 用户确认
 ```
 
-服务器不能直接挂载用户上传的 SQLite 文件，必须解析后映射到当前用户并在事务中写入。
+服务器不能直接挂载用户上传的 SQLite 文件，必须解析后映射到当前用户并在事务中写入。Bundle 必须覆盖 profile、active_run、lives、life_events、award_rains、award_balls、plugin_state，不能丢失待收集经验雨。
 
 ### 11.6 旧存档迁移
 

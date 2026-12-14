@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "isekai reverse-kit evidence record",
+  "type": "object",
+  "required": ["claim", "method", "result"],
+  "properties": {
+    "claim": {"type": "string", "minLength": 1},
+    "method": {"type": "string", "minLength": 1},
+    "files": {"type": "array", "items": {"type": "string"}},
+    "result": {"enum": ["pass", "fail", "hypothesis", "unresolved"]},
+    "notes": {"type": "string"}
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "isekai reverse-kit run manifest",
+  "type": "object",
+  "required": ["format", "version", "runId", "ok", "source", "inputs", "outputs", "commands", "evidence"],
+  "properties": {
+    "format": {"const": "isekai-reverse-kit-manifest"},
+    "version": {"type": "integer", "minimum": 1},
+    "runId": {"type": "string", "minLength": 1},
+    "startedAt": {"type": "string"},
+    "finishedAt": {"type": "string"},
+    "ok": {"type": "boolean"},
+    "source": {
+      "type": "object",
+      "required": ["path", "sha256", "bytes"],
+      "properties": {
+        "path": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "bytes": {"type": "integer", "minimum": 0}
+      }
+    },
+    "toolVersions": {"type": "object"},
+    "inputs": {"type": "array", "items": {"$ref": "#/definitions/file"}},
+    "outputs": {"type": "array", "items": {"$ref": "#/definitions/output"}},
+    "commands": {"type": "array", "items": {"type": "object"}},
+    "evidence": {"type": "array", "items": {"$ref": "#/definitions/evidence"}}
+  },
+  "definitions": {
+    "file": {
+      "type": "object",
+      "required": ["path", "sha256", "bytes"],
+      "properties": {
+        "path": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "bytes": {"type": "integer", "minimum": 0}
+      }
+    },
+    "output": {
+      "allOf": [
+        {"$ref": "#/definitions/file"},
+        {
+          "type": "object",
+          "required": ["committedPath", "committedSha256", "matches"],
+          "properties": {
+            "committedPath": {"type": "string"},
+            "committedSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "matches": {"type": "boolean"}
+          }
+        }
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["claim", "method", "result"],
+      "properties": {
+        "claim": {"type": "string"},
+        "method": {"type": "string"},
+        "files": {"type": "array", "items": {"type": "string"}},
+        "result": {"type": "string"}
+      }
+    }
+  }
+}

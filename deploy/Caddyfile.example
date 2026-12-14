@@ -1,0 +1,30 @@
+# /etc/caddy/Caddyfile
+# Single-instance isekai baseline: TLS + static web + /api reverse proxy.
+# Replace example.com and set ACME_EMAIL before use.
+
+{
+  email {$ACME_EMAIL}
+}
+
+example.com {
+  encode zstd gzip
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "no-referrer"
+    X-Frame-Options "SAMEORIGIN"
+    -Server
+  }
+
+  root * /opt/isekai/web
+  file_server
+
+  handle /api/* {
+    reverse_proxy 127.0.0.1:8896
+  }
+
+  handle /health {
+    reverse_proxy 127.0.0.1:8896
+  }
+}

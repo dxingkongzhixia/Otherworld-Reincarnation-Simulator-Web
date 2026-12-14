@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import https from 'node:https';
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { CHROME, E2E_DEPS } from './paths.mjs';
+
+const require = createRequire(path.join(E2E_DEPS, 'package.json'));
+const puppeteer = require('puppeteer-core');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PROJECT = path.dirname(HERE);
+const CERT_DIR = path.join(PROJECT, '_tmp', 'resource-cache-cert');
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8',
+};
+
+function ensureCert() {
+  fs.mkdirSync(CERT_DIR, { recursive: true });
+  const key = path.join(CERT_DIR, 'key.pem');
+  const cert = path.join(CERT_DIR, 'cert.pem');
+  if (fs.existsSync(key) && fs.existsSync(cert)) return { key, cert };
+  const py = `
+from cryptography import x509
+from cryptography.x509.oid import NameOID
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+import ipaddress
+d = Path(r'${CERT_DIR.replace(/\\/g, '/')}')
+key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, '127.0.0.1')])
+cert = (x509.CertificateBuilder()
+  .subject_name(name).issuer_name(name)
+  .public_key(key.public_key())
+  .serial_number(x509.random_serial_number())
+  .not_valid_before(datetime.now(timezone.utc) - timedelta(days=1))
+  .not_valid_after(datetime.now(timezone.utc) + timedelta(days=30))
+  .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address('127.0.0.1'))]), critical=False)
+  .sign(key, hashes.SHA256()))
+(d / 'key.pem').write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()))
+(d / 'cert.pem').write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+`;
+  const proc = spawnSync('python', ['-c', py], { encoding: 'utf8' });
+  assert.equal(proc.status, 0, proc.stderr);
+  return { key, cert };
+}
+
+function startServer(tls) {
+  let relayHits = 0;
+  const handler = (req, res) => {
+    const url = new URL(req.url, 'http://local');
+    const pathname = decodeURIComponent(url.pathname);
+    if (pathname === '/relay/assets/Game_logo.png') {
+      relayHits++;
+      const body = fs.readFileSync(path.join(PROJECT, 'web', 'assets', 'Game_logo.png'));
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Access-Control-Allow-Origin': '*', 'Content-Length': body.length });
+      res.end(body);
+      return;
+    }
+    if (pathname.startsWith('/web/assets/Game_logo.png')) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('missing');
+      return;
+    }
+    if (pathname.startsWith('/web/')) {
+      const rel = pathname.slice('/web/'.length) || 'index.html';
+      const file = path.join(PROJECT, 'web', rel);
+      if (!file.startsWith(path.join(PROJECT, 'web')) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+        res.writeHead(404); res.end('missing'); return;
+      }
+      const body = fs.readFileSync(file);
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': body.length });
+      res.end(body);
+      return;
+    }
+    res.writeHead(404); res.end('missing');
+  };
+  return new Promise((resolve) => {
+    let server;
+    if (tls) {
+      const { key, cert } = ensureCert();
+      server = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(cert) }, handler);
+    } else {
+      server = http.createServer(handler);
+    }
+    server.listen(0, '127.0.0.1', () => {
+      const port = server.address().port;
+      resolve({ server, port, hits: () => relayHits, reset: () => { relayHits = 0; } });
+    });
+  });
+}
+
+async function runOrigin(browser, scheme) {
+  const srv = await startServer(scheme === 'https');
+  const base = scheme + '://127.0.0.1:' + srv.port;
+  const version = scheme + '-' + Date.now();
+  const page = await browser.newPage();
+  await page.setViewport({ width: 480, height: 900, deviceScaleFactor: 1 });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const url = base + '/web/index.html?relayBase=' + encodeURIComponent(base + '/relay') + '&assetVersion=' + version;
+  const waitLogo = async () => {
+    await page.waitForFunction(() => {
+      const img = document.querySelector('.logo-img');
+      return img && (img.naturalWidth > 0 || img.dataset.fallback === '1');
+    }, { timeout: 20000 });
+    return page.evaluate(() => {
+      const img = document.querySelector('.logo-img');
+      return { source: img.dataset.resourceSource || null, width: img.naturalWidth, src: img.src };
+    });
+  };
+
+  await page.goto(url, { waitUntil: 'load' });
+  let state = await waitLogo();
+  assert.equal(state.source, 'relay', scheme + ' first load should use relay: ' + JSON.stringify(state));
+  assert.ok(state.width > 0);
+  assert.ok(srv.hits() >= 1, scheme + ' relay should be requested');
+  assert.equal(errors.length, 0, errors.join(' | '));
+
+  srv.reset();
+  await page.reload({ waitUntil: 'load' });
+  state = await waitLogo();
+  assert.equal(state.source, 'cache', scheme + ' reload should use IndexedDB cache: ' + JSON.stringify(state));
+  assert.ok(state.width > 0);
+  assert.equal(srv.hits(), 0, scheme + ' reload must not hit relay');
+  assert.equal(errors.length, 0, errors.join(' | '));
+  await page.close();
+  await new Promise((r) => srv.server.close(r));
+}
+
+const browser = await puppeteer.launch({
+  executablePath: CHROME,
+  headless: 'new',
+  args: ['--allow-file-access-from-files', '--no-sandbox', '--disable-gpu', '--ignore-certificate-errors'],
+});
+try {
+  await runOrigin(browser, 'http');
+  await runOrigin(browser, 'https');
+  console.log('RESOURCE CACHE PROTOCOLS TEST PASS');
+} finally {
+  await browser.close();
+}

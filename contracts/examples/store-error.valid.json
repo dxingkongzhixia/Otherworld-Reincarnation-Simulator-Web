@@ -1,0 +1,17 @@
+{
+  "ok": false,
+  "requestId": "req_01JREVISIONCONFLICT",
+  "error": {
+    "code": "REVISION_CONFLICT",
+    "message": "存档已在另一设备更新",
+    "retryable": false,
+    "details": {
+      "serverRevision": 20,
+      "clientRevision": 19,
+      "userAction": "review-and-choose"
+    }
+  },
+  "meta": {
+    "serverTime": "2026-12-13T15:00:00Z"
+  }
+}

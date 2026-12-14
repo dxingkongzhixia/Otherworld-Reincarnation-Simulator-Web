@@ -1,3 +1,4 @@
+import { CHROME, E2E_DEPS } from './paths.mjs';
 /**
  * 礼包码端到端测试。
  * 用法： node tools/e2e_gift.mjs
@@ -5,13 +6,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const require = createRequire('D:/dshWork/_tmp/e2e/');
+const require = createRequire(path.join(E2E_DEPS, 'package.json'));
 const puppeteer = require('puppeteer-core');
 
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const PAGE = 'file:///D:/dshWork/isekai-rebirth-simulator/web/index.html';
-const shotDir = 'D:/dshWork/isekai-rebirth-simulator/docs/shots/web';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PROJECT = path.dirname(HERE);
+const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href;
+const shotDir = path.join(PROJECT, 'docs', 'shots', 'web');
 fs.mkdirSync(shotDir, { recursive: true });
 
 const browser = await puppeteer.launch({

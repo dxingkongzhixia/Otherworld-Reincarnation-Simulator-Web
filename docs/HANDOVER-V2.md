@@ -1,0 +1,998 @@
+# v2 架构重构接手单
+
+> 给下一次会话/接手开发者的入口。
+>
+> 当前项目已经完成 APK 复刻阶段和 v2 架构设计阶段，下一步进入实现阶段。
+>
+> **建议新会话第一句话：**
+>
+> ```text
+> 读 isekai-rebirth-simulator/docs/HANDOVER-V2.md，先不要改代码，按 P0 继续。
+> ```
+
+---
+
+## 0. 当前结论
+
+项目分为两个阶段：
+
+```text
+v1：APK 逆向 + 网页复刻       已完成，继续保持可玩
+v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 + P4 + P5（入口桥接/双写/v4/local/remote 主存储/经验雨持久化）+ P6 API v1 + 安全加固 + P7 + P8 插件 + P9 reverse-kit + P10 运维已完成
+```
+
+当前没有在 v2 设计阶段修改游戏代码、原始 APK、生成数据或正式存档。
+
+---
+
+## 1. 必读文档顺序
+
+1. `AGENTS.md`
+2. `docs/HANDOVER.md` —— v1 复刻现状和历史逆向结论
+3. `docs/human/V2-FINAL-DESIGN-STATUS.md` —— v2 设计总览
+4. `docs/human/V2-DEVELOPMENT.md` —— v2 总体架构
+5. `docs/human/V2-CONTRACTS.md` —— Runtime / StorePort / SaveSnapshot
+6. `docs/human/V2-SCHEMA-V4.md` —— SQLite schema v4
+7. `docs/human/V2-API-V1.md` —— 在线 API v1
+8. `docs/human/V2-API-SECURITY-PLUGIN.md` —— 账号安全和插件协议
+9. `docs/human/V2-SQLITE-WASM-VALIDATION.md` —— file:// SQLite WASM 验证矩阵
+10. `docs/human/V2-MIGRATION-V3-V4.md` —— 数据迁移协议
+11. `docs/human/V2-STOREPORT-COMPAT.md` —— 旧 Store 兼容层
+12. `docs/human/V2-MIGRATION-OPS-UX.md` —— 代码迁移、运维、导入导出 UX
+13. `docs/human/V2-CONTRACT-CHECK.md` —— 契约门禁
+14. `docs/human/V2-TEST-GATES.md` —— 总测试门禁
+15. `docs/decisions/` —— ADR-0001 至 ADR-0056
+16. `docs/ai/V2-CONTEXT.md` —— AI 工作规则
+
+---
+
+## 2. v2 已冻结的关键决定
+
+### 运行模式
+
+```text
+standalone/file://
+  SQLite WASM + IndexedDB
+
+local
+  tools/serve.py + 原生 SQLite
+
+hosted
+  HTTPS API + 服务器 SQLite
+```
+
+不做桌面客户端，主入口是浏览器。
+
+### 存档
+
+- SQLite 是主存档格式；
+- JSON 只用于调试、交换和迁移；
+- localStorage 不保存游戏数据，只允许极小运行缓存；
+- 本地和在线存档相互独立；
+- 使用导入、导出、覆盖进行人工迁移；
+- 在线写入使用 revision 冲突检测，不自动合并；
+- 经验雨以 `awardRain` 进入 SaveSnapshot，逐球入账必须原子且幂等，导出包含 award 表。
+
+### 身份
+
+- 首次访问生成游客 ID；
+- 未绑定游客只保存在本机，不上传服务器；
+- 用户填写唯一名字和密码后绑定；
+- 绑定后支持名字+密码或游客 ID+密码登录；
+- 密码只存 Argon2id 哈希；
+- 导出文件不包含密码、Token、AI Key 或服务器内部 ID。
+
+### 在线服务
+
+浏览器负责：
+
+```text
+事件推进
+Session
+属性变化
+经验雨
+普通插件
+UI
+```
+
+服务器负责：
+
+```text
+账号绑定
+名字唯一性
+存档保存
+revision
+礼包码
+导入导出
+插件状态
+```
+
+在线部署：
+
+```text
+Linux
+Caddy
+systemd
+单实例 SQLite WAL
+定时备份和恢复检查
+```
+
+### 插件
+
+- 第一版允许玩家导入本地插件；
+- 插件运行在 sandbox iframe；
+- 插件可以联网，但必须声明 network 权限和 HTTPS 域名；
+- 插件不能直接访问宿主 DOM、Cookie、Token、SQLite 或密码；
+- 插件状态按 pluginId 隔离；
+- 插件通过 postMessage 和 capability API 通信。
+
+### AI
+
+- 当前不实现玩家 AI；
+- 预留 AiProvider / AiService；
+- 未来由服务端统一持有 Key；
+- 后续可接 OpenAI 兼容接口、OpenCode 等 Provider；
+- AI 对话暂不进入游戏存档。
+
+---
+
+## 3. v2 设计完成状态
+
+已完成设计：
+
+```text
+总体架构
+Runtime / StorePort
+SQLite schema v4
+SQLite WASM + IndexedDB 验证矩阵
+v3 → v4 迁移
+StorePort 兼容层
+JSON Schema 契约
+API v1
+游客/密码/Session 安全
+插件沙箱和 postMessage
+导入导出 UX
+代码渐进迁移
+reverse-kit
+Linux/Caddy/systemd 运维
+contract-check
+总测试门禁
+ADR 决策记录
+```
+
+契约目录：
+
+```text
+contracts/
+├─ common.schema.json
+├─ runtime-context.schema.json
+├─ save-snapshot.schema.json
+├─ save-bundle.schema.json
+├─ store-error.schema.json
+├─ plugin-manifest.schema.json
+├─ api-v1.schema.json
+├─ api-life-complete.schema.json
+└─ examples/
+```
+
+ADR 当前连续编号：
+
+```text
+ADR-0001 ～ ADR-0056
+```
+
+---
+
+## 4. 下一步：P0 实现顺序
+
+不要直接修改 `app.js` 或 `store.js`。按以下顺序：
+
+### P0-0：契约定版（已完成）
+
+2026-12-14 已完成一轮只改 `docs/` 和 `contracts/` 的契约冻结，详见 `docs/decisions/ADR-0021-v2-contract-freeze-p0.md`。关键结果：
+
+- `SaveSnapshot` 增加 `awardRain`；StorePort 增加 `collectAwardBall`；API 增加 `/awards/collect`；Bundle sections 增加 award 表；
+- `save-snapshot.valid.json` 的 `consumed` 改为字符串 ID 数组，`rootId` 统一字符串；
+- 新增 `contracts/api-life-complete.schema.json`，给 `/lives/complete` 样例一个明确 schema；
+- API envelope 统一允许顶层 `requestId` / `meta`，补全 auth/plugin 错误码；
+- 插件 manifest：移除未定义的 `write:commands`，增加 `network.methods`，收紧 `entry` 和 domains，权限与对象双向约束；
+- v4 schema：`life_events` 增加 `profile_id`；移除重复的 `reset_date`；明确 `guest_id` 确定性生成、`life_events.profile_id` 一致性、空 world 处理和 auth 表落点；
+- 未知字段统一拒绝。
+- 未修改游戏代码、`db/schema.sql`、生成数据或正式存档。
+
+### P0-1：实现 contract-check（已完成）
+
+2026-12-14 已实现 `tools/contract-check.mjs`，`node tools/contract-check.mjs --all` 通过：8 个 schema、10 个样例、28 处 `$ref`。依赖 `ajv@8.20.0` + `ajv-formats@3.0.1` 放 `_tmp/contract-check`；安装方式见 `docs/TESTING.md §9`。
+
+目标：
+
+```text
+node tools/contract-check.mjs --all
+```
+
+需要：
+
+- 解析所有 schema；
+- 解析跨文件 `$ref`；
+- 验证 valid/invalid 样例；
+- 检查敏感字段；
+- 检查插件 network 权限；
+- 输出人类报告和 JSON 报告；
+- 返回统一退出码。
+
+### P0-2：SQLite WASM 技术验证（已完成）
+
+2026-12-14 完成 spike 验证，产物在 `D:\dshWork\_tmp\sqlite-wasm-validation\`，结论见 `docs/decisions/ADR-0022-sqlite-wasm-validation-result.md`。
+
+结果：W1–W8 全部 PASS。
+
+- W1：普通 `file://` 下相对 `fetch` WASM 被 CORS 拒绝；内嵌 base64 + `wasmBinary` 成功。**正式实现必须内嵌 WASM。**
+- W2：IndexedDB 保存 0 / 1 / 1,048,699 字节，刷新后 hash 与长度一致。
+- W3：v4 validation fixture 14 张表，`integrity_check=ok`、`foreign_key_check` 为空。
+- W4：`BEGIN IMMEDIATE` 中抛错回滚后，lives/active_run/un_experience 保持旧值。
+- W5：`pagehide` + 500ms IDB 窗口恢复 revision 5；这是 spike，关键操作仍需 `await commitCheckpoint`。
+- W6：IndexedDB 单写者锁得到 1 个 writer + 1 个可观察冲突；未验证真实双标签 SQLite 竞争。
+- W7：注入 `QuotaExceededError` 保留旧 blob；截断 64 字节库映射为 `CORRUPT_DATABASE`。
+- W8：WASM 导出的 147,456 字节库由 Python 原生 `sqlite3` 打开，30 项断言通过。
+
+未验证：真实浏览器关闭、真实 quota 耗尽、真实多标签竞争、低端设备冷启动性能；这些留给 P4 生产实现验收。
+
+### P0-3：v3 → v4 migration（已完成）
+
+2026-12-14 完成迁移原型，产物在 `D:\dshWork\_tmp\migration-v3-v4\`，结论见 `docs/decisions/ADR-0023-v3-v4-migration-result.md`。
+
+实现：
+
+- `db/schema-v4.sql`：v4 DDL；
+- `tools/migrate_v3_v4.py`：默认 dry-run，`--apply` 才备份并原子替换；
+- `tools/test_migrate_v3_v4.py`：35 项 PASS。
+
+验证：
+
+- `saves/isekai.db` 副本：1 slot / 1 life / 2 events / 灵元 100；dry-run 后源主库 hash 不变；
+- pending `integrity_check=ok`、FK 为空；
+- 合成双 slot：非法名称 fallback、缺失 player_state 默认 8/0/8/4、valid active run 保留、empty-world active run 跳过；
+- apply：backup 创建、源库替换为 v4、`schema_version=4`；
+- 失败：life_events seq `[0,2]` 返回 `EVENT_SEQ`，pending 删除、源库不变；
+- 幂等：已是 v4 时 `alreadyMigrated:true`、exit 0、文件不变。
+
+未做：接入 `serve.py`/`BrowserSqliteStore`、旧 localStorage importer、在线导入、正式存档替换。
+
+### P0-4：StorePort compat facade（已完成）
+
+2026-12-14 完成兼容层原型，结论见 `docs/decisions/ADR-0024-storeport-compat-result.md`。
+
+实现：
+
+- `web/compat/store-compat.js`：`window.StoreCompat.create()` + `installLegacy()`；
+- `tools/test_store_compat.mjs`：10 项 PASS；
+- **尚未被 `web/index.html` 加载**，当前不改变 v1 行为。
+
+已覆盖：
+
+- open/load/hydrate；
+- 普通 save/saveRun 合并为一个 checkpoint；
+- recordLife 先 flush profile 再 critical recordLife；
+- 重复 clearRun；
+- REVISION_CONFLICT 停队列并可 reset；
+- open 失败向 load 传播；
+- plugin state / award collection critical 顺序；
+- 可重试错误保留 dirty；
+- installLegacy 的 v1 Store 形状；
+- close flush。
+
+迁移顺序仍为：
+
+```text
+桥接期
+→ 双写观察期
+→ StorePort 主路径
+→ 删除旧写路径
+```
+
+不得长期双写两套数据库。下一步 P4：把 compat 指向真实 `BrowserSqliteStore` / `LocalSqliteStore`。
+
+### P4：BrowserSqliteStore / LocalSqliteStore（已完成）
+
+2026-12-14 完成 StorePort 适配器原型，结论见 `docs/decisions/ADR-0025-store-adapters-p4.md`。
+
+实现：
+
+- `web/adapters/store/sqlite-core.js`：共享 SQLite StorePort 核心；
+- `web/adapters/store/browser-sqlite-store.js`：sql.js + 内嵌 WASM + IndexedDB，pending-key 持久化；
+- `web/adapters/store/local-sqlite-store.js`：`tools/store_server.py` 的 HTTP StorePort 客户端；
+- `tools/store_server.py`：v4 本地 JSON-RPC 服务；
+- `web/vendor/sql.js/`：sql-wasm + base64 + LICENSE；
+- `tools/test_store_ports.mjs`：Browser/Local 双适配器测试。
+
+验证：
+
+```text
+PASS BrowserSqliteStore (sql.js + fake IndexedDB)
+PASS LocalSqliteStore (tools/store_server.py)
+STORE PORT TEST PASS
+```
+
+覆盖 profile/activeRun/plugin checkpoint、recordLife、award collect 幂等、lives、导出、Browser store close/open 后 revision/灵元/collectedExp 恢复。另有真实 `file://` 浏览器验证：写入后刷新恢复 revision 1 / level 5 / 灵元 77，未使用 `--allow-file-access-from-files`（`_tmp/storeport-p4/run-browser.mjs`）。
+
+P4 当时未做：加载进 `index.html`、Runtime 集成、checkpoint 防抖、正式 E2E。P5 已完成 Runtime、engine/meta 入口切换；`app.js` 拆分仍待做。
+
+### P5：Runtime / Checkpoint 接入原型（第一部分完成）
+
+2026-12-14 完成 Runtime/Coordinator 接入原型，结论见 `docs/decisions/ADR-0026-runtime-checkpoint-p5.md`。
+
+实现：
+
+- `web/runtime/runtime-context.js`：`IsekaiRuntime`、mode、capabilities、identity、`boot()`、`selectStore()`；
+- `web/app/checkpoint-coordinator.js`：app 级 debounce、pagehide/visibilitychange flush、critical；
+- `tools/test_runtime.mjs`：真实 magic 数据 + engine.js + meta.js + BrowserStore + StoreCompat + Runtime/Coordinator 集成测试。
+
+验证：
+
+```text
+PASS RuntimeContext + CheckpointCoordinator + v1 engine/meta/Store bridge
+```
+
+覆盖 RuntimeContext、`window.Store` 兼容替换、Meta.load/hydrate、真实 Session 开局、saveRun/loadRun、recordLife/lives、Coordinator checkpoint。
+
+P5 第一部分当时未做文件拆分；P5 第二部分已把 engine/meta 拆到 `web/core/` 并切换 `web/index.html`。剩余：`app.js` 应用流程拆分。
+
+### P5 第二部分：engine/meta core 拆分 + 入口切换（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0027-core-split-entry-p5.md`。
+
+- `web/core/engine/engine-core.js`：engine 等价实现，暴露 `window.IsekaiCore`；
+- `web/core/engine/engine-entry.js`：映射回 `window.Isekai`；
+- `web/core/meta/meta-core.js`：meta 等价实现，暴露 `window.MetaCore`；
+- `web/core/meta/meta-entry.js`：映射回 `window.Meta`；
+- `web/index.html` 已切到 core + entry；
+- 旧 `web/engine.js` / `web/meta.js` 保留给 `simulate` / 旧脚本，暂不删除。
+
+等价性：
+
+```text
+node tools/test_core_equivalence.mjs
+PASS engine-core equivalence (40 seeds)
+PASS meta-core equivalence (upgrade/add/reset/bond/code/award/gift)
+```
+
+浏览器 E2E：
+
+```text
+e2e.mjs xiuxian      PASS
+e2e_meta.mjs         PASS
+e2e_gift.mjs         PASS
+e2e_media.mjs        PASS
+e2e_run.mjs          PASS（delta 断言偶发，已提高推进上限）
+e2e_award.mjs        PASS
+```
+
+剩余：`app.js` 的应用流程/checkpoint orchestration 仍未拆到 `web/app/`；旧 engine/meta 兼容副本仍与 core 重复。
+
+### P5 第三部分：app run-state 抽取（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0028-app-run-state-p5.md`。
+
+- `web/app/run-state.js`：`buildRun` / `restoreSession` / `lifeRecord`；
+- `app.js` 的 `persistRun` / `resumeRun` / `endLife` 改调纯函数；
+- `lifeRecord.events` 同时输出 `id` 和 `eventId`，兼容 v1 serve.py 与 v2 StorePort；
+- `web/index.html` 增加 `app/run-state.js`。
+
+验证：
+
+```text
+node tools/test_app_flow.mjs   APP FLOW TEST PASS
+e2e.mjs / e2e_meta / e2e_gift / e2e_media / e2e_run / e2e_award 全部 PASS
+```
+
+剩余：`app.js` 的屏幕切换/渲染/boot/checkpoint 仍在内；`checkpoint-coordinator.js` 尚未接入入口。下一步可继续拆 boot/checkpoint，或转 P6 API v1。
+
+### P5 第四部分：app boot 抽取（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0029-app-boot-p5.md`。
+
+- `web/app/boot.js`：`bootPersistence({store, meta})`，返回 backend/adopted/livesPlayed/run；
+- `app.js` 的 `boot()` 只负责 badge、`paintResume`、`renderLifeHistory` 和全局状态；
+- `web/index.html` 增加 `app/boot.js`。
+
+验证：
+
+```text
+node tools/test_app_boot.mjs   APP BOOT TEST PASS
+e2e.mjs / e2e_media.mjs / e2e_run.mjs  PASS
+```
+
+剩余：屏幕切换/渲染/事件绑定仍在 `app.js`；`checkpoint-coordinator.js` 未接入；旧 engine/meta 副本仍未删除。
+
+### P6：API v1 + 游客绑定（第一部分完成）
+
+2026-12-14 完成 hosted API v1 原型，结论见 `docs/decisions/ADR-0030-api-v1-p6.md`。
+
+实现：
+
+- `server/api_v1.py`：单实例 SQLite v4 + `auth_sessions` + `request_replays`；
+- Argon2id 密码、Bearer access token 15 分钟、refresh 30 天旋转；
+- 游客 bind / login / refresh / logout / session；
+- profile / run / lives / award / reward / plugin state；
+- `expectedRevision` 冲突、`requestId` 幂等；
+- `server/requirements.txt`、`server/README.md`。
+
+验证：
+
+```text
+node tools/test_api_v1.mjs   API V1 TEST PASS
+```
+
+覆盖 bind/login/refresh/logout、profile/run、recordLife、award、reward、lives、plugin、revision 冲突、未认证、错误密码。
+
+未做：`/save/export|import`、Cookie/CSRF、限速/审计/清理、多实例、前端 RemoteSqliteStore。下一步可做 RemoteSqliteStore + hosted E2E，或先补按用户隔离导出。
+
+### P7：RemoteSqliteStore 客户端（已完成原型）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0031-remote-store-p7.md`。
+
+- `web/adapters/store/remote-sqlite-store.js`：StorePort → hosted API v1；
+- `PUT /api/v1/checkpoint`：profile + activeRun + pluginState 单事务；
+- `RuntimeContext.selectStore('hosted')` 已支持选择 Remote；
+- `tools/test_remote_store.mjs`：REMOTE STORE TEST PASS。
+
+验证：bind/open、composite checkpoint、recordLife、award collect、lives、plugin、revision conflict、login/refresh/logout、未认证。
+
+未做：hosted 浏览器 E2E、Cookie/CSRF、export/import、限速/审计、多实例。下一步：hosted E2E 或按用户隔离 export/import。
+
+### P7 第二部分：hosted 浏览器 E2E（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0032-hosted-browser-e2e-p7.md`。
+
+```text
+node tools/test_hosted_browser.mjs
+HOSTED BROWSER E2E PASS
+```
+
+真实 `file://` 页面 + `RemoteSqliteStore` + `server/api_v1.py`：
+
+- bind → 初始 snapshot → composite checkpoint → reload；
+- login → snapshot 恢复（revision 1 / level 3 / 灵元 77 / activeRun / plugin state）；
+- recordLife → award collect → lives/loadLife；
+- 未使用 `--allow-file-access-from-files`；无页面 JS 错误；正式存档不变。
+
+未做：接入 v1 `index.html`、hosted export/import、Cookie/CSRF、限速/审计、多实例。
+
+### P7 第三部分：按用户 export/import（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0033-hosted-export-import.md`。
+
+- `GET /api/v1/save/export`：只导出当前 profile 的 v4 SQLite bundle；
+- `POST /api/v1/save/import/preview`：integrity/schema/密码字段检查，返回 importToken、counts；
+- `POST /api/v1/save/import/commit`：按 expectedRevision 事务替换当前 profile；
+- lives/award rain ID 重映射，支持第二个账号导入同一 bundle；
+- RemoteSqliteStore 增加 exportBundle/previewImport/commitImport/importBundle。
+
+验证：
+
+```text
+node tools/test_export_import.mjs   EXPORT IMPORT TEST PASS
+```
+
+未做：接入 v1 `index.html`、Cookie/CSRF、限速/审计、多实例。下一步：P8 插件沙箱或 app UI 入口切换。
+
+### P8：插件沙箱与 postMessage 宿主（第一部分完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0034-plugin-sandbox-p8.md`。
+
+- `web/plugins/plugin-host.js`：manifest 校验、sandbox iframe、nonce 握手；
+- capability：runtime/session/history/ui/storage/net；
+- 网络宿主代理、HTTPS origin/method 白名单、request/response 限额；
+- storage quota、unknown method/permission/network 错误码；
+- 未加载进 `index.html`。
+
+验证：
+
+```text
+node tools/test_plugin_manifest.mjs   PLUGIN MANIFEST TEST PASS
+node tools/test_plugin_host.mjs       PLUGIN HOST TEST PASS
+```
+
+未做：插件安装/启用 UI、plugin_state 持久化接入、真实网络端点、崩溃隔离、正式入口。下一步：插件安装/启用 UI 或 app UI 入口切换。
+
+### P8 第二部分：插件管理器/安装 UI（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0035-plugin-manager-p8.md`。
+
+- `web/plugins/plugin-manager.js`：install/enable/disable/uninstall/restore/mount；
+- 安装前 manifest 校验 + 权限确认；
+- 索引/manifest/code/enabled 保存到 `plugin_state` 的 `isekai.plugin-manager`；
+- 最小卡片 UI（启用/禁用/卸载）。
+
+验证：
+
+```text
+node tools/test_plugin_manager.mjs      PLUGIN MANAGER TEST PASS
+node tools/test_plugin_manager_ui.mjs   PLUGIN MANAGER UI TEST PASS
+```
+
+未做：插件文件选择/导入、独立 source 存储、真实网络、崩溃隔离、正式入口。下一步：插件文件导入 UI + 独立 source 存储，或 app UI/Runtime 入口切换。
+
+### P8 第三部分：插件 source 存储/文件导入（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0036-plugin-source-p8.md`。
+
+- `web/plugins/plugin-source-store.js`：IndexedDB 独立 source store；
+- `PluginManager` 接入 sourceStore，plugin_state 只存 manifest/enabled；
+- `installFromFiles([manifest.json, plugin.js])` + UI 文件选择/导入按钮；
+- uninstall 同时删除 source。
+
+验证：
+
+```text
+node tools/test_plugin_source.mjs   PLUGIN SOURCE STORE TEST PASS
+node tools/test_plugin_manager.mjs  PLUGIN MANAGER TEST PASS
+```
+
+未做：真实网络、崩溃隔离、签名/来源校验、正式入口。下一步：P9 reverse-kit 或正式入口集成。
+
+### P5 入口桥接：Runtime + LegacyStorePort（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0037-runtime-entry-bridge.md`。
+
+- `web/compat/legacy-store-port.js`：把 v1 `window.Store` 包装成 StorePort；
+- `web/runtime/runtime-boot.js`：创建 RuntimeContext，安装 StoreCompat facade；
+- `web/index.html` 已切到 `store.js → compat → runtime-boot → app.js`；
+- 底层仍是 localStorage / `tools/serve.py`，这是桥接期，不是最终 v2 存储。
+
+验证：全部六套浏览器 E2E 通过。
+
+下一步：双写观察 → Browser/Local StorePort 切换，或继续 app UI/checkpoint 拆分。
+
+### P5 双写观察期：DualWriteStorePort（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0038-dual-write-p5.md`。
+
+- `web/compat/dual-write-store-port.js`：primary=LegacyStorePort，secondary=BrowserSqliteStore；
+- `?dualwrite=1` 显式开启，默认路径不加载 sql.js/WASM；
+- 快照比较区分 `valueDiffs` 与 `coercion`（rootId/eventId number→TEXT）；
+- 观察数据在 `window.__dualWriteObservations`；
+- secondary 失败不阻断 primary 写入。
+
+验证：
+
+```text
+node tools/test_dual_write.mjs          PASS
+node tools/test_dual_write_browser.mjs  PASS
+node tools/test_dual_write_entry.mjs    PASS + DEFAULT ENTRY PASS
+```
+
+已发现：v1 `rootId` / `save.eventId` 为 number，v4 schema 为 TEXT；正式切换前需统一或迁移归一化。
+
+下一步：修正快照差异，把 primary 切到 Browser/Local StorePort；或继续 app UI/checkpoint 拆分。
+
+### P5 v4 主存储入口：?store=v4（已完成原型）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0039-v4-primary-entry.md`。
+
+- `?store=v4`：`BrowserSqliteStore` 成为 primary，legacy 作为兼容镜像；
+- 首次打开自动把 localStorage 的 profile + active run 导入 v4；
+- v4 写入成功后镜像回 legacy，保留 v1 回退和 Meta 扩展字段；
+- 默认路径不变，仍不加载 sql.js/WASM；
+- `sqlite-core.recordLife` 同时接受 `{life, events}` 与 v1 扁平形状。
+
+验证：
+
+```text
+node tools/test_v4_entry.mjs  PASS
+node tools/e2e_v4.mjs         PASS（真实 Chrome 走完一生，生命流水进 v4）
+```
+
+未做：award rain/Meta 扩展字段的 v4 持久化、http/hosted 入口、正式默认切换。
+
+下一步：补 award/plugin/Meta 扩展字段的 v4 持久化，再做 Local/Remote primary 入口。
+
+### P5 经验雨持久化（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0040-award-rain-persistence.md`。
+
+- `Meta.save()` 现在同时提交 profile 与 `awardRain`；
+- `StoreCompat` 把两者合并进同一个 checkpoint；
+- `sqlite-core`、`tools/store_server.py`、`server/api_v1.py` 的 checkpoint 都接受 `awardRain`；
+- 启动时 `AppBoot` 返回 awardRain，`Meta.adoptAwardRain` 恢复 active/collected/balls；
+- `?store=v4` 下经验雨可跨刷新继续收集；默认 v1 路径保持旧行为。
+
+验证：
+
+```text
+node tools/test_v4_entry.mjs     PASS
+node tools/e2e_v4.mjs            PASS
+node tools/test_store_compat.mjs PASS
+node tools/test_store_ports.mjs  PASS
+node tools/test_remote_store.mjs PASS
+```
+
+下一步：LocalSqliteStore / RemoteSqliteStore 作为 primary 的入口，或正式默认切换。
+
+### P5 Local 主存储入口：?store=local（已完成原型）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0041-local-primary-entry.md`。
+
+- `?store=local`：`LocalSqliteStore` 作为 primary，连接 `tools/store_server.py`；
+- 首次打开从 v1 localStorage 导入 profile + active run；
+- profile、active run、lives、经验雨都写入 local v4；
+- server 不可达时自动 fallback 到 v1，页面不白屏；
+- 仅该模式加载 `local-sqlite-store.js`，默认和 `?store=v4` 不加载。
+
+验证：
+
+```text
+node tools/test_local_entry.mjs  PASS
+node tools/e2e_local.mjs         PASS
+```
+
+顺带修复：`StoreCompat` checkpoint 先 `await ready()`，避免 boot 前保存写脏空档；
+`store_server.recordLife` 同时接受 `{life, events}` 与 v1 扁平 payload。
+
+下一步：Hosted/Remote primary 入口（已完成，见 ADR-0042）。
+
+### P5 默认入口：v4 首次迁移确认（已完成第一步）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0052-default-store-migration.md`。
+
+- 默认仍是 v1，不静默迁移；
+- 主页按钮：`启用 v4 存档` / `回到 v1 存档`；
+- 预览阶段显示 v1 摘要并可下载 `isekai-v1-backup-*.json`，同时写 `isekai.store.backup.v1`；
+- 确认后写 `isekai.store.mode=v4`，首次导入 profile/run，之后无参数打开也走 v4；
+- 迁移完成显示 v4 revision / 导入结果 / 人生流水 / 经验雨报告，可下载报告并写 `isekai.store.migration.report.v1`；
+- 回滚写 `v1`，继续使用 localStorage 镜像；
+- v4 打开失败自动回退 v1，显示失败报告。
+
+验证：
+
+```text
+node tools/test_store_mode.mjs  PASS
+```
+
+未做：全局强制默认、local/remote 一键默认。下一步：统一 check/CI 或 Cookie/CSRF。
+
+### 统一 check.mjs 总门禁（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0053-check-gate.md`。
+
+- `tools/check.mjs`：默认 20 步 fast gate，`--all` 含浏览器/hosted；
+- 分类：contract/logic/storage/api/plugin/reverse/ops/browser；
+- `--dry-run`、`--json`、`--only`、`--fail-fast`、`--strict`；
+- 报告写 `_tmp/check/<run-id>/report.json`，记录每步状态/耗时/stdout tail；
+- 运行前后校验 source APK 与正式 `saves/isekai.db` hash。
+
+验证：
+
+```text
+node tools/test_check.mjs  PASS
+node tools/check.mjs --json  PASS（21/21）
+```
+
+下一步：接 CI、全局默认切换或 Cookie/CSRF。
+
+### CI fast gate（已完成第一阶段）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0054-ci-fast-gate.md`。
+
+- `.github/workflows/ci.yml`：ubuntu + Node 24 + Python 3.12；
+- 安装 sql.js/fake-indexeddb 到 `_ci_deps`；
+- 运行 `node tools/check.mjs --json`；
+- 上传 `check-summary.json` 和 `_tmp/check/**`；
+- `check.mjs` 支持 `ISEKAI_DEPS_ROOT`、`CHROME_PATH` 和 `requiresSource`；
+- 无 `source/` 时 reverse 步骤自动 skip，不会拖垮 fast gate。
+
+验证：
+
+```text
+node tools/test_check.mjs  PASS
+node tools/check.mjs --json  PASS（21/21）
+```
+
+限制：云端 Actions 尚未实际运行；浏览器/hosted 仍本地 `--all`。下一步：参数化浏览器依赖/Windows full job。
+
+### 浏览器依赖参数化 + full browser CI（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0055-browser-ci-paths.md`。
+
+- `tools/paths.mjs`：统一 ROOT/TMP/E2E/SQL/API_LIBS/CHROME；
+- 23 个 E2E/测试脚本移除硬编码 Windows 路径；
+- 临时 DB 使用 `TMP_ROOT`；
+- `check.mjs` 支持 `E2E_DEPS` / `STORE_DEPS` / `API_LIBS`；
+- 手动 `full-gate`：安装 puppeteer/sql.js/argon2，跑 `--all`，上传 report + 截图。
+
+验证：
+
+```text
+node tools/check.mjs --json  PASS（21/21）
+全部入口/E2E/API/plugin 测试 PASS
+```
+
+限制：GitHub Actions 云端未实际运行；full gate 手动触发。下一步：跑一次云端 full gate。
+
+### 开源仓库资源守卫（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0056-open-source-assets.md`。
+
+- `.gitignore` 排除 APK/逆向/原始数据/生成资源/存档/截图；
+- `tools/repo_guard.py`：CI tracked / pre-commit staged 检查；
+- `.githooks/pre-commit`；
+- `tools/untrack_resources.py`：只从 git index 移除，不删本地文件；
+- `resource-manifest.json`：27 个运行时文件的 path/hash/source；
+- `tools/restore_assets.py`：APK 重建或 relay 镜像下载，支持 verify；
+- CI 配置 `ISEKAI_ASSET_RELAY` 后自动恢复资源。
+
+验证：
+
+```text
+python tools/test_resource_guard.py  PASS
+python tools/restore_assets.py --verify  PASS（27 files）
+node tools/check.mjs --json  PASS（21/21）
+```
+
+下一步：在真实 GitHub 仓库执行 untrack、配置 relay secret、跑 CI。
+
+### P5 Hosted/Remote 主存储入口：?store=remote（已完成原型）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0042-remote-primary-entry.md`。
+
+- `?store=remote`：`RemoteSqliteStore` 作为 primary，连接 `server/api_v1.py`；
+- 无 token 时先以 v1 启动，并显示登录/绑定浮层；
+- 登录或绑定成功后保存 session 到 localStorage 并 reload；
+- 首次 remote 打开从 v1 导入 profile + active run；
+- profile、active run、lives、经验雨写云端；
+- token 无效/网络失败自动回退 v1，浮层允许重新登录。
+
+验证：
+
+```text
+node tools/test_remote_entry.mjs  PASS
+```
+
+覆盖绑定、登录、导入、写入、经验雨、刷新恢复和无 JS 错误。
+
+安全限制：token 在 localStorage、CORS `*`、无 CSRF/限速/审计，不能直接公网暴露。
+
+下一步：Cookie/CSRF/refresh、正式默认切换与运维加固。
+
+### P6/P7 Hosted API 安全加固（已完成原型）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0043-hosted-security-hardening.md`。
+
+- `--allow-origin` CORS 白名单 + `Vary: Origin`；
+- auth 20 次/分、写 240 次/分的内存限速；
+- `auth_audit` 表记录 bind/login/refresh/logout/auth_failed/rate_limit；
+- RemoteSqliteStore 自动 refresh + `onSession` 回写 token；
+- 测试覆盖 CORS、429、审计事件和自动续期。
+
+未做：HttpOnly Cookie + CSRF、分布式限速/审计、登录锁定、TLS/反向代理、正式默认切换。CORS 默认仍是 `*`，部署必须显式白名单。
+
+下一步：Cookie/CSRF 或 P9 reverse-kit / P10 运维。
+
+### P10 运维模板与备份恢复（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0044-p10-ops-backup.md`。
+
+- `deploy/`：Caddy、systemd API、每日备份 timer、env 模板、部署/恢复手册；
+- `tools/backup_hosted.py`：SQLite backup API + integrity/foreign key/schema 校验 + SHA-256 + 轮换；
+- `tools/restore_hosted.py`：校验 sidecar、安全副本、原子替换、清理旧 WAL；
+- 同源部署时 `?store=remote` 自动使用 `location.origin + '/api/v1'`。
+
+验证：
+
+```text
+python tools/test_backup_restore.py  PASS
+```
+
+未做：真实 Linux/Caddy 演练、监控告警自动化、Cookie/CSRF、正式默认切换。
+
+下一步：Cookie/CSRF 或 P9 reverse-kit。
+
+### P9 reverse-kit 复现门禁（已完成第一阶段）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0045-p9-reverse-kit.md`。
+
+- `reverse-kit/`：manifest/evidence schema、hash 工具、reproduce/verify 命令；
+- 在 `_tmp/reverse-kit/<run-id>/` 重跑 `build_web_data/meta/spine`；
+- 与已提交 `web/data/*.js`、Spine 贴图逐字节比较；
+- 记录 source/input/output hash、命令、Python/平台版本、evidence；
+- `tools/test_reverse_kit.py` 连续两次复现，输出 hash 稳定，source 与正式存档 hash 不变。
+
+验证：
+
+```text
+python tools/test_reverse_kit.py  PASS
+```
+
+范围：网页生成数据复现；APK 解包/IL2CPP/反汇编命令仍待迁入。下一步：Cookie/CSRF 或 P11 AI。
+
+### P9 APK 流水线预检（已完成第二阶段）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0046-p9-apk-pipeline.md`。
+
+- `reverse-kit/pipelines/apk-to-web.json`：10 个阶段声明；
+- `unpack-apk.py --info`：只读 APK hash/条目/必需文件；
+- `unpack-apk.py --out`：安全解包，拒绝写 source/，非空需 --force；
+- `plan.py`：检查输入/输出/工具，标记 done/ready/blocked，不执行重命令；
+- `tools/test_reverse_kit.py` 增加 APK info + pipeline 预检。
+
+验证：
+
+```text
+python tools/test_reverse_kit.py  PASS
+```
+
+APK：182 entries / 165 Data files / 33,972,697 bytes / sha256 3b81fcc6e956f0c09250fb519a880eee4d505798fe409f2bf86f8566367a160d。当前 pipeline 10/10 done。
+
+### P9 stage executor（已完成第三阶段）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0047-p9-stage-executor.md`。
+
+- `reverse-kit/commands/run-pipeline.py`：默认 dry-run，`--execute` 才运行；
+- 支持 stage/from/to、跳过 done、`--rerun-done`、destructive guard；
+- 每阶段校验 source/save hash、inputs tree hash，记录 command/stdout/stderr/evidence；
+- `unity-export` 拆成 texture/audio/text 三段；
+- 报告写 `_tmp/reverse-kit/reports/pipeline-<run>.json`。
+
+验证：
+
+```text
+python tools/test_pipeline_executor.py  PASS
+python reverse-kit/commands/run-pipeline.py --json  dry-run 12 stages
+```
+
+下一步：逆向结论级 evidence，或 Cookie/CSRF。
+
+### P9 evidence 生成（已完成第四阶段）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0048-p9-evidence.md`。
+
+- `reverse-kit/commands/evidence.py`：默认基础证据 + `--grep` 行扫描；
+- 记录 APK hash/entries、dump.cs 行数、script.json 方法数、API-MAP/生成物/contract gate；
+- `--grep` 输出 file/line/text，无匹配标记 `unresolved`；
+- JSON + Markdown 报告写 `_tmp/reverse-kit/reports/`；
+- `tools/test_reverse_evidence.py` 覆盖基础证据与 greps。
+
+验证：
+
+```text
+python tools/test_reverse_evidence.py  PASS
+dumpLines 246173 / scriptMethods 55832
+```
+
+下一步：claim registry，或 Cookie/CSRF。
+
+### P9 claim registry（已完成第五阶段）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0049-p9-claims.md`。
+
+- `reverse-kit/claims/core.json`：8 条 claim（文件/查询/结果策略）；
+- `reverse-kit/commands/claims.py`：评估 expectedFiles + grep，输出 JSON/Markdown；
+- 结果策略 `pass / file / hypothesis / unresolved`，缺文件一律 unresolved；
+- 首批结果：pass 7 / hypothesis 1 / unresolved 0；
+- `tools/test_claims.py` 覆盖 summary、关键 claim 和匹配行。
+
+验证：
+
+```text
+python reverse-kit/commands/claims.py --json
+python tools/test_claims.py  PASS
+```
+
+下一步：方法地址/偏移级 evidence，或 Cookie/CSRF。
+
+### P9 method evidence（已完成第六阶段）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0050-p9-method-evidence.md`。
+
+- `reverse-kit/commands/method-evidence.py`：script.json + ELF PT_LOAD → VA/offset/signature/bytes；
+- 纯标准库解析 ELF64，不依赖 pyelftools；
+- `--disassemble` 可选，capstone/pyelftools 缺失时标记 unresolved；
+- 输出 JSON + Markdown；
+- `tools/test_method_evidence.py` 覆盖真实方法、offset/bytes 和未知方法。
+
+验证：
+
+```text
+pick_father_event: VA 0xa7847c, offset 0xa7447c, 32 bytes
+python tools/test_method_evidence.py  PASS
+```
+
+下一步：把 method evidence 挂到 claim registry，或 Cookie/CSRF。
+
+### P9 claim × method evidence（已完成第七阶段）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0051-p9-method-claims.md`。
+
+- claim schema 增加 `method` / `methodRequired`；
+- `lib/methods.py` 提供 script.json + ELF VA→offset + byte slice；
+- `claims.py` 对 method claim 自动生成 method evidence；
+- 10 条 claim：pass 9 / hypothesis 1 / unresolved 0；
+- method claim：PlayerSaveData.ctor / game_session.proceed / save_system.load / event_database.get_life_root。
+
+验证：
+
+```text
+python reverse-kit/commands/claims.py --json
+python tools/test_claims.py  PASS
+```
+
+下一步：安装 capstone 增加 instruction window，或 Cookie/CSRF。
+
+---
+
+## 5. v1 代码不变量
+
+禁止：
+
+- 修改 `source/`；
+- 手改 `web/data/*.js`；
+- 把 `unExperience` 拆成 currency；
+- 把 active run 和 profile 合并；
+- 在 Domain Core 引入 DOM/fetch/SQLite/window；
+- 直接让插件执行 SQL；
+- 让客户端提交 userId/accountId/权限字段；
+- 让导入文件直接挂载到服务器；
+- 让 revision 冲突自动覆盖；
+- 把逆向假设写成确定事实；
+- 将临时产物放到项目根目录。
+
+---
+
+## 6. 现有 v1 验证基线
+
+在 v2 迁移任何阶段都必须保持：
+
+```powershell
+node tools/simulate.mjs 60
+node tools/e2e.mjs xiuxian
+node tools/e2e_meta.mjs
+node tools/e2e_gift.mjs
+node tools/e2e_media.mjs
+node tools/e2e_run.mjs
+node tools/e2e_award.mjs
+```
+
+浏览器子进程启动受限时，使用已配置的终端环境运行，不要把失败误判为代码失败。
+
+---
+
+## 7. 公共发布版说明
+
+安全公开版位于另一个发布目录，不是完整研究项目：
+
+```text
+_staging/isekai-rebirth-simulator-public/
+```
+
+已发布到：
+
+```text
+https://github.com/dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web
+```
+
+公开版排除了：
+
+```text
+source/
+unpacked/
+reverse/
+assets/
+data/
+web/assets/
+web/data/
+saves/
+```
+
+完整换机包是 `_staging` 下的迁移压缩包，不要推送到公开仓库。
+
+---
+
+## 8. 接手时的标准回复
+
+接手后先回复：
+
+```text
+已读 HANDOVER-V2.md。v2 设计已完成，P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告）+ P6 API v1 + 安全加固 + P7 + P8 插件 + P9 reverse-kit + P10 运维 + 统一 check 门禁 + CI fast/full gate + 开源资源守卫/恢复已完成；下一步在真实仓库 untrack/配置 relay 或做 Cookie/CSRF，不修改游戏逻辑和正式存档。
+```
+
+然后读取对应 v2 文档和 ADR，再开始行动。

@@ -17,6 +17,8 @@ const $ = (sel) => document.querySelector(sel);
 const allScreens = () => document.querySelectorAll('.screen');
 const SFX = window.GameAudio;
 const Store = window.Store;
+const AppRunState = window.AppRunState;
+const AppBoot = window.AppBoot;
 
 let world = null;
 let worldKey = '';
@@ -300,18 +302,7 @@ $('#btn-giveup').addEventListener('click', () => {
  */
 function persistRun() {
   if (!session || session.finished || !Store || !Store.saveRun) return;
-  runSave = {
-    world: worldKey,
-    rootId: rootId,
-    seed: session.seed,
-    save: session.toSaveData(),
-    extras: {
-      talentIds: Array.from(session.talentIds),
-      consumed: Array.from(session.consumed),
-      eventsPlayed: session.eventsPlayed,
-      history: session.history.slice(-80),
-    },
-  };
+  runSave = AppRunState.buildRun(session, worldKey, rootId);
   Store.saveRun(runSave);
 }
 
@@ -338,15 +329,7 @@ function resumeRun() {
   world = new World(payload);
   rootId = Number(run.rootId || 0);
   session = new Session(world, { talents: TALENTS[worldKey] || [] }, Number(run.seed || 0));
-  const extras = run.extras || {};
-  const ok = session.restore(run.save, {
-    rootId: rootId,
-    seed: run.seed,
-    talentIds: extras.talentIds || [],
-    consumed: extras.consumed || [],
-    history: extras.history || [],
-    eventsPlayed: extras.eventsPlayed || 0,
-  });
+  const ok = AppRunState.restoreSession(session, run);
   if (!ok) {
     session = null;
     runSave = null;
@@ -384,18 +367,7 @@ function endLife() {
 
   // 记一条人生流水：只在 SQLite 后端下真写库，localStorage 模式直接跳过
   if (Store) {
-    Store.recordLife({
-      world: worldKey,
-      seed: s.seed,
-      rootId: rootId,
-      years: s.year,
-      eventsPlayed: s.eventsPlayed,
-      reason: s.reason || '终',
-      expGain: window.__lastExpGain || 0,
-      attrs: Object.assign({}, s.attrs),
-      talents: s.talents.map((t) => t.name),
-      events: s.history.map((h) => ({ year: h.year, id: h.id, content: h.content })),
-    });
+    Store.recordLife(AppRunState.lifeRecord(s, worldKey, rootId, window.__lastExpGain || 0));
   }
 }
 
@@ -613,28 +585,19 @@ window.__isekai = {
  * 用 tools/serve.py 打开（http://）时会探测到 SQLite，然后用库里的存档覆盖内存那份。
  */
 async function boot() {
-  if (!Store) return;
-  let backend = 'local';
-  try {
-    backend = await Store.init();
-  } catch (e) {
-    backend = 'local';
-  }
+  const result = await AppBoot.bootPersistence({ store: Store, meta: Meta });
+  if (!result.ok) return;
+  const backend = result.backend;
 
-  if (backend === 'sqlite') {
-    const adopted = Store.hydrate(Meta.data);
-    if (adopted) {
-      Meta.refreshDaily();
-      if (Store.snapshot && Store.snapshot.livesPlayed) {
-        window.__livesPlayed = Store.snapshot.livesPlayed;
-      }
-    }
+  if (result.livesPlayed) {
+    window.__livesPlayed = result.livesPlayed;
   }
-
-  // 有没有进行中的一世（原版 isekai_save.json → 网页版 run_save 表 / localStorage）
-  if (Store.loadRun) {
-    try { runSave = await Store.loadRun(); } catch (e) { runSave = null; }
+  if (result.loadRunSupported) {
+    runSave = result.run;
     paintResume();
+  }
+  if (result.awardRain && Meta.adoptAwardRain) {
+    Meta.adoptAwardRain(result.awardRain);
   }
 
   const badge = $('#storage-badge');

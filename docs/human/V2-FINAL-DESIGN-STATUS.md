@@ -1,6 +1,6 @@
 # v2 总体设计完成度报告
 
-> 状态：设计阶段完成，尚未进入 v2 代码迁移。
+> 状态：设计阶段完成，P0-0～P0-4 + P4 完成，P5 engine/meta/run-state/boot + Runtime 入口桥接 + 双写观察 + `?store=v4` / `?store=local` / `?store=remote` 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告完成，P6 API v1 + 安全加固原型完成，P7 RemoteStore/hosted E2E/export-import 完成，P8 插件沙箱/管理器/source 存储原型完成，P9 reverse-kit 复现门禁 + APK 预检 + stage executor + evidence + claim registry + method claims、P10 运维模板/备份恢复、统一 check 门禁、CI fast/full gate、开源资源守卫/恢复完成；Cookie/CSRF、P11 与全局默认切换未完成。
 >
 > 本文是所有 v2 设计文档的汇总入口。设计阶段没有修改现有游戏代码、正式 saves、source 或生成数据。
 
@@ -134,31 +134,34 @@ migration failure rollback
 
 以下是实现任务，不再属于架构设计缺口：
 
-1. `tools/contract-check.mjs`；
+1. `tools/contract-check.mjs`（已完成）；
 2. `tools/check.mjs`；
-3. BrowserSqliteStore 技术验证 fixture；
-4. schema v4 migration；
-5. StorePort compat adapter；
-6. API v1 服务端；
-7. 账号和游客绑定；
-8. 插件 iframe 宿主；
-9. app/engine/meta/store 渐进拆分；
+3. BrowserSqliteStore 技术验证 fixture（已完成，见 `_tmp/sqlite-wasm-validation/`）；
+4. schema v4 migration（已完成原型，见 `tools/migrate_v3_v4.py`）；
+5. StorePort compat adapter（已完成原型，见 `web/compat/store-compat.js`）；
+6. API v1 服务端（已完成原型，见 `server/api_v1.py`）；
+7. 账号和游客绑定（已完成原型，Argon2id + Bearer/refresh）；
+8. 插件 iframe 宿主（已完成沙箱/capability/管理器/source 存储原型；正式入口未接）；
+9. app/engine/meta/store 渐进拆分（engine/meta/run-state/boot + Runtime 入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化完成；安全加固和正式默认切换未做）；
 10. reverse-kit 工具整理；
 11. Linux 服务部署脚本；
-12. AI Provider（后续阶段）。
+12. AI Provider（后续阶段）；
+13. `collectAwardBall` / `/awards/collect` 的经验雨收集实现（已完成 P4 原型）；
+14. BrowserSqliteStore / LocalSqliteStore（已完成 P4 原型，见 `web/adapters/store/`）。
 
 ## 7. 正式开发顺序
 
 ```text
-P0  contract-check + schema fixtures
-P1  SQLite WASM validation spike
-P2  v3 → v4 migration
-P3  StorePort compat facade
-P4  BrowserSqliteStore / LocalSqliteStore
-P5  app/engine/meta/store 模块迁移
-P6  API v1 + 游客绑定
-P7  RemoteSqliteStore + hosted E2E
-P8  插件 sandbox
+P0-0 契约定版（envelope / ID / award rain / plugin manifest）
+P0  contract-check + schema fixtures（已完成）
+P1  SQLite WASM validation spike（已完成）
+P2  v3 → v4 migration（已完成）
+P3  StorePort compat facade（已完成）
+P4  BrowserSqliteStore / LocalSqliteStore（已完成）
+P5  app/engine/meta/store 模块迁移（engine/meta/run-state/boot + 入口桥接 + 双写观察 + v4/local/remote primary + 经验雨持久化完成；安全加固与默认切换未做）
+P6  API v1 + 游客绑定（已完成原型）
+P7  RemoteSqliteStore + hosted E2E + export/import（已完成）
+P8  插件 sandbox（已完成沙箱/capability/管理器/source 存储原型；正式入口未接）
 P9  reverse-kit 整理
 P10 运维部署和备份演练
 P11 AI Provider
@@ -179,4 +182,4 @@ v2 设计阶段只有在以下条件均满足时才算完成：
 - 测试有分层门禁；
 - 每个关键决定有 ADR。
 
-以上条件目前已经满足，下一步可以进入 P0 实现阶段。
+以上条件目前已经满足。P0-0 契约定版、P0-1 `contract-check`、P0-2 SQLite WASM spike、P0-3 migration 原型、P0-4 compat 原型、P4 Store 适配器、P5 Runtime/engine/meta/run-state/boot + 入口桥接 + 双写观察 + `?store=v4` / `?store=local` / `?store=remote` 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告、P6 API v1 + 安全加固、P7 RemoteStore/hosted E2E/export-import、P8 插件沙箱/管理器/source 存储原型、P9 reverse-kit 复现门禁 + APK 预检 + stage executor + evidence + claim registry + method claims、P10 运维模板/备份恢复、统一 check 门禁、CI fast/full gate、开源资源守卫/恢复已完成（见 ADR-0021～ADR-0056），下一步在真实仓库 untrack/配置 relay 或做 Cookie/CSRF。

@@ -14,3 +14,7 @@ Accepted
 ## 原因与影响
 
 这条边界同时保留 file:// 能力、SQLite 主格式和统一 StorePort；代价是需要处理 WASM 资源、IndexedDB quota、pagehide flush 和损坏恢复。详见 `V2-SQLITE-WASM-VALIDATION.md`。
+
+## 验证结果
+
+2026-12-14 完成 W1–W8 spike 验证，全部通过；相对 `fetch` 在普通 `file://` 下被 CORS 拒绝，正式实现必须内嵌 WASM。详见 ADR-0022 和 `_tmp/sqlite-wasm-validation/reports/report.json`。

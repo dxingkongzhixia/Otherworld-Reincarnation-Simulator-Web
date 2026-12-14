@@ -14,7 +14,7 @@
     "sections": {
       "type": "array",
       "uniqueItems": true,
-      "items": { "type": "string", "enum": ["profile", "active_run", "lives", "life_events", "plugin_state"] }
+      "items": { "type": "string", "enum": ["profile", "active_run", "lives", "life_events", "award_rains", "award_balls", "plugin_state"] }
     },
     "checksum": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" },
     "snapshot": { "$ref": "save-snapshot.schema.json" }

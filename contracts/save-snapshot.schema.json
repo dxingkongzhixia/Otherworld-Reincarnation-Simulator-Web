@@ -2,9 +2,42 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://isekai-rebirth.local/contracts/save-snapshot.schema.json",
   "title": "Isekai v2 SaveSnapshot",
+  "definitions": {
+    "awardBall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "value", "kind", "side", "collectedAt"],
+      "properties": {
+        "id": { "type": "integer", "minimum": 0 },
+        "value": { "type": "integer", "minimum": 0 },
+        "kind": { "type": "string", "enum": ["white", "gold"] },
+        "side": { "type": "string", "enum": ["left", "right"] },
+        "collectedAt": {
+          "anyOf": [
+            { "type": "null" },
+            { "$ref": "common.schema.json#/definitions/timestamp" }
+          ]
+        }
+      }
+    },
+    "awardRain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "seed", "level", "totalExp", "collectedExp", "status", "balls"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/definitions/id" },
+        "seed": { "type": "integer" },
+        "level": { "type": "integer", "minimum": 0 },
+        "totalExp": { "type": "integer", "minimum": 0 },
+        "collectedExp": { "type": "integer", "minimum": 0 },
+        "status": { "type": "string", "enum": ["pending", "active", "completed", "cancelled"] },
+        "balls": { "type": "array", "maxItems": 64, "items": { "$ref": "#/definitions/awardBall" } }
+      }
+    }
+  },
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "formatVersion", "revision", "updatedAt", "profile", "activeRun", "pluginState"],
+  "required": ["format", "formatVersion", "revision", "updatedAt", "profile", "activeRun", "awardRain", "pluginState"],
   "properties": {
     "format": { "const": "isekai-save-snapshot" },
     "formatVersion": { "type": "integer", "const": 4 },
@@ -56,7 +89,7 @@
           "required": ["world", "rootId", "seed", "save", "extras"],
           "properties": {
             "world": { "type": "string", "enum": ["magic", "xiuxian", "city"] },
-            "rootId": { "type": ["string", "integer"] },
+            "rootId": { "$ref": "common.schema.json#/definitions/id" },
             "seed": { "type": "integer" },
             "save": { "type": "object", "additionalProperties": true },
             "extras": {
@@ -65,13 +98,19 @@
               "required": ["talentIds", "consumed", "eventsPlayed", "history"],
               "properties": {
                 "talentIds": { "$ref": "common.schema.json#/definitions/integerArray" },
-                "consumed": { "$ref": "common.schema.json#/definitions/integerArray" },
+                "consumed": { "$ref": "common.schema.json#/definitions/stringArray" },
                 "eventsPlayed": { "type": "integer", "minimum": 0 },
                 "history": { "type": "array", "maxItems": 10000, "items": { "type": "object", "additionalProperties": true } }
               }
             }
           }
         }
+      ]
+    },
+    "awardRain": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "#/definitions/awardRain" }
       ]
     },
     "pluginState": {

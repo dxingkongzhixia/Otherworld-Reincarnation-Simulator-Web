@@ -1,3 +1,4 @@
+import { CHROME, E2E_DEPS, TMP_ROOT } from './paths.mjs';
 /**
  * 媒体与存档 e2e：
  *   1. file:// 打开 → 音频/Spine 可用、存档走 localStorage（双击可玩这条底线）
@@ -11,14 +12,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
-const require = createRequire('D:/dshWork/_tmp/e2e/');
+const require = createRequire(path.join(E2E_DEPS, 'package.json'));
 const puppeteer = require('puppeteer-core');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
 const WEB_INDEX = path.join(PROJECT, 'web', 'index.html');
 const SERVE = path.join(PROJECT, 'tools', 'serve.py');
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const DB = path.join(TMP_ROOT, 'isekai_e2e_media.db');
 const PORT = 8791;
 const BASE = `http://127.0.0.1:${PORT}/`;
 
@@ -205,7 +206,10 @@ async function runHttpMode(browser) {
 
 async function main() {
   log('启动 tools/serve.py ...');
-  const server = spawn('python', [SERVE, '--port', String(PORT), '--no-open'], {
+  try { fs.unlinkSync(DB); } catch (e) { /* ignore */ }
+  try { fs.unlinkSync(DB + '-wal'); } catch (e) { /* ignore */ }
+  try { fs.unlinkSync(DB + '-shm'); } catch (e) { /* ignore */ }
+  const server = spawn('python', [SERVE, '--port', String(PORT), '--no-open', '--db', DB], {
     cwd: PROJECT, stdio: ['ignore', 'pipe', 'pipe'],
   });
   server.stdout.on('data', () => {});

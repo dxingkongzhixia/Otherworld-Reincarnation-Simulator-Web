@@ -8,14 +8,28 @@
 web/
 ├─ index.html      所有界面（9 个 <section class="screen">）+ 脚本加载顺序
 ├─ style.css       全部样式（深色星空 + 金色描边，配色抄原版）
-├─ engine.js       ★ 纯逻辑：事件库、一世的状态机（不碰 DOM）
-├─ meta.js         ★ 元进度：灵魂强化 / 灵魂羁绊 / 礼包码
-├─ store.js        ★ 存档后端：SQLite（本地服务）或 localStorage，自动探测
+├─ core/
+│  ├─ engine/      ★ 纯逻辑：engine-core.js（事件库 / 一世状态机），engine-entry.js 映射回 window.Isekai
+│  └─ meta/        ★ 元进度：meta-core.js（强化 / 羁绊 / 礼包码），meta-entry.js 映射回 window.Meta
+├─ engine.js       旧入口兼容副本（simulate / 旧脚本仍可用；index.html 不再加载）
+├─ meta.js         旧入口兼容副本（simulate / 旧脚本仍可用；index.html 不再加载）
+├─ store.js        存档后端：SQLite（本地服务）或 localStorage，自动探测
 ├─ audio.js        BGM + 音效 + 静音开关
 ├─ spine.js        白洛竹 Spine 立绘（懒加载 pixi，WebGL）
+├─ app/
+│  ├─ run-state.js  ★ 进行中一世：buildRun / restoreSession / lifeRecord（已接入）
+│  ├─ boot.js       ★ 启动/存档探测：bootPersistence（已接入）
+│  └─ checkpoint-coordinator.js  app 级 checkpoint 原型（未接入）
+├─ compat/
+│  ├─ store-compat.js      StorePort → legacy window.Store facade
+│  ├─ legacy-store-port.js  v1 window.Store → StorePort（桥接期）
+│  └─ dual-write-store-port.js  双写观察（primary Legacy / secondary Browser）
+├─ runtime/
+│  ├─ runtime-context.js   RuntimeContext / selectStore
+│  └─ runtime-boot.js      创建 Runtime 并替换 window.Store
 ├─ app.js          界面流程：屏幕切换、渲染、事件绑定
 ├─ assets/         从 APK 导出的 PNG + 降采样后的 WAV + Spine 图集
-├─ vendor/         pixi 7.4.2 + pixi-spine 4.0.6（均 MIT，可随项目分发）
+├─ vendor/         pixi 7.4.2 + pixi-spine 4.0.6 + sql.js 1.13.0（均 MIT）
 └─ data/
    ├─ magic.js      魔幻世界 6188 条事件（生成物）
    ├─ xiuxian.js    修仙世界 4554 条事件（生成物）
@@ -28,15 +42,29 @@ web/
 
 ```
 data/magic.js → data/xiuxian.js → data/talents.js → data/meta-data.js → data/spine.js
-→ engine.js → audio.js → store.js → spine.js → meta.js → app.js
+→ core/engine/engine-core.js → core/engine/engine-entry.js
+→ audio.js → store.js → spine.js
+→ compat/store-compat.js → compat/legacy-store-port.js → compat/dual-write-store-port.js
+→ runtime/runtime-context.js → runtime/runtime-boot.js
+→ core/meta/meta-core.js → core/meta/meta-entry.js
+→ app/run-state.js → app/boot.js → app.js
 ```
 
+`?dualwrite=1` 或 `?store=v4` 时，`store.js` 之后还会插入 sql.js / schema-v4 / BrowserSqliteStore；
+`?store=local` 只插入 `local-sqlite-store.js`，`?store=remote` 插入
+`remote-sqlite-store.js` 和 `remote-auth.js`。默认路径不加载这些资源。
+`?store=v4` / `?store=local` / `?store=remote` 会分别让 Browser/Local/Remote
+StorePort 成为 primary，并把 v1 profile/run 首次导入；legacy 仅作兼容镜像/回退。
+
+`store.js` 仍是默认底层 v1 存储；`runtime-boot.js` 把它包成 LegacyStorePort（可选再包一层 DualWriteStorePort），并通过 StoreCompat 替换 `window.Store`。因此页面里的 `window.Store` 是 StoreCompat facade，不是原始 v1 Store。
+
 数据文件挂到 `window.__WORLD_MAGIC__` / `__WORLD_XIUXIAN__` / `__TALENTS__` /
-`__META_DATA__` / `__SPINE__`；`engine.js` 挂 `window.Isekai`；`meta.js` 挂 `window.Meta`；
+`__META_DATA__` / `__SPINE__`；`engine-entry.js` 挂 `window.Isekai`；`meta-entry.js` 挂 `window.Meta`；
 `audio.js` 挂 `window.GameAudio`；`store.js` 挂 `window.Store`；`spine.js` 挂 `window.SpineView`。
 
-> `meta.js` 必须排在 `store.js` 之后（`Meta.save()` 走 `Store.push()`），
+> `meta-core.js` 必须排在 `store.js` 之后（`Meta.save()` 走 `Store.push()`），
 > `data/spine.js` 必须排在 `spine.js` 之前。
+> 旧 `engine.js` / `meta.js` 不再是入口，但保留给 `simulate.mjs` 和兼容脚本。
 
 ## 2. 为什么是 IIFE + 全局变量
 
@@ -46,9 +74,9 @@ data/magic.js → data/xiuxian.js → data/talents.js → data/meta-data.js → 
 - 通过 `window.Xxx` 暴露接口
 - **不要改成 `import/export`**，否则双击就打不开了
 
-## 3. 数据格式（engine.js 里 `F` 常量）
+## 3. 数据格式（core/engine/engine-core.js 的 `F` 常量）
 
-事件被压成定长数组以省体积，下标见 `engine.js` 的 `F` 对象：
+事件被压成定长数组以省体积，下标见 `core/engine/engine-core.js` 的 `F` 对象：
 
 ```js
 const F = { pid: 0, content: 1, weight: 2, years: 3, jump: 4, yes: 5, no: 6, type: 7, ismain: 8,
@@ -58,7 +86,7 @@ const F = { pid: 0, content: 1, weight: 2, years: 3, jump: 4, yes: 5, no: 6, typ
 
 改字段顺序 = **同时改 `tools/build_web_data.py` 的 `FIELDS`**，否则数据全错。
 
-## 4. 引擎（engine.js）
+## 4. 引擎（core/engine/engine-core.js）
 
 ```
 World      事件库：id → Rec，pid → 池；roots = pid==id 的事件
@@ -90,7 +118,7 @@ Session    一世：attrs、year、talents、consumed、current、history
 
 **只读约定**：引擎不写 localStorage、不碰 DOM，方便 `tools/simulate.mjs` 直接批量跑。
 
-## 5. 元进度（meta.js）
+## 5. 元进度（core/meta/meta-core.js）
 
 ```js
 Meta.load()/save()             localStorage['isekai.meta.v1']
@@ -106,7 +134,7 @@ Meta.bondTalents()             羁绊天赋 89–93 的解锁状态（档位 + �
 Meta.bondTalentIds()           本局开局应带上的羁绊天赋 id（app.js 塞进 Session）
 ```
 
-数据结构见 `meta.js` 的 `blank()`：`level / unExperience / useProgressExp / attribute / resetUnmber /
+数据结构见 `core/meta/meta-core.js` 的 `blank()`：`level / unExperience / useProgressExp / attribute / resetUnmber /
 powerAtt / wisdomAtt / physiqueAtt / familyAtt / giftTalents / giftsToday / giftDay / usedCodes / roles[]`。
 
 > ⚠ **没有 `currency`**：灵元和「未使用经验」在原版是同一个字段 `PlayerSaveData.unExperience`，
@@ -135,7 +163,7 @@ home ──enter──> world ──选择──> attrs ──确认──> tale
 |---|---|
 | 新世界 | `tools/build_web_data.py` 的 `WORLDS` + `index.html` 的世界卡片 + `app.js` 的 `WORLD_DATA` 与 `bgmFor()` |
 | 新界面 | `index.html` 加 `<section id="screen-xxx">`，`app.js` 加 `show('xxx')` 和渲染函数 |
-| 新养成系统 | `meta.js` 加字段 + 方法，`index.html` 加界面；**同时**改 `blank()` 默认值、`store.js` 的 `STATE_KEYS`、`serve.py` 的 `PLAYER_COLS`/`DEFAULTS`、`db/schema.sql` |
+| 新养成系统 | `core/meta/meta-core.js` 加字段 + 方法，`index.html` 加界面；**同时**改 `blank()` 默认值、`store.js` 的 `STATE_KEYS`、`serve.py` 的 `PLAYER_COLS`/`DEFAULTS`、`db/schema.sql` |
 | 新音效 | 丢进 `web/assets/audio/`，在 `audio.js` 的 `SFX` 表加一行，按钮上写 `data-sfx="键名"` |
 | 换美术 | 覆盖 `web/assets/*.png`，文件名与 CSS 里引用一致即可 |
 | 换 Spine 模型 | 替换 `assets/textassets/skeleton.txt` + `atlas.txt` + 贴图，重跑 `tools/build_web_spine.py`；`web/spine.js` 里只有 `SKELETON_URL` 这个常量带模型名 |

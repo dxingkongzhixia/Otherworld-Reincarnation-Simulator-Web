@@ -5,6 +5,6 @@
   "apiVersion": 1,
   "entry": "plugin.js",
   "permissions": ["read:session", "read:history", "write:ui", "storage", "network"],
-  "network": { "domains": ["https://example.com"] },
+  "network": { "domains": ["https://example.com"], "methods": ["GET"] },
   "storage": { "quotaBytes": 262144 }
 }

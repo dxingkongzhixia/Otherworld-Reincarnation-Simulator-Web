@@ -1,0 +1,16 @@
+{
+  "format": "isekai-save-bundle",
+  "formatVersion": 1,
+  "source": "local",
+  "exportedAt": "2026-12-14T10:00:00Z",
+  "revision": 18,
+  "sections": [
+    "profile",
+    "active_run",
+    "lives",
+    "life_events",
+    "award_rains",
+    "award_balls",
+    "plugin_state"
+  ]
+}

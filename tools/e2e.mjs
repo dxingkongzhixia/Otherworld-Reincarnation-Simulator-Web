@@ -1,3 +1,4 @@
+import { CHROME, E2E_DEPS } from './paths.mjs';
 /**
  * 真实浏览器端到端测试：用 Chrome 打开 file:// 的网页版，点完整一条命。
  * 依赖 puppeteer-core（装在 _tmp/e2e，不进项目）。
@@ -7,14 +8,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const require = createRequire('D:/dshWork/_tmp/e2e/');
+const require = createRequire(path.join(E2E_DEPS, 'package.json'));
 const puppeteer = require('puppeteer-core');
 
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const PAGE = 'file:///D:/dshWork/isekai-rebirth-simulator/web/index.html';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PROJECT = path.dirname(HERE);
+const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href;
 const world = process.argv[2] || 'xiuxian';
-const shotDir = process.argv[3] || 'D:/dshWork/isekai-rebirth-simulator/docs/shots/web';
+const shotDir = process.argv[3] || path.join(PROJECT, 'docs', 'shots', 'web');
 
 fs.mkdirSync(shotDir, { recursive: true });
 

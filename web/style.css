@@ -517,6 +517,118 @@ html, body {
 }
 .bond-anim:hover { opacity: 1; }
 
+/* v2 remote store auth overlay (only shown for ?store=remote) */
+[hidden] { display: none !important; }
+.remote-auth {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(6, 8, 18, 0.78);
+  backdrop-filter: blur(4px);
+}
+.remote-auth-card {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #151a2b;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+.remote-auth-card h2 { margin: 0; font-size: 20px; }
+.remote-auth-card label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #b9c2d8; }
+.remote-auth-card input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #0d1220;
+  color: #f2f5ff;
+  font-size: 14px;
+}
+.remote-auth-status { margin: 0; min-height: 18px; font-size: 12px; color: #9ba7c2; }
+.remote-auth-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.store-mode-btn { margin-top: 8px; }
+
+/* v2 v1→v4 migration preview/report */
+.store-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(6, 8, 18, 0.78);
+  backdrop-filter: blur(4px);
+}
+.store-modal-card {
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #151a2b;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+.store-modal-card h2 { margin: 0; font-size: 20px; }
+.store-migrate-body {
+  margin: 0;
+  max-height: 46vh;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 10px;
+  background: #0d1220;
+  color: #dfe6fa;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.store-migrate-note { margin: 0; font-size: 12px; color: #9ba7c2; }
+.store-modal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.resource-missing {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(6, 8, 18, 0.9);
+}
+.resource-missing-card {
+  width: min(520px, 100%);
+  padding: 24px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #151a2b;
+  color: #e8edff;
+  line-height: 1.7;
+}
+.resource-missing-card h2 { margin: 0 0 8px; }
+.resource-missing-card p { margin: 8px 0; color: #b9c2d8; font-size: 13px; }
+.resource-missing-card code {
+  display: block;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #0d1220;
+  color: #f2f5ff;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .fallback-banner {
   position: fixed;
   left: 12px;

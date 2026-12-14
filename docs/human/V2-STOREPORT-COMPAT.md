@@ -1,6 +1,6 @@
 # StorePort 兼容层设计
 
-> 状态：设计完成，尚未实现。
+> 状态：设计完成，P0-4 兼容层已实现；当前完成**双写观察期**、**`?store=v4` / `?store=local` / `?store=remote` 主存储原型**（Runtime + LegacyStorePort + StoreCompat 已接入入口，Browser/Local/Remote StorePort 可 opt-in 成为 primary）。
 >
 > 目标：在渐进式拆分期间，让既有 `window.Store`、`window.Meta` 和 `app.js` 同步调用继续可用，同时把新 Runtime/Application Service 统一到异步 `StorePort`。
 
@@ -44,6 +44,8 @@ StorePort v2 (唯一新契约)
 
 兼容层只负责字段/调用映射，不负责业务规则、schema migration、网络重试或冲突决策。`Meta`/engine 的领域对象必须通过序列化器转换为 `SaveSnapshot`；`currency`、密码、token 等不在映射表中。
 
+经验雨的逐球入账由领域层触发 `collectAwardBall`，兼容层不得把多颗球合并成一个普通 checkpoint，也不得在失败时静默丢弃已收集状态。
+
 生命周期顺序固定为：
 
 ```text
@@ -64,5 +66,29 @@ application shutdown → CompatAdapter.flush → StorePort.close
 
 ## 6. 兼容测试向量
 
-必须覆盖：旧 API 读空档案、写 profile、保存/恢复 active run、结算人生、重复 clearRun、并发 checkpoint 顺序、open 失败扇出、revision 冲突停队列、导入后旧读取路径看到新 snapshot。测试只使用临时数据库，不接触正式 `saves/`。
+必须覆盖：旧 API 读空档案、写 profile、保存/恢复 active run、结算人生、重复 clearRun、并发 checkpoint 顺序、open 失败扇出、revision 冲突停队列、导入后旧读取路径看到新 snapshot、经验雨逐球入账幂等。测试只使用临时数据库，不接触正式 `saves/`。
+
+## 7. P0-4 原型结果（2026-12-14）
+
+实现：
+
+- `web/compat/store-compat.js`：`window.StoreCompat.create()` + `installLegacy()`，经典脚本、已接入 `index.html` 的桥接期。
+- `tools/test_store_compat.mjs`：10 项 PASS。
+
+已覆盖：
+
+- open/load/hydrate；
+- 普通 save/saveRun 合并为一个 checkpoint；
+- recordLife 先 flush profile 再 critical recordLife；
+- 重复 clearRun；
+- REVISION_CONFLICT 停队列并可 reset；
+- open 失败向 load 传播；
+- plugin state / award collection critical 顺序；
+- 可重试错误保留 dirty；
+- installLegacy 的 v1 Store 形状；
+- close flush。
+
+未做：Cookie/CSRF/refresh、正式默认切换、删除旧写路径。默认行为仍是 v1，双写与 v4/local/remote primary 都需显式参数。
+
+> 更新：P5 入口桥接、双写观察、v4/local/remote 主存储原型已完成——`index.html` 加载 `store-compat.js`、`legacy-store-port.js`、`dual-write-store-port.js`、`runtime-boot.js`；`?dualwrite=1` 观察 BrowserSqliteStore，`?store=v4` 用 BrowserSqliteStore，`?store=local` 用 LocalSqliteStore，`?store=remote` 用 RemoteSqliteStore 并显示登录/绑定浮层（server/token 不可用时回退 v1）。默认路径仍是 v1 `store.js`。下一步是安全加固与正式默认切换。
 

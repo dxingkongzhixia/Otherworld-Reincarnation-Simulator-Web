@@ -1,6 +1,6 @@
 # v2 API、身份安全与插件运行时补充设计
 
-> 状态：设计完成，尚未实现。本文补充 `V2-API-V1.md`、`V2-CONTRACTS.md` 中未冻结的请求/响应字段、安全边界和插件消息协议。
+> 状态：设计完成，P0-0 契约定版已完成，尚未实现。本文补充 `V2-API-V1.md`、`V2-CONTRACTS.md` 中未冻结的请求/响应字段、安全边界和插件消息协议。
 > 范围：在线 hosted 模式；local/standalone 复用 StorePort，但不获得在线身份能力。
 
 ## 1. 统一 HTTP 契约
@@ -51,13 +51,15 @@ Bearer 令牌和 cookie 二选一，服务端禁止同时接受两个不同身�
 
 ### 1.3 修改请求公共字段
 
-所有 PUT/POST/DELETE（登录除外也建议携带）必须包含：
+所有修改游戏数据的 PUT/POST/DELETE 必须包含：
 
 ```json
 {"requestId":"req_...","clientVersion":"0.2.0","expectedRevision":19}
 ```
 
-`requestId` 为客户端随机 UUID/ULID，服务端按 `(accountId, requestId, method, path)` 保存 24 小时结果指纹；同指纹重放返回原响应，不重复副作用。请求体未知字段拒绝（安全字段见 §3.5）。
+`POST /auth/bind`、`POST /auth/login`、`POST /auth/refresh` 不需要 `expectedRevision`（尚未绑定或刷新 session 时没有档案 revision），但仍必须携带 `requestId` 和 `clientVersion`。
+
+`requestId` 为客户端随机 UUID/ULID，服务端按 `(accountId, requestId, method, path)` 保存 24 小时结果指纹；同指纹重放返回原响应，不重复副作用。`auth/bind` 在绑定前没有 accountId，幂等键使用 `(guestId, requestId, method, path)`。请求体未知字段拒绝（安全字段见 §3.5）。
 
 ## 2. API v1 具体请求/响应
 
@@ -99,6 +101,8 @@ Bearer 令牌和 cookie 二选一，服务端禁止同时接受两个不同身�
 
 `POST /api/v1/auth/logout`：撤销当前 session（幂等 204 或成功包络）。`POST /api/v1/auth/sessions/revoke-all`：密码修改或用户确认后撤销全部 session。
 
+`POST /api/v1/auth/refresh`：使用 HttpOnly refresh cookie（或启用 refresh token 时的受保护凭据）换取新的短期 access session；失败返回 `AUTH_EXPIRED`，客户端必须重新登录，不能自动重放写请求。
+
 `GET /api/v1/auth/session`：只返回 `authenticated、account摘要、expiresAt、sessionId`，不返回令牌本身。
 
 ### 2.3 Profile/Run checkpoint
@@ -126,9 +130,13 @@ Bearer 令牌和 cookie 二选一，服务端禁止同时接受两个不同身�
 
 `POST /save/import/commit` 请求 `{requestId,importToken,expectedRevision,confirm:"replace"}`，响应 `{revision,backupId,imported}`。importToken 单次、10 分钟过期，并绑定 session、文件 hash 和预览结果。
 
-`GET /save/export` 返回 `application/vnd.isekai.save+sqlite`，带 `X-Save-Revision`；导出不含任何身份密钥。
+`GET /save/export` 返回 `application/vnd.isekai.save+sqlite`，带 `X-Save-Revision`；导出覆盖 profile、active_run、lives、life_events、award_rains、award_balls、plugin_state，不含任何身份密钥。
 
-### 2.6 插件状态
+### 2.6 经验雨收集
+
+`POST /awards/collect` 请求 `{requestId,clientVersion,expectedRevision,rainId,ballId}`。服务器在同一事务中校验 rain 属于当前 profile、ball 未收集，标记 collected、增加 `profile.un_experience` 和 `award_rains.collected_exp`、递增 revision。重复 requestId 或已收集 ball 必须幂等返回已有结果，不得重复加经验。
+
+### 2.7 插件状态
 
 `GET /plugins/state/:pluginId` 返回 `{pluginId,version,state,revision,quota:{usedBytes,maxBytes}}`。
 
@@ -190,9 +198,9 @@ TLS 1.2+，生产强制 HTTPS/HSTS；拒绝明文 hosted API。审计记录 requ
  "storage":{"quotaBytes":262144}}
 ```
 
-权限含义：`read:session` 只读脱敏 RuntimeContext；`read:history` 只读事件摘要（不含账号字段）；`write:ui` 仅注册 UI slot/通知；`storage` 仅自身 namespace；`network` 必须同时声明 HTTPS 域名和方法。第一版不存在 `read:account`、`read:token`、`write:save`、任意 SQL 权限。
+权限含义：`read:session` 只读脱敏 RuntimeContext；`read:history` 只读事件摘要（不含账号字段）；`write:ui` 仅注册 UI slot/通知；`storage` 仅自身 namespace；`network` 必须同时声明 HTTPS 域名和方法。第一版不存在 `read:account`、`read:token`、`write:save`、`write:commands`、任意 SQL 权限。
 
-宿主在每次调用检查 capability；manifest 变更需重新确认。网络域名精确匹配 origin（禁止通配符、IP literal、`http:`、重定向到未声明 origin）。
+宿主在每次调用检查 capability；manifest 变更需重新确认。网络域名精确匹配 origin（禁止通配符、IP literal、`http:`、重定向到未声明 origin）。`entry` 只允许插件包根目录下的单文件 `.js`，禁止 `../` 或绝对路径。`network.methods` 只允许 `GET` / `POST`，省略时按 `GET` 处理。
 
 ### 4.3 网络代理
 

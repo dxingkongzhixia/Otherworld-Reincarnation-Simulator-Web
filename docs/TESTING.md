@@ -1,6 +1,6 @@
 # 测试
 
-> 六套自动化测试 + 一套无头模拟。全部是「跑一遍看结果」，不需要人工点。
+> 六套浏览器/引擎自动化测试 + 一套无头模拟；另有 v2 契约门禁（见 §9）。全部是「跑一遍看结果」，不需要人工点。
 
 ## 1. 引擎无头模拟（最快，先跑这个）
 
@@ -56,7 +56,7 @@ node tools/e2e_meta.mjs
 node tools/e2e_media.mjs
 ```
 
-会**自己拉起 `tools/serve.py`（8791 端口）**，然后跑两种打开方式。
+会**自己拉起 `tools/serve.py`（8791 端口，临时库 `_tmp\isekai_e2e_media.db`）**，然后跑两种打开方式。
 
 **file:// 模式（双击打开这条底线）**
 
@@ -160,3 +160,614 @@ npm init -y; npm install puppeteer-core
 
 > 注意：`adb input tap` 的触摸事件在这套 ARM 翻译环境下**会被丢弃**（键盘事件正常），
 > 所以原版自动化点击不可靠，当时是靠多次尝试推进的。以后要做原版行为对照，用宿主侧真实鼠标或真机。
+
+## 9. v2 契约门禁（P0-1）
+
+```powershell
+node tools/contract-check.mjs --all
+```
+
+检查 `contracts/*.schema.json`、跨文件 `$ref`、`contracts/examples/*.json`、敏感字段、插件权限和静态业务规则。不启动浏览器、不连接网络、不写数据库。
+
+依赖不在项目内，放在 `D:\dshWork\_tmp\contract-check`：
+
+```powershell
+mkdir D:\dshWork\_tmp\contract-check
+cd D:\dshWork\_tmp\contract-check
+npm init -y
+npm install ajv@8.20.0 ajv-formats@3.0.1
+```
+
+可用环境变量 `CONTRACT_DEPS` 指向其他依赖目录。`--json` 输出机器可读报告；`--strict` 把 warning 视为失败。报告同时写入 `D:\dshWork\_tmp\contract-check\reports\`。
+
+退出码：`0` 通过、`1` 契约失败、`2` 参数错误、`3` 依赖/环境错误、`4` `contracts/` 缺失。
+
+## 10. SQLite WASM + IndexedDB 验证（P0-2）
+
+```powershell
+cd D:\dshWork\_tmp\sqlite-wasm-validation
+node run-validation.mjs
+```
+
+用真实 `file://` 页面验证 W1–W8；不使用 `--allow-file-access-from-files`。结果写入 `_tmp\sqlite-wasm-validation\reports\report.json` 和 `report.md`，并生成 `w8.sqlite` 供 Python 原生 SQLite 交叉检查。详见 `_tmp/sqlite-wasm-validation/README.md`。
+
+## 11. v3 → v4 迁移测试（P0-3）
+
+```powershell
+python tools\test_migrate_v3_v4.py
+```
+
+独立回归测试：dry-run 不修改源库、pending 校验、apply 备份/原子替换、非法 active run 阻断、seq 断裂失败、已迁移幂等。测试使用临时目录，不接触正式 `saves/isekai.db`。
+
+## 12. StorePort 兼容层测试（P0-4）
+
+```powershell
+node tools\test_store_compat.mjs
+```
+
+覆盖：open/load/hydrate、普通 checkpoint 合并、recordLife 顺序、重复 clearRun、revision 冲突停队列、open 失败、plugin/award critical 顺序、可重试错误保留 dirty、installLegacy 形状、close flush。兼容层当前未被 `web/index.html` 加载。
+
+## 13. StorePort 适配器测试（P4）
+
+```powershell
+node tools\test_store_ports.mjs
+```
+
+- `BrowserSqliteStore`：sql.js + 内嵌 WASM + fake IndexedDB，验证 profile/activeRun/checkpoint、recordLife、award collect、close/open 持久化；
+- `LocalSqliteStore`：启动 `tools/store_server.py`，验证同一组 StorePort 向量、lives、plugin state、export。
+
+测试依赖在 `D:\dshWork\_tmp\sqlite-wasm-validation`（`sql.js`、`fake-indexeddb`）。可用 `STORE_DEPS` 覆盖依赖目录。当前两个适配器都未被 `web/index.html` 加载。
+
+真实 `file://` 验证：`_tmp/storeport-p4/run-browser.mjs`（写入后刷新，确认 IndexedDB 恢复；不使用 `--allow-file-access-from-files`）。
+
+## 14. Runtime / Checkpoint 接入测试（P5 原型）
+
+```powershell
+node tools\test_runtime.mjs
+```
+
+在同一个 VM 中加载真实 `data/magic.js`、`engine.js`、`meta.js`、BrowserSqliteStore、StoreCompat、RuntimeContext、CheckpointCoordinator，验证 boot、`window.Store` 兼容替换、Meta.hydrate、Session 开局、saveRun/loadRun、recordLife/lives 和 coordinator checkpoint。入口桥接与双写观察见 §25/§26。
+
+## 15. Core 等价性与入口（P5 第二部分）
+
+```powershell
+node tools\test_core_equivalence.mjs
+```
+
+对比旧 `web/engine.js` / `web/meta.js` 与新 `web/core/engine/engine-core.js` / `web/core/meta/meta-core.js`：
+
+- engine：40 个 seed 的事件历史、属性、天赋、save_data 完全一致；
+- meta：升级/加点/重置/羁绊/礼包码/经验雨/送礼结果完全一致。
+
+`web/index.html` 已切到 core + entry；旧 `engine.js` / `meta.js` 仅保留兼容。浏览器 E2E 继续覆盖入口：`e2e`、`e2e_meta`、`e2e_gift`、`e2e_media`、`e2e_run`、`e2e_award`。
+
+## 16. App run-state 测试（P5 应用流程）
+
+```powershell
+node tools\test_app_flow.mjs
+```
+
+验证 `web/app/run-state.js`：
+
+- `buildRun` 的 world/rootId/seed/save/extras 与 80 条历史截断；
+- `restoreSession` 恢复属性、年份、天赋 id、消耗集合、历史；
+- `lifeRecord` 的灵元增益、事件 `id` + `eventId` 兼容字段、delta。
+
+`web/app.js` 仍保留屏幕切换/渲染；`checkpoint-coordinator.js` 尚未接入入口。
+
+## 17. App boot 测试（P5 启动流程）
+
+```powershell
+node tools\test_app_boot.mjs
+```
+
+覆盖 `web/app/boot.js`：
+
+- sqlite 后端 hydrate + livesPlayed + loadRun；
+- local 后端不 hydrate；
+- `Store.init()` 失败退回 local；
+- `loadRun()` 抛错视为无进行中一世；
+- 无 store。
+
+浏览器 E2E `e2e` / `e2e_media` / `e2e_run` 继续覆盖真实启动路径。
+
+## 18. Hosted API v1 测试（P6 原型）
+
+```powershell
+node tools\test_api_v1.mjs
+```
+
+测试会自行启动 `server/api_v1.py`（临时库 `_tmp\api-v1\api.db`），覆盖：
+
+- 游客 bind / login / refresh / logout / session；
+- Argon2id 密码（数据库只存 `$argon2id$...`）；
+- Bearer 认证、未认证 401、错误密码 401；
+- profile / run / lives.complete / award / reward / plugin state；
+- `expectedRevision` 冲突 409；
+- 写接口 requestId 重放。
+
+依赖 `argon2-cffi`；测试使用 `D:\dshWork\_tmp\api-v1\pylibs`，生产按 `server/requirements.txt` 安装。当前未实现 `/save/export|import`、Cookie/CSRF、限速和多实例。
+
+## 19. RemoteSqliteStore（P6/P7 客户端）
+
+```powershell
+node tools\test_remote_store.mjs
+```
+
+启动 `server/api_v1.py`，用 `RemoteSqliteStore` 验证：
+
+- 游客 bind → session → open；
+- composite checkpoint（profile + activeRun + pluginState）单请求；
+- recordLife + life_events、award collect、lives、plugin state；
+- revision conflict；
+- 第二实例 login/refresh/logout；
+- 未认证访问；
+- hosted export/import 当前明确抛 `SCHEMA_UNSUPPORTED`。
+
+Remote 客户端目前未接入 `index.html`；`RuntimeContext.selectStore('hosted')` 已支持选择它。
+
+## 20. Hosted 浏览器 E2E（P7）
+
+```powershell
+node tools\test_hosted_browser.mjs
+```
+
+启动临时 `server/api_v1.py`，在真实 `file://` 页面加载 RemoteSqliteStore：
+
+- 游客 bind → composite checkpoint → reload；
+- login → hosted snapshot 恢复；
+- recordLife → award collect → lives/loadLife；
+- 不使用 `--allow-file-access-from-files`，无页面 JS 错误。
+
+依赖 Puppeteer（`_tmp\e2e`）和 `argon2-cffi`（`_tmp\api-v1\pylibs`）。当前 hosted E2E 未接入 v1 `index.html`。
+
+## 21. Hosted 导出/导入（P7）
+
+```powershell
+node tools\test_export_import.mjs
+```
+
+启动临时 `server/api_v1.py`，用 RemoteSqliteStore 验证：
+
+- `GET /save/export` 只导出当前 profile 的 v4 数据；
+- 导出 bytes 不含 `$argon2` 密码哈希或 accessToken；
+- `POST /save/import/preview` 返回 importToken、sourceRevision、counts；
+- `POST /save/import/commit` 按 expectedRevision 事务替换；
+- 另一个账号导入同一 bundle 时映射到自己的 profile，互不影响。
+
+导入会重映射 lives/award rain 的 ID，避免跨用户主键冲突。
+
+## 22. 插件 manifest / 沙箱宿主（P8）
+
+```powershell
+node tools\test_plugin_manifest.mjs
+node tools\test_plugin_host.mjs
+```
+
+- `test_plugin_manifest`：合法 manifest、未知字段、entry 穿越、network/storage 双向依赖、HTTPS 精确 origin、GET/POST、quota、未知权限。
+- `test_plugin_host`：真实 `file://` + Puppeteer，验证 nonce 握手、runtime/session/history、storage、quota、未知方法、ui.notify、网络白名单和拒绝。
+
+插件宿主当前未加载进 `index.html`，也未接插件安装/启用 UI。
+
+## 23. 插件管理器 / 安装 UI（P8）
+
+```powershell
+node tools\test_plugin_manager.mjs
+node tools\test_plugin_manager_ui.mjs
+```
+
+- `test_plugin_manager`：安装校验、确认回调、启用/禁用/卸载、`isekai.plugin-manager` plugin_state 保存/恢复。
+- `test_plugin_manager_ui`：真实 `file://` + Puppeteer，点击启用/禁用/卸载，检查状态文案和 host start/stop。
+
+管理器当前未加载进 `index.html`；插件源码已改为独立 `PluginSourceStore`（IndexedDB），plugin_state 只保存 manifest/enabled。真实入口接入仍未做。
+
+## 24. 插件 source 存储 / 文件导入（P8）
+
+```powershell
+node tools\test_plugin_source.mjs
+```
+
+- `PluginSourceStore`：IndexedDB `isekai-plugin-sources`，按 pluginId 保存 manifest + code；
+- `PluginManager` 接入 sourceStore 后，`plugin_state` 只保存 manifest/enabled，不保存 code；
+- `installFromFiles([manifest.json, plugin.js])` 读取文件并调用安装流程；
+- UI 提供 manifest/code 文件选择和“导入插件”按钮；
+- 删除插件时同时删除 source。
+
+测试覆盖 source put/get/list/delete/clear、文件导入、manager state 不含 code、restore 从 source 恢复 code。
+
+## 25. Runtime 入口桥接（P5）
+
+`web/index.html` 现在加载：
+
+```text
+store.js → compat/store-compat.js → compat/legacy-store-port.js
+→ runtime/runtime-context.js → runtime/runtime-boot.js → core/meta → app.js
+```
+
+`window.Store` 是 StoreCompat facade，`LegacyStorePort` 底层仍调用 v1 `store.js`。因此：
+
+- file:// 仍是 localStorage；
+- http:// 仍是 `tools/serve.py` v3；
+- 所有六套浏览器 E2E 保持通过；
+- 这不是最终 v2 存储，下一步是双写观察和 Browser/Local StorePort 切换。
+
+回归：
+
+```text
+e2e / e2e_meta / e2e_gift / e2e_media / e2e_run / e2e_award  PASS
+node tools/test_store_compat.mjs  PASS
+node tools/test_runtime.mjs       PASS
+```
+
+## 26. 双写观察期（P5）
+
+`?dualwrite=1` 时入口额外加载 sql.js / schema / BrowserSqliteStore，并创建
+`DualWriteStorePort(primary=LegacyStorePort, secondary=BrowserSqliteStore)`。
+默认路径不加载 sql.js/WASM，双击行为不变。
+
+```powershell
+node tools\test_dual_write.mjs          # 内存双写 + coercion
+node tools\test_dual_write_browser.mjs  # LegacyStorePort → BrowserSqliteStore
+node tools\test_dual_write_entry.mjs    # 真实 Chrome ?dualwrite=1 + 默认入口
+```
+
+观察规则：
+
+- 读写权威仍是 primary；
+- secondary 为空时用 primary seed；
+- 每次 checkpoint/life/clear/plugin 写入后比较快照；
+- `valueDiffs` 是真实差异，`coercion: true` 是 number ↔ TEXT 等类型差异；
+- secondary 失败只记录，不阻断 primary。
+
+已发现：v1 `rootId` / `save.eventId` 为 number，v4 schema 为 TEXT。正式切换前需统一类型或迁移归一化。
+
+## 27. v4 主存储入口（?store=v4）
+
+`?store=v4` 时 `BrowserSqliteStore` 成为 primary，legacy 作为镜像：
+
+- 首次打开自动导入 localStorage 的 profile + active run；
+- v4 写入后镜像回 legacy，保留 v1 回退；
+- `Store.backend === 'sqlite'`；
+- 默认路径不加载 sql.js/WASM，行为不变。
+
+```powershell
+node tools\test_v4_entry.mjs   # 预置 v1 档案 → v4 导入/写入/刷新
+node tools\e2e_v4.mjs          # 真实 Chrome ?store=v4 走完一生
+```
+
+`test_v4_entry` 覆盖导入、legacy 镜像、v4 写入、刷新不重复导入、Meta hydrate、经验雨写入与刷新恢复。
+`e2e_v4` 覆盖死亡后 activeRun 清空、lives/life_events 进 v4、pending 经验雨写入、无 JS 错误。
+
+`sqlite-core.recordLife` 同时接受 StorePort 的 `{life, events}` 和 StoreCompat 的 v1 扁平形状；`test_store_ports` 已加扁平断言。
+
+经验雨持久化：
+
+- `Meta.save()` 携带 `awardRain`；
+- `StoreCompat` 把 profile + awardRain 合并成一个 checkpoint；
+- Browser/Local/Hosted checkpoint 都接受 `awardRain`；
+- 启动时 `Meta.adoptAwardRain` 恢复 active/collected/balls；
+- 默认 v1 路径仍不持久化经验雨。
+
+## 28. Local 主存储入口（?store=local）
+
+`?store=local` 使用 `tools/store_server.py` 的 v4 JSON-RPC 作为 primary：
+
+```text
+?store=local
+?store=local&localBase=http://127.0.0.1:8896/api/v1/store/rpc
+```
+
+- 首次打开从 v1 localStorage 导入 profile + active run；
+- profile / activeRun / lives / awardRain 都写 local v4；
+- server 不可达时 fallback 到 v1；
+- 仅该模式加载 `local-sqlite-store.js`。
+
+```powershell
+node tools\test_local_entry.mjs  # 导入 / 写入 / 经验雨 / fallback
+node tools\e2e_local.mjs         # 真实 Chrome 走完一生
+```
+
+依赖临时库：`_tmp/local-entry/local.db` 与 `_tmp/local-entry/e2e.db`，测试自行清理。
+
+顺带覆盖：`StoreCompat` checkpoint 先 `await ready()`；`store_server.recordLife` 接受 v1 扁平 payload。
+
+## 29. Hosted/Remote 主存储入口（?store=remote）
+
+```text
+?store=remote
+?store=remote&remoteBase=http://127.0.0.1:8899/api/v1
+```
+
+- 无 token 时先以 v1 启动，显示登录/绑定浮层；
+- 绑定或登录成功后 token 存 `isekai.remote.session.v1` 并 reload；
+- 首次 remote 打开从 v1 导入 profile + active run；
+- profile / activeRun / lives / awardRain 写 Hosted API；
+- token 无效或网络失败自动回退 v1。
+
+```powershell
+node tools\test_remote_entry.mjs
+```
+
+`test_remote_entry` 覆盖 auth 浮层、绑定、登录、首次导入、profile 写入、经验雨、刷新恢复、无 JS 错误。需要 `_tmp/api-v1/pylibs` 的 argon2-cffi，测试自行启动 `server/api_v1.py` 与临时库。
+
+## 30. Hosted API 安全加固
+
+```powershell
+node tools\test_api_v1.mjs      # CORS 白名单 + 限速 + 审计
+node tools\test_remote_store.mjs # access token 自动 refresh + onSession
+```
+
+- `--allow-origin`：逗号分隔白名单；默认 `*` 仅限本地开发；
+- auth 限速 20 次/分/IP，写入限速 240 次/分/IP；
+- `auth_audit` 记录 bind/login/refresh/logout/auth_failed/rate_limit；
+- RemoteSqliteStore 遇到 AUTH_REQUIRED/AUTH_EXPIRED 自动 refresh 并重试一次；
+- runtime-boot 的 `onSession` 把新 token 写回 localStorage。
+
+未做：HttpOnly Cookie + CSRF、分布式限速、登录锁定、TLS/反向代理。
+
+## 31. 运维模板与备份恢复（P10）
+
+```powershell
+python tools\test_backup_restore.py
+```
+
+覆盖：
+
+- online backup + `.sha256` + integrity/foreign_key/schema 校验；
+- restore + `pre-restore` 安全副本；
+- 目标存在但未传 `--force` 时拒绝；
+- sidecar 校验失败（篡改备份）时拒绝；
+- 恢复后 profile/used_codes 一致。
+
+模板与手册见 `deploy/README.md`；备份/恢复命令：
+
+```powershell
+python tools\backup_hosted.py --db _tmp/hosted.db --out-dir _tmp/backups --keep 7
+python tools\restore_hosted.py --backup _tmp/backups/hosted-....db --db _tmp/hosted.db --force
+```
+
+真实 Linux/Caddy/systemd 演练仍需在目标机执行；单实例 SQLite 不支持多 API 写入者。
+
+## 32. reverse-kit 复现门禁（P9）
+
+```powershell
+python reverse-kit\commands\reproduce.py
+python reverse-kit\commands\verify-manifest.py _tmp\reverse-kit\reports\run-....json
+python tools\test_reverse_kit.py
+```
+
+覆盖：
+
+- 在 `_tmp/reverse-kit/<run-id>/` 重跑 `build_web_data/meta/spine`；
+- 与已提交 `web/data/*.js`、`web/assets/spine/bailuozu.png` 逐字节比较；
+- manifest 记录 source/input/output hash、命令、Python/平台版本、evidence；
+- 连续两次复现输出 hash 稳定；
+- source APK 与正式存档 hash 不变。
+
+范围：网页生成数据复现；APK 解包/IL2CPP/反汇编命令仍待迁入 `reverse-kit/commands/`。
+
+APK 流水线预检：
+
+```powershell
+python reverse-kit\commands\unpack-apk.py --info --json
+python reverse-kit\commands\plan.py --json
+```
+
+- `unpack-apk.py --info` 只读 APK，输出 SHA-256、entries、Data 文件数和必需条目；
+- `unpack-apk.py --out` 安全解包到临时目录，拒绝写 `source/`；
+- `plan.py` 检查 10 个阶段的输入/输出/工具，标记 done/ready/blocked，不执行重命令；
+- `tools/test_reverse_kit.py` 已覆盖 APK info 与 pipeline 预检。
+
+Stage executor：
+
+```powershell
+python reverse-kit\commands\run-pipeline.py --json                 # dry-run
+python reverse-kit\commands\run-pipeline.py --execute --json       # 执行 ready 阶段
+python tools\test_pipeline_executor.py
+```
+
+- 默认 dry-run；已 done 阶段默认跳过；
+- `--stage/--from/--to` 选择；`--rerun-done` 重跑；
+- destructive 阶段需要 `--allow-destructive`；
+- outputs 只允许 `_tmp/unpacked/data/reverse/assets/docs/web`；
+- 每阶段校验 source/save hash 并记录 evidence；
+- 失败立即停止。
+
+Evidence：
+
+```powershell
+python reverse-kit\commands\evidence.py --json
+python reverse-kit\commands\evidence.py --grep PlayerSaveData --json
+python tools\test_reverse_evidence.py
+```
+
+- 默认记录 APK/IL2CPP/API/生成物/contract gate；
+- `--grep` 在 reverse/API/save 文档中做行扫描；
+- 输出 JSON + Markdown 到 `_tmp/reverse-kit/reports/`；
+- 无匹配标记 `unresolved`，不写成已证实结论。
+
+Claim registry：
+
+```powershell
+python reverse-kit\commands\claims.py --json
+python tools\test_claims.py
+```
+
+`claims/core.json` 绑定 statement / queries / expectedFiles / resultPolicy，
+带 `method` 的 claim 还会解析 script.json + ELF offset + 代码字节。
+当前 10 条：pass 9 / hypothesis 1 / unresolved 0。缺文件或方法时一律 unresolved。
+
+Method evidence：
+
+```powershell
+python reverse-kit\commands\method-evidence.py --method pick_father_event --json
+python tools\test_method_evidence.py
+```
+
+- `script.json` 查方法 → VA / signature；
+- ELF64 PT_LOAD → 文件 offset；
+- 读取代码字节切片；
+- `--disassemble` 可选，capstone/pyelftools 缺失时 unresolved。
+
+## 33. 默认 v1/v4 切换与回滚
+
+```powershell
+node tools\test_store_mode.mjs
+```
+
+主页按钮：
+
+- 默认：`启用 v4 存档`；
+- 确认前显示迁移预览：等级 / 灵元 / 礼包码 / 羁绊 / 进行中的一世 / 经验雨；
+- 预览阶段可下载 `isekai-v1-backup-*.json`，确认时同时写 `isekai.store.backup.v1`；
+- 确认后：`isekai.store.mode=v4`，首次导入 profile/run，之后无参数打开也走 v4；
+- 迁移完成显示 v4 revision / 导入结果 / 人生流水 / 经验雨报告，并可下载报告；
+- 报告同时写 `isekai.store.migration.report.v1`；
+- `回到 v1 存档`：写 `isekai.store.mode=v1`，继续使用 localStorage 镜像；
+- v4 打开失败自动回退 v1，并显示失败报告。
+
+测试覆盖迁移预览、完成报告、无参数默认 v4、回滚和 localStorage 镜像。
+
+## 34. 统一 check.mjs 总门禁
+
+```powershell
+node tools\check.mjs                 # 默认 fast（19 步）
+node tools\check.mjs --all           # 含浏览器 E2E 与 hosted API
+node tools\check.mjs --dry-run --json
+node tools\check.mjs --only contracts --json
+node tools\check.mjs --browser
+node tools\test_check.mjs            # 总门禁自测
+```
+
+- 分类：contract / logic / storage / api / plugin / reverse / ops / browser；
+- 报告：`_tmp/check/<run-id>/report.json`；
+- 每步记录 status / exitCode / duration / stdout/stderr tail；
+- 运行前后校验 source APK 与正式存档 hash；
+- 依赖缺失默认 skip，`--strict` 视为失败；
+- `--fail-fast` 首个失败停止。
+
+默认 fast 当前 21/21 PASS。
+
+## 35. CI fast gate
+
+`.github/workflows/ci.yml`：
+
+- ubuntu-latest、Node 24、Python 3.12；
+- 安装 sql.js/fake-indexeddb 到 `_ci_deps/sqlite-wasm-validation`；
+- 运行 `node tools/check.mjs --json`；
+- 上传 `check-summary.json` 和 `_tmp/check/**`。
+
+`check.mjs` 支持：
+
+```text
+ISEKAI_DEPS_ROOT
+CHROME_PATH
+requiresSource
+```
+
+没有 `source/*.apk` 时 reverse 步骤自动 skip，fast gate 仍可运行。
+详见 `deploy/CI.md`。
+
+### 浏览器依赖参数化
+
+```text
+tools/paths.mjs
+```
+
+统一导出：
+
+```text
+ROOT / WORKSPACE_TMP / TMP_ROOT
+E2E_DEPS
+STORE_DEPS
+API_LIBS
+CHROME
+```
+
+所有 E2E/测试脚本不再硬编码 `D:/dshWork/_tmp/...` 或 Chrome 路径。
+临时数据库使用 `TMP_ROOT`。
+
+### Full gate
+
+手动触发：
+
+```text
+workflow_dispatch -> full=true
+```
+
+安装 puppeteer-core、sql.js/fake-indexeddb、argon2-cffi，运行：
+
+```bash
+node tools/check.mjs --all --json
+```
+
+上传 `check-summary.json`、`_tmp/check/**`、`docs/shots/**`。
+
+## 36. 开源资源合规守卫
+
+```powershell
+python tools\test_resource_guard.py
+python tools\repo_guard.py            # git repo 内检查 tracked
+python tools\repo_guard.py --staged   # pre-commit
+python tools\restore_assets.py --verify
+```
+
+禁止 tracked：
+
+```text
+source/ unpacked/ reverse/ assets/ saves/ _tmp/
+web/data/spine.js web/assets/ docs/shots/
+```
+
+允许提交：`data/`、`web/data/magic.js` / `xiuxian.js` / `talents.js` / `meta-data.js`
+等事件/文字数据。
+
+恢复：
+
+```powershell
+python tools\restore_assets.py --auto --relay-base $env:ISEKAI_ASSET_RELAY
+python tools\restore_assets.py --auto --server
+python tools\restore_assets.py --from-apk
+python tools\restore_assets.py --write-manifest
+node tools\test_fallback_mode.mjs
+```
+
+`--auto` 顺序：本地资源 → relay → APK → 程序化 fallback。
+`--server` 只检查同源资源，缺失时直接 fallback，不请求 relay。
+
+CSS/图片/音频/Spine 缺失时 `web/fallback.js` 会进入程序化简易模式：
+占位图、静音、静态头像；文字数据也缺失时生成 8 条极简事件并允许走完一世。
+`test_fallback_mode` 会拦截 `web/data`/`web/assets` 请求验证这一点。
+
+浏览器资源链：
+
+```powershell
+node tools\test_resource_chain.mjs
+node tools\test_resource_cache_protocols.mjs
+```
+
+验证：
+
+- `local → relay → server → placeholder`；
+- relay 可用不请求 server；
+- relay 失败回退 server；
+- 两者都失败使用占位图；
+- **http 与 https 页面均能持久化缓存，刷新后不再请求 relay**。
+
+CI 需要 secret `ISEKAI_ASSET_RELAY` 才能跑完整浏览器门禁；
+fast gate 只要求文字数据存在。
+
+### 加载链
+
+```text
+本地/离线：local -> relay -> APK -> procedural fallback
+服务器版：same-origin -> procedural fallback（不请求 relay）
+```
+
+`--auto` 在两处都失败时返回 `mode=fallback`，退出码 0；
+需要强制完整资源时再跑 `--verify`。
+
+```powershell
+cd D:\dshWork\_tmp\sqlite-wasm-validation
+npm install sql.js@1.13.0 fake-indexeddb@6
+```

@@ -1,6 +1,6 @@
 # v2 API v1 设计
 
-> 状态：设计完成，尚未实现。
+> 状态：设计完成，P0-0 契约定版已完成，尚未实现。
 >
 > API v1 面向在线 hosted 模式。local 模式继续使用本地服务接口，standalone 模式不调用网络 API。
 
@@ -33,11 +33,23 @@ ID: string
   "ok": true,
   "requestId": "...",
   "revision": 19,
-  "data": {}
+  "data": {},
+  "meta": { "serverTime": "2026-12-13T15:00:00Z" }
 }
 ```
 
-统一失败响应见 `contracts/store-error.schema.json`。
+统一失败响应见 `contracts/store-error.schema.json`，形如：
+
+```json
+{
+  "ok": false,
+  "requestId": "...",
+  "error": { "code": "VALIDATION_FAILED", "message": "...", "retryable": false, "details": {} },
+  "meta": { "serverTime": "2026-12-13T15:00:00Z" }
+}
+```
+
+顶层 `requestId` 和 `meta` 为推荐位置；为兼容旧草案，`error` 内也允许 `requestId`。程序只判断稳定的 `error.code`。
 
 ## 2. 身份接口
 
@@ -98,6 +110,18 @@ ID: string
 
 撤销当前 session。游戏存档不受影响。
 
+### POST `/auth/refresh`
+
+使用 HttpOnly refresh cookie（或启用 refresh token 时的受保护凭据）换取新的短期 access session。请求只需 `requestId`、`clientVersion`；响应返回新的 `sessionExpiresAt`，不返回密码或 refresh token 明文。刷新失败返回 `AUTH_EXPIRED`，客户端必须回到登录页，不能自动重放写请求。
+
+### GET `/auth/session`
+
+只返回当前认证状态、账号摘要、`expiresAt` 和 `sessionId`，不返回令牌本身。
+
+### POST `/auth/sessions/revoke-all`
+
+撤销当前账号全部 session；修改密码或用户主动“退出所有设备”时调用。
+
 ## 3. Profile 接口
 
 ### GET `/profile`
@@ -113,6 +137,7 @@ ID: string
   "data": {
     "profile": {},
     "activeRun": null,
+    "awardRain": null,
     "pluginStateSummary": []
   }
 }
@@ -240,6 +265,34 @@ world: magic|xiuxian|city
 
 重复提交同一 requestId 必须返回同一个结果，不得重复创建人生或重复发经验。
 
+### POST `/awards/collect`
+
+逐颗收集经验雨。请求：
+
+```json
+{
+  "requestId": "...",
+  "clientVersion": "0.2.0",
+  "expectedRevision": 21,
+  "rainId": "rain-...",
+  "ballId": 3
+}
+```
+
+服务器事务：
+
+```text
+校验 revision
+→ 校验 rain 属于当前 profile
+→ 校验 ball 存在且未收集
+→ 标记 collected
+→ 增加 profile.un_experience
+→ 增加 award_rains.collected_exp
+→ 递增 revision
+```
+
+响应 `data` 返回 `rainId`、`ballId`、`collectedExp`、`unExperience` 和 `rainStatus`。重复提交同一 `requestId` 或同一颗已收集球必须返回已有结果，不得重复加经验；rain 已结束/取消时返回 `VALIDATION_FAILED`。
+
 ## 6. 礼包码接口
 
 ### POST `/rewards/redeem`
@@ -278,7 +331,7 @@ Content-Disposition: attachment; filename="isekai-save.sqlite"
 X-Save-Revision: 22
 ```
 
-导出不包含：
+导出必须覆盖 profile、active_run、lives、life_events、award_rains、award_balls 和 plugin_state；待收集经验雨不能丢失。导出不包含：
 
 ```text
 密码
@@ -335,7 +388,7 @@ POST /save/import/commit
 
 ## 9. 服务器不接受的字段
 
-任何客户端请求中出现以下字段都必须拒绝或忽略：
+任何客户端请求中出现以下字段都必须拒绝：
 
 ```text
 userId
@@ -343,9 +396,13 @@ accountId
 profileId
 passwordHash
 sessionToken
+accessToken
+refreshToken
 serverInternalId
 admin
 permissions
+network
+ownerId
 aiKey
 ```
 
@@ -359,6 +416,7 @@ aiKey
 POST /auth/bind
 POST /rewards/redeem
 POST /lives/complete
+POST /awards/collect
 POST /save/import/commit
 PUT /profile
 PUT /run

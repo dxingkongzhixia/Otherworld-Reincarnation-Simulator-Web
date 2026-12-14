@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://isekai-rebirth.local/contracts/api-life-complete.schema.json",
+  "title": "Isekai v2 API v1 life complete request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["requestId", "clientVersion", "expectedRevision", "profile", "life", "events", "awardRain"],
+  "properties": {
+    "requestId": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "clientVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "expectedRevision": { "type": "integer", "minimum": 0 },
+    "profile": { "$ref": "save-snapshot.schema.json#/properties/profile" },
+    "life": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["world", "seed", "rootId", "years", "eventsPlayed", "reason", "expGain", "attrs", "talents"],
+      "properties": {
+        "world": { "type": "string", "enum": ["magic", "xiuxian", "city"] },
+        "seed": { "type": "integer" },
+        "rootId": { "$ref": "common.schema.json#/definitions/id" },
+        "years": { "type": "integer", "minimum": 0 },
+        "eventsPlayed": { "type": "integer", "minimum": 0 },
+        "reason": { "type": "string", "maxLength": 200 },
+        "expGain": { "type": "integer", "minimum": 0 },
+        "attrs": { "type": "object", "additionalProperties": true },
+        "talents": { "type": "array", "maxItems": 256, "items": { "type": "string", "maxLength": 128 } }
+      }
+    },
+    "events": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["seq", "eventId", "content"],
+        "properties": {
+          "seq": { "type": "integer", "minimum": 0 },
+          "year": { "type": "integer", "minimum": 0 },
+          "eventId": { "$ref": "common.schema.json#/definitions/id" },
+          "content": { "type": "string", "maxLength": 4000 },
+          "delta": { "type": "string", "maxLength": 4000 }
+        }
+      }
+    },
+    "awardRain": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "save-snapshot.schema.json#/definitions/awardRain" }
+      ]
+    }
+  }
+}

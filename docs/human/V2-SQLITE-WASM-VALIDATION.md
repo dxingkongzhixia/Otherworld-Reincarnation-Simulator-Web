@@ -1,6 +1,6 @@
 # SQLite WASM + IndexedDB 技术验证设计
 
-> 状态：设计完成，尚未实现。
+> 状态：设计完成，W1–W8 已完成 spike 级验证（2026-12-14）；正式 BrowserSqliteStore 尚未实现。
 >
 > 目标：在不改变现有游戏规则和 `file://` 双击入口的前提下，验证浏览器端 SQLite WASM + IndexedDB 是否能作为 v2 standalone 主存档实现。
 
@@ -28,7 +28,7 @@ IndexedDB 只保存 SQLite 数据库二进制和少量元数据，不保存领�
 
 | 编号 | 问题 | 验证方法 | 通过标准 |
 |---|---|---|---|
-| W1 | WASM 在 `file://` 可加载 | 使用与正式资源相同的相对路径启动双击页面 | Chrome 不依赖网络，初始化成功 |
+| W1 | WASM 在 `file://` 可加载 | 内嵌 base64 + `wasmBinary` 启动普通 `file://` 页面；同时确认相对 `fetch` 被拒 | 不依赖网络，初始化成功 |
 | W2 | IndexedDB 可保存二进制 | 写入 0、1、>1 MiB 数据并刷新读取 | 字节级 hash 一致 |
 | W3 | v4 schema 可在 WASM 建库 | 执行 schema、`foreign_key_check`、`integrity_check` | 无错误且版本为 4 |
 | W4 | 事务回滚可用 | 故意在 `recordLife` 中途抛错 | profile/lives/active_run 均保持旧状态 |
@@ -61,11 +61,41 @@ IndexedDB 只保存 SQLite 数据库二进制和少量元数据，不保存领�
 ## 6. 退出、刷新与并发策略
 
 - `visibilitychange`/`pagehide` 只触发一次有界 flush，不阻塞卸载；关键操作仍显式 `await commitCheckpoint`。
-- 第一版采用单标签页写者：通过 BroadcastChannel 发送 `profile:revision`，发现外部 revision 更新即标记 `REVISION_CONFLICT`，不自动合并。
+- 第一版采用单标签页写者：优先通过 BroadcastChannel 暴露 `profile:revision`；若该环境下不可用或不可靠，使用 IndexedDB readwrite 事务 + owner lock record 兜底；发现外部 writer 即标记 `REVISION_CONFLICT`，不自动合并。
 - 不支持两个标签页同时写同一 profile 的 last-writer-wins；用户需刷新、导出或覆盖确认。
 - WASM worker 可作为后续优化，但 `StorePort` 不暴露 worker 细节。
 
 ## 7. 验证交付物与退出条件
 
 验证脚本/fixture 放在 `_tmp/sqlite-wasm-validation/`，至少包含浏览器矩阵报告、schema v4 fixture、损坏 blob fixture、StorePort 向量结果。只有 W1–W8 全部通过、刷新恢复和回滚证据齐全，才允许进入实现阶段；否则保留 LocalSqliteStore，并在 Runtime capabilities 中报告 `persistentStore=false`，不静默降级到 localStorage。
+
+## 8. 验证结果（2026-12-14）
+
+产物：`D:\dshWork\_tmp\sqlite-wasm-validation\`（`reports/report.json`、`reports/report.md`、`w8.sqlite`、`w8.snapshot.json`）。
+
+```text
+W1  file:// WASM load (embedded binary)              PASS
+W2  IndexedDB binary persistence after reload        PASS
+W3  schema v4 build + integrity_check + FK check     PASS
+W4  transaction rollback                             PASS
+W5  debounce + pagehide last flush                   PASS
+W6  multi-tab writer conflict                        PASS
+W7  quota/corruption diagnostics                     PASS
+W8  StorePort export readable by native SQLite       PASS
+```
+
+关键结论：
+
+- **相对 `fetch('vendor/sql-wasm.wasm')` 在普通 `file://` 下被 CORS 拒绝**；必须把 WASM 内嵌为 base64/字节，并通过 `wasmBinary` 初始化。
+- `sql.js 1.13.0` / SQLite `3.49.1` / WASM `659,806` 字节；普通 `file://` 初始化成功。
+- IndexedDB 对 0 字节、1 字节、1,048,699 字节数据刷新后 hash/长度一致。
+- v4 validation fixture 14 张表，`integrity_check=ok`、`foreign_key_check` 为空。
+- `BEGIN IMMEDIATE` 中抛错回滚后，lives/active_run/un_experience 保持旧值。
+- W5 是 `pagehide` + 500ms IDB 窗口的 spike，不是真实浏览器关闭；关键操作仍需 `await commitCheckpoint`。
+- W6 用 IndexedDB readwrite 事务 + owner lock 验证单写者冲突；不是两个独立 SQLite 连接。
+- W7 的 quota 是注入的 `QuotaExceededError`，不是真实磁盘配额耗尽；损坏测试使用 64 字节截断库；pending-key 的 promote/discard 已验证。
+- W8 将 WASM 导出的 147,456 字节数据库交给 Python 原生 `sqlite3`，30 项断言通过。
+- 性能只记录单次初始化约 20–23ms；未做冷启动 P95、低端设备或大库 checkpoint 采样。
+
+以上结果支持进入 BrowserSqliteStore 实现，但 W5/W6/W7 的生产实现仍需真实关闭、真实配额和真实多标签竞争测试；这些是 P4 的验收项，不是本轮 spike 的结论。
 

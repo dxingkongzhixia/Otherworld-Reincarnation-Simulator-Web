@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ctx = { window: {}, console, setTimeout, clearTimeout, URL, document: {} };
+vm.createContext(ctx);
+for (const f of ['web/plugins/plugin-host.js', 'web/plugins/plugin-manager.js']) {
+  vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+}
+const PluginManager = ctx.window.PluginManager;
+assert.ok(PluginManager);
+
+function validManifest() {
+  return {
+    id: 'example.plugin',
+    name: 'Example',
+    version: '1.0.0',
+    apiVersion: 1,
+    entry: 'plugin.js',
+    permissions: ['read:session', 'write:ui', 'storage'],
+    storage: { quotaBytes: 4096 },
+  };
+}
+
+function fakeStore() {
+  const states = {};
+  return {
+    states,
+    saves: 0,
+    async savePluginState(id, state) { states[id] = JSON.parse(JSON.stringify(state)); this.saves++; },
+    async loadPluginState(id) { return states[id] || null; },
+  };
+}
+
+const hosts = [];
+function fakeHostFactory(options) {
+  const host = {
+    options,
+    started: 0,
+    stopped: 0,
+    async start() { this.started++; return this; },
+    stop() { this.stopped++; },
+  };
+  hosts.push(host);
+  return host;
+}
+
+function fakeSourceStore() {
+  const sources = {};
+  return {
+    sources,
+    async put(id, source) { sources[id] = JSON.parse(JSON.stringify(source)); },
+    async get(id) { return sources[id] || null; },
+    async delete(id) { delete sources[id]; },
+    async list() { return Object.keys(sources); },
+  };
+}
+
+async function main() {
+  const store = fakeStore();
+  const sourceStore = fakeSourceStore();
+  let approved = true;
+  const manager = PluginManager.create({
+    store,
+    sourceStore,
+    hostFactory: fakeHostFactory,
+    confirmInstall: () => approved,
+  });
+
+  await assert.rejects(manager.install({ manifest: { ...validManifest(), id: '../bad' }, code: '' }), (e) => e.code === 'VALIDATION_FAILED');
+  approved = false;
+  await assert.rejects(manager.install({ manifest: validManifest(), code: '' }), (e) => e.code === 'PERMISSION_DENIED');
+  approved = true;
+
+  await manager.install({ manifest: validManifest(), code: '/* plugin */' });
+  assert.equal(manager.list().length, 1);
+  assert.equal(store.saves, 1);
+  assert.equal(manager.get('example.plugin').enabled, false);
+  assert.equal(sourceStore.sources['example.plugin'].code, '/* plugin */');
+  assert.equal(store.states['isekai.plugin-manager'].state.plugins[0].code, undefined);
+
+  await manager.enable('example.plugin');
+  assert.equal(manager.get('example.plugin').enabled, true);
+  assert.equal(hosts[0].started, 1);
+  assert.equal(store.saves, 2);
+
+  await manager.disable('example.plugin');
+  assert.equal(manager.get('example.plugin').enabled, false);
+  assert.equal(hosts[0].stopped, 1);
+
+  const restored = PluginManager.create({ store, sourceStore, hostFactory: fakeHostFactory });
+  await restored.restore();
+  assert.equal(restored.list().length, 1);
+  assert.equal(restored.get('example.plugin').code, '/* plugin */');
+  await restored.enable('example.plugin');
+  assert.equal(restored.get('example.plugin').enabled, true);
+  assert.equal(hosts[1].started, 1);
+
+  await restored.uninstall('example.plugin');
+  assert.equal(restored.list().length, 0);
+  assert.equal(hosts[1].stopped, 1);
+  assert.equal(store.states['isekai.plugin-manager'].state.plugins.length, 0);
+  assert.equal(sourceStore.sources['example.plugin'], undefined);
+
+  await assert.rejects(restored.enable('missing'), (e) => e.code === 'NOT_FOUND');
+  await restored.install({ manifest: validManifest(), code: '/* again */' });
+  await assert.rejects(
+    restored.install({ manifest: validManifest(), code: '/* again */' }),
+    (e) => e.code === 'VALIDATION_FAILED'
+  );
+
+  await restored.uninstall('example.plugin');
+  await restored.installFromFiles([
+    { name: 'manifest.json', text: async () => JSON.stringify(validManifest()) },
+    { name: 'plugin.js', text: async () => '/* from files */' },
+  ]);
+  assert.equal(restored.get('example.plugin').code, '/* from files */');
+  assert.equal(sourceStore.sources['example.plugin'].code, '/* from files */');
+
+  console.log('PLUGIN MANAGER TEST PASS');
+}
+
+main().catch((error) => {
+  console.error(error && error.stack ? error.stack : error);
+  process.exitCode = 1;
+});

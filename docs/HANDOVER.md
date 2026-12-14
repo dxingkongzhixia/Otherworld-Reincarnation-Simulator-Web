@@ -15,8 +15,8 @@ start web\index.html          # 立刻能玩（file://，存档走 localStorage�
 python tools\serve.py         # 或者这条（http://，存档走 SQLite，自动开浏览器）
 ```
 
-**五套浏览器 E2E + 一套无头模拟，全绿**：
-`simulate`（无头）/ `e2e` / `e2e_meta` / `e2e_gift` / `e2e_media` / `e2e_run`（最后一套是第七轮加的）。
+**六套浏览器 E2E + 一套无头模拟，全绿**：
+`simulate`（无头）/ `e2e` / `e2e_meta` / `e2e_gift` / `e2e_media` / `e2e_run` / `e2e_award`（后两套是第七、八轮加的）。
 最后验证时间：2026-12-13。
 
 **已经做完的不要重做**，下面这些花了很多时间，回头重做纯浪费：

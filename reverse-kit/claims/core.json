@@ -1,0 +1,95 @@
+{
+  "format": "isekai-reverse-kit-claims",
+  "version": 1,
+  "claims": [
+    {
+      "id": "save-unexperience-alias",
+      "statement": "灵元与未使用经验是同一个字段 unExperience / un_experience，不引入 currency 双字段",
+      "queries": ["unExperience", "un_experience"],
+      "method": "PlayerSaveData$$.ctor",
+      "methodRequired": true,
+      "expectedFiles": ["docs/SAVE-FORMAT.md", "web/core/meta/meta-core.js"],
+      "searchFiles": ["docs/SAVE-FORMAT.md", "web/core/meta/meta-core.js", "reverse/dump.cs"],
+      "resultPolicy": "pass",
+      "notes": "AGENTS.md 与 SAVE-FORMAT 均约定不得拆成 currency。"
+    },
+    {
+      "id": "active-run-separate",
+      "statement": "进行中的一世独立存储为 activeRun / run_save，与跨世 profile 分离",
+      "queries": ["run_save", "activeRun"],
+      "method": "game_session$$proceed",
+      "methodRequired": true,
+      "expectedFiles": ["docs/SAVE-FORMAT.md", "web/app/run-state.js"],
+      "searchFiles": ["docs/SAVE-FORMAT.md", "web/app/run-state.js", "web/adapters/store/sqlite-core.js"],
+      "resultPolicy": "pass"
+    },
+    {
+      "id": "record-life-atomic",
+      "statement": "recordLife 在事务中写 lives / life_events 并递增 revision",
+      "queries": ["recordLife", "tx("],
+      "expectedFiles": ["web/adapters/store/sqlite-core.js"],
+      "searchFiles": ["web/adapters/store/sqlite-core.js"],
+      "resultPolicy": "pass"
+    },
+    {
+      "id": "plugin-sandbox",
+      "statement": "插件运行在 sandbox iframe 中，脚本权限通过 allow-scripts 控制",
+      "queries": ["sandbox", "allow-scripts"],
+      "expectedFiles": ["web/plugins/plugin-host.js"],
+      "searchFiles": ["web/plugins/plugin-host.js"],
+      "resultPolicy": "pass"
+    },
+    {
+      "id": "hosted-bearer-auth",
+      "statement": "Hosted API 目前使用 Bearer access token 认证",
+      "queries": ["Bearer", "accessToken"],
+      "expectedFiles": ["server/api_v1.py", "web/adapters/store/remote-sqlite-store.js"],
+      "searchFiles": ["server/api_v1.py", "web/adapters/store/remote-sqlite-store.js"],
+      "resultPolicy": "pass"
+    },
+    {
+      "id": "il2cpp-script-addresses",
+      "statement": "Il2CppDumper 的 script.json 包含方法地址表",
+      "queries": ["Address"],
+      "expectedFiles": ["reverse/script.json"],
+      "searchFiles": ["reverse/script.json"],
+      "resultPolicy": "pass"
+    },
+    {
+      "id": "contract-gate-present",
+      "statement": "v2 契约门禁脚本存在并可独立运行",
+      "queries": [],
+      "expectedFiles": ["tools/contract-check.mjs"],
+      "resultPolicy": "file"
+    },
+    {
+      "id": "save-system-load",
+      "statement": "原版 save_system 提供 save/load/delete 存档方法",
+      "queries": ["save_system", "save_path"],
+      "method": "save_system$$load",
+      "methodRequired": true,
+      "expectedFiles": ["docs/SAVE-FORMAT.md", "reverse/dump.cs"],
+      "searchFiles": ["docs/SAVE-FORMAT.md", "reverse/dump.cs"],
+      "resultPolicy": "pass"
+    },
+    {
+      "id": "event-life-root",
+      "statement": "event_database 暴露 life_root / life_root_id 字段",
+      "queries": ["life_root", "life_root_id"],
+      "method": "event_database$$get_life_root",
+      "methodRequired": true,
+      "expectedFiles": ["docs/REVERSE.md", "reverse/dump.cs"],
+      "searchFiles": ["docs/REVERSE.md", "reverse/dump.cs"],
+      "resultPolicy": "pass"
+    },
+    {
+      "id": "delta-literal-unresolved",
+      "statement": "属性变化文案的前缀/分隔符两个字面量尚未静态解析",
+      "queries": ["字面量", "属性变化"],
+      "expectedFiles": ["docs/REVERSE.md"],
+      "searchFiles": ["docs/REVERSE.md", "docs/SAVE-FORMAT.md"],
+      "resultPolicy": "hypothesis",
+      "notes": "保持 hypothesis，不能写成已证实规则。"
+    }
+  ]
+}

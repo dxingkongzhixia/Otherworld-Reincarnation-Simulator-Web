@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "isekai reverse-kit claim registry",
+  "type": "object",
+  "required": ["format", "version", "claims"],
+  "properties": {
+    "format": {"const": "isekai-reverse-kit-claims"},
+    "version": {"type": "integer", "minimum": 1},
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "statement", "expectedFiles", "resultPolicy"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+          "statement": {"type": "string", "minLength": 1},
+          "queries": {"type": "array", "items": {"type": "string"}},
+          "method": {"type": "string"},
+          "methodRequired": {"type": "boolean"},
+          "expectedFiles": {"type": "array", "items": {"type": "string"}},
+          "searchFiles": {"type": "array", "items": {"type": "string"}},
+          "resultPolicy": {"enum": ["pass", "file", "hypothesis", "unresolved"]},
+          "notes": {"type": "string"}
+        }
+      }
+    }
+  }
+}

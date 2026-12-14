@@ -21,7 +21,8 @@
         "ok": { "const": true },
         "revision": { "type": "integer", "minimum": 0 },
         "data": { "type": "object", "additionalProperties": true },
-        "requestId": { "type": "string", "maxLength": 128 }
+        "requestId": { "type": "string", "maxLength": 128 },
+        "meta": { "$ref": "common.schema.json#/definitions/serverMeta" }
       }
     },
     "error": { "$ref": "store-error.schema.json" }

@@ -1,6 +1,6 @@
 # v2 契约设计
 
-> 状态：设计完成，尚未实现。本文定义 Runtime、存档、导入导出、插件和在线 API 的稳定边界。
+> 状态：设计完成，P0-0 契约定版已完成，尚未实现。本文定义 Runtime、存档、导入导出、插件和在线 API 的稳定边界。
 
 ## 1. 版本规则
 
@@ -8,10 +8,10 @@
 
 - 主版本变化代表不兼容变更。
 - 格式升级必须通过显式 migration。
-- 未知可选字段忽略，缺少必填字段拒绝。
+- 未知字段默认拒绝（`additionalProperties: false`），缺少必填字段拒绝；确需扩展时显式加字段并升版本。
 - 数值不接受 NaN、Infinity 或隐式字符串转换。
 - 时间统一使用 UTC ISO 8601。
-- ID 统一使用字符串传输，避免 JavaScript 大整数精度问题。
+- 不透明记录 ID（事件、根事件、人生、插件、rain 等）统一使用字符串传输；天赋 ID 等小型本地枚举仍可用整数。
 
 ## 2. RuntimeContext
 
@@ -45,13 +45,16 @@
   "updatedAt": "2026-12-13T15:00:00Z",
   "profile": {},
   "activeRun": null,
+  "awardRain": null,
   "pluginState": {}
 }
 ```
 
 `profile` 包含元进度、四项基础属性、礼包码使用状态和角色数据；不允许包含密码、passwordHash、sessionToken、aiKey 或服务器内部 ID。
 
-`activeRun` 没有进行中的一世时必须为 `null`，不使用含义不清的空对象。进行中的一世包含 world、rootId、seed、save，以及 talentIds、consumed、eventsPlayed、history 等 extras。
+`activeRun` 没有进行中的一世时必须为 `null`，不使用含义不清的空对象。进行中的一世包含 world、rootId、seed、save，以及 talentIds、consumed、eventsPlayed、history 等 extras。`consumed` 是事件 ID 字符串数组；`talentIds` 是整数数组。
+
+`awardRain` 表示当前待收集/进行中的经验雨；没有时为 `null`。已完成的历史经验雨进入 `lives` / 导出 bundle，不塞回 snapshot。经验雨对象包含 id、seed、level、totalExp、collectedExp、status 和 balls；每颗球包含 id、value、kind、side、collectedAt。
 
 `pluginState` 按 plugin id 隔离，插件只能读写自己的命名空间。
 
@@ -66,6 +69,7 @@ capabilities() -> CapabilityMap
 loadSnapshot() -> SnapshotResult
 commitCheckpoint(input) -> CommitResult
 recordLife(input) -> CommitResult
+collectAwardBall(input) -> CommitResult
 clearRun(input) -> CommitResult
 listLives(options) -> LifeSummary[]
 loadLife(lifeId) -> LifeDetail
@@ -76,7 +80,7 @@ importBundle(bundle, options) -> ImportPreview | CommitResult
 getStatus() -> StoreStatus
 ```
 
-`commitCheckpoint` 接收 `expectedRevision`、脏区段、profile、activeRun、pluginState 和保存原因。普通事件使用 checkpoint 防抖保存。
+`commitCheckpoint` 接收 `expectedRevision`、脏区段、profile、activeRun、awardRain、pluginState 和保存原因。普通事件使用 checkpoint 防抖保存。
 
 `recordLife` 是原子操作，必须同时完成：
 
@@ -84,9 +88,12 @@ getStatus() -> StoreStatus
 更新 profile
 写入人生摘要
 写入 life_events
+如有经验雨，写入 award_rains / award_balls
 删除 active_run
 递增 revision
 ```
+
+`collectAwardBall` 也是原子操作：标记 ball collected、增加 `profile.unExperience`、增加 `award_rains.collectedExp`、递增 revision。重复收集同一 ball 必须幂等返回已有结果，不能重复加经验。
 
 ## 5. revision
 
@@ -108,20 +115,21 @@ getStatus() -> StoreStatus
 → 内容校验 → 预览差异 → 用户确认 → 事务写入
 ```
 
-服务器导入必须映射到当前登录用户，不能信任文件内 user_id，也不能直接挂载上传的 SQLite 文件。
+服务器导入必须映射到当前登录用户，不能信任文件内 user_id，也不能直接挂载上传的 SQLite 文件。Bundle 的 `sections` 至少覆盖 profile、active_run、lives、life_events、award_rains、award_balls、plugin_state；导出和导入都不能丢失待收集经验雨。
 
 ## 7. 错误契约
 
 ```json
 {
   "ok": false,
+  "requestId": "...",
   "error": {
     "code": "VALIDATION_FAILED",
     "message": "user-facing message",
     "retryable": false,
-    "requestId": "...",
     "details": {}
-  }
+  },
+  "meta": { "serverTime": "2026-12-13T15:00:00Z" }
 }
 ```
 
@@ -130,10 +138,14 @@ getStatus() -> StoreStatus
 ```text
 NOT_OPEN / NOT_FOUND / VALIDATION_FAILED / CORRUPT_DATABASE
 SCHEMA_UNSUPPORTED / MIGRATION_REQUIRED / REVISION_CONFLICT
-AUTH_REQUIRED / PERMISSION_DENIED / NETWORK_ERROR
-SERVER_UNAVAILABLE / DATABASE_LOCKED / QUOTA_EXCEEDED
-PLUGIN_STATE_INVALID
+AUTH_REQUIRED / AUTH_INVALID / AUTH_EXPIRED / GUEST_ALREADY_BOUND
+PERMISSION_DENIED / NETWORK_ERROR / SERVER_UNAVAILABLE
+DATABASE_LOCKED / QUOTA_EXCEEDED / PLUGIN_STATE_INVALID
+PLUGIN_NETWORK_DENIED / PLUGIN_NETWORK_TIMEOUT
+PLUGIN_QUOTA_EXCEEDED / PLUGIN_TIMEOUT / PLUGIN_METHOD_UNSUPPORTED
 ```
+
+HTTP 包络以 `contracts/api-v1.schema.json` 和 `contracts/store-error.schema.json` 为准：成功为 `{ok:true, requestId?, revision?, data?, meta?}`，失败为 `{ok:false, requestId?, error, meta?}`；`meta.serverTime` 为 UTC ISO 8601。错误对象内的 `requestId` 仍允许，但顶层 `requestId` 是推荐位置。
 
 网络错误、服务器不可用和数据库锁可以有限重试；冲突、格式错误、权限错误和 schema 不兼容不能自动重试。
 
@@ -146,20 +158,23 @@ PLUGIN_STATE_INVALID
   "version": "1.0.0",
   "apiVersion": 1,
   "entry": "plugin.js",
-  "permissions": ["read:session", "read:history", "write:ui", "network"],
-  "network": { "domains": ["https://example.com"] },
+  "permissions": ["read:session", "read:history", "write:ui", "storage", "network"],
+  "network": { "domains": ["https://example.com"], "methods": ["GET"] },
   "storage": { "quotaBytes": 262144 }
 }
 ```
 
-第一版允许插件联网，但必须声明 network 和域名，导入时展示权限并要求确认。插件不直接执行 SQL，不读取密码或登录令牌。
+第一版允许插件联网，但必须声明 `network` 权限和 HTTPS 域名；`network` / `storage` 对象与对应权限必须双向存在。`methods` 只允许 `GET` / `POST`，省略时按 `GET` 处理。`entry` 必须是插件包根目录下的单文件 `.js`，不允许目录穿越。域名必须是精确 HTTPS origin，不允许通配符、IP 字面量、路径、查询串或 userinfo。插件不直接执行 SQL，不读取密码或登录令牌；第一版不提供 `write:commands` 能力。
 
 ## 9. API v1 初稿
 
 ```text
 POST   /api/v1/auth/bind
 POST   /api/v1/auth/login
+POST   /api/v1/auth/refresh
 POST   /api/v1/auth/logout
+GET    /api/v1/auth/session
+POST   /api/v1/auth/sessions/revoke-all
 GET    /api/v1/profile
 PUT    /api/v1/profile
 GET    /api/v1/run
@@ -168,6 +183,7 @@ DELETE /api/v1/run
 GET    /api/v1/lives
 GET    /api/v1/lives/:id
 POST   /api/v1/lives/complete
+POST   /api/v1/awards/collect
 POST   /api/v1/rewards/redeem
 POST   /api/v1/save/import
 GET    /api/v1/save/export
@@ -184,6 +200,7 @@ PUT    /api/v1/plugins/state/:pluginId
 ```text
 open / close、空档案初始化、snapshot 读写、revision 成功和冲突
 active_run 保存和清除、人生原子结算、完整人生事件读回
+经验雨创建、逐球原子入账、重复收集幂等
 插件状态隔离、导出 / 导入、损坏数据库拒绝、旧版本迁移
 ```
 
@@ -201,6 +218,7 @@ save-bundle.schema.json
 store-error.schema.json
 plugin-manifest.schema.json
 api-v1.schema.json
+api-life-complete.schema.json
 ```
 
 下一步是增加合法/非法样例和实际校验器，再实现 StorePort 兼容层。
