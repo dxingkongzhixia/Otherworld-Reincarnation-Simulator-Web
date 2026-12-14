@@ -549,7 +549,7 @@ node tools/test_plugin_manager.mjs  PLUGIN MANAGER TEST PASS
 2026-12-14 完成，结论见 `docs/decisions/ADR-0038-dual-write-p5.md`。
 
 - `web/compat/dual-write-store-port.js`：primary=LegacyStorePort，secondary=BrowserSqliteStore；
-- `?dualwrite=1` 显式开启，默认路径不加载 sql.js/WASM；
+- `?dualwrite=1` 显式开启；当时默认路径不加载 sql.js/WASM（ADR-0057 起改为「`?store=v1` 与 http 默认不加载」）；
 - 快照比较区分 `valueDiffs` 与 `coercion`（rootId/eventId number→TEXT）；
 - 观察数据在 `window.__dualWriteObservations`；
 - secondary 失败不阻断 primary 写入。
@@ -573,7 +573,7 @@ node tools/test_dual_write_entry.mjs    PASS + DEFAULT ENTRY PASS
 - `?store=v4`：`BrowserSqliteStore` 成为 primary，legacy 作为兼容镜像；
 - 首次打开自动把 localStorage 的 profile + active run 导入 v4；
 - v4 写入成功后镜像回 legacy，保留 v1 回退和 Meta 扩展字段；
-- 默认路径不变，仍不加载 sql.js/WASM；
+- 当时默认路径不变，仍不加载 sql.js/WASM（ADR-0057 起 `file://` 无参数即本模式）；
 - `sqlite-core.recordLife` 同时接受 `{life, events}` 与 v1 扁平形状。
 
 验证：

@@ -50,13 +50,20 @@ data/magic.js → data/xiuxian.js → data/talents.js → data/meta-data.js → 
 → app/run-state.js → app/boot.js → app.js
 ```
 
-`?dualwrite=1` 或 `?store=v4` 时，`store.js` 之后还会插入 sql.js / schema-v4 / BrowserSqliteStore；
-`?store=local` 只插入 `local-sqlite-store.js`，`?store=remote` 插入
-`remote-sqlite-store.js` 和 `remote-auth.js`。默认路径不加载这些资源。
-`?store=v4` / `?store=local` / `?store=remote` 会分别让 Browser/Local/Remote
-StorePort 成为 primary，并把 v1 profile/run 首次导入；legacy 仅作兼容镜像/回退。
+加载哪些适配器、谁是 primary，只由 `runtime/store-default.js` 的
+`window.IsekaiStoreMode.resolve()` 决定（ADR-0057），`index.html` 与 `runtime-boot.js`
+共用同一个结果；优先级 `显式 ?store= > ?dualwrite=1 > 记忆 > 协议默认`。
 
-`store.js` 仍是默认底层 v1 存储；`runtime-boot.js` 把它包成 LegacyStorePort（可选再包一层 DualWriteStorePort），并通过 StoreCompat 替换 `window.Store`。因此页面里的 `window.Store` 是 StoreCompat facade，不是原始 v1 Store。
+- `file://` 默认即 v4：`store.js` 之后插入 sql.js / schema-v4 / sqlite-core / BrowserSqliteStore，
+  `BrowserSqliteStore` 成为 primary，v1 profile/run 首次自动导入，legacy 降级为兼容镜像与回退路径。
+- `http(s)` 默认仍是 v1 底层 `store.js`（`serve.py` 原生 SQLite）；http 侧的 v4 晋升是
+  `?store=local` 的独立决定，不随本次默认变更。
+- `?store=v1` 在任何协议下都强制旧路径，并且完全不下载 sql.js/WASM；
+  `?store=v4` 在任何协议下强制 v4；`?dualwrite=1` 是「legacy 为 primary + v4 只观察」。
+- `?store=local` 只额外插入 `local-sqlite-store.js`，`?store=remote` 插入
+  `remote-sqlite-store.js` 和 `remote-auth.js`。
+
+无论走哪个模式，`store.js` 都仍在底层；`runtime-boot.js` 把它包成 LegacyStorePort（再按需包一层 DualWriteStorePort），并通过 StoreCompat 替换 `window.Store`。因此页面里的 `window.Store` 永远是 StoreCompat facade，不是原始 v1 Store。
 
 数据文件挂到 `window.__WORLD_MAGIC__` / `__WORLD_XIUXIAN__` / `__TALENTS__` /
 `__META_DATA__` / `__SPINE__`；`engine-entry.js` 挂 `window.Isekai`；`meta-entry.js` 挂 `window.Meta`；

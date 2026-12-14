@@ -403,7 +403,9 @@ node tools/test_runtime.mjs       PASS
 
 `?dualwrite=1` 时入口额外加载 sql.js / schema / BrowserSqliteStore，并创建
 `DualWriteStorePort(primary=LegacyStorePort, secondary=BrowserSqliteStore)`。
-默认路径不加载 sql.js/WASM，双击行为不变。
+ADR-0057 起 `file://` 无参数即 v4，所以「legacy 为 primary、不加载 sql.js」这条现在只有
+`?store=v1`（或 http 默认）能满足；`test_dual_write_entry.mjs` 已拆成
+`?store=v1` 零下载 + 无参数即 v4 两段断言。
 
 ```powershell
 node tools\test_dual_write.mjs          # 内存双写 + coercion
@@ -428,7 +430,8 @@ node tools\test_dual_write_entry.mjs    # 真实 Chrome ?dualwrite=1 + 默认入
 - 首次打开自动导入 localStorage 的 profile + active run；
 - v4 写入后镜像回 legacy，保留 v1 回退；
 - `Store.backend === 'sqlite'`；
-- 默认路径不加载 sql.js/WASM，行为不变。
+- ADR-0057 起 `file://` 默认就是这条路径，无参数打开等价于 `?store=v4`；
+  旧的 v1 语义改由 `?store=v1` 守住（六套 v1 E2E 已显式钉住该参数）。
 
 ```powershell
 node tools\test_v4_entry.mjs   # 预置 v1 档案 → v4 导入/写入/刷新

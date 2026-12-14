@@ -3,6 +3,8 @@
 - 状态：已接受（P5 双写观察阶段）
 - 日期：2026-12-14
 - 关联：`web/compat/dual-write-store-port.js`、`web/runtime/runtime-boot.js`、`web/index.html`、`tools/test_dual_write*.mjs`、ADR-0037
+- 后续：**§5「默认路径不加载 sql.js/WASM」已由 ADR-0057 取代**（`file://` 无参数即 v4）；
+  「正式切换前需统一或迁移归一化」那个前置条件，经 ADR-0057 核查已在实现中消除。
 
 ## 决策
 
