@@ -1,6 +1,6 @@
 # v2 总体设计完成度报告
 
-> 状态：设计阶段完成，P0-0～P0-4 + P4 完成，P5 engine/meta/run-state/boot + Runtime 入口桥接 + 双写观察 + `?store=v4` / `?store=local` / `?store=remote` 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告完成，P6 API v1 + 安全加固原型完成，P7 RemoteStore/hosted E2E/export-import 完成，P8 插件沙箱/管理器/source 存储原型完成，P9 reverse-kit 复现门禁 + APK 预检 + stage executor + evidence + claim registry + method claims、P10 运维模板/备份恢复、统一 check 门禁、CI fast/full gate、开源资源守卫/恢复完成；Cookie/CSRF、P11 与全局默认切换未完成。
+> 状态：设计阶段完成，P0-0～P0-4 + P4 完成，P5 engine/meta/run-state/boot + Runtime 入口桥接 + 双写观察 + `?store=v4` / `?store=local` / `?store=remote` 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + **`file://` 默认切到 v4（ADR-0057）** 完成，P6 API v1 + 安全加固原型完成，P7 RemoteStore/hosted E2E/export-import 完成，P8 插件沙箱/管理器/source 存储原型完成，P9 reverse-kit 复现门禁 + APK 预检 + stage executor + evidence + claim registry + method claims、P10 运维模板/备份恢复、统一 check 门禁、CI fast/full gate、开源资源守卫/恢复完成；Cookie/CSRF、P11、`local`/`remote` 默认晋升与 M6 删除旧写路径未完成。
 >
 > 本文是所有 v2 设计文档的汇总入口。设计阶段没有修改现有游戏代码、正式 saves、source 或生成数据。
 
@@ -158,7 +158,7 @@ P1  SQLite WASM validation spike（已完成）
 P2  v3 → v4 migration（已完成）
 P3  StorePort compat facade（已完成）
 P4  BrowserSqliteStore / LocalSqliteStore（已完成）
-P5  app/engine/meta/store 模块迁移（engine/meta/run-state/boot + 入口桥接 + 双写观察 + v4/local/remote primary + 经验雨持久化完成；安全加固与默认切换未做）
+P5  app/engine/meta/store 模块迁移（engine/meta/run-state/boot + 入口桥接 + 双写观察 + v4/local/remote primary + 经验雨持久化 + `file://` 默认 v4 完成；`local`/`remote` 默认晋升、M6 与安全加固未做）
 P6  API v1 + 游客绑定（已完成原型）
 P7  RemoteSqliteStore + hosted E2E + export/import（已完成）
 P8  插件 sandbox（已完成沙箱/capability/管理器/source 存储原型；正式入口未接）
@@ -182,4 +182,8 @@ v2 设计阶段只有在以下条件均满足时才算完成：
 - 测试有分层门禁；
 - 每个关键决定有 ADR。
 
-以上条件目前已经满足。P0-0 契约定版、P0-1 `contract-check`、P0-2 SQLite WASM spike、P0-3 migration 原型、P0-4 compat 原型、P4 Store 适配器、P5 Runtime/engine/meta/run-state/boot + 入口桥接 + 双写观察 + `?store=v4` / `?store=local` / `?store=remote` 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告、P6 API v1 + 安全加固、P7 RemoteStore/hosted E2E/export-import、P8 插件沙箱/管理器/source 存储原型、P9 reverse-kit 复现门禁 + APK 预检 + stage executor + evidence + claim registry + method claims、P10 运维模板/备份恢复、统一 check 门禁、CI fast/full gate、开源资源守卫/恢复已完成（见 ADR-0021～ADR-0056），下一步在真实仓库 untrack/配置 relay 或做 Cookie/CSRF。
+以上条件目前已经满足。P0-0 契约定版、P0-1 `contract-check`、P0-2 SQLite WASM spike、P0-3 migration 原型、P0-4 compat 原型、P4 Store 适配器、P5 Runtime/engine/meta/run-state/boot + 入口桥接 + 双写观察 + `?store=v4` / `?store=local` / `?store=remote` 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切 v4、P6 API v1 + 安全加固、P7 RemoteStore/hosted E2E/export-import、P8 插件沙箱/管理器/source 存储原型、P9 reverse-kit 复现门禁 + APK 预检 + stage executor + evidence + claim registry + method claims、P10 运维模板/备份恢复、统一 check 门禁、CI fast/full gate、开源资源守卫/恢复已完成（见 ADR-0021～ADR-0057）。
+
+注意「默认切换」的准确口径（ADR-0057）：默认按协议区分——`file://` 双击即 v4（SQLite WASM + IndexedDB，正是 standalone 的冻结目标存储），`http(s)` 仍默认 `tools/serve.py` 的原生 SQLite。v2 三运行模式里 `local` 的目标存储是服务端落盘 SQLite，它的默认晋升对应 `?store=local`，是独立于本次的一步；全局一刀切 v4 会让 `serve.py` 静默失去写入。M6（删除旧写路径）仍未做，v4 与 legacy 双份持久化属观察期状态。
+
+下一步：Cookie/CSRF，或把 `?store=local` 提为 http 默认。

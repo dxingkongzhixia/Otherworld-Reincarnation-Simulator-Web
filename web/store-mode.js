@@ -1,12 +1,19 @@
 /**
- * P5 default-store chooser with migration preview/report.
- * Default remains v1 until the user confirms; once confirmed, v4 is remembered.
+ * Store-mode control with migration preview/report.
+ *
+ * Since ADR-0057 v4 is the default store: a first run imports whatever the v1
+ * localStorage hold and mirrors every write back to it, so `回到 v1 存档` stays a
+ * one-click rollback. The v1 state is snapshotted synchronously at script start,
+ * before any async v4 write can overwrite the legacy mirror.
  */
 (() => {
   const KEY = 'isekai.store.mode';
   const MIGRATE_KEY = 'isekai.store.migrating.v1';
   const BACKUP_KEY = 'isekai.store.backup.v1';
   const REPORT_KEY = 'isekai.store.migration.report.v1';
+  const AUTO_KEY = 'isekai.store.autoimport.v1';
+  const META_KEY = 'isekai.meta.v1';
+  const RUN_KEY = 'isekai.run.v1';
   const btn = document.getElementById('btn-store-mode');
   if (!btn) return;
 
@@ -22,21 +29,22 @@
   const reportBtn = document.getElementById('store-migrate-report');
 
   const params = new URLSearchParams(location.search);
-  const explicit = params.get('store');
-  const dualwrite = params.get('dualwrite') === '1';
-  if (dualwrite || explicit === 'local' || explicit === 'remote') {
+  const mode = window.IsekaiStoreMode
+    ? window.IsekaiStoreMode.resolve(location.search)
+    : (params.get('store') || 'v1');
+  if (mode === 'dualwrite' || mode === 'local' || mode === 'remote') {
     btn.hidden = true;
     return;
   }
 
-  function readMode() {
-    try { return localStorage.getItem(KEY) || 'v1'; } catch (e) { return 'v1'; }
-  }
   function writeMode(mode) {
     try { localStorage.setItem(KEY, mode); } catch (e) { /* ignore */ }
   }
   function readJson(key) {
     try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; }
+  }
+  function writeJson(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* ignore */ }
   }
   function removeMarker() {
     try { localStorage.removeItem(MIGRATE_KEY); } catch (e) { /* ignore */ }
@@ -50,8 +58,8 @@
   }
 
   function buildBackup() {
-    const meta = readJson('isekai.meta.v1');
-    const run = readJson('isekai.run.v1');
+    const meta = readJson(META_KEY);
+    const run = readJson(RUN_KEY);
     const rain = window.Meta && window.Meta.awardRainState ? window.Meta.awardRainState() : null;
     return {
       format: 'isekai-v1-backup',
@@ -79,11 +87,22 @@
     } catch (e) { /* ignore */ }
   }
 
-  const isV4 = explicit === 'v4' || (!explicit && readMode() === 'v4');
+  const isV4 = mode === 'v4';
   btn.hidden = false;
   btn.textContent = isV4 ? '回到 v1 存档' : '启用 v4 存档';
   let currentBackup = null;
   let currentReport = null;
+
+  // Capture the outgoing v1 state before any v4 write mirrors over it.
+  const migrating = Boolean(readJson(MIGRATE_KEY));
+  let autoImport = null;
+  if (isV4 && !readJson(AUTO_KEY)) {
+    if (readJson(META_KEY) || readJson(RUN_KEY)) {
+      autoImport = buildBackup();
+      writeJson(BACKUP_KEY, { at: new Date().toISOString(), backup: autoImport });
+    }
+    writeJson(AUTO_KEY, { at: new Date().toISOString() });
+  }
 
   function navigate(store) {
     const url = new URL(location.href);
@@ -92,14 +111,14 @@
     location.href = url.toString();
   }
 
-  function setButtons(mode) {
+  function setButtons(kind) {
     if (!confirmBtn) return;
-    confirmBtn.hidden = mode !== 'preview';
-    cancelBtn.hidden = mode !== 'preview';
-    downloadBtn.hidden = mode !== 'preview';
-    closeBtn.hidden = mode === 'preview';
-    rollbackBtn.hidden = mode !== 'report';
-    reportBtn.hidden = mode !== 'report';
+    confirmBtn.hidden = kind !== 'preview';
+    cancelBtn.hidden = kind !== 'preview';
+    downloadBtn.hidden = kind !== 'preview';
+    closeBtn.hidden = kind === 'preview';
+    rollbackBtn.hidden = kind !== 'report';
+    reportBtn.hidden = kind !== 'report';
   }
 
   function showPreview() {
@@ -137,6 +156,7 @@
       format: 'isekai-migration-report',
       version: 1,
       createdAt: new Date().toISOString(),
+      ok: true,
       imported: Boolean(imported),
       revision: snapshot.revision,
       v1: storedBackup ? storedBackup.backup : null,
@@ -147,7 +167,7 @@
         lives: lives || [],
       },
     };
-    try { localStorage.setItem(REPORT_KEY, JSON.stringify(currentReport)); } catch (e) { /* ignore */ }
+    writeJson(REPORT_KEY, currentReport);
     const lines = [
       `v4 revision：${snapshot.revision}`,
       `导入：${imported ? '首次从 v1 导入' : '使用已有 v4 数据'}`,
@@ -174,7 +194,7 @@
       v1: (readJson(BACKUP_KEY) || {}).backup || null,
       v4: null,
     };
-    try { localStorage.setItem(REPORT_KEY, JSON.stringify(currentReport)); } catch (e) { /* ignore */ }
+    writeJson(REPORT_KEY, currentReport);
     if (titleEl) titleEl.textContent = 'v4 迁移失败';
     if (bodyEl) bodyEl.textContent = message || '无法打开 v4 存档';
     if (noteEl) noteEl.textContent = '已回退到 v1 localStorage，原有存档仍在。';
@@ -198,13 +218,9 @@
   if (confirmBtn) {
     confirmBtn.addEventListener('click', () => {
       if (!currentBackup) currentBackup = buildBackup();
-      try {
-        localStorage.setItem(BACKUP_KEY, JSON.stringify({ at: new Date().toISOString(), backup: currentBackup }));
-      } catch (e) { /* ignore */ }
+      writeJson(BACKUP_KEY, { at: new Date().toISOString(), backup: currentBackup });
       downloadJson('isekai-v1-backup-' + timestamp() + '.json', currentBackup);
-      try {
-        localStorage.setItem(MIGRATE_KEY, JSON.stringify({ at: new Date().toISOString() }));
-      } catch (e) { /* ignore */ }
+      writeJson(MIGRATE_KEY, { at: new Date().toISOString() });
       writeMode('v4');
       confirmBtn.disabled = true;
       setTimeout(() => navigate('v4'), 500);
@@ -235,36 +251,36 @@
   }
 
   // Wait for async boot; then either show the migration report or fall back.
-  const pending = readJson(MIGRATE_KEY);
   let attempts = 0;
   const timer = setInterval(async () => {
     attempts += 1;
     if (isV4 && !window.BrowserSqliteStore && attempts > 5) {
       writeMode('v1');
       btn.textContent = 'v4 不可用，已回退 v1';
-      if (pending) showFailure('当前浏览器未能加载 v4 存储组件');
+      if (migrating) showFailure('当前浏览器未能加载 v4 存储组件');
       clearInterval(timer);
       return;
     }
     if (window.__dualWrite && window.__dualWrite.fellBack) {
       writeMode('v1');
       btn.textContent = 'v4 不可用，已回退 v1';
-      if (pending) showFailure('v4 存储打开失败，已回退');
+      if (migrating) showFailure('v4 存储打开失败，已回退');
       clearInterval(timer);
       return;
     }
     if (window.Store && window.Store.getStatus && window.Store.getStatus().status === 'open') {
       clearInterval(timer);
-      if (isV4 && pending && window.__v4Store) {
+      const imported = Boolean(window.__dualWrite && window.__dualWrite.imported);
+      if (isV4 && window.__v4Store && (migrating || autoImport)) {
         try {
           const snapshot = await window.__v4Store.loadSnapshot();
           const lives = await window.__v4Store.listLives();
-          showReport(snapshot, Boolean(window.__dualWrite && window.__dualWrite.imported), lives || []);
+          showReport(snapshot, imported || Boolean(migrating), lives || []);
         } catch (e) {
           showFailure(e && e.message ? e.message : String(e));
         }
         removeMarker();
-      } else if (isV4 && pending) {
+      } else if (isV4 && migrating) {
         showFailure('v4 存储未初始化');
         removeMarker();
       }

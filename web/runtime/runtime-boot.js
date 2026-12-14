@@ -1,13 +1,19 @@
 /**
  * P5 entry bridge: wrap the existing v1 window.Store in LegacyStorePort and
  * install RuntimeContext + StoreCompat before app.js captures window.Store.
- * Default storage is still localStorage / tools/serve.py.
+ * Since ADR-0057 the double-click file:// entry defaults to BrowserSqliteStore
+ * (sql.js + IndexedDB), still mirrored into the legacy localStorage store so a
+ * rollback stays possible. A served page keeps the tools/serve.py path by default;
+ * `?store=v1` pins the legacy path on either.
  *
- * Opt-in modes:
- *   ?dualwrite=1  primary legacy, BrowserSqliteStore observation mirror
- *   ?store=v4     BrowserSqliteStore primary, legacy compatibility mirror
+ * Modes:
+ *   (file://)     BrowserSqliteStore primary, legacy compatibility mirror
+ *   (http)        legacy primary (tools/serve.py native SQLite)
+ *   ?store=v1     legacy primary only, no sql.js/WASM loaded at all
+ *   ?store=v4     v4 primary, forced on a page that defaults or remembers v1
  *   ?store=local  LocalSqliteStore primary (store_server.py), legacy fallback
  *   ?store=remote RemoteSqliteStore primary (hosted API), login overlay
+ *   ?dualwrite=1  legacy primary, BrowserSqliteStore observation mirror only
  */
 (() => {
   if (!window.Store || !window.LegacyStorePort || !window.IsekaiRuntime || !window.StoreCompat) {
@@ -20,9 +26,9 @@
   const primary = window.LegacyStorePort.create({ legacy, profileId: 'local:main' });
   const mode = location.protocol === 'http:' || location.protocol === 'https:' ? 'local' : 'standalone';
   const params = new URLSearchParams(location.search);
-  let rememberedStore = null;
-  try { rememberedStore = localStorage.getItem('isekai.store.mode'); } catch (e) { /* ignore */ }
-  const storeMode = params.get('store') || (rememberedStore === 'v4' ? 'v4' : null);
+  const storeMode = window.IsekaiStoreMode
+    ? window.IsekaiStoreMode.resolve(location.search)
+    : (params.get('store') || (location.protocol === 'file:' ? 'v4' : 'v1'));
   const readRemoteSession = () => {
     try {
       const raw = localStorage.getItem('isekai.remote.session.v1');
@@ -100,7 +106,7 @@
     });
     window.__dualWrite = port;
     detail = 'v4 IndexedDB';
-  } else if (params.get('dualwrite') === '1' && window.BrowserSqliteStore && window.DualWriteStorePort) {
+  } else if (storeMode === 'dualwrite' && window.BrowserSqliteStore && window.DualWriteStorePort) {
     const secondary = window.BrowserSqliteStore.create({ profileId: 'local:main' });
     port = window.DualWriteStorePort.create({
       primary,

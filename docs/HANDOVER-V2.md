@@ -18,7 +18,7 @@
 
 ```text
 v1：APK 逆向 + 网页复刻       已完成，继续保持可玩
-v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 + P4 + P5（入口桥接/双写/v4/local/remote 主存储/经验雨持久化）+ P6 API v1 + 安全加固 + P7 + P8 插件 + P9 reverse-kit + P10 运维已完成
+v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 + P4 + P5（入口桥接/双写/v4/local/remote 主存储/经验雨持久化/file:// 默认 v4）+ P6 API v1 + 安全加固 + P7 + P8 插件 + P9 reverse-kit + P10 运维已完成
 ```
 
 当前没有在 v2 设计阶段修改游戏代码、原始 APK、生成数据或正式存档。
@@ -41,7 +41,7 @@ v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 
 12. `docs/human/V2-MIGRATION-OPS-UX.md` —— 代码迁移、运维、导入导出 UX
 13. `docs/human/V2-CONTRACT-CHECK.md` —— 契约门禁
 14. `docs/human/V2-TEST-GATES.md` —— 总测试门禁
-15. `docs/decisions/` —— ADR-0001 至 ADR-0056
+15. `docs/decisions/` —— ADR-0001 至 ADR-0057
 16. `docs/ai/V2-CONTEXT.md` —— AI 工作规则
 
 ---
@@ -69,7 +69,7 @@ hosted
 - JSON 只用于调试、交换和迁移；
 - localStorage 不保存游戏数据，只允许极小运行缓存；
 - 本地和在线存档相互独立；
-- 使用导入、导出、覆盖进行人工迁移；
+- 本地 v1 → v4 自 ADR-0057 起在 `file://` 自动导入（带备份与一键回滚）；跨设备/在线仍使用导入、导出、覆盖进行人工迁移；
 - 在线写入使用 revision 冲突检测，不自动合并；
 - 经验雨以 `awardRain` 进入 SaveSnapshot，逐球入账必须原子且幂等，导出包含 award 表。
 
@@ -178,7 +178,7 @@ contracts/
 ADR 当前连续编号：
 
 ```text
-ADR-0001 ～ ADR-0056
+ADR-0001 ～ ADR-0057
 ```
 
 ---
@@ -635,7 +635,7 @@ node tools/e2e_local.mjs         PASS
 
 2026-12-14 完成，结论见 `docs/decisions/ADR-0052-default-store-migration.md`。
 
-- 默认仍是 v1，不静默迁移；
+- 当时默认仍是 v1，不静默迁移（`file://` 的默认已由 ADR-0057 改为 v4，见下一节）；
 - 主页按钮：`启用 v4 存档` / `回到 v1 存档`；
 - 预览阶段显示 v1 摘要并可下载 `isekai-v1-backup-*.json`，同时写 `isekai.store.backup.v1`；
 - 确认后写 `isekai.store.mode=v4`，首次导入 profile/run，之后无参数打开也走 v4；
@@ -649,7 +649,40 @@ node tools/e2e_local.mjs         PASS
 node tools/test_store_mode.mjs  PASS
 ```
 
-未做：全局强制默认、local/remote 一键默认。下一步：统一 check/CI 或 Cookie/CSRF。
+未做：全局强制默认、local/remote 一键默认。
+
+### P5 默认入口切换：`file://` 默认 v4（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0057-default-v4-entry.md`（取代 ADR-0052 §1/§9、ADR-0039 §5）。
+
+- 新增 `web/runtime/store-default.js`：模式判定的唯一实现，`index.html` 与 `runtime-boot.js` 共用；
+- 优先级 `显式 ?store= > ?dualwrite=1 > 记忆 > 协议默认`；
+- **默认按协议区分，不是一刀切全局 v4**：`file://` → v4；`http(s)` → 仍 v1（`serve.py` 原生 SQLite）。
+  若把 http 默认也改成 `BrowserSqliteStore`，存档会写进 IndexedDB、`saves/isekai.db` 静默不再更新，
+  直接推翻 README / AGENTS.md 对 `serve.py` 的承诺；http 侧的 v4 晋升是 `?store=local` 的独立决定；
+- 存量 v1 存档自动导入：备份在 `store-mode.js` 脚本头部**同步**捕获（异步回调里取会被 v4→legacy 镜像覆盖），
+  落 `isekai.store.backup.v1` + `isekai.store.migration.report.v1`，`isekai.store.autoimport.v1` 保证只提示一次；
+- 走默认时不写 `isekai.store.mode`：「没做过选择」必须能与「选择了 v4」区分开，否则以后调整默认会把用户永久钉死；
+- 回滚完整保留：`?store=v1` 在任何协议下强制旧路径且完全不下载 sql.js/WASM；
+- **切换前核查**：ADR-0038 留的两项 id 类型前置条件经代码核实已消除（事件 id 走 `String()` 归一、
+  ball id 三处一致 `toInt()`），详见 ADR-0057「前置核查」；
+- M6 未做：旧写路径与 localStorage 镜像保留，v1 仍可读写，属观察期。
+
+测试口径变化（重要）：六套 v1 E2E 的导航 URL 已显式钉 `?store=v1`，否则默认切换会让它们悄悄改测 v4；
+`test_dual_write_entry` 拆成 `?store=v1` 零下载 + 无参数即 v4 两段；`test_store_mode` 按新语义重写；
+新增 `test_store_default.mjs` 进 fast gate 锁住解析器优先级。
+
+验证：
+
+```text
+node tools/test_store_default.mjs      STORE DEFAULT TEST PASS
+node tools/test_store_mode.mjs         STORE MODE TEST PASS
+node tools/test_dual_write_entry.mjs   DUAL WRITE + V1 PINNED + DEFAULT ENTRY V4 PASS
+node tools/check.mjs --all --json      ok=true（42 步，5 步因无 source APK skip）
+```
+
+未做：`local` / `remote` 默认晋升、M6 删除旧写路径、Cookie/CSRF。
+下一步：Cookie/CSRF，或把 `?store=local` 提为 http 默认。
 
 ### 统一 check.mjs 总门禁（已完成）
 
@@ -1006,7 +1039,7 @@ saves/
 接手后先回复：
 
 ```text
-已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告）+ P6 API v1 + 安全加固 + P7 + P8 插件 + P9 reverse-kit + P10 运维 + 统一 check 门禁 + CI fast/full gate + 开源资源守卫/恢复已完成；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
+已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切 v4）+ P6 API v1 + 安全加固 + P7 + P8 插件 + P9 reverse-kit + P10 运维 + 统一 check 门禁 + CI fast/full gate + 开源资源守卫/恢复已完成；默认切换的口径是 `file://` 走 v4、`http(s)` 仍走 serve.py（ADR-0057），M6 删除旧写路径仍未做；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
 ```
 
 然后读取对应 v2 文档和 ADR，再开始行动。

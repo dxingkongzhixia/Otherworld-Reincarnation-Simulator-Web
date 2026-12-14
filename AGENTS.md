@@ -9,11 +9,12 @@
 
 - `source/` 里的 APK 是**原始输入，永不修改**
 - 其余目录都是可重新生成的派生物，或用它做的复刻实现
-- 网页版在 `web/`，**两种打开方式**：
-  - 双击 `web/index.html`（`file://`）→ 存档走 localStorage，无构建、无服务器、无网络依赖
-  - `python tools/serve.py`（`http://`）→ 存档走 SQLite，还能记录每一世流水
+- 网页版在 `web/`，**两种打开方式**（ADR-0057 起默认存储按协议区分）：
+  - 双击 `web/index.html`（`file://`）→ **默认 v4**：sql.js + IndexedDB 主存储，无构建、无服务器、无网络依赖；首次打开自动导入 v1 localStorage 档案，经验雨也写入 v4；写入继续镜像回 localStorage，所以旧数据仍可回退
+  - `python tools/serve.py`（`http://`）→ **默认仍是 v1 原生 SQLite**：存档落 `saves/isekai.db`，还能记录每一世流水；把 http 默认改成浏览器 IndexedDB 会静默推翻这条承诺，所以没有这么做
   - 页面自动探测后端，页脚会显示当前用的是哪个；**两条路都必须能跑**，别只保一条
-  - v2 原型：`web/index.html?store=v4` 使用 sql.js + IndexedDB 主存储，首次自动导入 v1 localStorage 档案，经验雨也写入 v4；主页“启用 v4 存档 / 回到 v1 存档”会记住选择，之后无参数打开也使用 v4；`?store=local` 改用 `tools/store_server.py` 的 v4 库；`?store=remote` 用 `server/api_v1.py` 的云端库并显示登录/绑定浮层；默认路径在未确认迁移前不变
+  - 显式入口：`?store=v1` 强制旧路径（且完全不下载 sql.js/WASM）、`?store=v4` 强制 v4、`?store=local` 改用 `tools/store_server.py` 的 v4 库、`?store=remote` 用 `server/api_v1.py` 的云端库并显示登录/绑定浮层；主页 `启用 v4 存档 / 回到 v1 存档` 会把选择记进 `isekai.store.mode`，记忆优先于协议默认
+  - 模式判定只有一处实现：`web/runtime/store-default.js` 的 `window.IsekaiStoreMode.resolve()`，优先级为 `显式 ?store= > ?dualwrite=1 > 记忆 > 协议默认`；改默认值改这个文件，别在 `index.html` 或 `runtime-boot.js` 里各写一份
 
 ## 2. 目录职责
 
@@ -47,7 +48,8 @@
 4. **网页版必须保持「双击可开」**：`file://` 下 ES module 会被 Chrome 拦，所以所有 `web/*.js` 都是**经典脚本 + IIFE**，别改成 `import`
    - 入口已切到 `web/core/engine/` + `web/core/meta/`；`web/engine.js` / `web/meta.js` 是兼容副本，改玩法逻辑要同步两处，直到旧副本删除
    - `window.Store` 现在是 **StoreCompat facade**，底层由 `compat/legacy-store-port.js` 包着 v1 `store.js`；改存储路径要同时看 `runtime-boot.js`、`legacy-store-port.js`、`dual-write-store-port.js` 和 `store.js`
-   - `?dualwrite=1` 才加载 sql.js / `DualWriteStorePort` 做观察；`?store=v4` 才把 `BrowserSqliteStore` 设为主存储；默认双击路径不加载 sql.js/WASM
+   - ADR-0057 起：`file://` 默认就把 `BrowserSqliteStore` 设为主存储并下载 sql.js（内嵌 base64，不发 `.wasm` 请求）；`http(s)` 默认仍不加载；`?store=v1` 在任何协议下都强制旧路径且不下载 sql.js/WASM；`?dualwrite=1` 是「旧路径为主 + v4 只观察」
+   - 六套 v1 E2E 的导航 URL 已钉死 `?store=v1`：它们守的是 localStorage / serve.py 原生 SQLite 后端语义，不钉就会在默认变更后悄悄变成 v4 测试。新写浏览器测试时先确定你要测哪个默认值
 5. 所有 Python 脚本都做了 **Python 3.8 兼容**（`functools.cache` polyfill）和**私有 Pillow 注入**，新增脚本请照抄文件头的兼容块
 6. **灵元 ＝ 未使用经验**，是同一个字段（原版 `PlayerSaveData.unExperience`，偏移 0x24）。
    `Meta.data` 里**没有 `currency`**，SQLite 里也**没有 `currency` 列**。别再把它拆成两个值，证据见 `docs/SAVE-FORMAT.md §3`
@@ -77,13 +79,14 @@ node tools/test_store_ports.mjs        # Browser/Local StorePort 适配器
 node tools/test_runtime.mjs            # Runtime/Coordinator（已接入入口）
 node tools/test_dual_write.mjs         # 双写观察：内存 + coercion
 node tools/test_dual_write_browser.mjs # 双写观察：Legacy → BrowserSqlite
-node tools/test_dual_write_entry.mjs   # 双写观察：真实 Chrome ?dualwrite=1
+node tools/test_dual_write_entry.mjs   # 双写观察 ?dualwrite=1 + ?store=v1 与默认 v4 入口断言
+node tools/test_store_default.mjs      # 存储默认值解析器（无需浏览器，fast gate）
 node tools/test_v4_entry.mjs           # v4 主存储：v1 导入 + 刷新
 node tools/e2e_v4.mjs                  # v4 主存储：真实 Chrome 走完一生
 node tools/test_local_entry.mjs        # local store server：导入/写入/fallback
 node tools/e2e_local.mjs               # local store server：真实 Chrome 走完一生
 node tools/test_remote_entry.mjs       # remote hosted：登录/绑定/导入/写入
-node tools/test_store_mode.mjs         # 默认 v1/v4 切换与回滚 UI
+node tools/test_store_mode.mjs         # file:// 默认 v4：自动导入/备份/报告/回滚/记忆优先级
 python tools/test_backup_restore.py    # hosted SQLite 备份/恢复
 python tools/test_resource_guard.py    # 开源资源守卫/relay/APK dry-run
 node tools/test_resource_chain.mjs     # 浏览器 local→relay→server→placeholder

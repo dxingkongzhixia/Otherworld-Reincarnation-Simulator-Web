@@ -85,20 +85,37 @@ try {
   console.log('contexts: ' + result.contexts.join(', ') + ' · coercions: ' + result.coercions);
   console.log('DUAL WRITE ENTRY TEST PASS');
 
-  const normal = await browser.newPage();
-  await normal.goto(DEFAULT_PAGE, { waitUntil: 'load' });
-  await normal.waitForFunction(() => window.__isekaiRuntime && window.Store && window.Store.getStatus, { timeout: 20000 });
-  const normalState = await normal.evaluate(() => ({
+  // ADR-0057: v4 is now the page default. `?store=v1` must stay the cheap legacy
+  // path (no sql.js download at all), and a bare load must land on v4.
+  const pinned = await browser.newPage();
+  await pinned.goto(DEFAULT_PAGE + '?store=v1', { waitUntil: 'load' });
+  await pinned.waitForFunction(() => window.__isekaiRuntime && window.Store && window.Store.getStatus, { timeout: 20000 });
+  const pinnedState = await pinned.evaluate(() => ({
     hasDual: typeof window.__dualWrite !== 'undefined',
     hasSql: typeof window.BrowserSqliteStore !== 'undefined' || typeof window.initSqlJs !== 'undefined',
     backend: window.Store.getStatus().backend,
     status: window.Store.getStatus().status,
   }));
-  await normal.close();
-  if (normalState.hasDual) fail('default path enabled dual-write');
-  if (normalState.hasSql) fail('default path loaded sql.js assets');
-  if (normalState.backend !== 'local') fail('default path backend changed: ' + JSON.stringify(normalState));
-  console.log('DEFAULT ENTRY TEST PASS');
+  await pinned.close();
+  if (pinnedState.hasDual) fail('?store=v1 enabled dual-write');
+  if (pinnedState.hasSql) fail('?store=v1 loaded sql.js assets');
+  if (pinnedState.backend !== 'local') fail('?store=v1 backend changed: ' + JSON.stringify(pinnedState));
+  console.log('V1 PINNED ENTRY TEST PASS');
+
+  const def = await browser.newPage();
+  await def.goto(DEFAULT_PAGE, { waitUntil: 'load' });
+  await def.waitForFunction(() => window.__dualWrite && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
+  const defaultState = await def.evaluate(() => ({
+    mode: window.IsekaiStoreMode.resolve(),
+    backend: window.Store.backend,
+    hasStore: typeof window.BrowserSqliteStore !== 'undefined',
+    reported: window.__storageBackend,
+  }));
+  await def.close();
+  if (defaultState.mode !== 'v4') fail('default mode is not v4: ' + JSON.stringify(defaultState));
+  if (!defaultState.hasStore) fail('default path did not load the v4 adapter');
+  if (defaultState.backend !== 'sqlite') fail('default backend is not sqlite: ' + JSON.stringify(defaultState));
+  console.log('DEFAULT ENTRY V4 PASS');
 } finally {
   await browser.close();
 }

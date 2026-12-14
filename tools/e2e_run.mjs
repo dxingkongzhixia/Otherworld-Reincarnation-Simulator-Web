@@ -26,6 +26,9 @@ const WEB_INDEX = path.join(PROJECT, 'web', 'index.html');
 const SERVE = path.join(PROJECT, 'tools', 'serve.py');
 const PORT = 8793;
 const BASE = `http://127.0.0.1:${PORT}/`;
+// ADR-0057 made v4 the page default; these gates cover the v1 localStorage and
+// serve.py SQLite backends, so pin the mode explicitly.
+const V1 = '?store=v1';
 const TMP_DB = path.join(TMP_ROOT, 'isekai_e2e_run.db');
 
 const log = (...a) => console.log(...a);
@@ -105,7 +108,7 @@ async function fileMode(browser) {
   const errors = [];
   attach(page, errors);
   await page.setViewport({ width: 480, height: 900 });
-  await page.goto('file:///' + WEB_INDEX.replace(/\\/g, '/'), { waitUntil: 'load' });
+  await page.goto('file:///' + WEB_INDEX.replace(/\\/g, '/') + V1, { waitUntil: 'load' });
   await waitFor(() => page.evaluate(() => window.__storageBackend));
   await page.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
   await page.reload({ waitUntil: 'load' });
@@ -266,7 +269,7 @@ async function httpMode(browser) {
   const errors = [];
   attach(page, errors);
   await page.setViewport({ width: 480, height: 900 });
-  await page.goto(BASE, { waitUntil: 'load' });
+  await page.goto(BASE + V1, { waitUntil: 'load' });
   await waitFor(() => page.evaluate(() => window.__storageBackend === 'sqlite'), 15000);
   check('存档后端 = sqlite', (await page.evaluate(() => window.__storageBackend)) === 'sqlite');
 

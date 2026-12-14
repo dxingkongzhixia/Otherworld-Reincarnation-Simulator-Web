@@ -25,8 +25,16 @@ python tools/restore_assets.py --verify
 
 **想要 SQLite 存档**：`python tools/serve.py`，自动开浏览器，存档进库、还能回看每一世的流水。
 两种打开方式功能一致，只差存档后端 —— 页面会自动探测并在页脚显示当前用的是哪个。
+自 ADR-0057 起，双击 `file://` 的默认存档已经是 **v4（SQLite WASM + IndexedDB）**，而 `http://` 仍默认走 `serve.py` 的原生 SQLite，两种默认都无需任何参数。
 
-**v2 原型入口**：`web/index.html?store=v4` 用 sql.js + IndexedDB 作为主存储，首次打开会把现有 localStorage 档案导入 v4；经验雨状态也会随存档写入 v4，刷新后可继续收集。主页还提供“启用 v4 存档 / 回到 v1 存档”按钮：确认后记住选择，下一次无参数打开也使用 v4。`web/index.html?store=local` 改用 `python tools/store_server.py --db _tmp/local.db --port 8794` 的 v4 库。`web/index.html?store=remote` 使用 `python server/api_v1.py` 的云端库，并在页面里登录或绑定账号；部署/局域网使用时请加 `--allow-origin http://你的页面源`，默认 `*` 只用于本地测试。默认双击行为在未确认迁移前保持不变。
+**存储入口**（模式判定集中在 `web/runtime/store-default.js`，优先级 `显式 ?store= > ?dualwrite=1 > 记忆 > 协议默认`）：
+
+- 双击 `web/index.html`（`file://`）→ 默认 **v4**：sql.js + IndexedDB 主存储，首次打开自动把现有 localStorage 档案导入 v4，并留存 `isekai.store.backup.v1` 备份与一次性迁移报告；经验雨状态也随存档写入 v4，刷新后可继续收集。写入仍镜像回 localStorage。
+- `?store=v1` → 强制旧的 localStorage / `serve.py` 路径，并且完全不下载 sql.js/WASM。
+- 主页 `启用 v4 存档 / 回到 v1 存档` 按钮：手动启用会先显示迁移预览；回滚会把选择记进 `isekai.store.mode`，此后长期优先于协议默认。
+- `web/index.html?store=local` 改用 `python tools/store_server.py --db _tmp/local.db --port 8794` 的 v4 库。
+- `web/index.html?store=remote` 使用 `python server/api_v1.py` 的云端库，并在页面里登录或绑定账号；部署/局域网使用时请加 `--allow-origin http://你的页面源`，默认 `*` 只用于本地测试。
+- `python tools/serve.py`（`http://`）→ 默认仍是 v1 原生 SQLite，`saves/isekai.db` 行为不变；http 侧的 v4 晋升属于 `?store=local` 那条独立决定。
 
 ## 这个项目做到了什么
 

@@ -13,7 +13,8 @@ const puppeteer = require('puppeteer-core');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
-const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href;
+// ADR-0057 made v4 the page default. This is the v1 regression gate, so pin it.
+const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=v1';
 const shotDir = path.join(PROJECT, 'docs', 'shots', 'web');
 fs.mkdirSync(shotDir, { recursive: true });
 

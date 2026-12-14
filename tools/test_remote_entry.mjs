@@ -91,7 +91,8 @@ try {
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
-  await page.goto(DEFAULT_PAGE, { waitUntil: 'load' });
+  // Seed the v1 keys on the pinned legacy path (ADR-0057 makes a bare load v4).
+  await page.goto(DEFAULT_PAGE + '?store=v1', { waitUntil: 'load' });
   await page.evaluate((meta, run) => {
     localStorage.setItem('isekai.meta.v1', JSON.stringify(meta));
     localStorage.setItem('isekai.run.v1', JSON.stringify(run));

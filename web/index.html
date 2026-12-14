@@ -195,22 +195,21 @@
 <script src="core/engine/engine-entry.js"></script>
 <script src="audio.js"></script>
 <script src="store.js"></script>
+<script src="runtime/store-default.js"></script>
 <script>
-  // Opt-in observation (`?dualwrite=1`), v4 primary (`?store=v4`), local
-  // server (`?store=local`) or remote hosted (`?store=remote`).
-  // A remembered `isekai.store.mode=v4` makes v4 the default on future loads.
-  var defaultStoreMode = null;
-  try { defaultStoreMode = localStorage.getItem('isekai.store.mode'); } catch (e) { /* ignore */ }
-  var explicitStore = new URLSearchParams(location.search).get('store');
-  var wantsDualWrite = new URLSearchParams(location.search).get('dualwrite') === '1';
-  var wantsV4 = explicitStore === 'v4' || (!explicitStore && defaultStoreMode === 'v4');
-  if (explicitStore === 'local') {
+  // ADR-0057: the double-click file:// entry defaults to v4 (sql.js + IndexedDB),
+  // which is the frozen v2 storage for standalone mode. A served page keeps the
+  // v1 native-SQLite path until `?store=local` is promoted. `?store=v1` pins the
+  // legacy path and skips the WASM download entirely; `?dualwrite=1` keeps the
+  // legacy primary and only mirrors into v4 for observation.
+  var storeMode = window.IsekaiStoreMode.resolve();
+  if (storeMode === 'local') {
     document.write('<script src="adapters/store/local-sqlite-store.js"><\/script>');
   }
-  if (explicitStore === 'remote') {
+  if (storeMode === 'remote') {
     document.write('<script src="adapters/store/remote-sqlite-store.js"><\/script>');
   }
-  if (wantsV4 || wantsDualWrite) {
+  if (storeMode === 'v4' || storeMode === 'dualwrite') {
     document.write('<script src="vendor/sql.js/sql-wasm.js"><\/script>');
     document.write('<script src="vendor/sql.js/sql-wasm-base64.js"><\/script>');
     document.write('<script src="adapters/store/schema-v4.js"><\/script>');
@@ -231,13 +230,10 @@
 <script src="app.js"></script>
 <script src="store-mode.js"></script>
 <script>
-  if (/[?&]store=remote(?:&|$)/.test(location.search)) {
+  if (window.IsekaiStoreMode.resolve() === 'remote') {
     document.write('<script src="remote-auth.js"><\/script>');
   }
 </script>
 </body>
 </html>
-
-
-
 

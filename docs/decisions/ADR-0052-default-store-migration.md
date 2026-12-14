@@ -3,10 +3,11 @@
 - 状态：已接受（P5 默认入口第一步）
 - 日期：2026-12-14
 - 关联：`web/index.html`、`web/runtime/runtime-boot.js`、`web/store-mode.js`、`tools/test_store_mode.mjs`、ADR-0039
+- 部分取代：**§1 与 §9 已由 ADR-0057 取代**——`file://` 双击入口现在默认 v4，不再等待用户确认；其余（预览 / 报告 / 备份 / 回滚 / 失败自动回退 / 记忆机制）仍然有效，且被 ADR-0057 复用为自动路径。
 
 ## 决策
 
-1. 默认入口仍保持 v1，**不静默迁移**。
+1. ~~默认入口仍保持 v1，**不静默迁移**。~~ → 已由 ADR-0057 取代：`file://` 默认 v4 并自动导入，`http(s)` 仍默认 v1。
 2. 主页增加一个小按钮：
    - 默认：`启用 v4 存档`；
    - 已启用：`回到 v1 存档`。
@@ -39,7 +40,7 @@
    - `store-mode.js` 检测 `BrowserSqliteStore` 缺失或 `dual.fellBack`；
    - 自动把 mode 改回 `v1`，按钮显示 `v4 不可用，已回退 v1`，避免循环重试；
    - 如果迁移 marker 存在，同时显示失败报告。
-9. 默认 double-click 仍不加载 sql.js/WASM，直到用户确认迁移后。
+9. ~~默认 double-click 仍不加载 sql.js/WASM，直到用户确认迁移后。~~ → 已由 ADR-0057 取代：`file://` 默认即加载；`?store=v1` 仍完全不下载 sql.js/WASM。
 10. 迁移前备份：
     - 预览阶段提供 `下载 v1 备份`；
     - 确认迁移时自动保存 `isekai.store.backup.v1`（含 meta/run/awardRain）；
