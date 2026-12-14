@@ -33,16 +33,25 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import ipaddress
 d = Path(r'${CERT_DIR.replace(/\\/g, '/')}')
-key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+try:
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+except TypeError:
+    # Some cryptography builds still declare backend as a required argument.
+    from cryptography.hazmat.backends import default_backend
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048, backend=default_backend())
 name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, '127.0.0.1')])
-cert = (x509.CertificateBuilder()
+builder = (x509.CertificateBuilder()
   .subject_name(name).issuer_name(name)
   .public_key(key.public_key())
   .serial_number(x509.random_serial_number())
   .not_valid_before(datetime.now(timezone.utc) - timedelta(days=1))
   .not_valid_after(datetime.now(timezone.utc) + timedelta(days=30))
-  .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address('127.0.0.1'))]), critical=False)
-  .sign(key, hashes.SHA256()))
+  .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address('127.0.0.1'))]), critical=False))
+try:
+    cert = builder.sign(key, hashes.SHA256())
+except TypeError:
+    from cryptography.hazmat.backends import default_backend
+    cert = builder.sign(key, hashes.SHA256(), backend=default_backend())
 (d / 'key.pem').write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()))
 (d / 'cert.pem').write_bytes(cert.public_bytes(serialization.Encoding.PEM))
 `;
