@@ -8,6 +8,7 @@
 | 你的目的 | 读这些 |
 |---|---|
 | **直接玩网页版** | 双击 `web/index.html`。不用读文档 |
+| **看项目全貌 / 功能清单与评价** | [PROJECT-OVERVIEW.md](PROJECT-OVERVIEW.md) |
 | **存档进 SQLite / 看历史** | 跑 `python tools/serve.py`，然后读 [SAVE-FORMAT.md](SAVE-FORMAT.md) |
 | **搞清原版怎么存盘** | [SAVE-FORMAT.md](SAVE-FORMAT.md)（三个存档文件、字段、偏移、单货币证据） |
 | **改网页版 / 加功能** | [ARCHITECTURE.md](ARCHITECTURE.md) → [TESTING.md](TESTING.md) |
@@ -22,13 +23,14 @@
 | 文件 | 内容 | 谁维护 |
 |---|---|---|
 | `../README.md` | 项目门面：是什么、怎么跑 | 人工 |
+| `PROJECT-OVERVIEW.md` | 整体功能清单与评价（总览，含已完成/已搁置状态） | 人工 |
 | `HANDOVER.md` | **交接单**：现状、下一步任务、环境事实、最近的坑 | 人工（每轮任务结束更新） |
 | `HANDOVER-V2.md` | v2 架构重构接手单：冻结决策、设计状态、P0 实施顺序 | 人工（v2 主入口） |
 | `../AGENTS.md` | **项目规则**：目录职责、改动禁令、测试命令、已知偏差 | 人工 |
 | `INDEX.md` | 本文件，导航 | 人工 |
 | `ARCHITECTURE.md` | 网页版代码结构、数据流、扩展点 | 人工 |
 | `PIPELINE.md` | APK → 网页 的完整流水线与命令 | 人工 |
-| `TESTING.md` | 五套自动化测试各测什么 | 人工 |
+| `TESTING.md` | 自动化测试与门禁各测什么（v1 玩法 + v2 存储/API/插件/AI 边界/反向/运维） | 人工 |
 | `SAVE-FORMAT.md` | **存档格式**：原版三个存档文件 + SQLite 表结构与接口 | 人工 |
 | `ASSETS.md` | 导出的美术/音频/文本/Spine 清单与导出方法 | 半自动（清单来自 manifest） |
 | `ANALYSIS.md` | APK 技术分析：引擎、包结构、权限、数据形态 | 人工 |

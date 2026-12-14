@@ -10,7 +10,7 @@ v2 要同时支持三种浏览器运行模式：
 
 ```text
 file:// 离线       → SQLite WASM + IndexedDB
-本地服务离线       → tools/serve.py + 原生 SQLite
+本地服务离线       → tools/serve.py + 服务端 SQLite（现实现 v4，经同源 /api/v1/store/rpc，ADR-0061）
 在线服务           → HTTPS API + 服务器 SQLite
 ```
 
@@ -235,7 +235,7 @@ pluginHost
 
 ```text
 standalone → BrowserSqliteStore → SQLite WASM + IndexedDB
-local      → LocalSqliteStore   → tools/serve.py + 原生 SQLite
+local      → LocalSqliteStore   → tools/serve.py 同源 store RPC → 服务端 SQLite（v4；不可达回退 v1）
 hosted     → RemoteSqliteStore  → HTTPS API + 服务器 SQLite
 ```
 

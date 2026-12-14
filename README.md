@@ -81,6 +81,7 @@ isekai-rebirth-simulator\
 
 | 目的 | 文档 |
 |---|---|
+| 看项目全貌 / 功能清单与评价 | [PROJECT-OVERVIEW.md](docs/PROJECT-OVERVIEW.md) |
 | 改网页版 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | 重跑逆向 | [PIPELINE.md](docs/PIPELINE.md) |
 | 查游戏规则出处 | [REVERSE.md](docs/REVERSE.md) |
