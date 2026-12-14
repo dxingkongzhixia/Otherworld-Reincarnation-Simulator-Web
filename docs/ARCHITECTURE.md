@@ -11,23 +11,29 @@ web/
 ├─ core/
 │  ├─ engine/      ★ 纯逻辑：engine-core.js（事件库 / 一世状态机），engine-entry.js 映射回 window.Isekai
 │  └─ meta/        ★ 元进度：meta-core.js（强化 / 羁绊 / 礼包码），meta-entry.js 映射回 window.Meta
-├─ engine.js       旧入口兼容副本（simulate / 旧脚本仍可用；index.html 不再加载）
-├─ meta.js         旧入口兼容副本（simulate / 旧脚本仍可用；index.html 不再加载）
-├─ store.js        存档后端：SQLite（本地服务）或 localStorage，自动探测
+├─ store.js        旧存档后端（localStorage / serve.py v1 SQLite）：仅 ?store=v1 与 fallback 直接使用；
+│                  v4/local/remote 主路径经适配器，StoreCompat 仍包着它做兼容/回退
 ├─ audio.js        BGM + 音效 + 静音开关
 ├─ spine.js        白洛竹 Spine 立绘（懒加载 pixi，WebGL）
+├─ adapters/store/ BrowserSqliteStore / LocalSqliteStore / RemoteSqliteStore + sqlite-core / schema-v4
 ├─ app/
-│  ├─ run-state.js  ★ 进行中一世：buildRun / restoreSession / lifeRecord（已接入）
-│  ├─ boot.js       ★ 启动/存档探测：bootPersistence（已接入）
-│  └─ checkpoint-coordinator.js  app 级 checkpoint 原型（未接入）
+│  ├─ run-state.js  ★ 进行中一世：buildRun / restoreSession / lifeRecord
+│  ├─ boot.js       ★ 启动/存档探测：bootPersistence
+│  ├─ checkpoint-coordinator.js  ★ run checkpoint 唯一调度者（已接入，ADR-0062）
+│  └─ ui.js / play.js / meta-ui.js  ★ 屏幕切换、游玩流程、元进度界面与事件绑定
 ├─ compat/
 │  ├─ store-compat.js      StorePort → legacy window.Store facade
 │  ├─ legacy-store-port.js  v1 window.Store → StorePort（桥接期）
-│  └─ dual-write-store-port.js  双写观察（primary Legacy / secondary Browser）
+│  └─ dual-write-store-port.js  双写/回退包装（v4 主入口 mirror:false；?dualwrite=1 观察时镜像）
 ├─ runtime/
 │  ├─ runtime-context.js   RuntimeContext / selectStore
-│  └─ runtime-boot.js      创建 Runtime 并替换 window.Store
-├─ app.js          界面流程：屏幕切换、渲染、事件绑定
+│  ├─ runtime-boot.js      创建 Runtime 并替换 window.Store
+│  └─ store-default.js     存储模式唯一判定（ADR-0057/0061）
+├─ app.js          装配入口（只创建 state/Coordinator/模块初始化与 boot）
+├─ plugins/        plugin-source-store / plugin-host / plugin-manager / plugin-entry（正式入口，ADR-0063）
+├─ ai/             ai-service.js（ADR-0060 预留客户端门面，index.html 不加载）
+├─ remote-auth.js  ?store=remote 登录/绑定浮层与常驻登出状态条
+├─ store-mode.js   「启用 v4 存档 / 回到 v1 存档」UI
 ├─ assets/         从 APK 导出的 PNG + 降采样后的 WAV + Spine 图集
 ├─ vendor/         pixi 7.4.2 + pixi-spine 4.0.6 + sql.js 1.13.0（均 MIT）
 └─ data/
@@ -42,22 +48,27 @@ web/
 
 ```
 data/magic.js → data/xiuxian.js → data/talents.js → data/meta-data.js → data/spine.js
-→ core/engine/engine-core.js → core/engine/engine-entry.js
-→ audio.js → store.js → spine.js
-→ compat/store-compat.js → compat/legacy-store-port.js → compat/dual-write-store-port.js
+→ resource-loader.js → fallback.js → core/engine/engine-core.js → core/engine/engine-entry.js
+→ audio.js → store.js → runtime/store-default.js
+→（按模式 document.write 加载 local/remote/browser 适配器与 sql.js）
+→ spine.js → compat/store-compat.js → compat/legacy-store-port.js → compat/dual-write-store-port.js
 → runtime/runtime-context.js → runtime/runtime-boot.js
 → core/meta/meta-core.js → core/meta/meta-entry.js
-→ app/run-state.js → app/boot.js → app.js
+→ app/run-state.js → app/boot.js → app/checkpoint-coordinator.js → app/ui.js → app/play.js → app/meta-ui.js
+→ app.js → store-mode.js →（remote 时 remote-auth.js）
+→ plugins/plugin-source-store.js → plugins/plugin-host.js → plugins/plugin-manager.js → plugins/plugin-entry.js
 ```
 
 加载哪些适配器、谁是 primary，只由 `runtime/store-default.js` 的
-`window.IsekaiStoreMode.resolve()` 决定（ADR-0057），`index.html` 与 `runtime-boot.js`
+`window.IsekaiStoreMode.resolve()` 决定（ADR-0057/0061），`index.html` 与 `runtime-boot.js`
 共用同一个结果；优先级 `显式 ?store= > ?dualwrite=1 > 记忆 > 协议默认`。
 
 - `file://` 默认即 v4：`store.js` 之后插入 sql.js / schema-v4 / sqlite-core / BrowserSqliteStore，
-  `BrowserSqliteStore` 成为 primary，v1 profile/run 首次自动导入，legacy 降级为兼容镜像与回退路径。
-- `http(s)` 默认仍是 v1 底层 `store.js`（`serve.py` 原生 SQLite）；http 侧的 v4 晋升是
-  `?store=local` 的独立决定，不随本次默认变更。
+  `BrowserSqliteStore` 成为 primary，v1 profile/run 首次自动导入；ADR-0061 起不再把写入镜像回 legacy
+  （`mirror:false`），legacy 只做迁移导入源与 fallback。
+- `http(s)` 默认即 **local v4**：`LocalSqliteStore` 连 `serve.py` 同源 `POST /api/v1/store/rpc`
+  （`--v4-db` 默认 `saves/isekai-v4.db`），不可达时回退 v1；`?store=v1` 仍强制 `store.js`
+  原生 SQLite（`/api/*`）并完全不下载 sql.js/WASM。
 - `?store=v1` 在任何协议下都强制旧路径，并且完全不下载 sql.js/WASM；
   `?store=v4` 在任何协议下强制 v4；`?dualwrite=1` 是「legacy 为 primary + v4 只观察」。
 - `?store=local` 只额外插入 `local-sqlite-store.js`，`?store=remote` 插入
@@ -80,7 +91,7 @@ data/magic.js → data/xiuxian.js → data/talents.js → data/meta-data.js → 
 
 > `meta-core.js` 必须排在 `store.js` 之后（`Meta.save()` 走 `Store.push()`），
 > `data/spine.js` 必须排在 `spine.js` 之前。
-> 旧 `engine.js` / `meta.js` 不再是入口，但保留给 `simulate.mjs` 和兼容脚本。
+> 旧 `web/engine.js` / `web/meta.js` 副本已删除（ADR-0062）；模拟与测试都直接用 core。
 
 ## 2. 为什么是 IIFE + 全局变量
 
@@ -166,11 +177,11 @@ home ──enter──> world ──选择──> attrs ──确认──> tale
   └──giftcode────> 礼包（返回 home）
 ```
 
-- 屏幕切换：`show('id')` 给对应 `<section>` 加 `.active`
+- 屏幕切换：`show('id')` 给对应 `<section>` 加 `.active`（`app/ui.js`）
 - 开局属性来自 `Meta.data` 的四项（`saveBaseAttrs()`），对应原版从 `PlayerSaveData` 拷入
 - 开局天赋 = 选中的那个 + `Meta.bondTalentIds()`（羁绊天赋 89–93）
 - 每次进入新事件都会 `renderHud()` + 追加新增 history；`ismain==2` 自动链的中间事件和各自 delta 也会显示
-- 每条事件后 `persistRun()` 落一份「进行中的一世」；主菜单的 `#btn-resume` 由 `paintResume()` 控制显隐
+- 每条事件后 `persistRun()` 落一份「进行中的一世」（经 Coordinator，run 全后端 eager）；主菜单的 `#btn-resume` 由 `paintResume()` 控制显隐
 - SQLite 启动后主菜单通过 `Store.lives()` 显示最近 10 条历史人生；file:// 后端没有流水时隐藏
 
 ## 7. 想加东西时
@@ -178,7 +189,7 @@ home ──enter──> world ──选择──> attrs ──确认──> tale
 | 想加 | 改哪 |
 |---|---|
 | 新世界 | `tools/build_web_data.py` 的 `WORLDS` + `index.html` 的世界卡片 + `app.js` 的 `WORLD_DATA` 与 `bgmFor()` |
-| 新界面 | `index.html` 加 `<section id="screen-xxx">`，`app.js` 加 `show('xxx')` 和渲染函数 |
+| 新界面 | `index.html` 加 `<section id="screen-xxx">`，`web/app/{ui,play,meta-ui}.js` 里加 `show('xxx')` 与渲染函数（`app.js` 只做装配） |
 | 新养成系统 | `core/meta/meta-core.js` 加字段 + 方法，`index.html` 加界面；**同时**改 `blank()` 默认值、`store.js` 的 `STATE_KEYS`、`serve.py` 的 `PLAYER_COLS`/`DEFAULTS`、`db/schema.sql` |
 | 新音效 | 丢进 `web/assets/audio/`，在 `audio.js` 的 `SFX` 表加一行，按钮上写 `data-sfx="键名"` |
 | 换美术 | 覆盖 `web/assets/*.png`，文件名与 CSS 里引用一致即可 |

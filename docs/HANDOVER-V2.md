@@ -4,6 +4,7 @@
 >
 > 当前项目已经完成 APK 复刻阶段和 v2 架构设计阶段；v2 主体 + P5/P8 收尾 + hosted 持久化加固 + reverse-kit/运维脚本已完成，P11 AI 目前只保留扩展接口（第二部分按用户决定暂缓），见 §0 与文末 §8。
 > 当前已记录至 **ADR-0065**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
+> **阅读提示**：§4 按时间记录每个阶段，各节末尾的「未做/下一步」是当时状态；以 §0、文末最新章节（本轮 P5 收尾 / P8 插件正式入口 / Hosted 补齐 / P9-P10 补齐）与 §8 为准，历史口径已被后续 ADR 取代处已在行内标注。
 >
 > **建议新会话第一句话：**
 >
@@ -373,7 +374,7 @@ e2e_run.mjs          PASS（delta 断言偶发，已提高推进上限）
 e2e_award.mjs        PASS
 ```
 
-剩余：`app.js` 的应用流程/checkpoint orchestration 仍未拆到 `web/app/`；旧 engine/meta 兼容副本仍与 core 重复。
+剩余：`app.js` 的应用流程/checkpoint orchestration 仍未拆到 `web/app/`；旧 engine/meta 兼容副本仍与 core 重复。（已由 ADR-0062 完成）
 
 ### P5 第三部分：app run-state 抽取（已完成）
 
@@ -391,7 +392,7 @@ node tools/test_app_flow.mjs   APP FLOW TEST PASS
 e2e.mjs / e2e_meta / e2e_gift / e2e_media / e2e_run / e2e_award 全部 PASS
 ```
 
-剩余：`app.js` 的屏幕切换/渲染/boot/checkpoint 仍在内；`checkpoint-coordinator.js` 尚未接入入口。下一步可继续拆 boot/checkpoint，或转 P6 API v1。
+剩余：`app.js` 的屏幕切换/渲染/boot/checkpoint 仍在内；`checkpoint-coordinator.js` 尚未接入入口。下一步可继续拆 boot/checkpoint，或转 P6 API v1。（已由 ADR-0062 完成）
 
 ### P5 第四部分：app boot 抽取（已完成）
 
@@ -663,7 +664,7 @@ node tools/test_store_mode.mjs  PASS
 
 - 新增 `web/runtime/store-default.js`：模式判定的唯一实现，`index.html` 与 `runtime-boot.js` 共用；
 - 优先级 `显式 ?store= > ?dualwrite=1 > 记忆 > 协议默认`；
-- **默认按协议区分，不是一刀切全局 v4**：`file://` → v4；`http(s)` → 仍 v1（`serve.py` 原生 SQLite）。
+- **默认按协议区分，不是一刀切全局 v4**：`file://` → v4；`http(s)` → 仍 v1（`serve.py` 原生 SQLite）。（**已被 ADR-0061 取代**：`http(s)` 默认改为 local v4，`serve.py` 同源 RPC，不可达回退 v1；此条为 ADR-0057 当时记录）
   若把 http 默认也改成 `BrowserSqliteStore`，存档会写进 IndexedDB、`saves/isekai.db` 静默不再更新，
   直接推翻 README / AGENTS.md 对 `serve.py` 的承诺；http 侧的 v4 晋升是 `?store=local` 的独立决定；
 - 存量 v1 存档自动导入：备份在 `store-mode.js` 脚本头部**同步**捕获（异步回调里取会被 v4→legacy 镜像覆盖），
@@ -804,7 +805,7 @@ node tools/test_remote_entry.mjs  PASS
 - 测试覆盖 CORS、429、审计事件和自动续期。
 
 未做：~~HttpOnly Cookie + CSRF~~（已由 ADR-0058 完成，见下一节）、~~登录锁定~~（已由 ADR-0059 完成，
-单实例内存态）、分布式限速/审计、TLS/反向代理、正式默认切换。CORS 默认仍是 `*`，部署必须显式白名单。
+单实例内存态）、分布式限速/审计、TLS/反向代理、正式默认切换。CORS 默认仍是 `*`，部署必须显式白名单。（限速/锁定持久化与清理、刷新 CSRF 两档已由 ADR-0064 补齐；多节点分布式限速/锁定仍未做）
 
 下一步：Cookie/CSRF 或 P9 reverse-kit / P10 运维。
 
@@ -882,7 +883,7 @@ node tools/test_remote_store.mjs / test_export_import.mjs / test_hosted_browser.
 node tools/check.mjs --all           ok=true（45 步：40 pass / 5 skip，skip 全是缺 APK 的 reverse 步骤）
 ```
 
-仍未闭合：限速与锁定都是单实例内存态（重启即清）；`/auth/refresh` 仍不吃 CSRF（否则 access 过期后无法自举），
+仍未闭合：限速与锁定都是单实例内存态（重启即清）；`/auth/refresh` 仍不吃 CSRF（否则 access 过期后无法自举），（**已被 ADR-0064 更新**：限速/锁定已落 SQLite、refresh 改为带 CSRF 完整旋转/无 token 自举只换 access；此段为 ADR-0059 当时记录）
 靠 Origin 闸 + cookie Path 收窄 + auth 限速兜底；IP 白名单、验证码、TLS/HSTS、多实例共享状态仍欠。
 
 ### P10 运维模板与备份恢复（已完成）

@@ -136,6 +136,13 @@ Hosted 导出/导入（tools/test_export_import.mjs）
 插件 manifest/host（tools/test_plugin_manifest.mjs、tools/test_plugin_host.mjs）
 插件 manager/UI（tools/test_plugin_manager.mjs、tools/test_plugin_manager_ui.mjs）
 插件 source 存储（tools/test_plugin_source.mjs）
+插件正式入口（tools/test_plugin_entry.mjs，真实 index.html，ADR-0063）
+Hosted 策略纯逻辑（tools/test_hosted_policy.py：Origin/cookie/锁定/清理/IP 白名单，ADR-0058/0059/0064）
+AI 边界（tools/test_ai_policy.py、tools/test_ai_service.mjs，fast gate，ADR-0060）
+部署模板与健康巡检（tools/test_deploy_templates.py，ADR-0065）
+reverse-kit 包装命令（il2cpp-dump / disassemble / scan-strings，ADR-0065）
+存储默认与 M6：tools/test_store_default.mjs / test_local_entry.mjs / test_store_mode.mjs / test_dual_write_entry.mjs
+checkpoint Coordinator 行为（tools/test_runtime.mjs，ADR-0062）
 profile 读写
 active_run 保存和清除
 recordLife 原子性

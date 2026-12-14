@@ -1,6 +1,11 @@
 # 测试
 
 > 六套浏览器/引擎自动化测试 + 一套无头模拟；另有 v2 契约门禁（见 §9）。全部是「跑一遍看结果」，不需要人工点。
+>
+> 当前口径（ADR-0061～0065）：`file://` 默认 v4、`http(s)` 默认 local v4（store 不可达回退 v1）、
+> `?store=v1` 显式旧路；v4 主路径不再镜像 legacy；`web/app.js` 已拆分、checkpoint-coordinator 已接入、
+> 旧 `web/engine.js`/`meta.js` 副本已删除；插件已由 `plugin-entry.js` 正式接入 `index.html`。
+> 文中 §14–§28 中「原型/未接入/默认 v1/仍镜像」等表述是各阶段当时状态，以本节和 §33–§34 为准。
 
 ## 1. 引擎无头模拟（最快，先跑这个）
 
@@ -8,7 +13,7 @@
 node tools/simulate.mjs 60
 ```
 
-不开浏览器，直接把 `engine.js` 加载进 Node，跑 `60 × 2` 世。
+不开浏览器，直接把 `web/core/engine/engine-core.js` 加载进 Node，跑 `60 × 2` 世。
 
 **验证内容**：不崩溃、不死循环（guard 5000）、事件覆盖数、平均寿命、结束原因分布。
 
@@ -220,26 +225,27 @@ node tools\test_store_ports.mjs
 
 真实 `file://` 验证：`_tmp/storeport-p4/run-browser.mjs`（写入后刷新，确认 IndexedDB 恢复；不使用 `--allow-file-access-from-files`）。
 
-## 14. Runtime / Checkpoint 接入测试（P5 原型）
+## 14. Runtime / Checkpoint 接入测试（P5，已接入）
 
 ```powershell
 node tools\test_runtime.mjs
 ```
 
-在同一个 VM 中加载真实 `data/magic.js`、`engine.js`、`meta.js`、BrowserSqliteStore、StoreCompat、RuntimeContext、CheckpointCoordinator，验证 boot、`window.Store` 兼容替换、Meta.hydrate、Session 开局、saveRun/loadRun、recordLife/lives 和 coordinator checkpoint。入口桥接与双写观察见 §25/§26。
+在同一个 VM 中加载真实 `data/magic.js`、`core/engine/engine-core.js`、`core/meta/meta-core.js`、BrowserSqliteStore、StoreCompat、RuntimeContext、CheckpointCoordinator，验证 boot、`window.Store` 兼容替换、Meta.hydrate、Session 开局、saveRun/loadRun、recordLife/lives 和 coordinator checkpoint（run eager、profile/plugin 按后端 0/400ms debounce、pagehide/visibilitychange、critical 先 flush 再 clearRun）。入口桥接与双写观察见 §25/§26。
 
-## 15. Core 等价性与入口（P5 第二部分）
+## 15. Core 行为自检与入口（P5 第二部分）
 
 ```powershell
 node tools\test_core_equivalence.mjs
 ```
 
-对比旧 `web/engine.js` / `web/meta.js` 与新 `web/core/engine/engine-core.js` / `web/core/meta/meta-core.js`：
+旧 `web/engine.js` / `web/meta.js` 副本已删除（ADR-0062）；测试改为对
+`web/core/engine/engine-core.js` / `web/core/meta/meta-core.js` 的固定时钟 + SHA-256 行为摘要自检：
 
 - engine：40 个 seed 的事件历史、属性、天赋、save_data 完全一致；
 - meta：升级/加点/重置/羁绊/礼包码/经验雨/送礼结果完全一致。
 
-`web/index.html` 已切到 core + entry；旧 `engine.js` / `meta.js` 仅保留兼容。浏览器 E2E 继续覆盖入口：`e2e`、`e2e_meta`、`e2e_gift`、`e2e_media`、`e2e_run`、`e2e_award`。
+`web/index.html` 只加载 core + entry，并断言旧副本不存在。浏览器 E2E 继续覆盖入口：`e2e`、`e2e_meta`、`e2e_gift`、`e2e_media`、`e2e_run`、`e2e_award`。有意改玩法需同步更新摘要并写 ADR。
 
 ## 16. App run-state 测试（P5 应用流程）
 
@@ -253,7 +259,7 @@ node tools\test_app_flow.mjs
 - `restoreSession` 恢复属性、年份、天赋 id、消耗集合、历史；
 - `lifeRecord` 的灵元增益、事件 `id` + `eventId` 兼容字段、delta。
 
-`web/app.js` 仍保留屏幕切换/渲染；`checkpoint-coordinator.js` 尚未接入入口。
+`web/app.js` 已只做装配（125 行）；屏幕/渲染/事件在 `web/app/{ui,play,meta-ui}.js`；`checkpoint-coordinator.js` 已接入入口（ADR-0062）。
 
 ## 17. App boot 测试（P5 启动流程）
 
@@ -316,7 +322,7 @@ node tools\test_remote_store.mjs
 - 未认证访问；
 - hosted export/import 当前明确抛 `SCHEMA_UNSUPPORTED`。
 
-Remote 客户端目前未接入 `index.html`；`RuntimeContext.selectStore('hosted')` 已支持选择它。
+`?store=remote` 时 `index.html` 会加载 `remote-sqlite-store.js` 与 `remote-auth.js`，`RuntimeContext.selectStore('hosted')` 也支持选择它。
 
 ## 20. Hosted 浏览器 E2E（P7）
 
@@ -331,7 +337,7 @@ node tools\test_hosted_browser.mjs
 - recordLife → award collect → lives/loadLife；
 - 不使用 `--allow-file-access-from-files`，无页面 JS 错误。
 
-依赖 Puppeteer（`_tmp\e2e`）和 `argon2-cffi`（`_tmp\api-v1\pylibs`）。当前 hosted E2E 未接入 v1 `index.html`。
+依赖 Puppeteer（`_tmp\e2e`）和 `argon2-cffi`（`_tmp\api-v1\pylibs`）。该 E2E 用 `file://` 临时页面直接加载 RemoteSqliteStore；真实入口的 `?store=remote` 流程见 `test_remote_entry.mjs`。
 
 ## 21. Hosted 导出/导入（P7）
 
@@ -363,7 +369,7 @@ node tools\test_plugin_host.mjs
 - `test_plugin_manifest`：合法 manifest、未知字段、entry 穿越、network/storage 双向依赖、HTTPS 精确 origin、GET/POST、quota、未知权限。
 - `test_plugin_host`：真实 `file://` + Puppeteer，验证 nonce 握手、runtime/session/history、storage、quota、未知方法、ui.notify、网络白名单和拒绝。
 
-插件宿主当前未加载进 `index.html`，也未接插件安装/启用 UI。
+插件已由 `web/plugins/plugin-entry.js` 正式接入 `index.html` 末尾（ADR-0063），右上角面板支持导入、权限确认、启用/禁用/卸载与刷新恢复；`tools/test_plugin_entry.mjs` 覆盖真实入口（`PLUGIN_ENTRY_REQUIRE_INDEX=1` 严格模式）。
 
 ## 23. 插件管理器 / 安装 UI（P8）
 
@@ -420,7 +426,7 @@ node tools/test_runtime.mjs       PASS
 `?dualwrite=1` 时入口额外加载 sql.js / schema / BrowserSqliteStore，并创建
 `DualWriteStorePort(primary=LegacyStorePort, secondary=BrowserSqliteStore)`。
 ADR-0057 起 `file://` 无参数即 v4，所以「legacy 为 primary、不加载 sql.js」这条现在只有
-`?store=v1`（或 http 默认）能满足；`test_dual_write_entry.mjs` 已拆成
+`?store=v1` 能满足（ADR-0061 起 http 默认是 local v4，不再默认 legacy）；`test_dual_write_entry.mjs` 已拆成
 `?store=v1` 零下载 + 无参数即 v4 两段断言。
 
 ```powershell
@@ -441,10 +447,10 @@ node tools\test_dual_write_entry.mjs    # 真实 Chrome ?dualwrite=1 + 默认入
 
 ## 27. v4 主存储入口（?store=v4）
 
-`?store=v4` 时 `BrowserSqliteStore` 成为 primary，legacy 作为镜像：
+`?store=v4` 时 `BrowserSqliteStore` 成为 primary（ADR-0061 起主入口 `mirror:false`，不再写 legacy 镜像）：
 
 - 首次打开自动导入 localStorage 的 profile + active run；
-- v4 写入后镜像回 legacy，保留 v1 回退；
+- 不再把写入镜像回 legacy；回滚到 v1 只看到迁移前冻结副本/空档，v4 数据保留；
 - `Store.backend === 'sqlite'`；
 - ADR-0057 起 `file://` 默认就是这条路径，无参数打开等价于 `?store=v4`；
   旧的 v1 语义改由 `?store=v1` 守住（六套 v1 E2E 已显式钉住该参数）。
@@ -454,7 +460,7 @@ node tools\test_v4_entry.mjs   # 预置 v1 档案 → v4 导入/写入/刷新
 node tools\e2e_v4.mjs          # 真实 Chrome ?store=v4 走完一生
 ```
 
-`test_v4_entry` 覆盖导入、legacy 镜像、v4 写入、刷新不重复导入、Meta hydrate、经验雨写入与刷新恢复。
+`test_v4_entry` 覆盖导入、不镜像（`mirror:false`，legacy 不随 v4 写入变化）、v4 写入、刷新不重复导入、Meta hydrate、经验雨写入与刷新恢复。
 `e2e_v4` 覆盖死亡后 activeRun 清空、lives/life_events 进 v4、pending 经验雨写入、无 JS 错误。
 
 `sqlite-core.recordLife` 同时接受 StorePort 的 `{life, events}` 和 StoreCompat 的 v1 扁平形状；`test_store_ports` 已加扁平断言。
@@ -465,7 +471,7 @@ node tools\e2e_v4.mjs          # 真实 Chrome ?store=v4 走完一生
 - `StoreCompat` 把 profile + awardRain 合并成一个 checkpoint；
 - Browser/Local/Hosted checkpoint 都接受 `awardRain`；
 - 启动时 `Meta.adoptAwardRain` 恢复 active/collected/balls；
-- 默认 v1 路径仍不持久化经验雨。
+- v4 默认路径持久化经验雨；`?store=v1` 旧路径仍不持久化经验雨。
 
 ## 28. Local 主存储入口（?store=local）
 
