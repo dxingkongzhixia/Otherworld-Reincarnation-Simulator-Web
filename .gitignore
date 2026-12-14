@@ -1,20 +1,24 @@
-# Runtime and generated files
-node_modules/
-__pycache__/
-*.pyc
-*.db
-*.sqlite
-*.sqlite3
-*.sqlite-wal
-*.sqlite-shm
-_tmp/
-saves/
+# original APK / extraction / reverse artifacts
+/source/
+/unpacked/
+/reverse/
 
-# Research-only APK and extracted materials
-source/
-unpacked/
-reverse/
-assets/
-data/
-web/assets/
-web/data/
+# raw asset exports (textures/audio/textassets)
+/assets/
+
+# Spine runtime resource is not event text
+/web/data/spine.js
+
+# runtime saves
+/saves/
+/_tmp/
+/web/assets/
+
+# screenshots of game art
+/docs/shots/
+
+# local tooling
+*.pyc
+__pycache__/
+.DS_Store
+Thumbs.db

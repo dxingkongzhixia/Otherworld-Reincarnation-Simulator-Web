@@ -1,0 +1,188 @@
+{
+  "format": "isekai-resource-manifest",
+  "version": 1,
+  "generatedAt": "2026-12-14T06:24:27Z",
+  "relay": {
+    "baseUrl": "",
+    "note": "Set --relay-base to a mirror that serves the same relative paths with matching SHA-256."
+  },
+  "files": [
+    {
+      "path": "web/data/spine.js",
+      "bytes": 206901,
+      "sha256": "7d61e38eb05d2575ce6f3b7c5f2cc159f9f1802aa3d8eb622fa4a117871ce6b8",
+      "source": "generated:build_web_spine"
+    },
+    {
+      "path": "web/assets/Attribute_title.png",
+      "bytes": 16363,
+      "sha256": "904498a9d619f715c2cb7ff00b36825924bb097399bbaa5358d3a6430cbe7564",
+      "source": "apk:textures:Attribute_title.png",
+      "apkSource": "assets/textures/Attribute_title.png"
+    },
+    {
+      "path": "web/assets/audio/BackOrTanle.wav",
+      "bytes": 31302,
+      "sha256": "7769b0e146720e35efb638d032d42bb191f8e167c0d7da013fe4a605c3954bf5",
+      "source": "generated:build_web_audio"
+    },
+    {
+      "path": "web/assets/audio/LaadingAuido.wav",
+      "bytes": 53036,
+      "sha256": "6fd1d3036eaf1018f3f18f709f68f1a7f0887f4e072428527de0a0f8fcf22a74",
+      "source": "generated:build_web_audio"
+    },
+    {
+      "path": "web/assets/audio/MianAuido.wav",
+      "bytes": 3994028,
+      "sha256": "2dc34121261614aa27a37ea3e68d5e9676edaecc39aa40d357f6d1e0be1a7558",
+      "source": "generated:build_web_audio"
+    },
+    {
+      "path": "web/assets/audio/MianBtnAudio.wav",
+      "bytes": 88244,
+      "sha256": "fcac0ba94943052e4e2b4cddd3eb3fdcfb20293a91f758438ed6d6776f105afc",
+      "source": "generated:build_web_audio"
+    },
+    {
+      "path": "web/assets/audio/MofaAudio.wav",
+      "bytes": 5380428,
+      "sha256": "91d6ea52357c1ffeb1d11a9c5be93b028f3e02974764bb8750e702da6becdf72",
+      "source": "generated:build_web_audio"
+    },
+    {
+      "path": "web/assets/audio/UpAudio.wav",
+      "bytes": 373598,
+      "sha256": "cd233f26ca30d7db7d0c90d343a732f61810597884f75b3f9c37379dece54c94",
+      "source": "generated:build_web_audio"
+    },
+    {
+      "path": "web/assets/audio/UpProperty.wav",
+      "bytes": 27606,
+      "sha256": "728c0a5c6fe7e33015e768994ed75fc9e8b3a7b1a9d490e42b39655474c57f3a",
+      "source": "generated:build_web_audio"
+    },
+    {
+      "path": "web/assets/audio/XiuXianAudio.wav",
+      "bytes": 6277292,
+      "sha256": "981ecf38817af4199e9492c3f6223a14cb61e8160b2fa831ef6349f739ec1187",
+      "source": "generated:build_web_audio"
+    },
+    {
+      "path": "web/assets/BaiLuozhu_SRP.png",
+      "bytes": 18202,
+      "sha256": "0917b9b756e22186bee32434c0c80ca4d6fc73d99e0dc0117a9b9c0c3e1f76ae",
+      "source": "apk:textures:BaiLuozhu_SRP.png",
+      "apkSource": "assets/textures/BaiLuozhu_SRP.png"
+    },
+    {
+      "path": "web/assets/BaiLuozhuSR.png",
+      "bytes": 19452,
+      "sha256": "2fda1b28db88221dd52842d32d019b5a94f6d85adaad67b3d6a0f4e2cc121780",
+      "source": "apk:textures:BaiLuozhuSR.png",
+      "apkSource": "assets/textures/BaiLuozhuSR.png"
+    },
+    {
+      "path": "web/assets/BaiLuozhuSSR.png",
+      "bytes": 20743,
+      "sha256": "c3ac5d425e49cfe3a71dd30c15049437a979644c9dc23e0c193e237feb2c12a1",
+      "source": "apk:textures:BaiLuozhuSSR.png",
+      "apkSource": "assets/textures/BaiLuozhuSSR.png"
+    },
+    {
+      "path": "web/assets/city_bg.png",
+      "bytes": 137287,
+      "sha256": "59369ad92bdffba57b5fabe53574bbf70557dff1891353c30d3895957fbe17b9",
+      "source": "apk:textures:city_bg.png",
+      "apkSource": "assets/textures/city_bg.png"
+    },
+    {
+      "path": "web/assets/Experience.png",
+      "bytes": 20950,
+      "sha256": "0c2b8c0e1e3321523df612746d49f538ed79fcab12c1fc95be0a3fcc0d846642",
+      "source": "apk:textures:Experience.png",
+      "apkSource": "assets/textures/Experience.png"
+    },
+    {
+      "path": "web/assets/fantasy_bg.png",
+      "bytes": 252656,
+      "sha256": "1c01199f25bfa6415bcbdcbcd4613e6832b5efc20dd1f74dd00984466301171c",
+      "source": "apk:textures:fantasy_bg.png",
+      "apkSource": "assets/textures/fantasy_bg.png"
+    },
+    {
+      "path": "web/assets/FriendShip.png",
+      "bytes": 21183,
+      "sha256": "02b4c098c3eb1a7e6f39bd0ea4e6f0e852af77a840ab14b6d4ed2b4636b7d0e5",
+      "source": "apk:textures:FriendShip.png",
+      "apkSource": "assets/textures/FriendShip.png"
+    },
+    {
+      "path": "web/assets/Game_logo.png",
+      "bytes": 195831,
+      "sha256": "9ace98cb004b99e16094c156bdd1130119d79bfb4b5b076565552a4a822ad1b1",
+      "source": "apk:textures:Game_logo.png",
+      "apkSource": "assets/textures/Game_logo.png"
+    },
+    {
+      "path": "web/assets/GiftBtn.png",
+      "bytes": 15679,
+      "sha256": "b9906f6938a10f5db5bbc4d49762b7abf39804fd3e152b42050fd01811722397",
+      "source": "apk:textures:GiftBtn.png",
+      "apkSource": "assets/textures/GiftBtn.png"
+    },
+    {
+      "path": "web/assets/InterGame.png",
+      "bytes": 20962,
+      "sha256": "490b213ad6642bad5d0c16cdfc2e548ca7612d77b70a0a8ef7462db396113c0f",
+      "source": "apk:textures:InterGame.png",
+      "apkSource": "assets/textures/InterGame.png"
+    },
+    {
+      "path": "web/assets/IntoLife.png",
+      "bytes": 21515,
+      "sha256": "c6c0835c418cc541934859fd9ca7cedbd340b938f85e72cc2ad24815bb3b9a47",
+      "source": "apk:textures:IntoLife.png",
+      "apkSource": "assets/textures/IntoLife.png"
+    },
+    {
+      "path": "web/assets/MohuBg.png",
+      "bytes": 286093,
+      "sha256": "9d2bb064484a9d331d30bef4793718579743b87dde04ddd9ddd74777db500f7d",
+      "source": "apk:textures:MohuBg.png",
+      "apkSource": "assets/textures/MohuBg.png"
+    },
+    {
+      "path": "web/assets/RoleShadow.png",
+      "bytes": 326927,
+      "sha256": "7c7518b096d83b15c3b47ceb2c24501ed81ab7cb55fb09b22d4ba73653640e92",
+      "source": "apk:textures:RoleShadow.png",
+      "apkSource": "assets/textures/RoleShadow.png"
+    },
+    {
+      "path": "web/assets/spine/bailuozhu.atlas",
+      "bytes": 2542,
+      "sha256": "cea7208a3e773231534994b9c6e928ffa3e3313d9fa9c6ef5c64f7d24234d637",
+      "source": "generated:build_web_spine"
+    },
+    {
+      "path": "web/assets/spine/bailuozhu.json",
+      "bytes": 203755,
+      "sha256": "231d6cd4c96a47b84a8449a5fd89e37a92c6c16c6d5ee1d2068095d05e075841",
+      "source": "generated:build_web_spine"
+    },
+    {
+      "path": "web/assets/spine/bailuozu.png",
+      "bytes": 544901,
+      "sha256": "db112587176a033d9255639f701383e86734afe2e305029da4c0fa469cca3bf5",
+      "source": "generated:build_web_spine"
+    },
+    {
+      "path": "web/assets/XiuxianBg.png",
+      "bytes": 201113,
+      "sha256": "aef9284ddfcd5ac2a8861cb8c9b65a138533c5dbeaf9aa029c216fd23442439e",
+      "source": "apk:textures:XiuxianBg.png",
+      "apkSource": "assets/textures/XiuxianBg.png"
+    }
+  ]
+}
