@@ -29,6 +29,13 @@ v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 
 
 当前没有在 v2 设计阶段修改游戏代码、原始 APK、生成数据或正式存档。
 
+**项目定位与搁置决定（2026-12-14，用户确认）**：这是一个同人复刻/研究项目。上面列出的已完成范围
+即交付主线；以下剩余项对同人项目**非必要，已搁置**，不再作为主线待办，未来需要时再单独开：
+P11 AI 后续（路由/真实适配器/审计/UI/成本告警）、`remote` 默认晋升、彻底删除镜像代码与
+`?dualwrite=1` 观察模式去留、多节点分布式限速/锁定与 `--trusted-proxy`/设备指纹/验证码/TLS-HSTS
+及真实 Linux/Caddy/systemd 演练、插件签名/来源校验/崩溃隔离/全量限流/`ui.register` slot/storage
+跨刷新持久化、真实 APK 上的 Il2CppDumper/反汇编执行证据。
+
 ---
 
 ## 1. 必读文档顺序
@@ -1277,7 +1284,7 @@ saves/
 接手后先回复：
 
 ```text
-已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认 v4、`http(s)` 默认 local v4（ADR-0061；serve.py 同源 RPC）+ M6 镜像收窄（v4 主路径不再写 legacy，`?dualwrite=1` 观察模式保留镜像）+ app 拆分/checkpoint 接入/旧 engine-meta 副本删除（ADR-0062））+ P6 API v1 + 安全加固（CORS/限速/审计 + HttpOnly Cookie + CSRF + 回显 Origin 收紧 + 登录失败锁定 + SQLite 持久化限速/锁定与清理 + refresh 两档 CSRF 自举 + 可选 IP 白名单，ADR-0064）+ P7 + P8 插件（含正式入口，ADR-0063）+ P9 reverse-kit（含 IL2CPP/反汇编/字符串包装命令）+ P10 运维（含健康巡检/告警模板与 runbook，ADR-0065）+ **P11 AI Provider 第一部分（AI 边界契约 + 预留接口 + fast-gate 门禁，ADR-0060；不实现玩家 AI、不接路由；第二部分已决定暂缓，只保留扩展接口）** + 统一 check 门禁 + 开源资源守卫/恢复已完成；hosted 会话凭证不在 localStorage（ADR-0058），可带凭证面收紧（ADR-0059）；仍未做：`local`/`remote` 默认晋升中的 remote 默认、彻底删除镜像代码、多节点分布式限速/锁定、设备指纹/验证码/TLS-HSTS 与真实 Linux 演练、P11 其余；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
+已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认 v4、`http(s)` 默认 local v4（ADR-0061；serve.py 同源 RPC）+ M6 镜像收窄（v4 主路径不再写 legacy，`?dualwrite=1` 观察模式保留镜像）+ app 拆分/checkpoint 接入/旧 engine-meta 副本删除（ADR-0062））+ P6 API v1 + 安全加固（CORS/限速/审计 + HttpOnly Cookie + CSRF + 回显 Origin 收紧 + 登录失败锁定 + SQLite 持久化限速/锁定与清理 + refresh 两档 CSRF 自举 + 可选 IP 白名单，ADR-0064）+ P7 + P8 插件（含正式入口，ADR-0063）+ P9 reverse-kit（含 IL2CPP/反汇编/字符串包装命令）+ P10 运维（含健康巡检/告警模板与 runbook，ADR-0065）+ **P11 AI Provider 第一部分（AI 边界契约 + 预留接口 + fast-gate 门禁，ADR-0060；不实现玩家 AI、不接路由；第二部分已决定暂缓，只保留扩展接口）** + 统一 check 门禁 + 开源资源守卫/恢复已完成；hosted 会话凭证不在 localStorage（ADR-0058），可带凭证面收紧（ADR-0059）；仍未做项（remote 默认晋升、彻底删除镜像代码、多节点分布式限速/锁定、设备指纹/验证码/TLS-HSTS 与真实 Linux 演练、P11 其余、插件签名/崩溃隔离等）已按同人项目定位**搁置**，不作为主线待办；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
 ```
 
 然后读取对应 v2 文档和 ADR，再开始行动。

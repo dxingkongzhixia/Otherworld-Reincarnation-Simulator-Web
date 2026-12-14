@@ -211,7 +211,11 @@ AI Provider 的准确口径（ADR-0060，P11 第一部分）：**只冻结边界
 `contract-check` 结构守卫；配额与 `requestId` replay 都是单实例内存态。真实 provider adapter、路由、
 审计、UI 入口属 P11 后续。
 
-下一步：**P11 AI Provider 第二部分暂缓**（2026-12-14 决定：目前只保留扩展接口，AI 后续再开发，不接路由/UI/网络）。
-本轮已把 `http(s)` 默认切到 local（ADR-0061）、完成 app 收尾/插件入口/hosted 加固/reverse-kit 与运维脚本
-（ADR-0062～0065）；剩余主线：`remote` 默认晋升、彻底删除镜像代码与观察模式去留、多节点分布式限速/锁定、
-真实 Linux/Caddy/systemd 演练等。
+主线状态：v2 已完成上文列出的交付范围；本轮已把 `http(s)` 默认切到 local（ADR-0061）、完成 app 收尾/
+插件入口/hosted 加固/reverse-kit 与运维脚本（ADR-0062～0065）。
+
+**搁置决定（2026-12-14，用户确认）**：剩余项对同人项目非必要，已**搁置**，不再作为主线待办——
+P11 AI 第二部分（路由/真实适配器/审计/UI/成本告警）、`remote` 默认晋升、彻底删除镜像代码与
+`?dualwrite=1` 观察模式去留、多节点分布式限速/锁定与 `--trusted-proxy`/设备指纹/验证码/TLS-HSTS
+及真实 Linux/Caddy/systemd 演练、插件签名/来源校验/崩溃隔离/全量限流/`ui.register` slot/storage
+跨刷新持久化、真实 APK 上的 Il2CppDumper/反汇编执行证据。未来需要时再单独开。
