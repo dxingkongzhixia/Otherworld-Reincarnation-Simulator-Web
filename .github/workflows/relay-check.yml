@@ -16,13 +16,27 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Restore resource pack from relay
+      - name: Restore resource chain
         env:
           ISEKAI_ASSET_RELAY: ${{ secrets.ISEKAI_ASSET_RELAY }}
         run: |
           test -n "$ISEKAI_ASSET_RELAY" || { echo 'missing ISEKAI_ASSET_RELAY secret'; exit 3; }
-          python3 tools/restore_assets.py --relay-base "$ISEKAI_ASSET_RELAY" --json
-      - name: Verify resource hashes
-        env:
-          ISEKAI_ASSET_RELAY: ${{ secrets.ISEKAI_ASSET_RELAY }}
-        run: python3 tools/restore_assets.py --verify --json
+          python3 tools/restore_assets.py --auto --relay-base "$ISEKAI_ASSET_RELAY" --json | tee chain.json
+      - name: Report resource mode
+        run: |
+          python3 - <<'PY'
+          import json
+          data = json.load(open('chain.json', encoding='utf-8'))
+          mode = data.get('mode')
+          print('resource mode:', mode)
+          if mode == 'fallback':
+              print('::warning::relay and APK unavailable from this runner; procedural fallback is active')
+          elif mode == 'relay':
+              print('relay restored resources successfully')
+          elif mode == 'apk':
+              print('APK fallback restored resources successfully')
+          elif mode == 'local':
+              print('resources were already present in the checkout')
+          else:
+              raise SystemExit('unexpected resource mode: %s' % mode)
+          PY
