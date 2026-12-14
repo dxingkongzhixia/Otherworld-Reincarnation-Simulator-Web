@@ -49,10 +49,14 @@ node tools/test_export_import.mjs PASS
 - ~~HttpOnly Cookie + CSRF；当前 token 仍在 localStorage。~~ 已由 ADR-0058 完成：会话凭证是
   `HttpOnly` 的 `isekai_at` / `isekai_rt` cookie，页面拿不到，写请求必须带会话绑定的 `X-CSRF-Token`。
 - 分布式限速/审计（多实例需要 Redis/DB 共享）。
-- 登录失败锁定、IP 白名单、验证码。
+- ~~登录失败锁定~~ 已由 ADR-0059 完成：按 `(账号, IP)` 的指数退避锁定，默认 5 次起锁、30 秒翻倍、
+  上限 1 小时，锁定期内响应与「密码错」同形（不给枚举信号）。**仍是单实例内存态，重启即清。**
+  IP 白名单、验证码仍未做。
 - CORS 默认仍是 `*`，部署时必须显式传 `--allow-origin`。ADR-0058 起 `*` 不再等于「谁都能带凭证」：
   只有 `file://`、loopback 与 API 自身 host 能拿到精确 Origin 回显 + `Allow-Credentials`，
   启动 JSON 会打印警告；显式白名单仍是公网部署的硬性要求。
+  ADR-0059 起还要再窄一层：`file://` / `null` 的回显**只在 `Host` 是回环地址时**成立，
+  公网实例忘配白名单时得到的是 403 而不是身份 + CSRF token。
 - 正式默认切换、TLS、反向代理、备份演练仍未做。
 
 这些限制意味着当前 hosted API 仍不能直接暴露公网。

@@ -189,8 +189,10 @@ file:// 页面 → http://127.0.0.1 的 fetch（credentials: 'include'）
   在 `*` 模式下能读到 `/auth/session` 的响应。这是本机开发环境的既有信任边界（服务端本来就只
   bind 127.0.0.1，ADR-0043 已声明不能直接暴露公网）。**公网部署必须显式 `--allow-origin`**，
   `deploy/isekai-api.service` 已按此配置。
+  （ADR-0059 已收紧：该回显现在只在 `Host` 是回环地址时成立，公网实例忘配白名单时得到 403。）
 - refresh 端点不吃 CSRF（理由见 §决策 4），攻击者可反复触发续期；受 auth 限速 20/60s 约束。
 - 登录失败锁定、验证码、分布式限速/审计、TLS/HSTS：仍是 ADR-0043 里未完成的部分。
+  （其中**登录失败锁定**已由 ADR-0059 完成，为单实例内存态；验证码、分布式限速/审计、TLS/HSTS 仍欠。）
   **本 ADR 不把 hosted 变成可公网部署的充分条件。**
 
 ## 测试改动
@@ -259,6 +261,7 @@ hash 与明文在单点闭环里是不可区分的，只有"从响应体拿 toke
 - hosted 登录态跨 `reload` 与跨会话保持（cookie 30 天），**必须有退出入口**：
   新增 `window.__remoteAuth.logout()` 与 `#remote-logout` 按钮（未认证时 hidden）。
   已登录状态下的登出控件目前没有常驻位置，属已知 UX 缺口。
+  （该缺口由 ADR-0059 闭合：主页常驻 `#remote-account` 状态条承载登出入口。）
 - 旧的 localStorage 会话在下次开机时被删除，那次升级需要重新登录一次。
   研发阶段无真实用户数据，接受。
 - ADR-0042 里「把 token 写入 localStorage」的步骤作废，ADR-0043「仍未做」第 1、4 条闭合。

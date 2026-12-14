@@ -108,7 +108,7 @@ sudo systemctl start isekai-api
 至少监控：
 
 - `/health` 5xx / 超时；
-- `auth_audit` 中 `auth_failed` / `rate_limit` 增长；
+- `auth_audit` 中 `auth_failed` / `rate_limit` / `login_locked` 增长；
 - 备份年龄（超过 26 小时告警）；
 - 磁盘剩余、SQLite WAL 大小、revision conflict 比例；
 - Caddy 证书续期。
@@ -117,9 +117,13 @@ sudo systemctl start isekai-api
 
 - 单实例 SQLite，不支持多 API 进程共享写入；
 - 会话凭证已是 `HttpOnly` cookie + 会话绑定 CSRF（ADR-0058），页面侧读不到 token；
-  但 `--allow-origin` 若留成默认 `*`，本机任何 HTML 都能以 `file://` 身份带凭证读
-  `/auth/session`，所以生产必须写死 `ISEKAI_ORIGIN`；
+  `--allow-origin` 留成默认 `*` 时，`file://` / `null` 的回显**只在 `Host` 是回环地址时**才成立
+  （ADR-0059），所以公网实例忘配白名单也不会把 `/auth/session` 的账号身份 + CSRF token 交给本机任意
+  HTML。这只是漏配时的兜底，**生产仍然必须写死 `ISEKAI_ORIGIN`**；
+- 登录失败按 `(账号, IP)` 指数退避锁定（ADR-0059：`--login-lock-threshold` / `--login-lock-base` /
+  `--login-lock-max`），但它是**进程内存态**：重启即清、多实例互不可见。要跨实例生效需要共享状态，
+  见下一条；
 - `--cookie-secure` 留 `auto` 时依赖反代正确传 `X-Forwarded-Proto`；`isekai-api.service`
   已显式传 `--cookie-secure on`，避免反代配置漏项时静默降级成非 Secure；
-- 限速/审计是内存 + 单库，不跨实例；
+- 限速/锁定/审计是内存 + 单库，不跨实例；
 - 不要直接暴露 `127.0.0.1:8896` 到公网。

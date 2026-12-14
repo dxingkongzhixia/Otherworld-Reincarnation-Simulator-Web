@@ -386,6 +386,45 @@ try {
   assertNoPageCredentials(await page.evaluate(PAGE_SECURITY_SCAN), 'after re-login');
   await assertSessionCookieFlags(client, page, 'after re-login');
 
+  // ADR-0059: the session survives a reload now, so signing out has to be
+  // reachable *while logged in*. The overlay hides itself the moment a session
+  // answers, which made the old in-overlay logout button unreachable in exactly
+  // the case it existed for; the home-screen chip is the real affordance, so this
+  // clicks it instead of calling the store behind the UI's back.
+  await page.waitForFunction(() => {
+    const chip = document.getElementById('remote-account');
+    return Boolean(chip) && !chip.hidden;
+  }, { timeout: 5000 });
+  const chipState = await page.evaluate(() => {
+    const chip = document.getElementById('remote-account');
+    const name = document.getElementById('remote-account-name');
+    return { exists: Boolean(chip), hidden: chip ? chip.hidden : null, name: name ? name.textContent : null };
+  });
+  assert.equal(chipState.exists, true, 'home screen must carry a hosted account chip');
+  assert.equal(chipState.hidden, false, 'the chip must be visible while a session is live');
+  assert.equal(chipState.name, displayName, 'the chip shows the bound display name');
+
+  const chip401Before = count401();
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: 'load', timeout: 30000 }),
+    page.click('#remote-account-logout'),
+  ]);
+  await waitForSessionCookieGone(client, 'after chip logout');
+  // A proper logout also clears the non-secret hint, so the next boot never asks:
+  // the overlay is up synchronously and not one credential request is fired.
+  const chipBoot = await page.evaluate(() => ({
+    required: window.__remoteAuthRequired,
+    ui: JSON.parse(localStorage.getItem('isekai.remote.ui.v1') || 'null'),
+    dual: typeof window.__dualWrite,
+    chipHidden: document.getElementById('remote-account').hidden,
+  }));
+  assert.equal(chipBoot.required, true, 'chip logout must bring the overlay back');
+  assert.equal(chipBoot.dual, 'undefined', 'a cleared hint must not promote hosted on the next boot');
+  assert.equal(chipBoot.ui && chipBoot.ui.sessionId, null, 'logout must clear the sessionId hint');
+  assert.equal(chipBoot.chipHidden, true, 'the chip must hide again once signed out');
+  assert.equal(count401() - chip401Before, 0, 'boot after a proper logout must fire no credential probes');
+  assertNoPageCredentials(await page.evaluate(PAGE_SECURITY_SCAN), 'after chip logout');
+
   // Wire contract: bind/login default to cookie mode, never leak a token in the
   // body, credentialed CORS echoes the exact file:// origin, and the CSRF gate
   // refuses a cookie mutation with no X-CSRF-Token. Raw fetches on a throwaway

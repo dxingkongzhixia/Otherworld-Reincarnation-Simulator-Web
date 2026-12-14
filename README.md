@@ -33,7 +33,7 @@ python tools/restore_assets.py --verify
 - `?store=v1` → 强制旧的 localStorage / `serve.py` 路径，并且完全不下载 sql.js/WASM。
 - 主页 `启用 v4 存档 / 回到 v1 存档` 按钮：手动启用会先显示迁移预览；回滚会把选择记进 `isekai.store.mode`，此后长期优先于协议默认。
 - `web/index.html?store=local` 改用 `python tools/store_server.py --db _tmp/local.db --port 8794` 的 v4 库。
-- `web/index.html?store=remote` 使用 `python server/api_v1.py` 的云端库，并在页面里登录或绑定账号；部署/局域网使用时请加 `--allow-origin http://你的页面源`，默认 `*` 只用于本地测试。
+- `web/index.html?store=remote` 使用 `python server/api_v1.py` 的云端库，并在页面里登录或绑定账号；会话凭证是服务端下发的 `HttpOnly` cookie，页面读不到 token，登录后主页会有常驻的「云端 · 退出云端」状态条。部署/局域网使用时请加 `--allow-origin http://你的页面源`，默认 `*` 只用于本地测试（`file://` 的回显仅在 `Host` 为回环地址时成立）。
 - `python tools/serve.py`（`http://`）→ 默认仍是 v1 原生 SQLite，`saves/isekai.db` 行为不变；http 侧的 v4 晋升属于 `?store=local` 那条独立决定。
 
 ## 这个项目做到了什么
@@ -128,6 +128,7 @@ node tools/test_api_v1.mjs          # hosted API v1（游客绑定）
 node tools/test_remote_store.mjs    # RemoteSqliteStore + hosted API
 node tools/test_hosted_browser.mjs  # 真实浏览器 + hosted API E2E
 node tools/test_export_import.mjs   # hosted 按用户 export/import
+python tools/test_hosted_policy.py  # hosted 策略纯逻辑单测（fast gate）
 node tools/test_plugin_manifest.mjs # 插件 manifest 校验
 node tools/test_plugin_host.mjs     # 插件 sandbox/postMessage
 node tools/test_plugin_manager.mjs  # 插件安装/启用/状态

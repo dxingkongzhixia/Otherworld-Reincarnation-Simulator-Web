@@ -18,7 +18,7 @@
 
 ```text
 v1：APK 逆向 + 网页复刻       已完成，继续保持可玩
-v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 + P4 + P5（入口桥接/双写/v4/local/remote 主存储/经验雨持久化/file:// 默认 v4）+ P6 API v1 + 安全加固（含 Cookie/CSRF）+ P7 + P8 插件 + P9 reverse-kit + P10 运维已完成
+v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 + P4 + P5（入口桥接/双写/v4/local/remote 主存储/经验雨持久化/file:// 默认 v4）+ P6 API v1 + 安全加固（含 Cookie/CSRF、登录失败锁定）+ P7 + P8 插件 + P9 reverse-kit + P10 运维已完成
 ```
 
 当前没有在 v2 设计阶段修改游戏代码、原始 APK、生成数据或正式存档。
@@ -41,7 +41,7 @@ v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 
 12. `docs/human/V2-MIGRATION-OPS-UX.md` —— 代码迁移、运维、导入导出 UX
 13. `docs/human/V2-CONTRACT-CHECK.md` —— 契约门禁
 14. `docs/human/V2-TEST-GATES.md` —— 总测试门禁
-15. `docs/decisions/` —— ADR-0001 至 ADR-0058
+15. `docs/decisions/` —— ADR-0001 至 ADR-0059
 16. `docs/ai/V2-CONTEXT.md` —— AI 工作规则
 
 ---
@@ -178,7 +178,7 @@ contracts/
 ADR 当前连续编号：
 
 ```text
-ADR-0001 ～ ADR-0058
+ADR-0001 ～ ADR-0059
 ```
 
 ---
@@ -797,7 +797,8 @@ node tools/test_remote_entry.mjs  PASS
 - RemoteSqliteStore 自动 refresh + `onSession` 回写 token；（ADR-0058 起续期走 HttpOnly cookie，`onSession` 不再携带凭证）
 - 测试覆盖 CORS、429、审计事件和自动续期。
 
-未做：~~HttpOnly Cookie + CSRF~~（已由 ADR-0058 完成，见下一节）、分布式限速/审计、登录锁定、TLS/反向代理、正式默认切换。CORS 默认仍是 `*`，部署必须显式白名单。
+未做：~~HttpOnly Cookie + CSRF~~（已由 ADR-0058 完成，见下一节）、~~登录锁定~~（已由 ADR-0059 完成，
+单实例内存态）、分布式限速/审计、TLS/反向代理、正式默认切换。CORS 默认仍是 `*`，部署必须显式白名单。
 
 下一步：Cookie/CSRF 或 P9 reverse-kit / P10 运维。
 
@@ -841,11 +842,42 @@ node tools/test_remote_entry.mjs / node tools/test_hosted_browser.mjs
                                   真实 Chrome：断言 localStorage 与 document.cookie 里都没有凭证
 ```
 
-未做：分布式限速、登录锁定、TLS/反向代理（部署层负责）、多实例。
-**本项完成不等于 hosted 可以公网暴露**——仍缺 TLS/HSTS 与运维演练，且默认 `*` 配置下任何在本机打开的
-HTML 都能以 `file://` 身份读到 `/auth/session`。
+未做：分布式限速、TLS/反向代理（部署层负责）、多实例。登录失败锁定已由 ADR-0059 补上。
+**本项完成不等于 hosted 可以公网暴露**——仍缺 TLS/HSTS 与运维演练；ADR-0059 之前，默认 `*` 配置下
+任何在本机打开的 HTML 都能以 `file://` 身份读到 `/auth/session`，现在该回显只在 `Host` 是回环地址时成立。
 
 下一步：`?store=local` 提为 http 默认，或 P11 AI Provider。
+
+### Hosted 可带凭证面收紧（已完成）
+
+2026-12-14 完成，结论见 `docs/decisions/ADR-0059-credentialed-surface-hardening.md`。这一轮只修
+ADR-0058 之后**已经变成事实**的三处缺口，不加新架构：
+
+- `file://` / `null` Origin 的 credentialed 回显改为**只在 `Host` 为回环地址时**成立：公网实例忘配
+  `--allow-origin` 时得到 403，而不是账号身份 + CSRF token；
+- 顺带修 `is_loopback()` 的真 bug：原来 `host.startswith('127.')` 会把 `127.example.com`、
+  `127.0.0.1.evil.com` 当回环，现在要求点分四段 IPv4 或 `localhost` / `::1`；
+- 登录失败按 `(账号, IP)` 指数退避锁定（`--login-lock-threshold` 默认 5 / `--login-lock-base` 30 秒 /
+  `--login-lock-max` 3600 秒）：锁检查在 Argon2 之前，锁定期响应与「密码错」同形（不给用户枚举信号），
+  未知/停用账号同样计数，成功后清零，**窗口过期后计数回到阈值而不是 0**（否则可按窗口节奏稳定试探）；
+  哈希损坏一类的服务端异常返回 503 且不吃计数；
+- 主页新增常驻云端状态条 `#remote-account`（`云端 · 名字 · 退出云端`）：ADR-0058 让会话跨 reload 存活后，
+  登出入口却只在登录浮层里，浮层一确认会话就把自己藏起来，等于**登录之后无法登出**；
+- 同一处时序缺陷：浮层轮询原本 10 秒就放弃观察，慢网络下会话最终 open 却再也点不亮状态条，现在 10 秒
+  只是提示时限、观察拉到 60 秒；名字取不到也要显示控件（退回「已登录」），因为它的作用是「能登出」。
+
+验证：
+
+```text
+python tools/test_hosted_policy.py   PASS（新增，纯逻辑；已进 fast gate，1.4s）
+node tools/test_api_v1.mjs           PASS（含 --login-lock-threshold 3 的锁定序列 + login_locked 审计）
+node tools/test_remote_entry.mjs     PASS（状态条可见→点击登出→ cookie 清除→那次启动 401 增量为 0）
+node tools/test_remote_store.mjs / test_export_import.mjs / test_hosted_browser.mjs   PASS
+node tools/check.mjs --all           ok=true（45 步：40 pass / 5 skip，skip 全是缺 APK 的 reverse 步骤）
+```
+
+仍未闭合：限速与锁定都是单实例内存态（重启即清）；`/auth/refresh` 仍不吃 CSRF（否则 access 过期后无法自举），
+靠 Origin 闸 + cookie Path 收窄 + auth 限速兜底；IP 白名单、验证码、TLS/HSTS、多实例共享状态仍欠。
 
 ### P10 运维模板与备份恢复（已完成）
 
@@ -1085,7 +1117,7 @@ saves/
 接手后先回复：
 
 ```text
-已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切 v4）+ P6 API v1 + 安全加固（CORS/限速/审计 + HttpOnly Cookie + CSRF）+ P7 + P8 插件 + P9 reverse-kit + P10 运维 + 统一 check 门禁 + CI fast/full gate + 开源资源守卫/恢复已完成；默认切换的口径是 `file://` 走 v4、`http(s)` 仍走 serve.py（ADR-0057），hosted 会话凭证已经不在 localStorage 里（ADR-0058），M6 删除旧写路径与 `local`/`remote` 默认晋升仍未做；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
+已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切 v4）+ P6 API v1 + 安全加固（CORS/限速/审计 + HttpOnly Cookie + CSRF + 回显 Origin 收紧与登录失败锁定）+ P7 + P8 插件 + P9 reverse-kit + P10 运维 + 统一 check 门禁 + CI fast/full gate + 开源资源守卫/恢复已完成；默认切换的口径是 `file://` 走 v4、`http(s)` 仍走 serve.py（ADR-0057），hosted 会话凭证已经不在 localStorage 里（ADR-0058），M6 删除旧写路径与 `local`/`remote` 默认晋升仍未做；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
 ```
 
 然后读取对应 v2 文档和 ADR，再开始行动。

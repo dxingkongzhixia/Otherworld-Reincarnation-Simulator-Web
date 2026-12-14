@@ -57,6 +57,9 @@ PUT  /api/v1/plugins/state/:pluginId
   否则 `SameSite=Lax` 不带 Secure（明文 http 的非 loopback 部署因此无法使用 `file://` 入口）。
 - 公网部署必须显式 `--allow-origin https://你的前端源`：默认 `*` 只对 `file://`、loopback 与
   API 自身 host 回显 credentialed CORS，并且启动 JSON 会把这件事写进 `warnings`。
+  ADR-0059 起还要再窄一层：**`file://` / `null` 的回显只在 `Host` 是回环地址时才成立**，
+  所以公网实例忘配白名单时，本机磁盘上随便打开的 HTML 也读不到 `/auth/session`，只会吃 403。
+  回环判定要求主机名是点分四段 IPv4 或 `localhost` / `::1`，`127.example.com` 一类形似地址不算。
 - 命令行/非浏览器客户端要拿 Bearer，必须在 `bind`/`login` 的 body 里显式
   `sessionMode: "bearer"`；那样才回 `accessToken` / `refreshToken` 且不种 cookie。
 - cookie 认证的修改请求（POST/PUT/DELETE）必须带 `X-CSRF-Token`（bind/login/refresh 响应体里的
@@ -64,6 +67,11 @@ PUT  /api/v1/plugins/state/:pluginId
   `Content-Type` 必须是 `application/json`（`/save/import/preview` 的存档二进制体除外）。
   对应错误码：`CSRF_FAILED` / `ORIGIN_DENIED` / `CONTENT_TYPE_DENIED`。
   Bearer 与 cookie 同时出现且不是同一会话 → `AUTH_CONFLICT`。
+- 登录失败按 `(账号, IP)` 指数退避锁定（ADR-0059）：`--login-lock-threshold`（默认 5）、
+  `--login-lock-base`（默认 30 秒）、`--login-lock-max`（默认 3600 秒），
+  窗口 = `min(base * 2**(fails - threshold), max)`。锁检查在 Argon2 之前；锁定期内的响应与
+  「密码错」同形（`401 AUTH_INVALID`、不带 `retryAfter`），未知账号与停用账号同样计数，
+  登录成功清除；审计另记 `login_locked`。状态是单实例内存态，重启即清。
 - `expectedRevision` 冲突返回 `REVISION_CONFLICT`。
 - 写接口按 `requestId` 缓存响应；profile/run/life/award/reward/plugin 幂等。
 - 客户端不能提交 `accountId/profileId/permissions` 等安全字段；身份从 session 解析。
@@ -78,11 +86,20 @@ node tools\test_api_v1.mjs
 覆盖 bind/login/refresh/logout、session、profile/run、recordLife、award、reward、lives、plugin、
 revision 冲突、未认证和错误密码，以及 ADR-0058 的 cookie/CSRF 矩阵：cookie 属性、缺/错/已轮换的
 CSRF token、外站 Origin、无 Origin 走 Referer、表单 Content-Type、bearer 与 cookie 身份冲突、
-logout 清 cookie。Node 侧没有 cookie store，测试用 `tools/lib/fetch-cookie.mjs` 提供。
+logout 清 cookie，以及 ADR-0059 的锁定序列（`--login-lock-threshold 3`：锁住之后正确密码也 401）。
+Node 侧没有 cookie store，测试用 `tools/lib/fetch-cookie.mjs` 提供。
+
+```powershell
+python tools\test_hosted_policy.py
+```
+
+纯逻辑单测（不需要数据库、浏览器、argon2）：Origin/Referer 允许集与回显、回环判定、cookie 策略推导、
+`Set-Cookie` 属性、登录退避、请求字段拒绝。已在 `tools/check.mjs` 注册为 fast 步骤 `hosted-policy`。
 
 ## 暂未实现
 
-- 速率限制与审计已有内存/单实例版本（`auth_audit`，含 `csrf_failed` / `origin_denied`），
-  但 session/replay 清理、账户锁定、分布式限速未做。
+- 速率限制、账户锁定与审计已有内存/单实例版本（`auth_audit`，含 `csrf_failed` / `origin_denied` /
+  `login_locked`），但 session/replay 清理、跨实例共享的限速与锁定仍未做。
+- 设计里的「设备指纹」维度没有落地：协议不携带设备标识，锁定键只有 `(账号, IP)`。
 - 多实例部署；当前只支持单实例 SQLite WAL。
 - 生产 CORS 仍靠部署方显式配置；TLS/HSTS 由反向代理负责，见 `deploy/README.md`。

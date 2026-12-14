@@ -46,7 +46,14 @@ async function main() {
   }
   const env = Object.assign({}, process.env);
   env.PYTHONPATH = DEPS + (env.PYTHONPATH ? ';' + env.PYTHONPATH : '');
-  const child = spawn('python', [path.join(ROOT, 'server', 'api_v1.py'), '--db', DB, '--port', String(PORT), '--allow-origin', ALLOWED], {
+  // A short lock window keeps the ADR-0059 backoff assertions affordable here; it
+  // must still exceed the Argon2 time of the failures that set it, or the lock
+  // expires before the assertion runs (production defaults 5 / 30s / doubling are
+  // unit-tested in tools/test_hosted_policy.py).
+  const child = spawn('python', [
+    path.join(ROOT, 'server', 'api_v1.py'), '--db', DB, '--port', String(PORT),
+    '--allow-origin', ALLOWED, '--login-lock-threshold', '3', '--login-lock-base', '30',
+  ], {
     cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'],
   });
   const stderr = [];
@@ -344,6 +351,35 @@ async function main() {
     assert.equal(wrong.status, 401);
     assert.equal(wrong.json.error.code, 'AUTH_INVALID');
 
+    // ADR-0059: repeated failures against (login, ip) lock the account. The answer
+    // must be indistinguishable from a bad password, both in the code and in the
+    // timing shape (it is raised before any Argon2 work), or the lock becomes an
+    // account enumerator.
+    for (let i = 0; i < 2; i++) {
+      const again = await req(bearerless, 'POST', '/api/v1/auth/login', {
+        requestId: 'req-wrong-' + i, clientVersion: '0.2.0', login: displayName, password: 'not-the-password',
+      });
+      assert.equal(again.status, 401);
+      assert.equal(again.json.error.code, 'AUTH_INVALID');
+    }
+    const locked = await req(bearerless, 'POST', '/api/v1/auth/login', {
+      requestId: 'req-locked', clientVersion: '0.2.0', login: displayName, password,
+    });
+    assert.equal(locked.status, 401, 'a locked account must not accept the correct password');
+    assert.equal(locked.json.error.code, 'AUTH_INVALID', 'the lock must not be distinguishable');
+
+    // Asking twice must not change the answer: a lock that revealed itself through
+    // a different code, or through the Argon2 work the correct password would
+    // trigger, is an account enumerator. Expiry itself is unit-tested in
+    // tools/test_hosted_policy.py rather than waited out here.
+    for (const attempt of ['req-locked-again', 'req-locked-third']) {
+      const holding = await req(bearerless, 'POST', '/api/v1/auth/login', {
+        requestId: attempt, clientVersion: '0.2.0', login: displayName, password,
+      });
+      assert.equal(holding.status, 401, attempt + ': a 30s lock must still be holding');
+      assert.equal(holding.json.error.code, 'AUTH_INVALID');
+    }
+
     let limited = false;
     for (let i = 0; i < 25; i++) {
       const r = await req(bearerless, 'POST', '/api/v1/auth/login', {
@@ -362,7 +398,7 @@ async function main() {
     const audit = spawnSync('python', ['-c', auditScript, DB], { encoding: 'utf8' });
     assert.equal(audit.status, 0, audit.stderr);
     const events = new Set(JSON.parse(audit.stdout).map((r) => r[0]));
-    for (const event of ['bind', 'login', 'refresh', 'logout', 'auth_failed', 'rate_limit', 'csrf_failed', 'origin_denied']) {
+    for (const event of ['bind', 'login', 'refresh', 'logout', 'auth_failed', 'rate_limit', 'csrf_failed', 'origin_denied', 'login_locked']) {
       assert.ok(events.has(event), 'missing audit event: ' + event + ' in ' + JSON.stringify([...events]));
     }
     // A rejected request must never become a way to read a secret back.

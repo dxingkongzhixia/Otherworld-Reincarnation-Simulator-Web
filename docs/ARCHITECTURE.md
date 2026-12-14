@@ -67,6 +67,10 @@ data/magic.js → data/xiuxian.js → data/talents.js → data/meta-data.js → 
   提为 primary——没提示位就完全不碰 API（干净首屏零请求），有提示位才探测、失败回退 legacy 并弹层。
   `window.__remoteStore` 始终存在（浮层要拿它登录/退出），但没提示位时不包 DualWrite。
   写请求由适配器自动带 `X-CSRF-Token`；服务端同时校验 Origin/Referer 与 `Content-Type`。
+- 会话有效时主页显示常驻云端状态条 `#remote-account`（`云端 · 名字 · 退出云端`，ADR-0059）：
+  登录浮层会在确认会话后隐藏自己，登出入口不能只长在浮层里。名字依次取 `__remoteStore.account` →
+  `Store.getStatus().account` → `isekai.remote.ui.v1.displayName`，一个都没有时退回「已登录」，
+  控件本身仍然可见——它存在的意义是「能登出」。
 
 无论走哪个模式，`store.js` 都仍在底层；`runtime-boot.js` 把它包成 LegacyStorePort（再按需包一层 DualWriteStorePort），并通过 StoreCompat 替换 `window.Store`。因此页面里的 `window.Store` 永远是 StoreCompat facade，不是原始 v1 Store。
 

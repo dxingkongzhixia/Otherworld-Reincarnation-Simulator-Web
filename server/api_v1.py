@@ -152,7 +152,14 @@ def is_loopback(host):
     host = str(host or '').strip().lower()
     if host.startswith('[') and host.endswith(']'):
         host = host[1:-1]
-    return host in LOOPBACK_NAMES or host.startswith('127.')
+    if host in LOOPBACK_NAMES:
+        return True
+    # Not a startswith('127.') shortcut: that would also bless names like
+    # "127.example.com", which resolve anywhere the attacker points them.
+    if not host.startswith('127.'):
+        return False
+    parts = host.split('.')
+    return len(parts) == 4 and all(part.isdigit() and 0 <= int(part) <= 255 for part in parts)
 
 
 def origin_host(origin):
@@ -219,7 +226,8 @@ def copy_profile_rows(src, dst, table, src_profile, dst_profile):
 
 
 class Api(object):
-    def __init__(self, db_path, allow_origins='*', cookie_secure='auto', cookie_samesite='auto'):
+    def __init__(self, db_path, allow_origins='*', cookie_secure='auto', cookie_samesite='auto',
+                 login_lock_threshold=5, login_lock_base=30, login_lock_max=3600):
         self.db_path = str(db_path)
         self.codes = self.load_codes()
         self.allow_origins = [x.strip() for x in str(allow_origins or '*').split(',') if x.strip()]
@@ -231,14 +239,25 @@ class Api(object):
             raise ValueError('--cookie-samesite must be auto, none, lax or strict')
         self.rate = {}
         self.rate_lock = threading.Lock()
+        # (login, ip) -> (consecutive failures, locked_until epoch)
+        self.login_lock = {}
+        self.login_lock_lock = threading.Lock()
+        self.login_lock_threshold = max(1, int(login_lock_threshold))
+        self.login_lock_base = max(0, int(login_lock_base))
+        self.login_lock_max = max(0, int(login_lock_max))
 
     def dev_origin(self, origin, host_header):
         # A "*" allowlist must never mint credentialed CORS for an arbitrary
         # site, or the session cookie becomes readable from any page. Under "*"
-        # only origins that cannot reach a public deployment are echoed: the
-        # double-click file:// entry, loopback pages, and the API's own host.
+        # only origins that cannot reach a public deployment are echoed: loopback
+        # pages, and the API's own host.
         if not origin or origin == 'null' or origin.startswith('file:'):
-            return True
+            # A double-clicked page has no host of its own, so it is only as local
+            # as the address it reached us on. Tying it to a loopback Host means a
+            # deployment that left --allow-origin at "*" but is actually named stops
+            # honouring it, which closes "any HTML file the user opens locally can
+            # ride the session cookie" while keeping the dev entry on 127.0.0.1.
+            return is_loopback(request_host(host_header))
         host = origin_host(origin)
         if not host:
             return False
@@ -297,6 +316,36 @@ class Api(object):
             items.append(ts)
             self.rate[bucket_key] = items
             return True
+
+    def login_locked(self, key):
+        """Seconds still locked for this (login, ip) pair; 0 when it is usable."""
+        with self.login_lock_lock:
+            entry = self.login_lock.get(key)
+            if not entry:
+                return 0
+            left = entry[1] - time.time()
+            if left <= 0:
+                # The window expired, so the failure count restarts from the
+                # threshold rather than from zero: an attacker who paces attempts
+                # to exactly the lock length still pays it every time.
+                self.login_lock[key] = (max(1, entry[0]), 0)
+                return 0
+            return int(left)
+
+    def login_failed(self, key):
+        with self.login_lock_lock:
+            fails, until = self.login_lock.get(key) or (0, 0)
+            fails += 1
+            locked_until = 0
+            if fails >= self.login_lock_threshold:
+                window = self.login_lock_base * (2 ** min(fails - self.login_lock_threshold, 16))
+                locked_until = time.time() + min(window, self.login_lock_max)
+            self.login_lock[key] = (fails, locked_until)
+            return fails, locked_until
+
+    def login_succeeded(self, key):
+        with self.login_lock_lock:
+            self.login_lock.pop(key, None)
 
     def audit(self, event, audit=None, detail=None, ok=True, account_id=None, session_id=None):
         audit = audit or {}
@@ -532,20 +581,36 @@ class Api(object):
         require_fields(body, ['requestId', 'clientVersion', 'login', 'password'])
         login = str(body.get('login') or '')
         bearer = body.get('sessionMode') == 'bearer'
+        # Keyed on (login, ip): the account alone lets one noisy client freeze a
+        # popular name for everyone, the ip alone survives changing the name.
+        key = (login.strip().lower(), (audit or {}).get('ip'))
+        if self.login_locked(key):
+            # Answered exactly like a bad password, and before any Argon2 work -
+            # a visible or expensive lock is an account enumerator.
+            self.audit('login_locked', audit, {'login': login}, False)
+            raise StoreError('AUTH_INVALID', 'invalid credentials', 401)
         con = self.connect()
         try:
             account = q1(con, 'SELECT * FROM accounts WHERE display_name = ? OR guest_id = ?', (login, login))
             if not account or account['status'] != 'active':
+                # Probing names counts too, or the lock is trivially avoided.
+                self.login_failed(key)
                 raise StoreError('AUTH_INVALID', 'invalid credentials', 401)
             try:
                 password_hasher().verify(account['password_hash'], str(body.get('password') or ''))
             except VerifyMismatchError:
+                self.login_failed(key)
                 raise StoreError('AUTH_INVALID', 'invalid credentials', 401)
+            except Exception:
+                # A malformed hash is a server-side fault, not the caller's guess
+                # rate; do not burn their account over it.
+                raise StoreError('SERVER_UNAVAILABLE', 'password backend unavailable', 503)
             profile = q1(con, 'SELECT id, guest_id, display_name FROM profiles WHERE account_id = ? ORDER BY created_at LIMIT 1', (account['id'],))
             if not profile:
                 raise StoreError('NOT_FOUND', 'profile not found', 404)
             con.execute('UPDATE accounts SET last_login_at = ? WHERE id = ?', (now(), account['id']))
             con.commit()
+            self.login_succeeded(key)
             session = self.session(account['id'], profile['id'], bearer=bearer)
             self.audit('login', audit, {'login': login}, True, account['id'], session['sessionId'])
             return {
@@ -1235,22 +1300,34 @@ def main(argv=None):
                         help='Secure flag on session cookies; auto follows https or loopback')
     parser.add_argument('--cookie-samesite', default='auto', choices=('auto', 'none', 'lax', 'strict'),
                         help='SameSite on session cookies; auto picks None whenever Secure is on')
+    parser.add_argument('--login-lock-threshold', type=int, default=5,
+                        help='consecutive failed logins per (login, ip) before the account locks')
+    parser.add_argument('--login-lock-base', type=int, default=30,
+                        help='first lock length in seconds; each further failure doubles it')
+    parser.add_argument('--login-lock-max', type=int, default=3600,
+                        help='ceiling for the exponential login backoff in seconds')
     args = parser.parse_args(argv)
     api = Api(args.db, allow_origins=args.allow_origin,
-              cookie_secure=args.cookie_secure, cookie_samesite=args.cookie_samesite)
+              cookie_secure=args.cookie_secure, cookie_samesite=args.cookie_samesite,
+              login_lock_threshold=args.login_lock_threshold,
+              login_lock_base=args.login_lock_base, login_lock_max=args.login_lock_max)
     api.init_db()
     Handler.api = api
     server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
     secure, same_site = api.cookie_policy('http', '127.0.0.1:%d' % args.port)
+    warnings = (['allow-origin is *; credentialed CORS stays limited to loopback origins and file:// only while reached on a loopback Host']
+                if '*' in api.allow_origins else [])
+    if not secure:
+        warnings.append('session cookies are not Secure; serve the API over TLS or pass --cookie-secure on')
     print(json.dumps({
         'ok': True,
         'url': 'http://127.0.0.1:%d/api/v1' % args.port,
         'db': args.db,
         'allowOrigin': api.allow_origins,
         'cookies': {'secure': secure, 'sameSite': same_site},
-        'warnings': (['allow-origin is *; credentialed CORS stays limited to file:// and loopback origins']
-                     if '*' in api.allow_origins else [])
-                    + ([] if secure else ['session cookies are not Secure; serve the API over TLS or pass --cookie-secure on']),
+        'loginLock': {'threshold': api.login_lock_threshold, 'baseSeconds': api.login_lock_base,
+                      'maxSeconds': api.login_lock_max},
+        'warnings': warnings,
     }))
     server.serve_forever()
 

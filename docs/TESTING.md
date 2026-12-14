@@ -289,6 +289,9 @@ node tools\test_api_v1.mjs
 - `sessionMode: 'bearer'` 才回 token 且不种 cookie；假 Bearer 骑真 cookie、或两个已知会话并存
   → 401 `AUTH_CONFLICT`；
 - 未认证 401、错误密码 401；
+- 登录失败锁定：本测试以 `--login-lock-threshold 3 --login-lock-base 30` 启动，
+  连续错密码到阈值后**用正确密码也返回 401 `AUTH_INVALID`**，审计里多一条 `login_locked`；
+  完整退避曲线与分键规则在 §30 的纯逻辑单测里；
 - profile / run / lives.complete / award / reward / plugin state；
 - `expectedRevision` 冲突 409；
 - 写接口 requestId 重放。
@@ -499,7 +502,12 @@ node tools\e2e_local.mjs         # 真实 Chrome 走完一生
 - 绑定或登录成功后**不在任何地方存 token**，靠 HttpOnly cookie 跨 reload 保持登录；
 - 首次 remote 打开从 v1 导入 profile + active run；
 - profile / activeRun / lives / awardRain 写 Hosted API；
-- 会话失效或网络失败自动回退 v1，浮层重新出现；退出走 `window.__remoteStore.logout()`。
+- 会话失效或网络失败自动回退 v1，浮层重新出现；退出走 `window.__remoteStore.logout()`；
+- 会话有效时主页的常驻状态条 `#remote-account` 必须可见并显示绑定名，点它的「退出云端」完成登出
+  （ADR-0059）。登出之后的那次启动必须是：`__remoteAuthRequired === true`、`__dualWrite` 未创建、
+  `isekai.remote.ui.v1.sessionId === null`、状态条重新隐藏，且**该次启动 401 增量为 0**；
+- 首屏凭证请求计数是钉死的：干净 profile 首次打开 `boot401=0`、登录后刷新 `reload401=0`、
+  「有残留提示位 + cookie 已失效」才是 `dead401=2`。
 
 安全断言（本 ADR 的目的，必须留在测试里）：登录后运行期
 `localStorage['isekai.remote.session.v1'] === null`、`document.cookie` 不含 `isekai_at`，
@@ -531,8 +539,28 @@ node tools\test_remote_store.mjs # 掉 access cookie 后自动 refresh 并重试
 - runtime-boot 的 `onSession` 只写非敏感会话元数据到 `isekai.remote.ui.v1`，
   并在开机时删除历史遗留的 `isekai.remote.session.v1`。
 
-未做：分布式限速、登录锁定、TLS/反向代理（由部署层负责，见 `deploy/README.md`）。
-HttpOnly Cookie + CSRF 已由 ADR-0058 完成。
+未做：分布式限速、TLS/反向代理（由部署层负责，见 `deploy/README.md`）。
+HttpOnly Cookie + CSRF 已由 ADR-0058 完成；登录失败锁定与 `file://` 回显收紧已由 ADR-0059 完成（下一小节）。
+
+### 30.1 纯逻辑策略单测（fast gate，无需数据库 / 浏览器 / argon2）
+
+```powershell
+python tools\test_hosted_policy.py
+```
+
+`server/api_v1.py` 的判定函数拆出来单测（`Api(':memory:')`，只调 `allowed_origin` /
+`dev_origin` / `cookie_policy` / `login_locked` / `reject_forbidden`），约 1.4 秒，已注册为
+`tools/check.mjs` 的 fast 步骤 `hosted-policy`，因此每次 push 的 CI fast gate 都会跑：
+
+- `file://` / `null` Origin 只在 `Host` 为回环时回显，命名主机与 LAN 主机拒绝；显式白名单里写
+  `file://` 也不生效；Referer 回退、两者皆无时拒绝；
+- 带凭证的响应**永不**回显 `*`；
+- 回环判定拒绝 `127.example.com`、`127.0.0.1.evil.com` 这类形似地址（旧实现的
+  `startswith('127.')` 会放行）；
+- `Secure` / `SameSite` 在 auto/on/off × loopback/https/公网 下的组合，以及 `Set-Cookie` 的属性、
+  两个 Path 的分工、`Max-Age=0` 的登出清除；
+- 登录退避：阈值、翻倍、上限、成功清除、按 `(账号, IP)` 分键、窗口过期后仍回到阈值而非归零；
+- 12 个禁用顶层字段逐个拒绝、`auth/login` 的 `refreshToken` 例外、嵌套插件 state 不受影响。
 
 ## 31. 运维模板与备份恢复（P10）
 

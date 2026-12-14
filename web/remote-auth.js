@@ -17,6 +17,9 @@
   const bindBtn = document.getElementById('remote-bind');
   const localBtn = document.getElementById('remote-local');
   const logoutBtn = document.getElementById('remote-logout');
+  const chip = document.getElementById('remote-account');
+  const chipName = document.getElementById('remote-account-name');
+  const chipLogout = document.getElementById('remote-account-logout');
   if (!panel || !form || !statusEl || !displayEl || !passwordEl) return;
 
   const UI_KEY = 'isekai.remote.ui.v1';
@@ -53,6 +56,31 @@
     if (loginBtn) loginBtn.disabled = busy;
     if (bindBtn) bindBtn.disabled = busy;
     if (statusEl) statusEl.textContent = text || '';
+  }
+
+  // ADR-0058 made the session outlive a reload, so signing out now needs a
+  // control that is reachable while logged in - not only inside the overlay that
+  // hides itself the moment a session answers. The name is resolved from
+  // whatever knows it, because the StoreCompat facade is not guaranteed to
+  // forward the account summary.
+  function accountName() {
+    const remote = window.__remoteStore;
+    const remoteAccount = remote && remote.account ? remote.account : null;
+    const status = window.Store && window.Store.getStatus ? window.Store.getStatus() : null;
+    const ui = readJson(UI_KEY) || {};
+    return (remoteAccount && (remoteAccount.displayName || remoteAccount.guestId)) ||
+      (status && status.account && (status.account.displayName || status.account.guestId)) ||
+      ui.displayName || '';
+  }
+
+  function renderChip(live) {
+    if (!chip) return;
+    // A live session must always be signable-out of, even when nothing knows a
+    // display name yet (a stale UI state, or a status answer without an account
+    // summary). The label is cosmetic; the logout affordance is the point.
+    const name = live ? (accountName() || '已登录') : '';
+    if (chipName) chipName.textContent = name;
+    chip.hidden = !name;
   }
 
   function saveUi(data, displayName) {
@@ -134,11 +162,13 @@
     try {
       if (window.__remoteStore) await window.__remoteStore.logout();
       writeJson(UI_KEY, Object.assign({}, readJson(UI_KEY), { sessionId: null, expiresAt: null }));
+      renderChip(false);
       location.reload();
     } catch (e) {
       // The cookie may already be gone server-side; drop the local hints either
       // way so the next load starts from the login form.
       writeJson(UI_KEY, Object.assign({}, readJson(UI_KEY), { sessionId: null, expiresAt: null }));
+      renderChip(false);
       setBusy(false, '已清除本机登录状态：' + (e.message || e));
     }
   }
@@ -149,6 +179,7 @@
   });
   if (bindBtn) bindBtn.addEventListener('click', doBind);
   if (logoutBtn) logoutBtn.addEventListener('click', doLogout);
+  if (chipLogout) chipLogout.addEventListener('click', doLogout);
   if (localBtn) {
     localBtn.addEventListener('click', () => {
       panel.hidden = true;
@@ -166,9 +197,15 @@
     show,
   };
 
-  // runtime-boot is synchronous, but RemoteSqliteStore.open() is async. Poll
-  // briefly so a failed token can surface the panel without blocking the game.
+  // runtime-boot is synchronous, but RemoteSqliteStore.open() is async: it probes
+  // the session, then loads a snapshot that can be megabytes over a WAN link.
+  // Give up on *waiting* after 10s (say so, and offer local), but keep observing
+  // for a minute, because a slow-but-successful open has to hide this panel and
+  // put the sign-out affordance on screen - stopping the watch there would leave
+  // the user locked into a session they can no longer reach a control for.
   let attempts = 0;
+  const HINT_AFTER = 50;
+  const WATCH_UNTIL = 300;
   const timer = setInterval(() => {
     attempts += 1;
     if (window.__remoteAuthRequired) {
@@ -183,11 +220,13 @@
     }
     if (window.__dualWrite && window.Store && window.Store.getStatus && window.Store.getStatus().status === 'open') {
       panel.hidden = true;
+      renderChip(true);
       clearInterval(timer);
       return;
     }
-    if (attempts > 50) {
-      show('云端连接超时，可重试或使用本地');
+    if (attempts === HINT_AFTER) show('云端连接超时，可重试或使用本地');
+    if (attempts > WATCH_UNTIL) {
+      renderChip(false);
       clearInterval(timer);
     }
   }, 200);

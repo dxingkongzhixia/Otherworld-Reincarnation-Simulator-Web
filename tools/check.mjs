@@ -46,6 +46,7 @@ const STEPS = [
   { id: 'resource-guard', category: 'ops', fast: true, cmd: 'python', args: ['tools/test_resource_guard.py'] },
 
   { id: 'api-v1', category: 'api', fast: false, cmd: 'node', args: ['tools/test_api_v1.mjs'], requires: [API_LIBS] },
+  { id: 'hosted-policy', category: 'api', fast: true, cmd: 'python', args: ['tools/test_hosted_policy.py'] },
   { id: 'remote-store', category: 'api', fast: false, cmd: 'node', args: ['tools/test_remote_store.mjs'], requires: [API_LIBS] },
   { id: 'export-import', category: 'api', fast: false, cmd: 'node', args: ['tools/test_export_import.mjs'], requires: [API_LIBS] },
 

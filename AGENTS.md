@@ -15,6 +15,7 @@
   - 页面自动探测后端，页脚会显示当前用的是哪个；**两条路都必须能跑**，别只保一条
   - 显式入口：`?store=v1` 强制旧路径（且完全不下载 sql.js/WASM）、`?store=v4` 强制 v4、`?store=local` 改用 `tools/store_server.py` 的 v4 库、`?store=remote` 用 `server/api_v1.py` 的云端库并显示登录/绑定浮层；主页 `启用 v4 存档 / 回到 v1 存档` 会把选择记进 `isekai.store.mode`，记忆优先于协议默认
   - `?store=remote` 的会话凭证（ADR-0058）是服务端下发的 `HttpOnly` cookie（`isekai_at` / `isekai_rt`），**页面读不到、任何地方都不存**：响应体不含 access/refresh token，`runtime-boot.js` 开机还会删掉历史遗留的 `localStorage['isekai.remote.session.v1']`。非敏感状态存 `isekai.remote.ui.v1`（`baseUrl` / `displayName` / `sessionId` / `expiresAt`），写入路径会显式 `delete` token 字段。**不要把 token 加回 localStorage**，也不要把 hosted 提升判定改回「先提升、open 失败再回退」——那会让每个从未登录的 profile 首屏白发一对 401 并写进用户控制台；现在是由 `ui.sessionId` 提示位闸住是否提升
+  - hosted 会话有效时，主页必须看得见**常驻登出入口**（ADR-0059）：`#remote-account` 状态条（`云端 · 名字 · 退出云端`）由 `web/remote-auth.js` 点亮。别把它改回「只有登录浮层里能登出」——浮层一确认会话就 `hidden = true`，那等于登录后登不出去；也别把观察窗口改回 10 秒就 `clearInterval`，慢网络下会话最终 open 时状态条会永远点不亮。名字取不到也要显示控件，它的作用是「能登出」而不是好看
   - 模式判定只有一处实现：`web/runtime/store-default.js` 的 `window.IsekaiStoreMode.resolve()`，优先级为 `显式 ?store= > ?dualwrite=1 > 记忆 > 协议默认`；改默认值改这个文件，别在 `index.html` 或 `runtime-boot.js` 里各写一份
 
 ## 2. 目录职责
@@ -50,7 +51,14 @@
    - hosted 的写请求要过三道服务端闸：Origin/Referer 在允许集内（`ORIGIN_DENIED`）、凭证有效、
      且凭证是 cookie 时带匹配的 `X-CSRF-Token`（`CSRF_FAILED`）；`Content-Type` 必须是
      `application/json`（`CONTENT_TYPE_DENIED`，`/save/import/preview` 的存档二进制体除外）。
-     `RemoteSqliteStore` 已自动带这些，新增请求别绕开它自己 `fetch`
+      `RemoteSqliteStore` 已自动带这些，新增请求别绕开它自己 `fetch`
+    - 默认 `--allow-origin '*'` 下，`file://` / `null` 的 credentialed 回显**只在 `Host` 是回环地址时**成立
+      （ADR-0059）；回环判定要求点分四段 IPv4 或 `localhost` / `::1`，别写回 `startswith('127.')`，
+      那会让 `127.example.com` 变成「可信本机」。公网部署仍要显式白名单
+    - 登录失败按 `(账号, IP)` 指数退避锁定（`--login-lock-threshold` 5 / `--login-lock-base` 30 /
+      `--login-lock-max` 3600，ADR-0059）：锁检查必须在 Argon2 之前，锁定期内的响应必须与「密码错」同形
+      （统一 `AUTH_INVALID`、不给 `retryAfter`），未知账号与停用账号同样计数。改成「只按 IP 计数」或
+      「返回 locked 状态码」都会把账号枚举重新打开
    - 入口已切到 `web/core/engine/` + `web/core/meta/`；`web/engine.js` / `web/meta.js` 是兼容副本，改玩法逻辑要同步两处，直到旧副本删除
    - `window.Store` 现在是 **StoreCompat facade**，底层由 `compat/legacy-store-port.js` 包着 v1 `store.js`；改存储路径要同时看 `runtime-boot.js`、`legacy-store-port.js`、`dual-write-store-port.js` 和 `store.js`
    - ADR-0057 起：`file://` 默认就把 `BrowserSqliteStore` 设为主存储并下载 sql.js（内嵌 base64，不发 `.wasm` 请求）；`http(s)` 默认仍不加载；`?store=v1` 在任何协议下都强制旧路径且不下载 sql.js/WASM；`?dualwrite=1` 是「旧路径为主 + v4 只观察」
@@ -91,6 +99,7 @@ node tools/e2e_v4.mjs                  # v4 主存储：真实 Chrome 走完一�
 node tools/test_local_entry.mjs        # local store server：导入/写入/fallback
 node tools/e2e_local.mjs               # local store server：真实 Chrome 走完一生
 node tools/test_remote_entry.mjs       # remote hosted：登录/绑定/导入/写入
+python tools/test_hosted_policy.py     # hosted 策略纯逻辑单测：Origin 回显、cookie 推导、登录锁定、字段拒绝（fast gate）
 node tools/test_store_mode.mjs         # file:// 默认 v4：自动导入/备份/报告/回滚/记忆优先级
 python tools/test_backup_restore.py    # hosted SQLite 备份/恢复
 python tools/test_resource_guard.py    # 开源资源守卫/relay/APK dry-run
