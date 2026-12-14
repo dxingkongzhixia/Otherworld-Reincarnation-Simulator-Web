@@ -956,21 +956,35 @@ node tools/e2e_award.mjs
 
 ---
 
-## 7. 公共发布版说明
+## 7. 主线仓库与本地研究参考
 
-安全公开版位于另一个发布目录，不是完整研究项目：
-
-```text
-_staging/isekai-rebirth-simulator-public/
-```
-
-已发布到：
+从 2026-12-14 起，**GitHub 远程仓库是 v2 的唯一主线和后续任务主工作区**：
 
 ```text
 https://github.com/dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web
 ```
 
-公开版排除了：
+本地 clone 后，默认在 clone 目录中执行开发、测试、提交和推送。
+
+完整研究项目 `D:\dshWork\isekai-rebirth-simulator` 仅作为本地参考资料：
+
+```text
+source/       原始 APK
+unpacked/     APK 解包物
+reverse/      原始逆向产物
+assets/       本地研究素材
+saves/        本地运行存档
+```
+
+这些内容不得自动复制、提交或推送到主线仓库。需要参考原始数据时，必须明确记录来源和必要性。
+
+主线仓库地址：
+
+```text
+https://github.com/dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web
+```
+
+主线仓库的公开资源边界由 `AGENTS.md`、`.gitignore`、`tools/repo_guard.py` 和 `docs/OPEN-SOURCE-ASSETS.md` 共同控制。原则上排除：
 
 ```text
 source/
@@ -983,7 +997,7 @@ web/data/
 saves/
 ```
 
-完整换机包是 `_staging` 下的迁移压缩包，不要推送到公开仓库。
+完整研究项目换机包只在本地 `_staging` 保存，不要推送到公开仓库。
 
 ---
 
@@ -992,7 +1006,7 @@ saves/
 接手后先回复：
 
 ```text
-已读 HANDOVER-V2.md。v2 设计已完成，P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告）+ P6 API v1 + 安全加固 + P7 + P8 插件 + P9 reverse-kit + P10 运维 + 统一 check 门禁 + CI fast/full gate + 开源资源守卫/恢复已完成；下一步在真实仓库 untrack/配置 relay 或做 Cookie/CSRF，不修改游戏逻辑和正式存档。
+已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告）+ P6 API v1 + 安全加固 + P7 + P8 插件 + P9 reverse-kit + P10 运维 + 统一 check 门禁 + CI fast/full gate + 开源资源守卫/恢复已完成；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
 ```
 
 然后读取对应 v2 文档和 ADR，再开始行动。
