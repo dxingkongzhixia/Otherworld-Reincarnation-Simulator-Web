@@ -1071,6 +1071,11 @@ node tools/check.mjs --all              ok=true（含浏览器/hosted）
 未做（P11 后续）：路由挂载、真实 openai-compatible/opencode 适配器与超时重试、AI 审计落库、
 配额/replay 持久化与多实例、提示词版本管理、输出过滤、UI 入口、插件可达性、成本告警。
 
+**状态决定（2026-12-14，用户确认）**：P11 第二部分**暂缓**——目前只保留上面这套扩展接口
+（三份契约 + `server/ai_service.py` + `web/ai/ai-service.js` + 两个 fast-gate 门禁），
+不接路由、不上玩家 UI、不发网络请求；AI 后续需要时再启动第二部分。后续主线回到
+「把 `?store=local` 提为 http 默认」或其他任务。
+
 ---
 
 ## 5. v1 代码不变量
@@ -1182,7 +1187,7 @@ saves/
 接手后先回复：
 
 ```text
-已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切 v4）+ P6 API v1 + 安全加固（CORS/限速/审计 + HttpOnly Cookie + CSRF + 回显 Origin 收紧与登录失败锁定）+ P7 + P8 插件 + P9 reverse-kit + P10 运维 + **P11 AI Provider 第一部分（AI 边界契约 + 预留接口 + fast-gate 门禁，ADR-0060；不实现玩家 AI、不接路由）** + 统一 check 门禁 + CI fast/full gate + 开源资源守卫/恢复已完成；默认切换的口径是 `file://` 走 v4、`http(s)` 仍走 serve.py（ADR-0057），hosted 会话凭证已经不在 localStorage 里（ADR-0058），可带凭证面已收紧、登录失败会按 `(账号, IP)` 指数退避锁定、登录后有常驻登出状态条（ADR-0059），M6 删除旧写路径、`local`/`remote` 默认晋升与 P11 其余（路由/真实适配器/UI）仍未做；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
+已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切 v4）+ P6 API v1 + 安全加固（CORS/限速/审计 + HttpOnly Cookie + CSRF + 回显 Origin 收紧与登录失败锁定）+ P7 + P8 插件 + P9 reverse-kit + P10 运维 + **P11 AI Provider 第一部分（AI 边界契约 + 预留接口 + fast-gate 门禁，ADR-0060；不实现玩家 AI、不接路由；第二部分已决定暂缓，只保留扩展接口）** + 统一 check 门禁 + CI fast/full gate + 开源资源守卫/恢复已完成；默认切换的口径是 `file://` 走 v4、`http(s)` 仍走 serve.py（ADR-0057），hosted 会话凭证已经不在 localStorage 里（ADR-0058），可带凭证面已收紧、登录失败会按 `(账号, IP)` 指数退避锁定、登录后有常驻登出状态条（ADR-0059），M6 删除旧写路径、`local`/`remote` 默认晋升与 P11 其余（路由/真实适配器/UI）仍未做；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
 ```
 
 然后读取对应 v2 文档和 ADR，再开始行动。

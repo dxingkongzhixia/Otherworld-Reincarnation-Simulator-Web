@@ -206,4 +206,5 @@ AI Provider 的准确口径（ADR-0060，P11 第一部分）：**只冻结边界
 `contract-check` 结构守卫；配额与 `requestId` replay 都是单实例内存态。真实 provider adapter、路由、
 审计、UI 入口属 P11 后续。
 
-下一步：P11 AI Provider 第二部分（路由 + 真实适配器），或把 `?store=local` 提为 http 默认。
+下一步：**P11 AI Provider 第二部分暂缓**（2026-12-14 决定：目前只保留扩展接口，AI 后续再开发，不接路由/UI/网络），
+主线回到把 `?store=local` 提为 http 默认或其他既有事项。
