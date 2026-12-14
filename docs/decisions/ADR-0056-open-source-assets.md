@@ -52,11 +52,16 @@ git config core.hooksPath .githooks
    - 页面底部显示“简易模式”提示，不白屏。
 10. `tools/test_fallback_mode.mjs` 拦截 `web/data`/`web/assets` 请求，验证游戏仍能走完一世。
 11. `web/resource-loader.js` 实现浏览器资源链：
-    - `local → relay → server → placeholder`；
+    - `local → IndexedDB cache → relay → server → placeholder`；
     - 图片错误、音频错误、CSS 背景、`spine.js` 都走同一候选链；
     - `relay`/`server` 通过 meta、URL 参数或 `window.__ISEKAI_ASSET_SOURCES__` 配置；
     - `http(s)` 页面 server 默认同源；服务器版不依赖 relay；
+    - 本地失败后下载的资源写入 IndexedDB `isekai-resource-cache`，支持 http/https/file；
+    - 缓存 key 带 `assetVersion`，可版本化/清空；
     - 两者都失败才用程序化 SVG 占位图/静音/静态头像，并显示简易模式 banner。
+12. `tools/test_resource_chain.mjs` 与 `test_resource_cache_protocols.mjs` 覆盖：
+    - relay/server 回退；
+    - http 与 https 下刷新后缓存命中、relay 请求为 0。
 12. `restore_assets.py --auto`：
     - 本地完整 → `mode=local`，不访问 relay；
     - 本地缺失 → relay；

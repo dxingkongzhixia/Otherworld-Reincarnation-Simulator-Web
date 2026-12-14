@@ -181,10 +181,20 @@ python tools/test_resource_guard.py
 
 ```text
 本地相对路径
+  → IndexedDB 持久缓存
   → relay
   → server（同源或 serverAssets 配置）
   → 程序化占位图 / 静音 / 静态头像 / 简易模式
 ```
+
+IndexedDB 缓存：
+
+- DB `isekai-resource-cache`，store `assets`；
+- key 前缀 `assetVersion`，默认 `v1`；
+- 缓存内容为 Blob，适用于 http、https、file://；
+- 只在本地资源失败后缓存 relay/server 下载的文件；
+- 可通过 `?assetVersion=...` 或 meta `isekai-asset-version` 版本化；
+- 控制台可调用 `IsekaiResources.cache.clear()` 清空。
 
 配置方式（任选其一）：
 
@@ -239,4 +249,5 @@ relay 通过部署配置
 ```powershell
 node tools\test_fallback_mode.mjs
 node tools\test_resource_chain.mjs
+node tools\test_resource_cache_protocols.mjs
 ```

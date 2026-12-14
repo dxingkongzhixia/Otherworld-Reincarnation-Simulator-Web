@@ -1,13 +1,15 @@
 /**
- * Client asset loading chain:
- *   local -> relay -> server -> procedural placeholder.
+ * Client asset loading chain with persistent browser cache:
+ *   local -> IndexedDB cache -> relay -> server -> procedural placeholder
  *
- * Sources are configured by:
- *   window.__ISEKAI_ASSET_SOURCES__ = { relay: '...', server: '...' }
- *   or <meta name="isekai-asset-relay"> / <meta name="isekai-asset-server">
- *   or query params ?relayBase=...&serverAssets=...
+ * Cache works on both http:// and https:// (IndexedDB, not Service Worker).
  *
- * Server deployments default `server` to same-origin and can leave relay empty.
+ * Sources:
+ *   window.__ISEKAI_ASSET_SOURCES__ = { relay, server, version }
+ *   <meta name="isekai-asset-relay">
+ *   <meta name="isekai-asset-server">
+ *   <meta name="isekai-asset-version">
+ *   ?relayBase=...&serverAssets=...&assetVersion=...
  */
 (() => {
   const params = new URLSearchParams(location.search);
@@ -19,6 +21,13 @@
   const relayBase = params.get('relayBase') || meta('isekai-asset-relay') || configured.relay || '';
   let serverBase = params.get('serverAssets') || meta('isekai-asset-server') || configured.server || '';
   if (!serverBase && (location.protocol === 'http:' || location.protocol === 'https:')) serverBase = location.origin;
+  const assetVersion = params.get('assetVersion') || meta('isekai-asset-version') || configured.version || 'v1';
+
+  const CACHE_DB = 'isekai-resource-cache';
+  const CACHE_STORE = 'assets';
+  const CACHE_DB_VERSION = 1;
+  const objectUrls = new Map();
+  let cacheDbPromise = null;
 
   const PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180">' +
@@ -50,6 +59,102 @@
     return dedupe(list);
   }
 
+  function cacheKey(path) {
+    return assetVersion + ':' + String(path).replace(/^\/+/, '');
+  }
+
+  function openCache() {
+    if (cacheDbPromise) return cacheDbPromise;
+    cacheDbPromise = new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') { reject(new Error('IndexedDB unavailable')); return; }
+      const req = indexedDB.open(CACHE_DB, CACHE_DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(CACHE_STORE)) db.createObjectStore(CACHE_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+    });
+    return cacheDbPromise;
+  }
+
+  function idbGet(key) {
+    return openCache().then((db) => new Promise((resolve, reject) => {
+      const tx = db.transaction(CACHE_STORE, 'readonly');
+      const req = tx.objectStore(CACHE_STORE).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error || new Error('cache read failed'));
+    }));
+  }
+
+  function idbPut(key, value) {
+    return openCache().then((db) => new Promise((resolve, reject) => {
+      const tx = db.transaction(CACHE_STORE, 'readwrite');
+      tx.objectStore(CACHE_STORE).put(value, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('cache write failed'));
+      tx.onabort = () => reject(tx.error || new Error('cache write aborted'));
+    }));
+  }
+
+  function idbClear() {
+    return openCache().then((db) => new Promise((resolve, reject) => {
+      const tx = db.transaction(CACHE_STORE, 'readwrite');
+      tx.objectStore(CACHE_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('cache clear failed'));
+    }));
+  }
+
+  async function cacheGet(path) {
+    try {
+      const entry = await idbGet(cacheKey(path));
+      if (entry && entry.blob instanceof Blob) return entry;
+      return null;
+    } catch (e) { return null; }
+  }
+
+  async function cachePut(path, blob, contentType, source) {
+    try {
+      await idbPut(cacheKey(path), {
+        blob: blob,
+        contentType: contentType || blob.type || 'application/octet-stream',
+        source: source || 'remote',
+        cachedAt: new Date().toISOString(),
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function objectUrl(path, blob) {
+    if (objectUrls.has(path)) return objectUrls.get(path);
+    const url = URL.createObjectURL(blob);
+    objectUrls.set(path, url);
+    return url;
+  }
+
+  async function fetchBlob(url) {
+    const res = await fetch(url, { mode: 'cors', credentials: 'omit', cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + url);
+    const blob = await res.blob();
+    return { blob, contentType: res.headers.get('content-type') || blob.type || '' };
+  }
+
+  async function resolveRemote(path) {
+    const cached = await cacheGet(path);
+    if (cached) return { url: objectUrl(path, cached.blob), source: 'cache' };
+    const remoteUrls = candidates(path, true);
+    for (const url of remoteUrls) {
+      try {
+        const result = await fetchBlob(url);
+        const source = relayBase && url.indexOf(relayBase) === 0 ? 'relay' : 'server';
+        await cachePut(path, result.blob, result.contentType, source);
+        return { url: objectUrl(path, result.blob), source: source };
+      } catch (e) { /* try next */ }
+    }
+    return null;
+  }
+
   function fallback() {
     try { document.dispatchEvent(new CustomEvent('isekai-resource-fallback')); } catch (e) { /* ignore */ }
   }
@@ -57,17 +162,20 @@
   const imageStates = new WeakMap();
   const audioStates = new WeakMap();
 
-  function nextImage(img) {
+  async function retryImage(img) {
     const state = imageStates.get(img);
-    if (!state) return;
-    if (state.index + 1 >= state.urls.length) {
-      img.dataset.fallback = '1';
-      img.src = PLACEHOLDER;
-      fallback();
+    if (!state || state.resolving) return;
+    state.resolving = true;
+    const result = await resolveRemote(state.path);
+    state.resolving = false;
+    if (result && result.url) {
+      img.dataset.resourceSource = result.source;
+      img.src = result.url;
       return;
     }
-    state.index += 1;
-    img.src = state.urls[state.index];
+    img.dataset.fallback = '1';
+    img.src = PLACEHOLDER;
+    fallback();
   }
 
   function attachImage(img) {
@@ -75,72 +183,81 @@
     if (img.src && img.src.indexOf('data:') === 0) return;
     const path = img.getAttribute('data-resource') || img.getAttribute('src') || '';
     if (!path) return;
-    imageStates.set(img, { urls: candidates(path, false), index: 0 });
+    imageStates.set(img, { path: path, resolving: false });
   }
 
   function handleImageError(img) {
     if (!img || img.tagName !== 'IMG' || img.dataset.fallback === '1') return;
     if (!imageStates.has(img)) attachImage(img);
-    const state = imageStates.get(img);
-    if (!state) { img.dataset.fallback = '1'; img.src = PLACEHOLDER; return; }
-    nextImage(img);
+    retryImage(img);
   }
 
-  function nextAudio(el) {
+  async function retryAudio(el) {
     const state = audioStates.get(el);
-    if (!state) return;
-    if (state.index + 1 >= state.urls.length) {
-      state.exhausted = true;
-      fallback();
+    if (!state || state.resolving || state.exhausted) return;
+    state.resolving = true;
+    const result = await resolveRemote(state.path);
+    state.resolving = false;
+    if (result && result.url) {
+      el.dataset.resourceSource = result.source;
+      el.src = result.url;
+      try { if (!el.paused) el.play().catch(() => {}); else el.load(); } catch (e) { /* ignore */ }
       return;
     }
-    state.index += 1;
-    el.src = state.urls[state.index];
-    try { el.load(); } catch (e) { /* ignore */ }
+    state.exhausted = true;
+    fallback();
   }
 
   function attachAudio(el, path) {
     if (!el) return el;
-    const urls = candidates(path, false);
-    const state = { urls, index: 0, exhausted: false };
-    audioStates.set(el, state);
-    if (urls.length) el.src = urls[0];
-    el.addEventListener('error', () => nextAudio(el));
+    audioStates.set(el, { path: path, resolving: false, exhausted: false });
+    el.src = path;
+    el.addEventListener('error', () => retryAudio(el));
     return el;
   }
 
   function loadScript(path, options) {
     const opts = options || {};
-    const urls = candidates(path, opts.skipLocal !== false);
-    return new Promise((resolve) => {
-      let index = 0;
-      function tryNext() {
-        if (index >= urls.length) { resolve(false); return; }
-        const url = urls[index++];
+    const cachePromise = cacheGet(path);
+    return cachePromise.then(async (cached) => {
+      let url = '';
+      if (cached && cached.blob) url = objectUrl(path, cached.blob);
+      else {
+        const remoteUrls = candidates(path, opts.skipLocal !== false);
+        for (const candidate of remoteUrls) {
+          try {
+            const result = await fetchBlob(candidate);
+            const source = relayBase && candidate.indexOf(relayBase) === 0 ? 'relay' : 'server';
+            await cachePut(path, result.blob, result.contentType, source);
+            url = objectUrl(path, result.blob);
+            break;
+          } catch (e) { /* next */ }
+        }
+      }
+      if (!url) return false;
+      return new Promise((resolve) => {
         const script = document.createElement('script');
         script.src = url;
         script.onload = () => resolve(true);
-        script.onerror = () => { script.remove(); tryNext(); };
+        script.onerror = () => { script.remove(); resolve(false); };
         document.head.appendChild(script);
-      }
-      tryNext();
+      });
     });
   }
 
-  function probeImage(path) {
-    const urls = candidates(path, false);
+  function probeOne(url) {
     return new Promise((resolve) => {
-      let index = 0;
-      function tryNext() {
-        if (index >= urls.length) { resolve(null); return; }
-        const url = urls[index++];
-        const img = new Image();
-        img.onload = () => resolve(url);
-        img.onerror = () => tryNext();
-        img.src = url;
-      }
-      tryNext();
+      const img = new Image();
+      img.onload = () => resolve(true);
+      img.onerror = () => resolve(false);
+      img.src = url;
     });
+  }
+
+  async function resolveCssAsset(path) {
+    if (await probeOne(path)) return path;
+    const remote = await resolveRemote(path);
+    return remote ? remote.url : null;
   }
 
   const CSS_ASSETS = {
@@ -157,8 +274,7 @@
   function installCssAssets() {
     if (!document.documentElement) return;
     Object.keys(CSS_ASSETS).forEach((varName) => {
-      const path = CSS_ASSETS[varName];
-      probeImage(path).then((url) => {
+      resolveCssAsset(CSS_ASSETS[varName]).then((url) => {
         if (url) {
           document.documentElement.style.setProperty(varName, 'url("' + url + '")');
         } else {
@@ -173,7 +289,7 @@
     const target = event.target;
     if (!target) return;
     if (target.tagName === 'IMG') handleImageError(target);
-    else if (target.tagName === 'AUDIO') nextAudio(target);
+    else if (target.tagName === 'AUDIO') retryAudio(target);
   }, true);
 
   function scanImages() {
@@ -186,14 +302,21 @@
   window.IsekaiResources = {
     relayBase,
     serverBase,
+    assetVersion,
     candidates,
     urls: (path) => candidates(path, false),
     attachImage,
     handleImageError,
     attachAudio,
     loadScript,
-    probeImage,
+    probeImage: probeOne,
     placeholder: PLACEHOLDER,
+    cache: {
+      get: cacheGet,
+      put: cachePut,
+      clear: idbClear,
+      version: assetVersion,
+    },
   };
 
   if (document.readyState === 'loading') {
