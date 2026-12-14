@@ -54,9 +54,18 @@
     try { localStorage.setItem(STORE_KEY, JSON.stringify({ muted: state.muted })); } catch (e) {}
   }
 
+  function setAudioSource(el, path) {
+    if (window.IsekaiResources && window.IsekaiResources.attachAudio) {
+      window.IsekaiResources.attachAudio(el, path);
+    } else {
+      el.src = path;
+    }
+  }
+
   function makeBgm(key) {
     if (bgmAudio[key]) return bgmAudio[key];
-    const el = new Audio(BASE + BGM[key]);
+    const el = new Audio();
+    setAudioSource(el, BASE + BGM[key]);
     el.loop = true;
     el.preload = 'none';          // 30MB 的音频别一进页面就全下
     el.volume = state.muted ? 0 : BGM_VOLUME;
@@ -66,7 +75,8 @@
 
   function makeSfx(key) {
     if (sfxAudio[key]) return sfxAudio[key];
-    const el = new Audio(BASE + SFX[key]);
+    const el = new Audio();
+    setAudioSource(el, BASE + SFX[key]);
     el.preload = 'auto';
     el.volume = state.muted ? 0 : SFX_VOLUME;
     sfxAudio[key] = el;

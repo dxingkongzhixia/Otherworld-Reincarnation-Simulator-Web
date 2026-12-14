@@ -175,7 +175,47 @@ python tools/test_resource_guard.py
 
 `--verify` 会检查每个文件的 SHA-256；缺失/不匹配返回非零。
 
-## 8. 极简运行模式
+## 8. 浏览器资源加载链
+
+`web/resource-loader.js` 处理图片、CSS 背景、音频和 `spine.js`：
+
+```text
+本地相对路径
+  → relay
+  → server（同源或 serverAssets 配置）
+  → 程序化占位图 / 静音 / 静态头像 / 简易模式
+```
+
+配置方式（任选其一）：
+
+```html
+<meta name="isekai-asset-relay" content="https://relay.example">
+<meta name="isekai-asset-server" content="https://game.example">
+```
+
+或 URL 参数：
+
+```text
+index.html?relayBase=https://relay.example&serverAssets=https://game.example
+```
+
+或：
+
+```js
+window.__ISEKAI_ASSET_SOURCES__ = { relay: '...', server: '...' };
+```
+
+服务器版默认：
+
+```text
+server = location.origin（同源）
+relay 通过部署配置
+```
+
+`http(s)` 页面本地缺失时先请求 relay，relay 失败再请求 server，
+最后才用占位图；`file://` 离线页面没有默认 server，relay/APK 通过恢复工具处理。
+
+## 8.1 极简运行模式
 
 即使 `web/assets/`（图片、音频、Spine）完全缺失，页面也**不会白屏**：
 
@@ -198,4 +238,5 @@ python tools/test_resource_guard.py
 
 ```powershell
 node tools\test_fallback_mode.mjs
+node tools\test_resource_chain.mjs
 ```

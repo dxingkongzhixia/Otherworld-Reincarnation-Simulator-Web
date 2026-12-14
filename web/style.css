@@ -386,11 +386,11 @@ html, body {
   box-shadow: none;
 }
 .img-btn:hover:not(:disabled) { filter: brightness(1.15) drop-shadow(0 0 10px #8c6cff88); }
-.img-enter { background-image: url("assets/IntoLife.png"); }
-.img-strengthen { background-image: url("assets/Experience.png"); }
-.img-bond { background-image: url("assets/FriendShip.png"); }
+.img-enter { background-image: var(--asset-enter, url("assets/IntoLife.png")); }
+.img-strengthen { background-image: var(--asset-strengthen, url("assets/Experience.png")); }
+.img-bond { background-image: var(--asset-bond, url("assets/FriendShip.png")); }
 .img-gift {
-  background-image: url("assets/GiftBtn.png");
+  background-image: var(--asset-gift, url("assets/GiftBtn.png"));
   height: 74px;
   background-size: 74px 74px;
   background-position: left center;
@@ -411,15 +411,15 @@ html, body {
   background: linear-gradient(90deg, rgba(8,6,20,.85) 0%, rgba(8,6,20,.45) 100%);
 }
 .world-card > * { position: relative; }
-.w-magic { background-image: url("assets/MohuBg.png"); }
-.w-xiuxian { background-image: url("assets/XiuxianBg.png"); }
-.w-city { background-image: url("assets/city_bg.png"); }
+.w-magic { background-image: var(--asset-magic, url("assets/MohuBg.png")); }
+.w-xiuxian { background-image: var(--asset-xiuxian, url("assets/XiuxianBg.png")); }
+.w-city { background-image: var(--asset-city, url("assets/city_bg.png")); }
 
 #screen-play::before {
   content: "";
   position: fixed;
   inset: 0;
-  background: url("assets/fantasy_bg.png") center/cover no-repeat;
+  background: var(--asset-fantasy, url("assets/fantasy_bg.png")) center/cover no-repeat;
   opacity: .18;
   pointer-events: none;
   z-index: -1;

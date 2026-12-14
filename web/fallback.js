@@ -79,6 +79,9 @@
   if (typeof window.__SPINE__ === 'undefined') {
     window.__SPINE__ = null;
     fallback.data.push('spine');
+    if (window.IsekaiResources && window.IsekaiResources.loadScript) {
+      window.IsekaiResources.loadScript('data/spine.js', { skipLocal: true });
+    }
   }
 
   const PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
@@ -107,16 +110,24 @@
   }
 
   document.addEventListener('error', (event) => {
+    if (window.IsekaiResources) return;
     const target = event.target;
     if (!target) return;
     if (target.tagName === 'IMG') markImage(target);
     else if (target.tagName === 'AUDIO' || target.tagName === 'SOURCE') showBanner();
   }, true);
 
+  document.addEventListener('isekai-resource-fallback', () => {
+    fallback.assets = true;
+    showBanner();
+  });
+
   window.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('img').forEach((img) => {
-      if (img.complete && img.naturalWidth === 0) markImage(img);
-    });
+    if (!window.IsekaiResources) {
+      document.querySelectorAll('img').forEach((img) => {
+        if (img.complete && img.naturalWidth === 0) markImage(img);
+      });
+    }
     if (fallback.data.length) showBanner();
   });
 
