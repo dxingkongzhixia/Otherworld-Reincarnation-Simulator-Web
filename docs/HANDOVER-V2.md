@@ -26,7 +26,18 @@
 > - **经验雨 / 灵魂强化 M3（2026-12-15，ADR-0073，已推送）**：修正 `spawn_award` 球值公式（白球 `level_exp*117/(level+117)`、金球 `floor(8*level_exp/100)+5*level`、抖动 `max(floor(level_exp/50),1)`、RNG 顺序与 `Math.Round` 取偶）；`debugTriggerRain` 生成 20–29 颗，`refresh_award` 1–3s 计时与逐颗出现；灵魂强化 600ms+40ms 长按连发、进度条、`今日重置次数已用完` 1.5s 提示。新增 `tools/test_restoration_m3.mjs`（fast）与 `tools/test_restoration_strengthen.mjs`（full-gate 浏览器）；`e2e_award` 改断言球值总和并带 `?fast=1`。
 > - **羁绊对话隐藏 / 礼物拖拽 / Spine 动画（2026-12-15，ADR-0074，已推送）**：`OnEnable` 与 `switch_role` 隐藏 `talk_root`、清 `talk_cycle`；`refresh` 预填 `day_offset=0`，`refresh_talk` 先取 cycle 再 +1、显示后 5 秒自动隐藏；`add_gift_cell` 的 `GiftDragItem` 等价拖拽（ghost、0.35 屏高 drop 阈值、拖拽后 click 抑制），点击仍走 `send_gift`；Spine 改为 SR `animation_2`/SSR `animation_1` 循环待机，聊天一次 `animation_3`、送礼一次 `animation_4`。新增 `tools/test_restoration_bond_ui.mjs`（full-gate 浏览器步骤 `restoration-bond-ui`）；未做覆盖层 `gift_panel`、礼物图标、贴图与对话面板动画。
 > - **羁绊礼物面板覆盖层（2026-12-15，ADR-0075，已推送）**：把礼物网格从主页面移入底部面板 `#bd-gift-panel`，默认隐藏、点「赠送礼物」后才重建；面板标题为原版 `选择礼物拖到白洛竹身上`，计数为 `礼物次数：n/m`、关闭按钮 `×`，7 列 × 2 行紧凑礼物格。面板 `max-height:35vh` 保证整体在 65% drop 线以下；打开时滚到角色处并锁页面滚动，关闭（`×`/背景层/Escape）恢复。主状态与面板内状态分离；修正 `data-sfx="click"` 无对应 SFX 键导致聊天/随机世界按钮静音的问题。未做 `gift_sprite` 礼物图标、`GiftBtn`/`TalkBtn` 贴图与面板背景。
-> - 推送/CI：本轮 ADR-0075 推送后以 `git log -1` / `git ls-remote origin main` 为准；CI 仍为 push 触发 fast-gate（full-gate 按 workflow 条件 skipped）。下一步为原版吸收/飞行曲线、`gift_sprite`/`GiftBtn`/`TalkBtn` 贴图与面板背景图、原版纹理/界面规格提取。
+> - 推送/CI：本轮 ADR-0075 推送后以 `git log -1` / `git ls-remote origin main` 为准；CI 仍为 push 触发 fast-gate（full-gate 按 workflow 条件 skipped）。
+> - **下一会话执行（2026-12-15 晚交接，尚未实现功能）：** 新会话第一句建议：
+>   「读 `docs/HANDOVER-V2.md`、`docs/REVERSE.md` §13 和 `docs/RESTORATION-MATRIX.md`，按交接继续 M3 吸收/飞行动效；不要动研究目录。」
+>   优先按 §13.1 继续反汇编 `SoulStrengthenController` 的 `play_absorb` / `play_fly` 剩余段
+>   （入口字段、下一段 offset 与 `a64dis.py` 命令已写入 §13.1），收尾 `absorb_anim` /
+>   `piecewise` / `float_step` / `float_loop`，再在网页实现原版吸收/飞行视觉并补
+>   `test_restoration_m3.mjs`、`test_restoration_strengthen.mjs`、`e2e_award.mjs` 断言。
+>   保留现有逐球幂等/守恒与 `award_exp_flow` 的已有取舍。礼物图标 14 项 id→贴图映射
+>   已在 §13.2 **由 `gift_sprite` 槽确认**；但贴图只在研究参考目录，主线无 `source/`，
+>   必须按 `docs/OPEN-SOURCE-ASSETS.md` 的 relay/APK 路径恢复，不得自动复制，资源缺失时
+>   保留当前首字徽章兜底。`GiftBtn`/`TalkBtn`/`ProgressHeart` 等贴图同理，接入前先确认
+>   资源策略。本轮只整理文档，未改代码。
 > - 资源中转维持直连 `https://relay.strongholdprotocolcsym.top:51695`；GitHub Runner 不访问 relay，不再使用任何隧道。
 > - 正式存档 hash 仍为 `0FF548AC75AE52F8946B5ED38AEB6623A3A551838335184D4708944612129D0F`。
 

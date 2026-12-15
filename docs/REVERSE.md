@@ -984,3 +984,98 @@ Advice=0, Loading=1, Start=2, Talent=3, Property=4, Playing=5
   首字圆形徽章占位；原版 `Name/Price/Exp` 三行保留。
 - 顺带修复：`#bd-talk-btn` 与 `#btn-world-random` 的 `data-sfx="click"` 在
   `web/audio.js` 的 SFX 字表里没有键名，改为默认 `ui` 音效后才真正发声。
+
+---
+
+## 13. 2026-12-15 换会话前整理（未实现）：强化吸收/飞行入口与礼物图标映射
+
+> 本节是**下一会话的执行入口**，本轮只整理文档，未改实现。
+> 研究输入在 `D:\dshWork\isekai-rebirth-simulator`（只读参考）；主线 clone 没有
+> `unpacked/`、`reverse/`、`source/`，命令要用下面的研究目录绝对路径。
+
+### 13.1 灵魂强化吸收 / 飞行（M3 剩余）
+
+`reverse/dump.cs` 的 `SoulStrengthenController`（TypeDefIndex 3761）相关字段：
+
+| 字段 | 偏移 | 用途 |
+|---|---|---|
+| `AbsorbPoint` | 0xF0 | 吸收特效目标点 |
+| `AbsorbTemplate` | 0xF8 | 吸收特效模板 |
+| `FlyTemplate` | 0x100 | 飞行数字模板 |
+| `FlyStart` | 0x108 | 飞行起点 |
+| `FlyEnd` | 0x110 | 飞行终点 |
+| `FlyCurve` | 0x118 | 飞行曲线 |
+| `absorb_fx` | 0x148 | 当前吸收特效实例 |
+
+方法入口（VA）：
+
+| 方法 | VA | 备注 |
+|---|---|---|
+| `float_loop` | 0xA96928 | `start_float` 用的漂浮协程 |
+| `float_step` | 0xA96A00 | 单步漂浮 |
+| `play_absorb` | 0xA96AE0 | 本轮读到入口检查 |
+| `absorb_anim` | 0xA96C50 | 吸收动画协程 |
+| `piecewise` | 0xA96D00 | 分段曲线函数 |
+| `play_fly` | 0xA96D60 | 本轮读到入口检查 |
+
+本轮已读部分（capstone）：
+
+- `play_absorb`：`0xA96AE0..0xA96B80`，先对 `[this+0xF0]`（`AbsorbPoint`）和
+  `[this+0xF8]`（`AbsorbTemplate`）做 `UnityEngine.Object.op_Equality(x, null)`；
+  两者任一为空直接返回。**下一段从 `0xA96B84` 开始**（`a64dis.py` 第 6 参数传 `a4`）。
+- `play_fly`：`0xA96D60..0xA96E60`，先检查 `[this+0x100]`（`FlyTemplate`）、
+  `[this+0x108]`（`FlyStart`）、`[this+0x110]`（`FlyEnd`），任一为空返回。
+  **下一段从 `0xA96E64` 开始**（第 6 参数传 `104`）。入口段未看到对
+  `FlyCurve`(0x118) 的检查，继续读时确认它的空值/可选语义。
+
+工具限制与命令：`tools/a64dis.py` 在方法内第一个 `ret` 处停止，长方法要按 VA 差值
+分段读；第 6 参数是**起始偏移（十六进制，加到方法 VA 上）**，不是目标 VA。继续读：
+
+```powershell
+cd D:\dshWork\isekai-rebirth-simulator-web
+python tools\a64dis.py D:\dshWork\isekai-rebirth-simulator\unpacked\lib\arm64-v8a\libil2cpp.so D:\dshWork\isekai-rebirth-simulator\reverse\script.json play_absorb 300 a4
+python tools\a64dis.py D:\dshWork\isekai-rebirth-simulator\unpacked\lib\arm64-v8a\libil2cpp.so D:\dshWork\isekai-rebirth-simulator\reverse\script.json play_fly 300 104
+```
+
+下一会话建议先补 `play_absorb` / `play_fly` 的完整控制流，再读
+`absorb_anim` / `piecewise` / `float_step` / `float_loop`，然后：
+
+- 在网页 `web/app/meta-ui.js` 补吸收特效与飞行数字/曲线（现有经验雨球和强化按钮的
+  CSS/DOM 实现起点见同文件 `renderAwardRain`、`renderStrengthen`、
+  `bindUpgradeLongPress`；样式在 `web/style.css` 的 `.award-*` / `.progress-bar` 附近）。
+- 保留当前 `Meta.upgradeOnce` / `Meta.collectAward` 的逐球幂等与守恒语义；原版
+  `award_exp_flow` 分步入账仍是已有的有意偏差（见 §10 与 ADR-0073）。
+- 用现有 `test_restoration_m3.mjs`、`test_restoration_strengthen.mjs`、`e2e_award.mjs`
+  加新断言；视觉参数优先按反汇编数值，不要只凭截图猜。
+
+### 13.2 `gift_sprite` 的 14 个礼物图标（已确认）
+
+`SoulBondController.gift_sprite`（VA `0xA927B4`）按 `id - 1` 做 14 路 `switch`，越界返回
+`null`；跳转表地址 `0x377D2F`。各 case 载入 metadata usage 槽
+`0x15FC548..0x15FC5B0` 中的字符串，再交给 `sprite(name)`。把槽地址在 `.rela.dyn` 的
+`R_AARCH64_RELATIVE` addend 查到 `reverse/stringliteral.json` 后，得到：
+
+| 礼物 id | 礼物名（`bond_items.txt`） | 贴图名 |
+|---|---|---|
+| 1 | 胭脂 | `YanZhi` |
+| 2 | 玉壶 | `YuHu` |
+| 3 | 天池雨露 | `TianChiYuLu` |
+| 4 | 助灵丹 | `ZhuLingDan` |
+| 5 | 修仙异闻录 | `XiuXianYiWenLu` |
+| 6 | 固元丹 | `GuYuanDan` |
+| 7 | 益气草 | `YiQiCao` |
+| 8 | 聚灵散 | `JuLingSan` |
+| 9 | 鹅梨帐中香 | `item_9` |
+| 10 | 比武函 | `BiWuHan` |
+| 11 | 芃羽花 | `item_11` |
+| 12 | 神兽元丹 | `item_12` |
+| 13 | 星茸花瓣 | `item_13` |
+| 14 | 捆仙绳 | `item_14` |
+
+这些贴图目前只在研究参考目录 `assets/textures/` 中；主线 `web/assets/` 顶层仍是 15 张
+旧图，没有上述文件。**不要把研究目录资源自动复制进主线**：主线没有 `source/*.apk`，
+先按 `docs/OPEN-SOURCE-ASSETS.md` 的 relay/APK 路径恢复并更新
+`resource-manifest.json`；在贴图缺失时保留当前“礼物名首字圆形徽章”兜底，不能让
+`gift_sprite` 映射成为新的启动依赖。相关 UI 原版贴图（`TalkBtn.png`、`GiftBtn.png`、
+`ProgressHeart.png`、`Level5/15/20.png`、`LockRole.png`、`GivrGiftTips.png`、`absorb.png`、
+`exp_ball.png`）同样只在研究参考目录中，接入前先确认资源策略与 SVG/兜底行为。

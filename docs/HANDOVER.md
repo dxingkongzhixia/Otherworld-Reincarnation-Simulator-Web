@@ -57,6 +57,12 @@
 > 音效。主状态与面板内状态分离；修复聊天/随机世界按钮 `data-sfx="click"` 无对应 SFX 键的
 > 静音问题。`test_restoration_bond_ui.mjs` 追加面板断言，`e2e_meta.mjs` 先开面板再送礼。
 > 未做 `gift_sprite` 礼物图标、`GiftBtn`/`TalkBtn` 贴图与面板背景图。
+>
+> **2026-12-15 晚 换会话交接（只整理文档，未实现功能）：** 下一会话读 `docs/REVERSE.md` §13：
+> 按其中命令继续 `SoulStrengthenController` 的 `play_absorb` / `play_fly` 反汇编（入口字段与
+> 下一段 offset 已记），再实现原版吸收/飞行动效；14 个礼物图标的 `gift_sprite` 映射也已由
+> 槽确认。贴图只在研究参考目录，主线没有 `source/`，不要自动复制，资源恢复路径见
+> `docs/OPEN-SOURCE-ASSETS.md`。功能状态仍以 ADR-0072～0075 为准。
 
 ---
 
