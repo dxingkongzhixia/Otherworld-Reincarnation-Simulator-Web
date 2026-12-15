@@ -163,7 +163,7 @@
 ### P0/P1：表现层与体验规则
 
 7. `PlayingController`：✅ 行结构/作者面板/行内选项/三角/`next_advance_time`/`death_animator`/`share_button`/`row` 裁剪已按反汇编复原（ADR-0072）；剩余 `picture=1` 配图与原版纹理。
-8. `SoulStrengthenController`：完整 `Update`/`refresh_award`/`spawn_award`/`award_exp_flow`/`absorb`/`fly` 动画和长按参数；`ButtonLongPress` 的 `holdTime`/`REPEAT_INTERVAL`。
+8. `SoulStrengthenController`：✅ 数值/计时/长按/进度条/重置提示/逐颗出现已还原（ADR-0073：`spawn_award` 公式、20–29 颗、1–3s timer、600ms+0.04s 长按、progress bar、`今日重置次数已用完` 1.5s）；剩余 `absorb`/`fly` 原版动效与纹理。原版 `award_exp_flow` 1s+5 段入账在网页改为原子入账 + UI 浮字（有意偏差）。
 9. `SoulBondController`：SR/SSR 角色切换、每日次数是否按角色独立、`send_gift` 对 SSR 的行为、`bonus_today/bonus_text`、`talk_for(role_id, level, now, day_offset)`、富文本颜色与 `talk_stage`。
 10. `GiftCodeController.send`：`talents` 写回哪个字段，`getTalentsCount/upDateTalentsCount` 如何被消费；兑换成功后的延时关闭/提示。
 11. `AudioSource` 触发：8 段音频在原版 UI 的实际绑定位置和时机（当前为推断）。
@@ -201,8 +201,8 @@
 5. ✅ `unUsedTime` 落库（ADR-0071）；`upDateTime`/`getTalentsCount` 经偏移扫描确认原版无读写点、不落库。⏳ 剩余：礼包码/强化剩余美术表现与礼物拖拽面板。
 
 ### M3：元进度/经验雨深挖与功能补齐
-1. 灵魂强化长按连发、吸收/升级循环、每日重置/日期字段完整对齐。
-2. 经验雨曲线/吸收/飞行队列与动画；核对球数/球值来源并补守恒/幂等测试。
+1. 灵魂强化长按连发、吸收/升级循环、每日重置/日期字段完整对齐（✅ 长按 600ms+40ms、进度条、重置提示、每日字段已补，ADR-0073；吸收/飞行视觉仍为 CSS 简化）。
+2. 经验雨曲线/吸收/飞行队列与动画；核对球数/球值来源并补守恒/幂等测试（✅ 球数 20–29、`spawn_award` 公式、1–3s 计时与逐颗出现已补，ADR-0073；原版 `award_exp_flow` 分步入账改为原子 + UI 动效，吸收/飞行曲线仍是 CSS 简化）。
 3. 礼包码 `talents` 言义与天赋计数、关闭时序。
 4. 加载/健康提示/年龄提示等原版流程按确认结果补齐。
 
@@ -238,5 +238,5 @@ M2 元进度/羁绊部分已完成（2026-12-15，ADR-0070）：世界随机按�
 4. **游玩界面/表现**：行为与 DOM 结构已补（ADR-0072：行卡/作者/分享/死亡动画/行内选择/三角/裁剪）；剩余 `picture`/`tag` 与大量原版 UI 纹理（属性、天赋、羁绊、强化、结束页、112+ 小图标）未接入。
 5. **界面规格尚未系统提取**：原版 Unity 场景/prefab 层级、坐标、字体、颜色、动效、音频触发和 `AdaptiveCanvas` 分辨率待拆；当前 CSS 是近似重绘。
 6. **程序化兜底只是占位**：还不是“缺资源也完整好看的程序化主题”，需要单独做双轨视觉兜底层。
-7. **经验雨精修（M3）**：`beginAwardRain` 仍是非原版的「按总经验分摊」模型；原版 `debug_trigger_rain` 生成 20–29 颗并按 `spawn_award` 球值公式计算，后续需替换并保留守恒/幂等测试。
+7. **经验雨精修（M3）**：✅ 已替换为非分摊模型（ADR-0073）：`debug_trigger_rain` 生成 20–29 颗、`spawn_award` 逐指令球值公式/抖动/金球计数、`refresh_award` 1–3s 计时、逐颗出现；保留全收集守恒/重复点击幂等测试。剩余原版球体曲线/吸收/飞行视觉与 `award_exp_flow` 分步入账的取舍。
 8. **数据异常/表现审计**：修仙 101 条孤儿 pid、魔幻 10 条空正文、2 条 picture=1、作者字段丢弃等仍待核对。

@@ -30,6 +30,15 @@
 > 本工作区验证：fast gate 30 步 26 pass / 4 skip（ok=true）；`test_restoration_play_ui`、`e2e`、
 > `e2e_run`、`e2e_v4`、`e2e_local`、`test_fallback_mode` 均 PASS。浏览器测试通过 `?fast=1`
 > 跳过 0.4s 推进闸门（仅测试钩子，默认仍保留原版节奏）。
+>
+> **2026-12-15 经验雨 / 灵魂强化 M3（ADR-0073，已推送）：** 逐指令核对 `spawn_award`
+> 球值公式（白球 `level_exp*117/(level+117)`、金球 `floor(8*level_exp/100)+5*level`、
+> 抖动 `w25=max(floor(level_exp/50),1)`、RNG 顺序、`Math.Round` 取偶），新增
+> `Meta.debugTriggerRain` 生成 20–29 颗并还原 `refresh_award` 1–3s 计时与逐颗出现；
+> 灵魂强化补 ButtonLongPress 600ms+40ms 连发、进度条、`今日重置次数已用完` 1.5s 提示；
+> `collectAward` 保持 v2 原子入账（与原版 `award_exp_flow` 1s+5 段入账的取舍见 ADR）。
+> 新增 fast 门禁 `restoration-m3` 与浏览器门禁 `restoration-strengthen`；`e2e_award` 改为
+> 校验球值总和并带 `?fast=1`。fast gate 现为 **31 步：27 pass / 4 skip**（缺 `source/*.apk`）。
 
 ---
 
@@ -44,11 +53,11 @@
 - 本轮新增 ADR：`ADR-0067`（M1 开局/主链）、`ADR-0068`（M2 事件引擎）、`ADR-0069`（SimpleBar 长文本滚动条）、
   `ADR-0070`（SR/SSR 双页签、每角色礼物次数、bonus_text、talk_for、每日重置、随机世界、礼包码）、
   `ADR-0071`（`unUsedTime` 落库；`upDateTime`/`getTalentsCount` 审计为原版无读写点）。
-- fast gate（本工作区 2026-12-15 拉取后实测）：**30 步，26 pass / 4 skip，ok=true**；4 项 skip 为缺 `source/*.apk` 的 reverse-kit / reverse-evidence / claims / method-evidence（另一环境含 `source/` 时记录为 30/30 PASS）。
+- fast gate（本工作区 2026-12-15 实测）：**31 步，27 pass / 4 skip，ok=true**；4 项 skip 为缺 `source/*.apk` 的 reverse-kit / reverse-evidence / claims / method-evidence（另一环境含 `source/` 时记录为 31/31 PASS）。
 - 浏览器 E2E（另一环境记录，本轮未重跑）：`e2e.mjs xiuxian`、`e2e_meta.mjs`、`e2e_gift.mjs`、`e2e_media.mjs`、`e2e_run.mjs`、`e2e_v4.mjs`、`e2e_local.mjs`、
   `test_fallback_mode.mjs`；**本轮（ADR-0072）本工作区实测**通过 `test_restoration_play_ui.mjs`、`e2e.mjs xiuxian`、`e2e_run.mjs`、`e2e_v4.mjs`、`e2e_local.mjs`、`test_fallback_mode.mjs`、`e2e_meta.mjs`、`e2e_gift.mjs`、`e2e_award.mjs`；上一轮另通过了 `test_store_mode / test_v4_entry / test_store_compat / test_store_ports / test_dual_write* / test_migrate_v3_v4.py`。
 - 已知环境问题（另一环境记录，本工作区未复现）：`tools/test_local_entry.mjs` 固定使用 8900 端口，当时被 `iNodeImg.exe` 占用导致失败（非代码问题）；已用 8911 端口验证 `tools/serve.py` 的健康检查与同源 v4 RPC 正常。
-- 受保护文件未动：`source/`、`saves/isekai.db`、`web/data/*.js`、`web/assets/` 均未修改。
+- 受保护文件未动：`source/`、`saves/isekai.db`、`web/assets/` 未修改；`web/data/*.js` 只由生成器重建（ADR-0072 追加 author/like/dislike），未手改。
 
 ### 关键实现点 / 改动清单
 
@@ -64,13 +73,13 @@
      `server/api_v1.py`、`tools/migrate_v3_v4.py`、`web/store.js`、`web/compat/*`。
 4. **礼包码**：`redeemCode()` 写 `max(0, experience)`，`max(0, talents) >= 1` 加到既有 `giftTalents` 列（语义=`upDateTalentsCount`），成功后 2 秒自动返回首页。
 5. **羁绊 UI**：`#screen-bond` 现有 SR/SSR 双页签、锁定提示、剩余礼物、5/15/20 心形、`bonus_text`、彩色 `talk_for`、聊天轮换；`giftNumber` 持久化已在默认 `file://` v4 IndexedDB 下验证刷新后保持。
-6. **测试基线更新**：`tools/test_core_equivalence.mjs` 最新 meta digest = `7a2f505bbfb3fb31aba3b38ca02b7b96de18c24b50872a57ea1dec3ca066ffad`；任何有意改 meta 行为需同步更新并写 ADR 说明。
+6. **测试基线更新**：`tools/test_core_equivalence.mjs` 最新 meta digest = `b2ff63d9dbbb2a7623f055dda1082184189074ba8ad74e9150d72cb149beb170`；任何有意改 meta 行为需同步更新并写 ADR 说明。
 
 ### 下一步（按优先级）
 
 1. **游玩 UI / 表现（M2 剩余）**：✅ 行式日志/作者面板/行内选项/三角指示/滚动裁剪/结束页 `share_button`/`death_animator`/`rebirth` 已完成（ADR-0072）；
    `author`/`like`/`dislike` 已由生成器保留并重建 `web/data/*.js`；`picture`/`tag` 与原版纹理仍待 M4。
-2. **M3 经验雨/强化**：`debug_trigger_rain` → 20–29 颗、`spawn_award` 球值公式、逐颗入账队列/吸收动画；灵魂强化 LongPress 长按连发与进度条/吸收特效。
+2. **M3 经验雨/强化**：✅ `debug_trigger_rain` → 20–29 颗、`spawn_award` 球值公式、1–3s 计时与逐颗出现、LongPress 600ms+40ms 连发、进度条/重置提示已完成（ADR-0073）；剩余原版吸收/飞行曲线与纹理、`award_exp_flow` 分步入账取舍。
 3. **羁绊/礼包剩余表现**：拖拽礼物面板、`ProgressHeart`/`TalkBtn`/`GiftBtn` 贴图、对话 5 秒自动隐藏协程。
 4. **M4 界面规格与原版资源**：拆 Unity 场景/prefab 布局坐标、字体/颜色/动效/音频触发；建立 APK 资源模式与程序化兜底双轨；逐屏美化。
 5. 同步 GitHub：在本工作区直接 `git pull --ff-only origin main` / `git push`，推完用 `git ls-remote origin main` 确认；不要覆盖本地研究目录 `isekai-rebirth-simulator`。

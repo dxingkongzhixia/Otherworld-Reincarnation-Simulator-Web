@@ -17,13 +17,14 @@
 > 「把 `?store=local` 提为 http 默认」或「做 P11 AI Provider 的第一部分」。
 
 > **2026-12-15 换会话状态（重要）：**
-> - 本工作区主线 clone：`D:\dshWork\isekai-rebirth-simulator-web`（带 `.git`；ADR-0072 玩法 UI 复原提交 `f6d5a68`，`main == origin/main`，工作树干净；最新哈希以 `git log -1` 为准）；`D:\dshWork\isekai-rebirth-simulator` 仅作本地研究参考。另一环境的本地副本 `D:\dshWork\isekai-rebirth-simulator-full-20261214` 在本工作区不存在，不要按该路径找目录。
-> - GitHub 远端 `main` 已推进到 `f6d5a68`（在 `812024e` 的 ADR-0066～0071 / M1/M2/SimpleBar 基础上加入 ADR-0072 游玩 UI 复原）；旧的 `web/engine.js` / `web/meta.js` 已删除。
-> - ADR-0066～0072 均已推送；本工作区无未推送改动。
-> - 本工作区验证（2026-12-15 本轮）：`python tools/repo_guard.py` PASS（1126 个受跟踪文件）；`node tools/check.mjs --json` **30 步：26 pass / 4 skip**（4 项 skip 为缺 `source/*.apk` 的 reverse-kit / reverse-evidence / claims / method-evidence），`ok=true`。本轮另跑了游玩/存档/元进度浏览器测试（见下条与 `docs/HANDOVER.md`）。
+> - 本工作区主线 clone：`D:\dshWork\isekai-rebirth-simulator-web`（带 `.git`；ADR-0073 提交后 `main == origin/main`，最新哈希以 `git log -1` 为准；ADR-0072 玩法 UI 复原提交为 `f6d5a68`）；`D:\dshWork\isekai-rebirth-simulator` 仅作本地研究参考。另一环境的本地副本 `D:\dshWork\isekai-rebirth-simulator-full-20261214` 在本工作区不存在，不要按该路径找目录。
+> - GitHub 远端 `main` 已推进到 ADR-0073（在 ADR-0066～0072 基础上加入经验雨/灵魂强化 M3）；旧的 `web/engine.js` / `web/meta.js` 已删除。
+> - ADR-0066～0073 均已推送；本工作区无未推送改动。
+> - 本工作区验证（2026-12-15 本轮）：`python tools/repo_guard.py` PASS；`node tools/check.mjs --json` **31 步：27 pass / 4 skip**（4 项 skip 为缺 `source/*.apk` 的 reverse-kit / reverse-evidence / claims / method-evidence），`ok=true`。本轮另跑了经验雨/强化/游玩/存档浏览器测试（见下条与 `docs/HANDOVER.md`）。
 > - **玩法侧复原进展（2026-12-15，已推送）**：M1 开局/主链（ADR-0067）、M2 事件引擎（ADR-0068）、SimpleBar 长文本滚动条（ADR-0069）、SR/SSR 双页签与每角色礼物次数/每日重置/随机世界/礼包码（ADR-0070）、`unUsedTime` 落库（ADR-0071）；fast gate 30 步（本工作区 26 pass / 4 skip），`web/` schema 新增 `bond_roles.gift_number` 与 `profile_state.un_used_time`（旧库自动 ALTER）。详细交接见 `docs/HANDOVER.md` 顶部「最新交接」与 `docs/RESTORATION-MATRIX.md`。
 > - **游玩 UI 复原（2026-12-15，ADR-0072，已推送）**：`PlayingController` 行卡（年龄/正文/嵌套 delta/作者开关与面板/行内选项/三角指示）、`next_advance_time` 0.4s、40 行裁剪、`DeathAnimator` 纯 CSS 覆盖层（胜 2.8s / 败 4.2s，可跳过）、`end_view` 分享与重生；`build_web_data.py` 保留 `author`/`like`/`dislike` 并重建 `web/data/*.js`；浏览器测试用 `?fast=1` 验证。新增 `tools/test_restoration_play_ui.mjs`（full-gate 浏览器步骤）。
-> - 推送/CI：本轮 ADR-0072 推送后以 `git log -1` / `git ls-remote origin main` 为准；CI 仍为 push 触发 fast-gate（full-gate 按 workflow 条件 skipped）。下一步为经验雨 M3 精修、原版纹理与界面规格提取。
+> - **经验雨 / 灵魂强化 M3（2026-12-15，ADR-0073，已推送）**：修正 `spawn_award` 球值公式（白球 `level_exp*117/(level+117)`、金球 `floor(8*level_exp/100)+5*level`、抖动 `max(floor(level_exp/50),1)`、RNG 顺序与 `Math.Round` 取偶）；`debugTriggerRain` 生成 20–29 颗，`refresh_award` 1–3s 计时与逐颗出现；灵魂强化 600ms+40ms 长按连发、进度条、`今日重置次数已用完` 1.5s 提示。新增 `tools/test_restoration_m3.mjs`（fast）与 `tools/test_restoration_strengthen.mjs`（full-gate 浏览器）；`e2e_award` 改断言球值总和并带 `?fast=1`。
+> - 推送/CI：本轮 ADR-0073 推送后以 `git log -1` / `git ls-remote origin main` 为准；CI 仍为 push 触发 fast-gate（full-gate 按 workflow 条件 skipped）。下一步为原版吸收/飞行曲线、羁绊剩余表现与原版纹理/界面规格提取。
 > - 资源中转维持直连 `https://relay.strongholdprotocolcsym.top:51695`；GitHub Runner 不访问 relay，不再使用任何隧道。
 > - 正式存档 hash 仍为 `0FF548AC75AE52F8946B5ED38AEB6623A3A551838335184D4708944612129D0F`。
 

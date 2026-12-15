@@ -168,6 +168,7 @@
       <div class="meta-row"><span>等级</span><b id="st-level">0</b></div>
       <div class="meta-row"><span>未使用经验</span><b id="st-unexp">0</b></div>
       <div class="meta-row"><span>本级进度</span><b id="st-progress">0 / 100</b></div>
+      <progress class="progress-bar" id="st-progress-bar" max="100" value="0" aria-label="本级经验进度"></progress>
       <div class="meta-row"><span>可用属性点</span><b id="st-points">0</b></div>
       <div class="meta-row"><span>重置次数</span><b id="st-reset">3</b></div>
     </div>
@@ -177,6 +178,7 @@
       <button class="btn primary" id="btn-award-start">开始收集</button>
     </div>
     <button class="btn primary" id="btn-upgrade">吸收经验（升级）</button>
+    <p class="reset-tip" id="st-reset-tip">每天回复一点</p>
     <div class="attr-list" id="st-attrs"></div>
     <div class="play-footer">
       <button class="btn" id="btn-st-reset">重置加点</button>

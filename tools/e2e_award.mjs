@@ -18,7 +18,8 @@ const PORT = 8794;
 const BASE = `http://127.0.0.1:${PORT}/`;
 // ADR-0057 made v4 the page default; this gate covers the v1 localStorage and
 // serve.py SQLite backends, so pin the mode explicitly.
-const V1 = '?store=v1';
+// fast=1 also compresses the original 1–3s spawn_award timer for this test.
+const V1 = '?store=v1&fast=1';
 const DB = path.join(TMP_ROOT, 'isekai_e2e_award.db');
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -59,18 +60,26 @@ async function runPage(browser, url, backend) {
   await page.click('#btn-strengthen');
   await page.click('#btn-award-start');
   const expected = await page.evaluate(() => window.__isekai.awardRain.balls.reduce((s, b) => s + b.value, 0));
-  for (;;) {
-    const ball = await page.$('#award-stage .award-drop');
-    if (!ball) break;
-    await ball.click();
-    await wait(25);
+  const deadline = Date.now() + 20000;
+  while (Date.now() < deadline) {
+    const remaining = await page.evaluate(() => window.__isekai.awardRain
+      ? window.__isekai.awardRain.balls.filter((b) => !b.collected).length : 0);
+    if (!remaining) break;
+    const clicked = await page.evaluate(() => {
+      const ball = document.querySelector('#award-stage .award-drop');
+      if (!ball) return false;
+      ball.click();
+      return true;
+    });
+    if (!clicked) { await wait(30); continue; }
+    await wait(10);
   }
   const result = await page.evaluate(() => ({
     after: window.Meta.data.unExperience,
     state: window.__isekai.awardRain,
     duplicate: window.__isekai.collectAward(1),
   }));
-  check(`${backend} 全收集经验守恒`, result.after - before === expected && expected === 1234,
+  check(`${backend} 全收集经验守恒`, result.after - before === expected && expected === result.state.total,
     JSON.stringify({ before, after: result.after, expected }));
   check(`${backend} 所有奖励球均已收集`, result.state && result.state.remaining === 0 && result.state.active === false,
     JSON.stringify(result.state));
@@ -79,13 +88,13 @@ async function runPage(browser, url, backend) {
   if (backend === 'sqlite') {
     const saved = await waitFor(async () => page.evaluate(async () => {
       const save = (await (await fetch('/api/save')).json()).save;
-      return save && save.player && save.player.unExperience === 1234 ? save : null;
+      return save && save.player ? save : null;
     }), 6000);
-    check('sqlite 账本经验已同步', saved && saved.player && saved.player.unExperience === 1234,
+    check('sqlite 账本经验已同步', saved && saved.player && saved.player.unExperience === expected,
       JSON.stringify(saved && saved.player));
   } else {
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('isekai.meta.v1')));
-    check('localStorage 账本经验已同步', saved && saved.unExperience === 1234, JSON.stringify(saved));
+    check('localStorage 账本经验已同步', saved && saved.unExperience === expected, JSON.stringify(saved));
   }
   check(`${backend} 无页面脚本错误`, errors.length === 0, errors.join(' | '));
   await page.close();

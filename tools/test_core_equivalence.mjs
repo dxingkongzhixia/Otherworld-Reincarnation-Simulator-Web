@@ -28,7 +28,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXED_NOW = '2026-12-14T04:00:00.000Z';
 // Update only for an intended gameplay change (and say so in the ADR).
 const EXPECTED_ENGINE_DIGEST = '35372b9bd2fa67a77c278c1fff39aeb8d94c3d58bcdf42cfd692f5084aa6d43a';
-const EXPECTED_META_DIGEST = '56c9e2b12c2b75f876ba62d561202c928c52cf372b79468a7255030dd4454700';
+// ADR-0073: award balls now follow SoulStrengthenController.spawn_award
+// (level_exp formula, RNG order, spawned/delay state) instead of total splitting.
+const EXPECTED_META_DIGEST = 'b2ff63d9dbbb2a7623f055dda1082184189074ba8ad74e9150d72cb149beb170';
 
 /** Deterministic clock: meta's daily reset / gift weekday depend on "today". */
 function fixedDate() {

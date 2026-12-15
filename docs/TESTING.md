@@ -157,6 +157,19 @@ node tools/test_restoration_play_ui.mjs
 闸门；默认（不带参数）保留原版节奏。`e2e` / `e2e_v4` / `e2e_local` / `e2e_run` /
 `test_fallback_mode` 已带该参数。
 
+## 7.0.1 经验雨 / 灵魂强化 M3（ADR-0073）
+
+```powershell
+node tools/test_restoration_m3.mjs          # fast gate：球值基线 / 20–29 颗 / 计时器 / 守恒 / gain
+node tools/test_restoration_strengthen.mjs  # 浏览器：单点、长按 600ms+40ms、进度条、重置提示、逐颗出现
+node tools/e2e_award.mjs                    # 真实 Chrome 逐球收集（已改为校验球值总和并带 ?fast=1）
+```
+
+`test_restoration_m3.mjs` 固定在 level 0/5、seed 42、count 10 的球值/随机顺序基线；
+`test_restoration_strengthen.mjs` 已登记为 `check.mjs --all` 的 `restoration-strengthen`；
+`restoration-m3` 为 fast gate 步骤（现 fast gate 31 步）。
+`?fast=1` 同时把经验雨 1–3 秒的 `spawn_award` 计时器压缩 100 倍（仅测试）。
+
 ## 7. 依赖
 
 - `puppeteer-core` 在 `D:\dshWork\_tmp\e2e\node_modules`（不在项目内）

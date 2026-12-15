@@ -76,10 +76,15 @@
   /** 星期列顺序：CSV 是 Monday..Sunday，JS getDay() 是 Sunday=0 */
   const DAY_INDEX = [6, 0, 1, 2, 3, 4, 5];
 
-  // 经验雨反汇编常量：白球 117/(level+117)，金球 floor(4*level_exp/100)+5*level，
-  // 抖动范围为 [exp-base, exp+base)，base=max(floor(level_exp/100),1)。
+  // 经验雨反汇编常量（SoulStrengthenController.spawn_award 0xA973E8）：
+  //   level_exp = exp_for_level(level)
+  //   白球 = round_half_even(level_exp * 117 / (level + 117))（0x51EB851F 除法是 /50）
+  //   金球 = floor(8 * level_exp / 100) + 5 * level（smull 左移 2 后 >>36）
+  //   抖动范围 [exp - w25, exp + w25)，w25 = max(floor(level_exp / 50), 1)，
+  //   Random.Range 的 int 上界排他，最后再 max(..., 1)。
   const AWARD_WHITE_PRO = 117;
   const AWARD_GOLD_PRO = 4;
+  const AWARD_HOLD_MAGIC = 0x51EB851Fn;
 
   function awardRng(seed) {
     let s = (Number(seed) >>> 0) || 1;
@@ -92,40 +97,62 @@
     };
   }
 
-  /** 生成一轮经验雨。小游戏会把总经验拆成若干颗球，保证全收集时总和不变。 */
+  function roundHalfEven(x) {
+    // System.Math.Round(double)：.5 时向偶数取整（Unity 里由 modf + 奇偶判断实现）。
+    if (!Number.isFinite(x)) return 0;
+    const f = Math.floor(x);
+    const diff = x - f;
+    if (diff === 0.5) return (f % 2 === 0) ? f : f + 1;
+    return Math.round(x);
+  }
+
+  function f32(x) {
+    return typeof Math.fround === 'function' ? Math.fround(x) : x;
+  }
+
+  /**
+   * 生成一轮经验雨：按 SoulStrengthenController.debug_trigger_rain /
+   * refresh_award / spawn_award 还原。
+   *
+   * - 球数默认 20 + Random.Range(0, 10)（原版 debug_trigger_rain: Random.Range(20, 30)）；
+   *   `count` 可选，仅测试/兼容调用使用。
+   * - 每颗球按原版 RNG 顺序消耗：award_timer(1..3s) → side(0/1) → roll(0..99) →
+   *   jitter( [exp-w25, exp+w25) )。
+   * - 原版没有「按总经验分摊」；全收集后的总和 = 各球随机值之和（totalExp 由此计算）。
+   * - `total` 参数只为旧调用兼容保留，不再参与球值计算。
+   */
   function buildAwardRain(total, level, seed, count) {
-    total = Math.max(0, Math.floor(Number(total) || 0));
-    if (!total) return [];
+    const lvl = Math.max(0, Math.floor(Number(level) || 0));
+    const levelExp = expForLevel(lvl);
     const rnd = awardRng(seed);
-    const levelExp = expForLevel(Math.max(0, Math.floor(Number(level) || 0)));
-    const base = Math.max(Math.floor(levelExp / 100), 1);
-    const n = Math.max(1, Math.min(total, Math.floor(count || (20 + rnd() * 10))));
+    let n = count === undefined || count === null
+      ? 20 + Math.floor(rnd() * 10)
+      : Math.floor(Number(count) || 0);
+    n = Math.max(0, Math.min(64, n));
+    let which = 1;   // OnEnable / debug_trigger_rain：which_award_number = 1
     const balls = [];
-    const candidates = [];
-    let which = 1;
     for (let i = 0; i < n; i++) {
-      let gold = false;
+      // refresh_award：award_timer = Random.Range(1, 4)（int 上界排他）
+      const delay = 1 + Math.floor(rnd() * 3);
+      const side = Math.floor(rnd() * 2) === 0 ? 'left' : 'right';
       const roll = Math.floor(rnd() * 100);
+      let gold = false;
       if (which > roll) { which = 1; gold = true; }
       else { which += 1; }
-      const raw = gold
-        ? Math.floor((4 * levelExp) / 100) + Math.max(0, level) * 5
-        : Math.round(base * AWARD_WHITE_PRO / (Math.max(0, level) + AWARD_WHITE_PRO));
-      const jitter = Math.max(base, 1);
-      const lo = Math.max(1, raw - jitter);
-      const hi = Math.max(lo + 1, raw + jitter);
-      const candidate = lo + Math.floor(rnd() * (hi - lo));
-      candidates.push({ candidate: Math.max(1, candidate), gold, side: rnd() < 0.5 ? 'left' : 'right' });
+      let raw;
+      if (gold) {
+        raw = Number((BigInt(4 * levelExp) * AWARD_HOLD_MAGIC) >> 36n) + 5 * lvl;
+      } else {
+        // float32 复现 fmul/fdiv/fsub 的顺序；再按 Math.Round（banker's）取整。
+        const denom = f32(lvl + AWARD_WHITE_PRO);
+        const ratio = f32(1 - f32(f32(lvl) / denom));
+        raw = roundHalfEven(f32(ratio * f32(levelExp)));
+      }
+      const w25 = Math.max(Number((BigInt(levelExp) * AWARD_HOLD_MAGIC) >> 36n), 1);
+      const rolled = raw - w25 + Math.floor(rnd() * (w25 * 2));
+      const value = Math.max(1, rolled);
+      balls.push({ id: i + 1, value, gold, side, collected: false, spawned: false, delay });
     }
-    const weight = candidates.reduce((s, b) => s + b.candidate, 0);
-    let remaining = total;
-    candidates.forEach((b, i) => {
-      const slots = n - i;
-      const value = i === n - 1 ? remaining
-        : Math.max(1, Math.min(Math.floor(total * b.candidate / weight), remaining - (slots - 1)));
-      remaining -= value;
-      balls.push({ id: i + 1, value, gold: b.gold, side: b.side, collected: false });
-    });
     return balls;
   }
 
@@ -233,7 +260,8 @@
       const d = this.data;
       if (d.unExperience < 1) return 0;
       let levelExp = expForLevel(d.level);
-      const gain = levelExp > 99 ? Math.floor(levelExp / 100) : 0;
+      // upgrade_once（0xA972A4）：level_exp <= 99 时 csinc 取 1，而不是 0。
+      const gain = levelExp > 99 ? Math.floor(levelExp / 100) : 1;
       const take = Math.min(gain, d.unExperience);
       d.unExperience -= take;
       d.useProgressExp += take;
@@ -473,31 +501,102 @@
       return gain;
     },
 
-    /** 开始一轮待收集的经验雨；有 StorePort 时会随 Meta.save 落盘。 */
-    beginAwardRain(total, opts) {
-      const options = opts || {};
+    /**
+     * 开始一轮待收集的经验雨；有 StorePort 时会随 Meta.save 落盘。
+     * 第一个参数兼容旧的 total 形式，但原版经验雨没有“总经验分摊”，球值由
+     * spawn_award 的等级公式逐颗随机产生（ADR-0073）。
+     */
+    beginAwardRain(totalOrOptions, opts) {
+      const options = (totalOrOptions && typeof totalOrOptions === 'object')
+        ? totalOrOptions : (opts || {});
       const seed = options.seed === undefined ? Date.now() : options.seed;
-      const totalExp = Math.max(0, Math.floor(Number(total) || 0));
+      const level = options.level === undefined
+        ? Math.max(0, Math.floor(Number(this.data.level) || 0))
+        : Math.max(0, Math.floor(Number(options.level) || 0));
+      const balls = buildAwardRain(0, level, seed, options.count);
+      const totalExp = balls.reduce((sum, b) => sum + Math.max(0, Number(b.value) || 0), 0);
       this.awardRain = {
         id: 'rain-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e6).toString(36),
         total: totalExp,
         collected: 0,
         active: false,
         status: 'pending',
-        level: this.data.level,
-        balls: buildAwardRain(totalExp, this.data.level, seed, options.count),
+        level,
+        balls,
         seed,
+        timer: 0,
+        whichAwardNumber: 1,
       };
       this.save();
       return this.awardRain;
+    },
+
+    /**
+     * SoulStrengthenController.debug_trigger_rain（0xA97BC8）：
+     * EnableAwardRain=1、AwardRoot 显示、localAwardNumber=Random.Range(20,30)、
+     * award_timer=0、which_award_number=1。网页的等价值是创建一个 active 的
+     * awardRain 并立即生成第一颗球。
+     */
+    debugTriggerRain(options) {
+      const opts = Object.assign({}, options || {});
+      const rain = this.beginAwardRain(0, opts);
+      rain.active = true;
+      rain.status = 'active';
+      rain.timer = 0;
+      rain.whichAwardNumber = 1;
+      this.spawnAwardBall();
+      this.save();
+      return rain;
+    },
+
+    /** refresh_award / spawn_award 的计时器：把下一颗预计算球标记为已生成。 */
+    spawnAwardBall() {
+      const rain = this.awardRain;
+      if (!rain || !Array.isArray(rain.balls)) return false;
+      const next = rain.balls.find((b) => !b.spawned && !b.collected);
+      if (!next) return false;
+      next.spawned = true;
+      rain.timer = Math.max(0, Number(next.delay) || 0);
+      return true;
     },
 
     startAwardRain() {
       if (!this.awardRain || !this.awardRain.balls.length) return false;
       this.awardRain.active = true;
       this.awardRain.status = 'active';
+      if (!this.awardRain.balls.some((b) => b.spawned)) this.spawnAwardBall();
+      if (!Number.isFinite(Number(this.awardRain.timer))) this.awardRain.timer = 0;
       this.save();
       return true;
+    },
+
+    /**
+     * 推进 spawn_award 的计时器（单位秒）。页面在强化页用 rAF/interval 调它；
+     * 单元测试可直接传入时间。第一颗球由 startAwardRain/debugTriggerRain 立即生成。
+     */
+    tickAwardRain(dt) {
+      const rain = this.awardRain;
+      if (!rain || !rain.active) return false;
+      let left = Math.max(0, Number(dt) || 0);
+      let changed = false;
+      if (!rain.balls.some((b) => b.spawned) && !rain.balls.some((b) => b.collected)) {
+        this.spawnAwardBall();
+        return true;
+      }
+      let guard = 0;
+      while (left > 0 && guard++ < 128) {
+        if (rain.timer > 0) {
+          const step = Math.min(left, rain.timer);
+          rain.timer -= step;
+          left -= step;
+          if (rain.timer > 1e-9) break;
+        }
+        const hasUnspawned = rain.balls.some((b) => !b.spawned && !b.collected);
+        if (!hasUnspawned) { rain.timer = 0; break; }
+        if (!this.spawnAwardBall()) break;
+        changed = true;
+      }
+      return changed;
     },
 
     collectAward(id) {
@@ -521,6 +620,7 @@
       if (!r) return null;
       return { total: r.total, collected: r.collected, active: r.active,
         remaining: r.balls.filter((b) => !b.collected).length,
+        spawnedRemaining: r.balls.filter((b) => b.spawned && !b.collected).length,
         balls: r.balls.map((b) => Object.assign({}, b)) };
     },
 
@@ -533,6 +633,9 @@
         gold: b.kind ? String(b.kind) === 'gold' : !!b.gold,
         side: b.side === 'right' ? 'right' : 'left',
         collected: !!b.collectedAt || !!b.collected,
+        // v4 快照不存 spawned/timer；恢复后把未收集球视为已生成，避免刷新后永远卡在等待。
+        spawned: b.spawned === undefined ? !(!!b.collectedAt || !!b.collected) : !!b.spawned,
+        delay: Number(b.delay || 0),
       }));
       const total = Number(record.totalExp !== undefined && record.totalExp !== null ? record.totalExp : (record.total || 0));
       const collected = Number(record.collectedExp !== undefined && record.collectedExp !== null
@@ -548,6 +651,8 @@
         level: Number(record.level === undefined ? this.data.level : record.level),
         balls,
         seed: record.seed === undefined ? null : record.seed,
+        timer: 0,
+        whichAwardNumber: 1,
       };
       return true;
     },

@@ -438,7 +438,7 @@ GiftCodeTable  { GiftCodeEntry[] codes; }
 - `TalentData` 八维数值字段的消费：当前 `PropertyController.enter_life` / `TalentController.submit`
   调用链只注册已选天赋 id，未发现读取这些数值字段；网页端不再擅自把它们加到开局属性。
   真机仍可通过开局属性或事件门槛做最终交叉验证。
-- 「经验雨」小游戏：只读到一半，见 §6.1
+- 「经验雨」小游戏：早期只读到一半，见 §6.1；2026-12-15 ADR-0073 已补全，见 §10
 - `TalentRepository.roll` 与 `TalentSelection` 的完整选天赋流程（网页版自己按 weight 抽 3 个）
 
 第六轮补上的（天赋 89–93 / 属性变化文案 / 中途续玩）：
@@ -504,13 +504,24 @@ collect_award(clone, exp)：
 1. **`award_timer` 重置值**：不在 `spawn_award` 尾部，而在 `refresh_award` 调 `spawn_award` 前：
    `Random.Range(1, 4)`（Unity 整数上界排他）转 float 后写入 0x140，因此间隔为 **1/2/3 秒**。
    `OnEnable` 初始写入 `3.0f`，`debug_trigger_rain` 则写 0 立即触发。
-2. **`base` 公式**：`level_exp`（0x130）乘 `0x51EB851F` 后右移，等价于
-   `max(floor(level_exp / 100), 1)`。白球为
-   `round(base * 117 / (level + 117))`；金球为 `floor(4 * level_exp / 100) + level * 5`
-   （不是 `base + level*5`）。随后 `Random.Range(exp - base, exp + base)` 抖动（int 上界排他，最小值按 1 处理）。
+2. **球值公式（2026-12-15 ADR-0073 重新逐指令核对，修正本条的早期误读）**：
+   `level_exp`（0x130）由 `exp_for_level(level)` 得出。
+   - `w25`（抖动半宽）= `max(floor(level_exp / 50), 1)`：`mul x10, level_exp, 0x51EB851F` 后
+     `asr x10, x10, #0x24`（0x24=36，0x51EB851F ≈ 2^37/100，故为 /50）。
+   - **白球**：`round_half_even(level_exp * 117 / (level + 117))`（float32 的 fdiv/fsub/fmul 顺序，
+     `Math.Round` 的 .5 取偶由 modf 实现；不是 `base * ...`）。
+   - **金球**：`lsl w8,w8,#2`（4*level_exp）→ `smull` 乘 0x51EB851F → `lsr #0x20` 取高 32 位 →
+     `asr #4`，即 `floor((4 * level_exp * 0x51EB851F) / 2^36) + level * 5`
+     （≈ `floor(8 * level_exp / 100) + level * 5`；早期文档的 `/100` 少乘了 2）。
+   - 抖动：`Random.Range(exp - w25, exp + w25)`（int 上界排他），结果再 `max(..., 1)`。
+   - RNG 调用顺序：`refresh_award` 先 `award_timer=Random.Range(1,4)`，`spawn_award` 再
+     `side=Random.Range(0,2)` → `roll=Random.Range(0,100)` → jitter。
+   - `which_award_number` 初始 1；`which > roll` 时出金球并重置为 1，否则 +1。
 3. **`localAwardNumber`（0x54）来源**：`debug_trigger_rain` 写入 `Random.Range(20, 30)`，即 20–29；
    `collect_award` 每收一颗减 1。对整段游戏代码扫描后，没有发现 `awardFrequency`（0x58）的读写或由事件数计算球数的调用点，
-   所以正常值只能来自存档字段或外部初始化，不能据此推导。网页复刻采用一轮 20–29 颗并把结算总经验守恒分摊到球上。
+   所以正常值只能来自存档字段或外部初始化，不能据此推导。原版 `refresh_award` 只检查
+   `localAwardNumber >= 1`，没有“已生成球数”上限；ADR-0073 的网页模型按 20–29 颗预生成一轮并逐颗释放，
+   以保持 v2 `awardRain` 快照可持久化（有意缩小原版无限补球的行为）。
 
 ---
 
@@ -761,3 +772,68 @@ Advice=0, Loading=1, Start=2, Talent=3, Property=4, Playing=5
   （回主菜单 Start）。
 - `share_button` 在 `PlayingController.bind`（`0xA85488`）里绑定；`PlayingController` 方法表
   无独立分享方法，属于平台分享/外部打开，网页以 Web Share API / 剪贴板降级实现。
+
+---
+
+## 10. 2026-12-15 灵魂强化 / 经验雨 M3 反汇编（ADR-0073）
+
+### 10.1 OnEnable / Update / ButtonLongPress
+
+- `SoulStrengthenController.OnEnable`（`0xA95D5C`）：
+  - `PlayerDataStore.load()` 后 `refresh_daily_reset`（`0xA7C90C`）；
+  - `level_exp = (5*level + 3)*level + 100` 写 0x130；
+  - `award_timer = 3.0f`、`which_award_number = 1`（`str x10, [this,#0x140]`，低 32 位 0x40400000，
+    高 32 位 1）；
+  - `AwardRoot.SetActive(EnableAwardRain)`，再 `fix_award_visuals` / `start_float` / `render`。
+- `Update`（`0xA970B4`）：先 `refresh_award()`；若 `UpgradeButton` 非空且 `ButtonLongPress.onPress`
+  （0x24）为真，则 `hold_timer += unscaledDeltaTime`，达到 `0.04f`（常量 `0x377068`）清零并调用
+  `upgrade_once()`；否则 `hold_timer=0`（长按连发）。
+- `ButtonLongPress`（`0xA7E070` 起）：
+  - 构造默认 `holdTime=0.6f`（`0x3f19999a`）；
+  - `OnPointerDown`：`held=false`、`onUp=false`，`Invoke("press", holdTime)`；
+  - `press`（`0xA7E190`）：`held=true`、`onPress=true`，触发 `onLongPress`；
+  - `OnPointerUp`：`CancelInvoke("press")`；若 `!held` 触发 `onClick`；`onPress=false`；
+  - `OnPointerExit`：`CancelInvoke`，`onPress=false`。
+- `upgrade_once`（`0xA972A4`）：
+  - `unExperience < 1` 直接返回；
+  - `UpgradeButton` 存在且 `onPress == 0`（单点）时先 `play_absorb()`（`0xA96AE0`）；
+  - `gain` 使用 `asr x10,x10,#0x25`（37）= `floor(level_exp/100)`；`level_exp <= 99` 时
+    `csinc` 取 **1**（不是 0）；`take = min(gain, unExperience)`；
+  - `useProgressExp += take`；`while useProgressExp >= level_exp`: 扣本级、`level++`、
+    `attribute++`，按新等级重算 `level_exp`；
+  - 始终 `play_fly()`（`0xA96D60`），然后 save + render。
+- `reset_points`（`0xA97DBC`）：`resetUnmber < 1` 时调用 `show_reset_tip`；否则
+  `resetUnmber--`，四维相加并入 `attribute`，四维清零，`unUsedTime = DateTime.Now.ToString()`，
+  save + render。`show_reset_tip`（`0xA97E90`）把 `ResetLabelText` 改为
+  `今日重置次数已用完`（`0x165d798`），`WaitForSecondsRealtime(1.5f)` 后恢复
+  `每天回复一点`（`0x165d908`）。
+- `render`（`0xA9615C`）：ProgressBar.max = max(level_exp, 1)、value = useProgressExp；
+  文字包含 `ProgressText = useProgressExp + " / " + level_exp`、等级、各维加成、未使用经验、
+  可用属性点、重置次数。
+
+### 10.2 经验雨（refresh_award / spawn_award / collect_award / award_exp_flow）
+
+- `refresh_award`（`0xA97180`）：`EnableAwardRain == 0` / `data == null` /
+  `data.localAwardNumber(0x54) < 1` / AwardRoot/AwardWhite/AwardGold 任一为空 → 返回；
+  `award_timer -= unscaledDeltaTime`；`<= 0` 时先 `award_timer = Random.Range(1,4)`，
+  再 `spawn_award()`。
+- `spawn_award`（`0xA973E8`）：`side = Random.Range(0,2)`、`roll = Random.Range(0,100)`；
+  `which_award_number > roll` → 重置 1 并用 AwardGold，否则 +1 用 AwardWhite；
+  球值/抖动公式见 §6.1.1（ADR-0073 重新核对）；生成位置在 AwardStartLeft/Right，
+  终点 AwardEndLeft/Right，AwardCurve；点击回调闭包
+  `<>c__DisplayClass62_0.<spawn_award>b__0`（`0xA98134`）调用
+  `collect_award(clone, exp)`。
+- `collect_award`（`0xA97980`）：`data.localAwardNumber` 若 >0 则 -1；
+  `award_exp_queue.Enqueue(exp)`；若 `!award_exp_flowing` 启动 `award_exp_flow()`；
+  save、Destroy(clone)、render；最后用 `Debug.Log` 拼出 exp / 剩余数（字面量未解析）。
+- `award_exp_flow`（状态机 `0xA98808`）：先 `WaitForSecondsRealtime(1.0f)`；
+  然后一次性清空队列求和，`step = total/5`、`rem = total%5`；每 `0.1f`（`0x376f78`）
+  把 `step` 加到 `unExperience` 并 render，共 5 次，第 6 次加 `rem` 后 save/render，
+  `award_exp_flowing=false`。
+- `debug_trigger_rain`（`0xA97BC8`）：`EnableAwardRain=true`、AwardRoot 显示、
+  `data = PlayerDataStore.load()`、`localAwardNumber = Random.Range(20,30)`、save、
+  `award_timer=0`、`which_award_number=1`（与原版 `ContextMenu("测试经验雨")` 一致）。
+- 网页取舍（ADR-0073）：v2 追加 `awardRain` 快照，球按原版公式/数量/RNG 顺序预生成并在
+  `awardRain.balls[].delay` 保存 1–3s 间隔；`Meta.collectAward` 仍立即把球值加到 `unExperience`
+  以保证 v2 “逐球入账原子且幂等”，原版 `award_exp_flow` 的 1s 等待 + 5 段计数改为 UI 上的
+  `+value` 浮字动效。

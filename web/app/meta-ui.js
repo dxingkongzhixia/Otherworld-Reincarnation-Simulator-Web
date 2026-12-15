@@ -19,6 +19,13 @@
     let bondRole = 0;        // SoulBondController.current_role（UI 状态，不存档）
     let talkCycle = 0;       // SoulBondController.talk_cycle（每次点聊天 +1 天偏移）
     let giftCloseTimer = null;
+    let awardTickTimer = null;
+    let resetTipTimer = null;
+    // SoulStrengthenController.REPEAT_INTERVAL = 0.04f；ButtonLongPress.holdTime 默认 0.6f。
+    const UPGRADE_HOLD_MS = 600;
+    const UPGRADE_REPEAT_MS = 40;
+    const AWARD_TICK_MS = 100;
+    const AWARD_FAST = /[?&]fast=1(?:&|$)/.test((window.location && window.location.search) || '');
 
     /** 先读 localStorage 那份，保证 Meta.data 永远可用；再处理每日重置 */
     function loadMeta() {
@@ -28,6 +35,38 @@
 
     /* ---------------- 经验雨 ---------------- */
 
+    function stopAwardTick() {
+      if (awardTickTimer) {
+        window.clearInterval(awardTickTimer);
+        awardTickTimer = null;
+      }
+    }
+
+    function ensureAwardTick() {
+      if (awardTickTimer) return;
+      awardTickTimer = window.setInterval(() => {
+        const activeScreen = document.querySelector('.screen.active');
+        if (!activeScreen || activeScreen.id !== 'screen-strengthen') { stopAwardTick(); return; }
+        const st = Meta.awardRainState && Meta.awardRainState();
+        if (!st || !st.active) { stopAwardTick(); return; }
+        if (!st.balls.some((b) => !b.spawned && !b.collected)) { stopAwardTick(); return; }
+        // 100ms 真实时间推进 0.1s；?fast=1 仅浏览器回归测试把模拟时间压缩 100 倍。
+        const changed = Meta.tickAwardRain((AWARD_TICK_MS / 1000) * (AWARD_FAST ? 100 : 1));
+        if (changed) renderAwardRain();
+      }, AWARD_TICK_MS);
+    }
+
+    function spawnAwardGainFx(value, rect) {
+      if (!rect || !document.body) return;
+      const fx = document.createElement('div');
+      fx.className = 'award-gain-fx';
+      fx.textContent = '+' + value;
+      fx.style.left = Math.round(rect.left + rect.width / 2) + 'px';
+      fx.style.top = Math.round(rect.top) + 'px';
+      document.body.appendChild(fx);
+      window.setTimeout(() => { if (fx.parentNode) fx.parentNode.removeChild(fx); }, 700);
+    }
+
     function renderAwardRain() {
       const panel = $('#award-panel');
       const stage = $('#award-stage');
@@ -35,16 +74,16 @@
       const start = $('#btn-award-start');
       if (!panel || !stage || !status || !start) return;
       const state = Meta.awardRainState && Meta.awardRainState();
-      if (!state || !state.balls.length) { panel.hidden = true; return; }
+      if (!state || !state.balls.length) { panel.hidden = true; stopAwardTick(); return; }
       panel.hidden = false;
       stage.innerHTML = '';
       status.textContent = state.active
-        ? `剩余 ${state.remaining} 颗 · 已收集 +${state.collected}`
+        ? `剩余 ${state.remaining} 颗 · 已出现 ${state.spawnedRemaining} · 已收集 +${state.collected}`
         : (state.remaining ? `待收集 ${state.remaining} 颗 · 本轮 +${state.collected}` : `已收集全部 · +${state.collected}`);
       start.hidden = state.active || state.remaining === 0;
       start.textContent = state.collected ? '继续收集' : '开始收集';
-      if (!state.active) return;
-      state.balls.filter((b) => !b.collected).forEach((ball, i) => {
+      if (!state.active) { stopAwardTick(); return; }
+      state.balls.filter((b) => b.spawned && !b.collected).forEach((ball, i) => {
         const el = document.createElement('button');
         el.type = 'button';
         el.className = 'award-drop ' + (ball.gold ? 'gold ' : 'white ') + ball.side;
@@ -53,16 +92,19 @@
         el.style.setProperty('--top', (8 + ((i * 37) % 140)) + 'px');
         el.textContent = '+' + ball.value;
         el.addEventListener('click', () => {
+          const rect = el.getBoundingClientRect();
           el.classList.add('collected');
           const result = Meta.collectAward(ball.id);
           if (result.ok) {
             window.__lastAwardCollect = result.value;
             renderAwardRain();
             renderStrengthen();
+            spawnAwardGainFx(result.value, rect);
           }
         });
         stage.appendChild(el);
       });
+      ensureAwardTick();
     }
 
     /* ---------------- 灵魂强化 ---------------- */
@@ -74,6 +116,14 @@
       $('#st-progress').textContent = d.useProgressExp + ' / ' + Meta.levelExp();
       $('#st-points').textContent = d.attribute;
       $('#st-reset').textContent = d.resetUnmber;
+      const need = Math.max(1, Meta.levelExp());
+      const bar = $('#st-progress-bar');
+      if (bar) {
+        bar.max = need;
+        bar.value = Math.max(0, Math.min(need, Number(d.useProgressExp) || 0));
+      }
+      const resetTip = $('#st-reset-tip');
+      if (resetTip && !resetTipTimer) resetTip.textContent = '每天回复一点';
       const box = $('#st-attrs');
       box.innerHTML = '';
       for (const f of Meta.ATTR_FIELDS) {
@@ -242,6 +292,80 @@
 
     /* ---------------- 绑定 ---------------- */
 
+    function showResetTip() {
+      const el = $('#st-reset-tip');
+      if (!el) return;
+      if (resetTipTimer) { window.clearTimeout(resetTipTimer); resetTipTimer = null; }
+      el.textContent = '今日重置次数已用完';
+      resetTipTimer = window.setTimeout(() => {
+        resetTipTimer = null;
+        const tip = $('#st-reset-tip');
+        if (tip) tip.textContent = '每天回复一点';
+      }, 1500);
+    }
+
+    /**
+     * ButtonLongPress（OnPointerDown 600ms 后 press）+ SoulStrengthenController.Update
+     * 的 0.04s 连发。单次点击走 onClick（upgrade_once 一次）；长按期间 onPress=true，
+     * 不触发 onClick，只由 Update 连发。
+     */
+    function bindUpgradeLongPress() {
+      const btn = $('#btn-upgrade');
+      if (!btn) return;
+      let holdTimer = 0;
+      let repeatTimer = 0;
+      let pressed = false;
+      let held = false;
+      let suppressClick = false;
+
+      function stopTimers() {
+        if (holdTimer) { window.clearTimeout(holdTimer); holdTimer = 0; }
+        if (repeatTimer) { window.clearInterval(repeatTimer); repeatTimer = 0; }
+      }
+      function upgradeTick() {
+        Meta.upgradeOnce();
+        renderStrengthen();
+        if (!Meta.data || (Number(Meta.data.unExperience) || 0) < 1) stopTimers();
+      }
+      function suppressNextClick() {
+        suppressClick = true;
+        window.setTimeout(() => { suppressClick = false; }, 0);
+      }
+      btn.addEventListener('pointerdown', (ev) => {
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        stopTimers();
+        pressed = true;
+        held = false;
+        suppressClick = false;
+        holdTimer = window.setTimeout(() => {
+          holdTimer = 0;
+          if (!pressed) return;
+          held = true;
+          repeatTimer = window.setInterval(upgradeTick, UPGRADE_REPEAT_MS);
+        }, UPGRADE_HOLD_MS);
+      });
+      btn.addEventListener('pointerup', () => {
+        if (!pressed) return;
+        pressed = false;
+        const wasHeld = held;
+        stopTimers();
+        if (!wasHeld) upgradeTick();
+        suppressNextClick();
+      });
+      function cancelPress() {
+        if (!pressed && !holdTimer && !repeatTimer) return;
+        pressed = false;
+        stopTimers();
+        suppressNextClick();
+      }
+      btn.addEventListener('pointerleave', cancelPress);
+      btn.addEventListener('pointercancel', cancelPress);
+      btn.addEventListener('click', () => {
+        if (suppressClick) { suppressClick = false; return; }
+        upgradeTick();
+      });
+    }
+
     function bind() {
       $('#btn-award-start').addEventListener('click', () => {
         if (Meta.startAwardRain()) renderAwardRain();
@@ -304,8 +428,11 @@
       $('#btn-bd-back').dataset.sfx = 'back';
       $('#btn-bd-back').addEventListener('click', () => show('home'));
       $('#btn-upgrade').dataset.sfx = 'upgrade';
-      $('#btn-upgrade').addEventListener('click', () => { Meta.upgradeOnce(); renderStrengthen(); });
-      $('#btn-st-reset').addEventListener('click', () => { Meta.resetPoints(); renderStrengthen(); });
+      bindUpgradeLongPress();
+      $('#btn-st-reset').addEventListener('click', () => {
+        if (!Meta.resetPoints()) showResetTip();
+        renderStrengthen();
+      });
       $('#bd-anim').addEventListener('click', () => { if (window.SpineView) window.SpineView.next(); });
     }
 
