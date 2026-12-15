@@ -77,14 +77,16 @@ AbsorbPoint=(12,-361.5) 861×337.5；`FlyTemplate` = `exp_ball` + `ExpBallTrail`
 ## 工具与证据留存
 
 本轮最初写在 `_tmp` 里的一次性脚本（槽位解析、场景提取、证据汇总）没有直接提交，而是整理成
-三个可复用工具 + 一个门禁测试；**原始反汇编/场景字节不提交**（与 `reverse/`、`unpacked/` 同一
-边界），结论保留在 `REVERSE.md §14`，原始证据可用工具一键重建：
+三个可复用工具 + 一个门禁测试；`source/`、`unpacked/`、`reverse/`、`assets/` 等原始逆向产物
+仍不入库，但**原始反汇编/常量/场景锚点的审计附录已归档**在
+`docs/reverse-evidence/m3-strengthen/`（`raw.md` 111,905 bytes + `summary.json`，见该目录
+`README.md`），结论保留在 `REVERSE.md §14`，可用工具一键重建：
 
 | 文件 | 作用 |
 |---|---|
 | `tools/il2cpp_slots.py` | metadata usage 槽 → 方法/类型/字符串；`Field$<PrivateImplementationDetails>` 经 `game-types.cs`/`dump.cs` 的 `/*Metadata offset*/` 读 `global-metadata.dat`，解码 FieldRVA float32/int32 数组（absorb scale0/1/2） |
 | `tools/unity_scene.py` | UnityPy 读 `level0`（`.split*` 在 `_tmp/reverse-kit/scene-cache/` 拼接）：层级、页面坐标/CSS%、Image(sprite,color)、Text(文案/字号/颜色)、脚本名；`--root` 取任意页面（M4 可复用） |
-| `tools/rev_m3_evidence.py` | 一键重放 M3 证据：18 槽位 + 3 FieldRVA 数组 + 21 段 `a64dis` 原始反汇编 + 场景锚点 + 输入 sha256 → `_tmp/reverse-kit/m3-evidence/raw.md`（约 110 KB）+ `summary.json` |
+| `tools/rev_m3_evidence.py` | 一键重放 M3 证据：18 槽位 + 3 FieldRVA 数组 + 21 段 `a64dis` 原始反汇编 + 场景锚点 + 输入 sha256 → 归档 `docs/reverse-evidence/m3-strengthen/{raw.md,summary.json}`（约 112 KB；默认输出仍为 `_tmp/reverse-kit/m3-evidence/`） |
 | `tools/test_rev_m3_tools.py` | 门禁测试：槽位/数组/场景/证据生成器；研究目录用 `--inputs <dir>` 或 `ISEKAI_REVERSE_INPUTS`；缺输入/缺 `pyelftools`/`capstone`/`UnityPy` 时按 reverse 惯例 SKIP |
 
 `check.mjs` 新增 fast/reverse 步骤 `reverse-m3-tools`（`requiresSource`，无 `source/*.apk` 时 skip）。

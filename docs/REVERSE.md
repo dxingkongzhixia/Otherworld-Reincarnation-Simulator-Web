@@ -1094,9 +1094,10 @@ python tools\a64dis.py D:\dshWork\isekai-rebirth-simulator\unpacked\lib\arm64-v8
 > metadata usage 槽解析成 `ScriptMetadata`/`ScriptMetadataMethod`/`stringliteral.json`；
 > 场景用 UnityPy 读 `level0`（`globalgamemanagers.assets`/`sharedassets0.assets` 由研究目录的
 > `.split*` 分片在 `_tmp` 重新拼接；不复制素材）。
-> 原始反汇编与逐条证据**不提交**（逆向产物边界）；本轮 `_tmp` 里的 scratch 已清理。
-> 结论、VA、常量与取舍在本节；原始证据可用 `tools/rev_m3_evidence.py` 一键重建到
-> `_tmp/reverse-kit/m3-evidence/`（见 §14.9），场景/常量读取工具在 `tools/il2cpp_slots.py`
+> 结论、VA、常量与取舍在本节；**原始反汇编/场景锚点的审计附录归档在
+> `docs/reverse-evidence/m3-strengthen/`**（`raw.md` + `summary.json`，约 112 KB），可用
+> `tools/rev_m3_evidence.py` 从研究目录一键重建（见 §14.9）。`source/`、`unpacked/`、
+> `reverse/`、`assets/` 等原始逆向产物仍不入库；场景/常量读取工具在 `tools/il2cpp_slots.py`
 > 与 `tools/unity_scene.py`。
 
 ### 14.1 `play_absorb`（0xA96AE0）与 `absorb_anim`（MoveNext 0xA9815C）
@@ -1332,15 +1333,17 @@ node tools/e2e_meta.mjs                       # 回归：强化加点/重置（�
 
 ### 14.9 证据留存与复现工具
 
-本轮的反汇编结论在 §14.1–14.8；**原始 disassembly / 场景字节不提交**（与 `reverse/`、`unpacked/`
-同一口径：它们是 .gitignore 的逆向产物，且仓库只保留结论/公式/证据指针）。为此把本轮在
+本轮的反汇编结论在 §14.1–14.8；原始指令/常量/场景锚点归档在
+`docs/reverse-evidence/m3-strengthen/`（`raw.md` 111,905 bytes + `summary.json`，见该目录
+`README.md`）。`source/`、`unpacked/`、`reverse/`、`assets/` 等原始逆向产物仍不入库
+（.gitignore）；归档的是本次分析实际读到的证据摘录，不是可运行的 APK/二进制。为此把本轮在
 `_tmp` 里写的一次性脚本整理成了三个可复用工具（`docs/PIPELINE.md §4.5`）：
 
 | 工具 | 作用 | 关键输出 |
 |---|---|---|
 | `tools/il2cpp_slots.py` | `.rela.dyn` → `ScriptMetadata`/`ScriptMetadataMethod`/`stringliteral`；`Field$<PrivateImplementationDetails>` 通过 `reverse/game-types.cs` 或 `dump.cs` 的 `/*Metadata offset*/` 读 `global-metadata.dat` 的 FieldRVA 字节并按 float32/int32 解码 | 槽 → 方法/类型/字符串；`scale0/1/2` = `[8.8307095,3.7198489,0.9665705]` 等 |
 | `tools/unity_scene.py` | UnityPy 读 `level0`（`.split*` 在 `_tmp/reverse-kit/scene-cache/` 拼接）；MonoScript→脚本名、RectTransform→页面坐标/CSS%、Image→sprite/color、Text→文案/字号/颜色 | `SoulStrengthenPage` 23 个关键锚点、模板组成、文案、贴图 |
-| `tools/rev_m3_evidence.py` | 一键重放：18 个槽位 + 3 个 FieldRVA 数组 + 21 段 `a64dis` 原始反汇编 + 场景锚点；输出输入文件 sha256 | `_tmp/reverse-kit/m3-evidence/raw.md`（约 110 KB）、`summary.json` |
+| `tools/rev_m3_evidence.py` | 一键重放：18 个槽位 + 3 个 FieldRVA 数组 + 21 段 `a64dis` 原始反汇编 + 场景锚点；输出输入文件 sha256 | 归档副本 `docs/reverse-evidence/m3-strengthen/{raw.md,summary.json}`（约 112 KB）；默认输出 `_tmp/reverse-kit/m3-evidence/` |
 
 研究目录调用方式（主线没有 `source/`/`unpacked/`/`reverse/` 时）：
 
@@ -1348,6 +1351,8 @@ node tools/e2e_meta.mjs                       # 回归：强化加点/重置（�
 python tools\il2cpp_slots.py --research D:\dshWork\isekai-rebirth-simulator --slot 0x15fc7f0
 python tools\unity_scene.py --research D:\dshWork\isekai-rebirth-simulator --root SoulStrengthenPage
 python tools\rev_m3_evidence.py --research D:\dshWork\isekai-rebirth-simulator
+# 重建仓库归档副本：
+python tools\rev_m3_evidence.py --research D:\dshWork\isekai-rebirth-simulator --out-dir docs\reverse-evidence\m3-strengthen
 ```
 
 回归：`tools/test_rev_m3_tools.py`（`check.mjs` 的 `reverse-m3-tools` 步骤，`requiresSource`；

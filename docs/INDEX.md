@@ -37,6 +37,7 @@
 | `ANALYSIS.md` | APK 技术分析：引擎、包结构、权限、数据形态 | 人工 |
 | `DATA-MODEL.md` | 事件表 51 个字段、属性映射、规模统计 | 人工 |
 | `REVERSE.md` | **核心**：逐方法的反汇编伪代码与公式 | 人工 |
+| `reverse-evidence/` | 反汇编审计附录（M3 原始证据 `raw.md` + `summary.json`；`source/`/`unpacked/`/`reverse/` 本身仍不入库） | `tools/rev_m3_evidence.py` |
 | `human/V2-DEVELOPMENT.md` | v2 浏览器服务化、SQLite、插件和 AI 开发方案 | 人工 |
 | `human/V2-CONTRACTS.md` | v2 Runtime、Store、存档、插件和 API 契约 | 人工 |
 | `human/V2-SCHEMA-V4.md` | SQLite schema v4 表结构、事务和 v3 迁移设计 | 人工 |

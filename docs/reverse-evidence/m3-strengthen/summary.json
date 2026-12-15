@@ -1,0 +1,1365 @@
+{
+ "format": "isekai-m3-evidence",
+ "version": 1,
+ "ok": true,
+ "inputs": {
+  "research": "D:\\dshWork\\isekai-rebirth-simulator",
+  "so": {
+   "path": "D:\\dshWork\\isekai-rebirth-simulator\\unpacked\\lib\\arm64-v8a\\libil2cpp.so",
+   "sha256": "2bc7e0fdc3f59e67945dc81b2c1d8a9a6e0394c2d03e7fd111a7320fb7094519"
+  },
+  "script": {
+   "path": "D:\\dshWork\\isekai-rebirth-simulator\\reverse\\script.json",
+   "sha256": "61aac8663e7a6f74cf6238b0c65a340154c7e655d88d1af75e06d3a662261c2f"
+  },
+  "stringliteral": {
+   "path": "D:\\dshWork\\isekai-rebirth-simulator\\reverse\\stringliteral.json",
+   "sha256": "34ff167055b4820a7fefb24195fabe8ad9d2dd281cb9209215871830af47a3a5"
+  },
+  "metadata": {
+   "path": "D:\\dshWork\\isekai-rebirth-simulator\\unpacked\\assets\\bin\\Data\\Managed\\Metadata\\global-metadata.dat",
+   "sha256": "745454ec099744f1f903484dfe5a1c525e163ee919407c0743c368b01b9d0e2e"
+  },
+  "fieldsDoc": {
+   "path": "D:\\dshWork\\isekai-rebirth-simulator\\reverse\\game-types.cs",
+   "sha256": "77d600e89e39502b68573404a00512cdcaea4be9464efab69440f4b7f83d494f"
+  },
+  "dataDir": "D:\\dshWork\\isekai-rebirth-simulator\\unpacked\\assets\\bin\\Data",
+  "scene": {
+   "path": "D:\\dshWork\\isekai-rebirth-simulator\\unpacked\\assets\\bin\\Data\\level0",
+   "sha256": "6836a32488352bc3355ccab15969880f2d01c6b846f922c156e1e34482641464"
+  }
+ },
+ "canvas": {
+  "width": 1080.0,
+  "height": 1920.0,
+  "source": "CanvasScaler"
+ },
+ "slots": [
+  {
+   "slot": "0x15fb950",
+   "slotInt": 23050576,
+   "addends": [
+    {
+     "addend": "0x164d428",
+     "kind": "method",
+     "name": "Method$UnityEngine.GameObject.GetComponent<RectTransform>()",
+     "signature": null
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fc788",
+   "slotInt": 23054216,
+   "addends": [
+    {
+     "addend": "0x164d3f0",
+     "kind": "method",
+     "name": "Method$UnityEngine.GameObject.GetComponent<ExperienceBezierObj>()",
+     "signature": null
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fc798",
+   "slotInt": 23054232,
+   "addends": [
+    {
+     "addend": "0x164d3b8",
+     "kind": "method",
+     "name": "Method$UnityEngine.GameObject.GetComponent<AwardExpBezierObj>()",
+     "signature": null
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fc780",
+   "slotInt": 23054208,
+   "addends": [
+    {
+     "addend": "0x1643f08",
+     "kind": "type",
+     "name": "SoulStrengthenController.<absorb_anim>d__57_TypeInfo",
+     "signature": "SoulStrengthenController__absorb_anim_d__57_c*"
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fc790",
+   "slotInt": 23054224,
+   "addends": [
+    {
+     "addend": "0x1643f00",
+     "kind": "type",
+     "name": "SoulStrengthenController.<>c__DisplayClass62_0_TypeInfo",
+     "signature": "SoulStrengthenController___c__DisplayClass62_0_c*"
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fbab0",
+   "slotInt": 23050928,
+   "addends": [
+    {
+     "addend": "0x16432e8",
+     "kind": "type",
+     "name": "UnityEngine.Vector3_TypeInfo",
+     "signature": "UnityEngine_Vector3_c*"
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fc0e8",
+   "slotInt": 23052520,
+   "addends": [
+    {
+     "addend": "0x1640480",
+     "kind": "type",
+     "name": "float[]_TypeInfo",
+     "signature": "Il2CppClass*"
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fc7e0",
+   "slotInt": 23054304,
+   "addends": [
+    {
+     "addend": "0x16404f8",
+     "kind": "type",
+     "name": "UnityEngine.Transform[]_TypeInfo",
+     "signature": "Il2CppClass*"
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fc7e8",
+   "slotInt": 23054312,
+   "addends": [
+    {
+     "addend": "0x16519d0",
+     "kind": "field",
+     "name": "Field$<PrivateImplementationDetails>.11A4185C3BF431006DA3C9E315218A72878AAD3AF3101504FA682290380F6B98",
+     "signature": null,
+     "initializer": {
+      "bytes": "94b1983fddecee3ea423a13e",
+      "size": 12,
+      "floats": [
+       1.1929193,
+       0.4666509,
+       0.314725
+      ],
+      "int32": [
+       1066971540,
+       1055845597,
+       1050747812
+      ]
+     },
+     "metadataOffset": "0x1e3cf8",
+     "size": 12
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fc7f0",
+   "slotInt": 23054320,
+   "addends": [
+    {
+     "addend": "0x16519f0",
+     "kind": "field",
+     "name": "Field$<PrivateImplementationDetails>.E68BC1B9673B78D720030A374702C9239646A0ECDCEB7395C0AAE3EAAB20C9BE",
+     "signature": null,
+     "initializer": {
+      "bytes": "964a0d4101126e402a71773f",
+      "size": 12,
+      "floats": [
+       8.8307095,
+       3.7198489,
+       0.9665705
+      ],
+      "int32": [
+       1091390102,
+       1080955393,
+       1064792362
+      ]
+     },
+     "metadataOffset": "0x1e4428",
+     "size": 12
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fc7f8",
+   "slotInt": 23054328,
+   "addends": [
+    {
+     "addend": "0x1651a00",
+     "kind": "field",
+     "name": "Field$<PrivateImplementationDetails>.F354B2CE1C7718546731860C0F20E321E43F76500492D642B5605801D8E929C6",
+     "signature": null,
+     "initializer": {
+      "bytes": "ab4d273ea135bf3e80fcdc3d",
+      "size": 12,
+      "floats": [
+       0.1633822,
+       0.373456,
+       0.1079035
+      ],
+      "int32": [
+       1042763179,
+       1052718497,
+       1037892736
+      ]
+     },
+     "metadataOffset": "0x1e4448",
+     "size": 12
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fc800",
+   "slotInt": 23054336,
+   "addends": [
+    {
+     "addend": "0x16536e8",
+     "kind": "string",
+     "value": "3"
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fc808",
+   "slotInt": 23054344,
+   "addends": [
+    {
+     "addend": "0x16535c0",
+     "kind": "string",
+     "value": "2"
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fc810",
+   "slotInt": 23054352,
+   "addends": [
+    {
+     "addend": "0x16532f0",
+     "kind": "string",
+     "value": "1"
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fc7a0",
+   "slotInt": 23054240,
+   "addends": [
+    {
+     "addend": "0x16514e8",
+     "kind": "method",
+     "name": "Method$SoulStrengthenController.<>c__DisplayClass62_0.<spawn_award>b__0()",
+     "signature": null
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fc7a8",
+   "slotInt": 23054248,
+   "addends": [
+    {
+     "addend": "0x1649a98",
+     "kind": "method",
+     "name": "Method$System.Collections.Generic.Queue<int>.Enqueue()",
+     "signature": null
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fc7b0",
+   "slotInt": 23054256,
+   "addends": [
+    {
+     "addend": "0x1652780",
+     "kind": "string",
+     "value": " left="
+    }
+   ],
+   "status": "ok"
+  },
+  {
+   "slot": "0x15fc7b8",
+   "slotInt": 23054264,
+   "addends": [
+    {
+     "addend": "0x1657268",
+     "kind": "string",
+     "value": "SOUL_AWARD_COLLECT exp="
+    }
+   ],
+   "status": "ok"
+  }
+ ],
+ "absorbArrays": {
+  "11A4185C3BF431006DA3C9E315218A72878AAD3AF3101504FA682290380F6B98": {
+   "bytes": "94b1983fddecee3ea423a13e",
+   "size": 12,
+   "floats": [
+    1.1929193,
+    0.4666509,
+    0.314725
+   ],
+   "int32": [
+    1066971540,
+    1055845597,
+    1050747812
+   ]
+  },
+  "E68BC1B9673B78D720030A374702C9239646A0ECDCEB7395C0AAE3EAAB20C9BE": {
+   "bytes": "964a0d4101126e402a71773f",
+   "size": 12,
+   "floats": [
+    8.8307095,
+    3.7198489,
+    0.9665705
+   ],
+   "int32": [
+    1091390102,
+    1080955393,
+    1064792362
+   ]
+  },
+  "F354B2CE1C7718546731860C0F20E321E43F76500492D642B5605801D8E929C6": {
+   "bytes": "ab4d273ea135bf3e80fcdc3d",
+   "size": 12,
+   "floats": [
+    0.1633822,
+    0.373456,
+    0.1079035
+   ],
+   "int32": [
+    1042763179,
+    1052718497,
+    1037892736
+   ]
+  }
+ },
+ "anchors": {
+  "FlyStart @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/Title/UnusedExperience/FlyStart": {
+   "go": 176,
+   "active": true,
+   "page": {
+    "xmin": -7.5,
+    "ymin": 696.0,
+    "xmax": 7.5,
+    "ymax": 711.0,
+    "w": 15.0,
+    "h": 15.0,
+    "cx": 0.0,
+    "cy": 703.5
+   },
+   "css": {
+    "leftPct": 50.0,
+    "topPct": 13.36
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    }
+   ]
+  },
+  "FlyEnd @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/ProgressBarAndText/ProgressBar/FlyEnd": {
+   "go": 112,
+   "active": true,
+   "page": {
+    "xmin": -7.5,
+    "ymin": -534.0,
+    "xmax": 7.5,
+    "ymax": -519.0,
+    "w": 15.0,
+    "h": 15.0,
+    "cx": 0.0,
+    "cy": -526.5
+   },
+   "css": {
+    "leftPct": 50.0,
+    "topPct": 77.42
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    }
+   ]
+  },
+  "AbsorbPoint @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/BodyAndAttribute/BodyImAndAni/AbsorbPoint": {
+   "go": 311,
+   "active": true,
+   "page": {
+    "xmin": -418.5,
+    "ymin": -530.25,
+    "xmax": 442.5,
+    "ymax": -192.75,
+    "w": 861.0,
+    "h": 337.5,
+    "cx": 12.0,
+    "cy": -361.5
+   },
+   "css": {
+    "leftPct": 51.11,
+    "topPct": 68.83
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    }
+   ]
+  },
+  "AbsorbTemplate @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/BodyAndAttribute/BodyImAndAni/AbsorbPoint/AbsorbTemplate": {
+   "go": 136,
+   "active": false,
+   "page": {
+    "xmin": -418.5,
+    "ymin": -530.25,
+    "xmax": 442.5,
+    "ymax": -192.75,
+    "w": 861.0,
+    "h": 337.5,
+    "cx": 12.0,
+    "cy": -361.5
+   },
+   "css": {
+    "leftPct": 51.11,
+    "topPct": 68.83
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    }
+   ]
+  },
+  "1 @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/BodyAndAttribute/BodyImAndAni/AbsorbPoint/AbsorbTemplate/1": {
+   "go": 260,
+   "active": true,
+   "page": {
+    "xmin": -402.0,
+    "ymin": -530.25,
+    "xmax": 459.0,
+    "ymax": -192.75,
+    "w": 861.0,
+    "h": 337.5,
+    "cx": 28.5,
+    "cy": -361.5
+   },
+   "css": {
+    "leftPct": 52.64,
+    "topPct": 68.83
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    },
+    {
+     "type": "Image",
+     "sprite": "absorb",
+     "spriteId": 217,
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "2 @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/BodyAndAttribute/BodyImAndAni/AbsorbPoint/AbsorbTemplate/2": {
+   "go": 15,
+   "active": true,
+   "page": {
+    "xmin": -405.0,
+    "ymin": -530.25,
+    "xmax": 456.0,
+    "ymax": -192.75,
+    "w": 861.0,
+    "h": 337.5,
+    "cx": 25.5,
+    "cy": -361.5
+   },
+   "css": {
+    "leftPct": 52.36,
+    "topPct": 68.83
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    },
+    {
+     "type": "Image",
+     "sprite": "absorb",
+     "spriteId": 217,
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "3 @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/BodyAndAttribute/BodyImAndAni/AbsorbPoint/AbsorbTemplate/3": {
+   "go": 170,
+   "active": true,
+   "page": {
+    "xmin": -403.5,
+    "ymin": -480.75,
+    "xmax": 457.5,
+    "ymax": -143.25,
+    "w": 861.0,
+    "h": 337.5,
+    "cx": 27.0,
+    "cy": -312.0
+   },
+   "css": {
+    "leftPct": 52.5,
+    "topPct": 66.25
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    },
+    {
+     "type": "Image",
+     "sprite": "absorb",
+     "spriteId": 217,
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "PowerButton @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/BodyAndAttribute/PowerButton": {
+   "go": 331,
+   "active": true,
+   "page": {
+    "xmin": -516.0,
+    "ymin": 3.0,
+    "xmax": -264.0,
+    "ymax": 255.0,
+    "w": 252.0,
+    "h": 252.0,
+    "cx": -390.0,
+    "cy": 129.0
+   },
+   "css": {
+    "leftPct": 13.89,
+    "topPct": 43.28
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    },
+    {
+     "type": "Image",
+     "sprite": "Power",
+     "spriteId": 241,
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "type": "Button"
+    }
+   ]
+  },
+  "WisdomButton @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/BodyAndAttribute/WisdomButton": {
+   "go": 276,
+   "active": true,
+   "page": {
+    "xmin": -313.5,
+    "ymin": 288.0,
+    "xmax": -61.5,
+    "ymax": 540.0,
+    "w": 252.0,
+    "h": 252.0,
+    "cx": -187.5,
+    "cy": 414.0
+   },
+   "css": {
+    "leftPct": 32.64,
+    "topPct": 28.44
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    },
+    {
+     "type": "Image",
+     "sprite": "Wisdom",
+     "spriteId": 204,
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "type": "Button"
+    }
+   ]
+  },
+  "PhysiqueButton @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/BodyAndAttribute/PhysiqueButton": {
+   "go": 54,
+   "active": true,
+   "page": {
+    "xmin": 61.5,
+    "ymin": 258.0,
+    "xmax": 313.5,
+    "ymax": 510.0,
+    "w": 252.0,
+    "h": 252.0,
+    "cx": 187.5,
+    "cy": 384.0
+   },
+   "css": {
+    "leftPct": 67.36,
+    "topPct": 30.0
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    },
+    {
+     "type": "Image",
+     "sprite": "Physique",
+     "spriteId": 234,
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "type": "Button"
+    }
+   ]
+  },
+  "FamilyButton @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/BodyAndAttribute/FamilyButton": {
+   "go": 302,
+   "active": true,
+   "page": {
+    "xmin": 264.0,
+    "ymin": -27.0,
+    "xmax": 516.0,
+    "ymax": 225.0,
+    "w": 252.0,
+    "h": 252.0,
+    "cx": 390.0,
+    "cy": 99.0
+   },
+   "css": {
+    "leftPct": 86.11,
+    "topPct": 44.84
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    },
+    {
+     "type": "Image",
+     "sprite": "Family",
+     "spriteId": 240,
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "type": "Button"
+    }
+   ]
+  },
+  "ResetExperience @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/UnderButton/ResetExperience": {
+   "go": 316,
+   "active": true,
+   "page": {
+    "xmin": 20.25,
+    "ymin": -868.5,
+    "xmax": 489.75,
+    "ymax": -721.5,
+    "w": 469.5,
+    "h": 147.0,
+    "cx": 255.0,
+    "cy": -795.0
+   },
+   "css": {
+    "leftPct": 73.61,
+    "topPct": 91.41
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    },
+    {
+     "type": "Image",
+     "sprite": "UndateExpUi_2",
+     "spriteId": 138,
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "type": "Button"
+    }
+   ]
+  },
+  "UpgradeExpBtn @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/UnderButton/UpgradeExpBtn": {
+   "go": 354,
+   "active": true,
+   "page": {
+    "xmin": -489.75,
+    "ymin": -868.5,
+    "xmax": -20.25,
+    "ymax": -721.5,
+    "w": 469.5,
+    "h": 147.0,
+    "cx": -255.0,
+    "cy": -795.0
+   },
+   "css": {
+    "leftPct": 26.39,
+    "topPct": 91.41
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    },
+    {
+     "type": "Image",
+     "sprite": "UndateExpUi_1",
+     "spriteId": 146,
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "type": "ButtonLongPress"
+    }
+   ]
+  },
+  "Award @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/Award": {
+   "go": 96,
+   "active": true,
+   "page": {
+    "xmin": -540.0,
+    "ymin": -960.0,
+    "xmax": 540.0,
+    "ymax": 960.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "cx": 0.0,
+    "cy": 0.0
+   },
+   "css": {
+    "leftPct": 50.0,
+    "topPct": 50.0
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    }
+   ]
+  },
+  "StartPositionLift @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/Award/StartPositionLift": {
+   "go": 31,
+   "active": true,
+   "page": {
+    "xmin": -990.0,
+    "ymin": -82.5,
+    "xmax": -975.0,
+    "ymax": -67.5,
+    "w": 15.0,
+    "h": 15.0,
+    "cx": -982.5,
+    "cy": -75.0
+   },
+   "css": {
+    "leftPct": -40.97,
+    "topPct": 53.91
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    }
+   ]
+  },
+  "StartPositionRight @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/Award/StartPositionRight": {
+   "go": 124,
+   "active": true,
+   "page": {
+    "xmin": 990.0,
+    "ymin": -82.5,
+    "xmax": 1005.0,
+    "ymax": -67.5,
+    "w": 15.0,
+    "h": 15.0,
+    "cx": 997.5,
+    "cy": -75.0
+   },
+   "css": {
+    "leftPct": 142.36,
+    "topPct": 53.91
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    }
+   ]
+  },
+  "EndPositionLift @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/Award/EndPositionLift": {
+   "go": 256,
+   "active": true,
+   "page": {
+    "xmin": -840.0,
+    "ymin": -427.5,
+    "xmax": -825.0,
+    "ymax": -412.5,
+    "w": 15.0,
+    "h": 15.0,
+    "cx": -832.5,
+    "cy": -420.0
+   },
+   "css": {
+    "leftPct": -27.08,
+    "topPct": 71.88
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    }
+   ]
+  },
+  "EndPositionRight @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/Award/EndPositionRight": {
+   "go": 286,
+   "active": true,
+   "page": {
+    "xmin": 825.0,
+    "ymin": -427.5,
+    "xmax": 840.0,
+    "ymax": -412.5,
+    "w": 15.0,
+    "h": 15.0,
+    "cx": 832.5,
+    "cy": -420.0
+   },
+   "css": {
+    "leftPct": 127.08,
+    "topPct": 71.88
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    }
+   ]
+  },
+  "CurvePosition @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/Award/CurvePosition": {
+   "go": 47,
+   "active": true,
+   "page": {
+    "xmin": -7.5,
+    "ymin": -7.5,
+    "xmax": 7.5,
+    "ymax": 7.5,
+    "w": 15.0,
+    "h": 15.0,
+    "cx": 0.0,
+    "cy": 0.0
+   },
+   "css": {
+    "leftPct": 50.0,
+    "topPct": 50.0
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    }
+   ]
+  },
+  "AwardWhite @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/Award/AwardWhite": {
+   "go": 80,
+   "active": false,
+   "page": {
+    "xmin": -126.0,
+    "ymin": -126.0,
+    "xmax": 126.0,
+    "ymax": 126.0,
+    "w": 252.0,
+    "h": 252.0,
+    "cx": 0.0,
+    "cy": 0.0
+   },
+   "css": {
+    "leftPct": 50.0,
+    "topPct": 50.0
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    },
+    {
+     "type": "Image",
+     "sprite": null,
+     "spriteId": null,
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "type": "Button"
+    },
+    {
+     "type": "AwardExpBezierObj"
+    }
+   ]
+  },
+  "AwardGold @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/Award/AwardGold": {
+   "go": 75,
+   "active": false,
+   "page": {
+    "xmin": -126.0,
+    "ymin": -126.0,
+    "xmax": 126.0,
+    "ymax": 126.0,
+    "w": 252.0,
+    "h": 252.0,
+    "cx": 0.0,
+    "cy": 0.0
+   },
+   "css": {
+    "leftPct": 50.0,
+    "topPct": 50.0
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    },
+    {
+     "type": "Image",
+     "sprite": null,
+     "spriteId": null,
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "type": "Button"
+    },
+    {
+     "type": "AwardExpBezierObj"
+    }
+   ]
+  },
+  "FlyCurve @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/FlyCurve": {
+   "go": 352,
+   "active": true,
+   "page": {
+    "xmin": -7.5,
+    "ymin": -7.5,
+    "xmax": 7.5,
+    "ymax": 7.5,
+    "w": 15.0,
+    "h": 15.0,
+    "cx": 0.0,
+    "cy": 0.0
+   },
+   "css": {
+    "leftPct": 50.0,
+    "topPct": 50.0
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    }
+   ]
+  },
+  "FlyTemplate @ Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/FlyTemplate": {
+   "go": 225,
+   "active": false,
+   "page": {
+    "xmin": -75.0,
+    "ymin": -75.0,
+    "xmax": 75.0,
+    "ymax": 75.0,
+    "w": 150.0,
+    "h": 150.0,
+    "cx": 0.0,
+    "cy": 0.0
+   },
+   "css": {
+    "leftPct": 50.0,
+    "topPct": 50.0
+   },
+   "components": [
+    {
+     "type": "RectTransform"
+    },
+    {
+     "type": "Image",
+     "sprite": "exp_ball",
+     "spriteId": 151,
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "type": "ExperienceBezierObj"
+    },
+    {
+     "type": "ExpBallTrail"
+    }
+   ]
+  }
+ },
+ "sceneNodes": 59,
+ "sceneTexts": [
+  {
+   "path": "Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/Title/UsedAttribute/Text",
+   "text": "可用属性点：0",
+   "fontSize": 42,
+   "color": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/Title/UnusedExperience",
+   "text": "灵元：0",
+   "fontSize": 42,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/ProgressBarAndText/ResetText/Text",
+   "text": "每天回复一点",
+   "fontSize": 36,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/ProgressBarAndText/ResetText/Image/Text",
+   "text": "重置次数：1/1",
+   "fontSize": 36,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/ProgressBarAndText/ProgressBar/ShowText",
+   "text": "0/100",
+   "fontSize": 42,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/BodyAndAttribute/BodyImAndAni/Garde/Text",
+   "text": "0",
+   "fontSize": 42,
+   "color": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/BodyAndAttribute/PowerButton/Text",
+   "text": "0",
+   "fontSize": 42,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/BodyAndAttribute/WisdomButton/Text",
+   "text": "0",
+   "fontSize": 42,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/BodyAndAttribute/PhysiqueButton/Text",
+   "text": "0",
+   "fontSize": 42,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/BodyAndAttribute/FamilyButton/Text",
+   "text": "0",
+   "fontSize": 42,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/Award/AwardWhite/Text",
+   "text": "100",
+   "fontSize": 36,
+   "color": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Canvas/SafeArea/Pages/StartPage/SoulStrengthenPage/Award/AwardGold/Text",
+   "text": "100",
+   "fontSize": 36,
+   "color": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ]
+  }
+ ],
+ "segments": [
+  {
+   "label": "piecewise",
+   "method": "piecewise",
+   "limit": 24,
+   "offset": "0x0",
+   "note": "0xA96D00..0xA96D5C；两段夹紧线性，无 BL 调用点",
+   "instructions": 24
+  },
+  {
+   "label": "play_absorb.entry",
+   "method": "SoulStrengthenController$$play_absorb",
+   "limit": 45,
+   "offset": "0x0",
+   "note": "0xA96AE0..0xA96B80；AbsorbPoint/AbsorbTemplate 空值返回",
+   "instructions": 41
+  },
+  {
+   "label": "play_absorb.tail",
+   "method": "SoulStrengthenController$$play_absorb",
+   "limit": 51,
+   "offset": "0xa4",
+   "note": "0xA96B84..0xA96C4C；Destroy 旧 fx、Instantiate 到 AbsorbPoint、StartCoroutine(absorb_anim)",
+   "instructions": 51
+  },
+  {
+   "label": "absorb_anim.MoveNext",
+   "method": "absorb_anim>d__57$$MoveNext",
+   "limit": 420,
+   "offset": "0x0",
+   "note": "0xA9815C..0xA987A8；channels/scale*/alpha0/4.0s/销毁",
+   "instructions": 404
+  },
+  {
+   "label": "play_fly.part1",
+   "method": "SoulStrengthenController$$play_fly",
+   "limit": 65,
+   "offset": "0x0",
+   "note": "0xA96D60..0xA96E60；FlyTemplate/FlyStart/FlyEnd 空值检查",
+   "instructions": 65
+  },
+  {
+   "label": "play_fly.part2",
+   "method": "SoulStrengthenController$$play_fly",
+   "limit": 147,
+   "offset": "0x104",
+   "note": "0xA96E64..0xA970AC；坐标/Instantiate/ExperienceBezierObj/Destroy 1.2s",
+   "instructions": 147
+  },
+  {
+   "label": "play_fly.error",
+   "method": "SoulStrengthenController$$play_fly",
+   "limit": 2,
+   "offset": "0x350",
+   "note": "0xA970B0；NRE 抛出桩",
+   "instructions": 2
+  },
+  {
+   "label": "ExperienceBezierObj",
+   "method": "ExperienceBezierObj",
+   "limit": 200,
+   "offset": "0x0",
+   "note": "Start/random_curve/Update/bezier/.ctor",
+   "instructions": 217
+  },
+  {
+   "label": "ExperienceBezierObj.Update.tail",
+   "method": "ExperienceBezierObj$$Update",
+   "limit": 12,
+   "offset": "0xa8",
+   "note": "t>=1 → SetActive(false)",
+   "instructions": 12
+  },
+  {
+   "label": "ExpBallTrail",
+   "method": "ExpBallTrail$$",
+   "limit": 340,
+   "offset": "0x0",
+   "note": "Start/LateUpdate/OnDestroy/ctor/cctor；3 层拖尾 90/72/54、history[2+5i]",
+   "instructions": 584
+  },
+  {
+   "label": "start_float",
+   "method": "SoulStrengthenController$$start_float",
+   "limit": 140,
+   "offset": "0x0",
+   "note": "0xA95F50..0xA9615C；四属性按钮 end/duration",
+   "instructions": 130
+  },
+  {
+   "label": "float_loop.MoveNext",
+   "method": "float_loop>d__54$$MoveNext",
+   "limit": 80,
+   "offset": "0x0",
+   "note": "0xA98A48..0xA98B24；start→end→start 无限 ping-pong",
+   "instructions": 54
+  },
+  {
+   "label": "float_step.MoveNext",
+   "method": "float_step>d__55$$MoveNext",
+   "limit": 80,
+   "offset": "0x0",
+   "note": "0xA98B70..0xA98C6C；线性 from+(to-from)*clamp01(elapsed/duration)",
+   "instructions": 62
+  },
+  {
+   "label": "AwardExpBezierObj",
+   "method": "AwardExpBezierObj",
+   "limit": 200,
+   "offset": "0x0",
+   "note": "Start/random_curve/Update/bezier/.ctor",
+   "instructions": 133
+  },
+  {
+   "label": "AwardExpBezierObj.Update.tail",
+   "method": "AwardExpBezierObj$$Update",
+   "limit": 20,
+   "offset": "0xc8",
+   "note": "t>=1 → Destroy(gameObject)",
+   "instructions": 20
+  },
+  {
+   "label": "AwardPulse.Awake",
+   "method": "AwardPulse$$Awake",
+   "limit": 12,
+   "offset": "0x0",
+   "note": "记录 base_scale",
+   "instructions": 11
+  },
+  {
+   "label": "AwardPulse.Update",
+   "method": "AwardPulse$$Update",
+   "limit": 36,
+   "offset": "0x0",
+   "note": "scale = base * (1 + 0.08*(0.5*sin(2πt/0.7)+0.5))",
+   "instructions": 36
+  },
+  {
+   "label": "fix_award_visuals",
+   "method": "SoulStrengthenController$$fix_award_visuals",
+   "limit": 62,
+   "offset": "0x0",
+   "note": "隐藏 FlyTemplate/Text（本场景 no-op）；AwardWhite/Gold 标签修正",
+   "instructions": 62
+  },
+  {
+   "label": "fix_award_label",
+   "method": "SoulStrengthenController$$fix_award_label",
+   "limit": 125,
+   "offset": "0x0",
+   "note": "Text fontSize=42/黑/180x60/(0,15)",
+   "instructions": 120
+  },
+  {
+   "label": "upgrade_once",
+   "method": "SoulStrengthenController$$upgrade_once",
+   "limit": 100,
+   "offset": "0x0",
+   "note": "onPress==0 才 play_absorb；play_fly 每次",
+   "instructions": 80
+  },
+  {
+   "label": "OnEnable",
+   "method": "SoulStrengthenController$$OnEnable",
+   "limit": 58,
+   "offset": "0x0",
+   "note": "fix_award_visuals → start_float → render",
+   "instructions": 58
+  }
+ ]
+}

@@ -36,7 +36,8 @@
 >   `docs/REVERSE.md §14`、`ADR-0076`。从 `level0` 提取了强化页场景坐标/模板/文案（§14.5），
 >   供 M4 使用。反汇编取证工具已归档为 `tools/il2cpp_slots.py`（槽位/FieldRVA 常量）、
 >   `tools/unity_scene.py`（场景锚点/模板/文案/贴图）、`tools/rev_m3_evidence.py`（一键重放
->   原始证据到 `_tmp/reverse-kit/m3-evidence/`，原始反汇编不提交）与 `tools/test_rev_m3_tools.py`
+>   原始证据；审计附录归档 `docs/reverse-evidence/m3-strengthen/`，`source/`/`unpacked/`/`reverse/`
+>   等原始逆向产物仍不入库）与 `tools/test_rev_m3_tools.py`
 >   （门禁 `reverse-m3-tools`，缺 source 时 skip）；`docs/PIPELINE.md §4.5`、`REVERSE.md §14.9`。
 >   原版贴图（gift 图标、absorb、exp_ball 等）仍缺：relay 只镜像 27 个既有文件、
 >   新增贴图 404；按规则不自动复制，保持 CSS 兜底与礼物首字徽章。

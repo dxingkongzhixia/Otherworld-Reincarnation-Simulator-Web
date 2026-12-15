@@ -70,7 +70,8 @@
 > `e2e_award`（两后端各 16 项）/ `e2e_meta` 全部 PASS；fast gate 31 步 27 pass / 4 skip。
 > 未做：原版纹理接入、M4 整页重构、经验雨「漏点即销毁/持续刷球」复刻（见 ADR-0076）。
 > 反汇编取证工具：`tools/il2cpp_slots.py`（槽位/FieldRVA 常量）、`tools/unity_scene.py`
-> （场景锚点/模板/文案/贴图）、`tools/rev_m3_evidence.py`（原始证据重放到 `_tmp`，不提交）、
+> （场景锚点/模板/文案/贴图）、`tools/rev_m3_evidence.py`（原始证据重放；审计附录归档
+> `docs/reverse-evidence/m3-strengthen/`，原始二进制/逆向产物仍不入库）、
 > `tools/test_rev_m3_tools.py`（门禁 `reverse-m3-tools`）；见 `docs/PIPELINE.md §4.5`、
 > `REVERSE.md §14.9`。
 > 本工作区 full gate：`node tools/check.mjs --all --json` **58 步：53 pass / 5 skip**（skip 为缺

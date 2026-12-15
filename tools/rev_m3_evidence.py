@@ -16,8 +16,9 @@
   - summary.json  机器可读：同样的结构化摘要
 
 注意：`unpacked/`、`reverse/` 是 .gitignore 里的逆向产物，不随仓库分发；研究参考目录用
-`--research <dir>` 指过去。原始反汇编也不提交（逆向产物边界），结论在 REVERSE.md §14 /
-ADR-0076，原始证据用本工具随时可重建。
+`--research <dir>` 指过去。结论在 REVERSE.md §14 / ADR-0076；仓库归档的审计附录副本在
+`docs/reverse-evidence/m3-strengthen/`（用 `--out-dir docs/reverse-evidence/m3-strengthen` 重建），
+默认输出仍写 `_tmp/reverse-kit/m3-evidence/`（临时、可随时清）。
 
 用法：
     python tools/rev_m3_evidence.py --research D:\\dshWork\\isekai-rebirth-simulator
@@ -254,9 +255,10 @@ def build(argv=None):
     md = []
     md.append('# M3 raw evidence (absorb / fly / float / award) — generated')
     md.append('')
-    md.append('> 由 `tools/rev_m3_evidence.py` 从研究参考目录重新生成；**原始反汇编/场景字节不提交**')
-    md.append('> （逆向产物边界见 `AGENTS.md` / `.gitignore`）。结论与取舍见 `docs/REVERSE.md §14`、')
-    md.append('> `docs/decisions/ADR-0076-m3-absorb-fly-float-award-fx.md`（ADR-0076）。')
+    md.append('> 由 `tools/rev_m3_evidence.py` 从研究参考目录生成（输入路径与 sha256 见下），可随时重放。')
+    md.append('> 本文件是 M3 结论的审计附录：`source/`、`unpacked/`、`reverse/`、`assets/` 等原始逆向产物')
+    md.append('> 不入库（见 `AGENTS.md` / `.gitignore`），这里只保留本次分析读到的指令/常量/场景锚点。')
+    md.append('> 结论与取舍见 `docs/REVERSE.md §14`、`docs/decisions/ADR-0076-m3-absorb-fly-float-award-fx.md`（ADR-0076）。')
     md.append('')
     md.append('## Inputs')
     md.append('')

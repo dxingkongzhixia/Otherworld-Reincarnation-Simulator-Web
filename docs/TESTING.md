@@ -263,8 +263,10 @@ python tools\test_rev_m3_tools.py --inputs D:\dshWork\isekai-rebirth-simulator
   `ExpBallTrail` + `ExperienceBezierObj`，无 Text）、Absorb 三通道 `absorb` alpha 0、
   强化页文案、`AwardExpBezierObj`/`AwardPulse`/`Waward`/`Gaward` 模板。
 - `rev_m3_evidence.py`：一键重放 18 槽位 + 3 FieldRVA 数组 + 21 段 `a64dis` 原始反汇编 +
-  场景锚点 + 输入 sha256，输出 `_tmp/reverse-kit/m3-evidence/raw.md`（约 110 KB）与
-  `summary.json`。**原始反汇编/场景字节不提交**（逆向产物边界）；结论在 `REVERSE.md §14`。
+  场景锚点 + 输入 sha256；审计附录归档在 `docs/reverse-evidence/m3-strengthen/raw.md`
+  （111,905 bytes）与 `summary.json`，可用 `--out-dir docs/reverse-evidence/m3-strengthen`
+  重建；默认输出 `_tmp/reverse-kit/m3-evidence/`。`source/`/`unpacked/`/`reverse/` 等原始逆向
+  产物仍不入库；结论在 `REVERSE.md §14`。
 - `test_rev_m3_tools.py`：`check.mjs` 的 `reverse-m3-tools` 步骤（fast/reverse，`requiresSource`；
   主线无 `source/*.apk` 时 skip；研究目录用 `--inputs` 或 `ISEKAI_REVERSE_INPUTS` 实跑）。
   缺 `pyelftools`/`capstone`/`UnityPy` 时打印 SKIP 并退出 0。

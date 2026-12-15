@@ -94,18 +94,22 @@ python tools\unity_scene.py --research D:\dshWork\isekai-rebirth-simulator --roo
 python tools\unity_scene.py --research D:\dshWork\isekai-rebirth-simulator --root SoulStrengthenPage --json --out _tmp\scene.md
 # 依赖系统 Python 的 UnityPy；.split* 分片会在 _tmp/reverse-kit/scene-cache/ 重新拼接
 
-# 4.5.3 一键重放 M3 原始证据（槽位 + absorb 常量数组 + 场景锚点 + 20 段反汇编）
+# 4.5.3 一键重放 M3 原始证据（槽位 + absorb 常量数组 + 场景锚点 + 21 段反汇编）
 python tools\rev_m3_evidence.py --research D:\dshWork\isekai-rebirth-simulator
 # → _tmp\reverse-kit\m3-evidence\raw.md（~110 KB）、summary.json（含输入 sha256）
+# 重建仓库归档的审计附录（docs/reverse-evidence/m3-strengthen/）：
+python tools\rev_m3_evidence.py --research D:\dshWork\isekai-rebirth-simulator --out-dir docs\reverse-evidence\m3-strengthen
 
 # 4.5.4 回归（check.mjs 的 reverse-m3-tools 步骤；需要 source/unpacked/reverse）
 python tools\test_rev_m3_tools.py
 python tools\test_rev_m3_tools.py --inputs D:\dshWork\isekai-rebirth-simulator
 ```
 
-证据留存口径：**结论/VA/常量/取舍写进 `docs/REVERSE.md §14` 与 ADR-0076；原始反汇编与场景字节
-不提交**（逆向产物边界），需要时用 `rev_m3_evidence.py` 重建到 `_tmp/`。`tools/unity_scene.py`
-的 Image/Text 字段偏移与 `MB_*` 解析按本作 Unity 2022.3 场景实测，换版本要重新核对。
+证据留存口径：**结论/VA/常量/取舍写进 `docs/REVERSE.md §14` 与 ADR-0076；原始反汇编/常量/
+场景锚点的审计附录归档在 `docs/reverse-evidence/m3-strengthen/`**（`raw.md` + `summary.json`，
+约 112 KB，见该目录 `README.md`，由 `rev_m3_evidence.py --out-dir` 重建）。`source/`、`unpacked/`、
+`reverse/`、`assets/` 等原始逆向产物仍不入库（.gitignore）。`tools/unity_scene.py` 的
+Image/Text 字段偏移与 `MB_*` 解析按本作 Unity 2022.3 场景实测，换版本要重新核对。
 
 ## 5. 导出美术 / 音频 / 文本资源
 

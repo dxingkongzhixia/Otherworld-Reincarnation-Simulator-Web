@@ -329,9 +329,11 @@ python reverse-kit\commands\scan-strings.py --input unpacked\assets\bin\Data\Man
 |---|---|
 | `tools/il2cpp_slots.py` | metadata usage 槽 → 方法/类型/字符串；`Field$<PrivateImplementationDetails>` 经 `game-types.cs`/`dump.cs` 的 `/*Metadata offset*/` 读 `global-metadata.dat` 的 FieldRVA 字节并解码 float32/int32 |
 | `tools/unity_scene.py` | UnityPy 读 `level0`（`.split*` 在 `_tmp/reverse-kit/scene-cache/` 拼接）：层级、页面坐标/CSS%、Image/Text/自定义脚本；`--root` 可指定任意页面 |
-| `tools/rev_m3_evidence.py` | 一键重放 M3 证据（18 槽位 + 3 个 FieldRVA 数组 + 21 段 `a64dis` 反汇编 + 场景锚点 + 输入 sha256）→ `_tmp/reverse-kit/m3-evidence/{raw.md,summary.json}` |
+| `tools/rev_m3_evidence.py` | 一键重放 M3 证据（18 槽位 + 3 个 FieldRVA 数组 + 21 段 `a64dis` 反汇编 + 场景锚点 + 输入 sha256）→ 归档 `docs/reverse-evidence/m3-strengthen/{raw.md,summary.json}`（默认输出 `_tmp/reverse-kit/m3-evidence/`） |
 | `tools/test_rev_m3_tools.py` | 门禁测试（`check.mjs` 的 `reverse-m3-tools`，`requiresSource`；缺输入/依赖时 SKIP） |
 
-原始反汇编/场景字节不提交（与 §2 安全规则一致：逆向产物边界）；结论在 `docs/REVERSE.md §14`，
-命令见 `docs/PIPELINE.md §4.5`。研究参考目录用 `--research <dir>` / `--inputs <dir>` 指过去。
+`source/`、`unpacked/`、`reverse/`、`assets/` 等原始逆向产物仍不入库；原始反汇编/常量/场景锚点
+的审计附录归档在 `docs/reverse-evidence/m3-strengthen/`（见该目录 `README.md`）。结论在
+`docs/REVERSE.md §14`，命令见 `docs/PIPELINE.md §4.5`。研究参考目录用 `--research <dir>` /
+`--inputs <dir>` 指过去。
 依赖：`pyelftools`、`capstone`（`a64dis.py` 已需）、`UnityPy`（场景提取）。
