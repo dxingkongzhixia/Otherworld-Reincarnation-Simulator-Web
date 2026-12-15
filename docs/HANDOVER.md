@@ -39,7 +39,7 @@
 
 ### 当前状态
 
-- 工程目录：`D:\dshWork\isekai-rebirth-simulator-web`（有 `.git`；本轮 ADR-0072 提交并推送后，`main == origin/main` 指向该提交，见 `git log -1`；上一轮基线为 `812024e`）。
+- 工程目录：`D:\dshWork\isekai-rebirth-simulator-web`（有 `.git`；本轮 ADR-0072 提交并推送后，`main == origin/main` 指向 `f6d5a68`（后随文档提交，最新以 `git log -1` 为准）；上一轮基线为 `812024e`）。
 - GitHub `main`：M1/M2、SimpleBar、ADR-0066～0072 已推送；上一轮 CI run `49511878260` 的 fast-gate **success**（full-gate 按该 workflow 条件 skipped）；本轮 push 后以远程 check-runs 为准。
 - 本轮新增 ADR：`ADR-0067`（M1 开局/主链）、`ADR-0068`（M2 事件引擎）、`ADR-0069`（SimpleBar 长文本滚动条）、
   `ADR-0070`（SR/SSR 双页签、每角色礼物次数、bonus_text、talk_for、每日重置、随机世界、礼包码）、
