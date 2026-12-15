@@ -24,6 +24,7 @@
     let resetTipTimer = null;
     let giftDrag = null;     // GiftDragItem 的拖拽状态（不存档）
     let giftClickSuppressed = false;
+    let giftPanelScrollY = 0; // 礼物面板打开前的页面滚动位置（网页适配，不存档）
     // SoulStrengthenController.REPEAT_INTERVAL = 0.04f；ButtonLongPress.holdTime 默认 0.6f。
     const UPGRADE_HOLD_MS = 600;
     const UPGRADE_REPEAT_MS = 40;
@@ -209,6 +210,70 @@
       setStatus('');
     }
 
+    function renderGiftGrid(role, weekday, unlocked) {
+      const box = $('#bd-gifts');
+      if (!box) return;
+      box.innerHTML = '';
+      const atMax = role.level >= 20;
+      for (const g of Meta.GIFTS) {
+        const exp = Meta.giftExp(g, weekday);
+        const bonus = Meta.bonusToday ? Meta.bonusToday(g, weekday) : false;
+        const soldOut = role.giftNumber <= 0 || atMax || (bondRole === 1 && !unlocked);
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'talent-card gift-card' + (soldOut ? ' is-soldout' : '');
+        const mark = String(g.name || '').slice(0, 1) || '礼';
+        // 原版 add_gift_cell：Name / 灵元 Price / Exp（+exp，bonus 时追加 +20% 并换色）。
+        card.innerHTML =
+          '<span class="gift-mark" aria-hidden="true">' + escapeHtml(mark) + '</span>' +
+          '<b>' + escapeHtml(g.name) + '</b>' +
+          '<span class="gift-price">灵元 ' + g.price + '</span>' +
+          '<span class="gift-exp' + (bonus ? ' is-bonus' : '') + '">+' + exp + (bonus ? ' +20%' : '') + '</span>';
+        card.dataset.giftId = String(g.id);
+        card.dataset.giftName = g.name;
+        card.title = g.name + '：灵元 ' + g.price + '，今日好感 +' + exp + (bonus ? '（+20%）' : '');
+        card.addEventListener('click', () => {
+          if (giftClickSuppressed) return;
+          giveGift(g.id, bondRole);
+        });
+        box.appendChild(card);
+      }
+    }
+
+    /** open_gift_panel（VA 0xA93D3C）：重建网格、显示面板并置于最前。 */
+    function openGiftPanel() {
+      const panel = $('#bd-gift-panel');
+      if (!panel || !panel.hidden) return;
+      const role = Meta.role(bondRole) || Meta.role(0);
+      if (!role) return;
+      renderGiftGrid(role, new Date().getDay(), Meta.ssrUnlocked());
+      setGiftStatus('');
+      giftPanelScrollY = window.scrollY || window.pageYOffset || 0;
+      window.scrollTo(0, 0);
+      document.documentElement.classList.add('gift-panel-open');
+      document.body.classList.add('gift-panel-open');
+      panel.hidden = false;
+    }
+
+    /** close_gift_panel（VA 0xA93E68）：back 音效后隐藏面板；网页同时恢复滚动位置。 */
+    function closeGiftPanel(options) {
+      const o = options || {};
+      const panel = $('#bd-gift-panel');
+      if (!panel || panel.hidden) return;
+      if (!o.silent && window.GameAudio) window.GameAudio.sfx('back');
+      cleanupGiftDrag();
+      panel.hidden = true;
+      document.documentElement.classList.remove('gift-panel-open');
+      document.body.classList.remove('gift-panel-open');
+      if (o.restoreScroll !== false) {
+        const y = giftPanelScrollY;
+        giftPanelScrollY = 0;
+        window.scrollTo(0, y);
+      } else {
+        giftPanelScrollY = 0;
+      }
+    }
+
     function renderBond() {
       if (Meta.normalize) Meta.normalize();
       const d = Meta.data;
@@ -243,7 +308,7 @@
       $('#bd-tier').textContent = ['陌生', '熟悉', '亲密', '挚爱'][tier] + '（' + tier + '）';
       const need = Meta.needNext(role);
       $('#bd-progress').textContent = need ? role.exp + ' / ' + need : '已满级';
-      $('#bd-gift-count').textContent = role.giftNumber + ' / ' + role.giftNumberMax;
+      $('#bd-gift-count').textContent = '礼物次数：' + role.giftNumber + '/' + role.giftNumberMax;
       $('#bd-ssr').textContent = unlocked ? '已解锁' : '未解锁（SR 等级 5 解锁）';
 
       const lockEl = $('#bd-lock');
@@ -279,36 +344,19 @@
 
       renderBondTalk(role, weekday);
 
-      const box = $('#bd-gifts');
-      box.innerHTML = '';
-      const atMax = role.level >= 20;
-      for (const g of Meta.GIFTS) {
-        const exp = Meta.giftExp(g, weekday);
-        const bonus = Meta.bonusToday ? Meta.bonusToday(g, weekday) : false;
-        const soldOut = role.giftNumber <= 0 || atMax || (bondRole === 1 && !unlocked);
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'talent-card gift-card' + (soldOut ? ' is-soldout' : '');
-        card.innerHTML = '<b>' + escapeHtml(g.name) + (bonus ? ' <em class="gift-bonus">+20%</em>' : '') + '</b><p>' +
-          g.price + ' 灵元 · 今日好感 +' + exp +
-          (soldOut ? (atMax ? ' · 已满级' : ' · 次数不足') : '') + '</p>';
-        card.dataset.giftId = String(g.id);
-        card.dataset.giftName = g.name;
-        card.addEventListener('click', () => {
-          if (giftClickSuppressed) return;
-          giveGift(g.id, bondRole);
-        });
-        box.appendChild(card);
-      }
-      const status = document.createElement('p');
-      status.id = 'bd-status';
-      status.className = 'bond-status';
-      box.appendChild(status);
+      const panel = $('#bd-gift-panel');
+      if (panel && !panel.hidden) renderGiftGrid(role, weekday, unlocked);
     }
 
     function setStatus(text) {
-      const el = $('#bd-status');
-      if (el) el.textContent = text;
+      const main = $('#bd-status');
+      if (main) main.textContent = text;
+    }
+
+    /** 礼物面板内的反馈行；与主页 status_text 分开，避免 SSR 锁定等主页提示串进面板。 */
+    function setGiftStatus(text) {
+      const gift = $('#bd-gift-status');
+      if (gift) gift.textContent = text;
     }
 
     /** SoulBondController.send_gift 的成功/失败公共路径（点击与拖拽释放共用）。 */
@@ -316,6 +364,7 @@
       const r = Meta.sendGift(Number(giftId), roleId);
       renderBond();  // send_gift 成功后调用 refresh()：礼物次数/心/进度/预填对话都会刷新
       setStatus(r.msg);
+      setGiftStatus(r.msg);
       if (r.ok && r.ups >= 1 && window.GameAudio) window.GameAudio.sfx('upgrade');
       if (r.ok && window.SpineView && window.SpineView.playGift) window.SpineView.playGift(roleId);
       return r;
@@ -509,6 +558,8 @@
       $('#btn-strengthen').addEventListener('click', () => { renderStrengthen(); show('strengthen'); });
       $('#btn-bond').addEventListener('click', () => {
         Meta.refreshDaily();
+        // OnEnable 同时把 gift_panel 隐藏；这里静默关闭，避免面板仍留在别的屏幕上。
+        closeGiftPanel({ silent: true, restoreScroll: false });
         // OnEnable（0xA8CA34）：talk_cycle=0、停止 hide_talk、talk_root 隐藏后再 refresh。
         talkCycle = 0;
         stopBondTalkHide();
@@ -532,6 +583,7 @@
           hideBondTalk();
           renderBond();
           setStatus('');
+          setGiftStatus('');
           if (window.SpineView && window.SpineView.playIdle) window.SpineView.playIdle(bondRole);
         });
       });
@@ -539,6 +591,25 @@
       if (talkBtn) {
         talkBtn.addEventListener('click', () => refreshBondTalk());
       }
+      const giftOpen = $('#bd-gift-open');
+      if (giftOpen) giftOpen.addEventListener('click', openGiftPanel);
+      const giftClose = $('#bd-gift-close');
+      if (giftClose) giftClose.addEventListener('click', () => closeGiftPanel());
+      const giftBackdrop = $('#bd-gift-backdrop');
+      if (giftBackdrop) {
+        giftBackdrop.addEventListener('click', () => {
+          if (giftClickSuppressed) return;
+          closeGiftPanel();
+        });
+      }
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Escape') return;
+        const panel = $('#bd-gift-panel');
+        if (panel && !panel.hidden) {
+          ev.preventDefault();
+          closeGiftPanel();
+        }
+      });
       const giftBox = $('#bd-gifts');
       if (giftBox) {
         giftBox.addEventListener('pointerdown', onGiftPointerDown);
@@ -583,7 +654,10 @@
         }
       });
       $('#btn-bd-back').dataset.sfx = 'back';
-      $('#btn-bd-back').addEventListener('click', () => show('home'));
+      $('#btn-bd-back').addEventListener('click', () => {
+        closeGiftPanel({ silent: true, restoreScroll: false });
+        show('home');
+      });
       $('#btn-upgrade').dataset.sfx = 'upgrade';
       bindUpgradeLongPress();
       $('#btn-st-reset').addEventListener('click', () => {

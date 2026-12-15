@@ -85,6 +85,9 @@ const ssrLockUi = await page.evaluate(() => {
 console.log('SSR 锁定页签:', JSON.stringify(ssrLockUi));
 const bondBefore = await page.evaluate(() => JSON.parse(JSON.stringify(window.Meta.data.roles[0])));
 
+// 原版 GiftButton -> open_gift_panel：礼物网格在面板里，打开后才会重建
+await page.click('#bd-gift-open');
+await wait(120);
 const gift1 = await page.$(GIFT_SEL);
 if (gift1) { await gift1.click(); await wait(150); }
 const gift2 = await page.$(GIFT_SEL);
@@ -105,6 +108,8 @@ const talentLadder = await page.evaluate(() => {
   return out;
 });
 console.log('羁绊天赋阶梯:', JSON.stringify(talentLadder));
+await page.click('#bd-gift-close');
+await wait(80);
 await page.click('#btn-bd-back');
 await page.click('#btn-bond');
 await wait(200);
@@ -122,6 +127,8 @@ const ssrTab = await page.evaluate(async () => {
   tab.click();
   await new Promise((r) => setTimeout(r, 60));
   const before = document.getElementById('bd-name').textContent;
+  document.getElementById('bd-gift-open').click();
+  await new Promise((r) => setTimeout(r, 80));
   const card = document.querySelector('#bd-gifts .talent-card');
   if (card) card.click();
   await new Promise((r) => setTimeout(r, 60));

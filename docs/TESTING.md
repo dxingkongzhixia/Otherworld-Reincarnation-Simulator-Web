@@ -184,6 +184,22 @@ node tools/test_restoration_bond_ui.mjs   # 浏览器：进入隐藏、5s、切�
 普通 click 仍送一次。该步骤已登记为 `check.mjs --all` 的 `restoration-bond-ui`（不在 fast gate 内）。
 `?fast=1` 还会把原版 `hide_talk(5.0f)` 的隐藏计时压缩到 100ms；默认仍为 5000ms。
 
+## 7.0.3 羁绊礼物面板覆盖层（ADR-0075）
+
+`tools/test_restoration_bond_ui.mjs` 在 ADR-0074 的断言上追加：
+
+- 进入羁绊页时 `#bd-gift-panel` 隐藏、`#bd-gifts` 为空，但 `#bd-gift-count` 已是
+  `礼物次数：5/10`；`#bd-gift-title` 是原版文案 `选择礼物拖到白洛竹身上`；
+- 点 `#bd-gift-open`（GiftButton 的网页文本入口）后面板显示，网格重建 14 个礼物格，
+  7 列，面板顶边不高于 `65%` drop 线，`html`/`body` 滚动锁开启；
+- 拖拽成功/普通点击后面板内计数从 `礼物次数：5/10 → 4/10 → 3/10`，主状态和面板状态
+  都更新；`×`、点击背景层、Escape 都能关闭并释放滚动锁；打开/关闭会暂存并恢复页面
+  滚动位置；
+- 静态 `test_restoration_bond.mjs` 同时断言面板默认 `hidden`、提示文案、`×` 关闭按钮和
+  `openGiftPanel`/`closeGiftPanel`/`renderGiftGrid` 接线；
+- `tools/e2e_meta.mjs` 改为先点 `#bd-gift-open` 再选礼物，返回前先点 `#bd-gift-close`；
+  SSR 页签送礼在 evaluate 内重新打开面板。
+
 ## 7. 依赖
 
 - `puppeteer-core` 在 `D:\dshWork\_tmp\e2e\node_modules`（不在项目内）
@@ -833,7 +849,9 @@ node tools\test_check.mjs            # 总门禁自测
 `restoration-bond`（`tools/test_restoration_bond.mjs`）覆盖：每角色默认礼物次数 5/10、SSR 锁定/解锁与独立次数、满级/次数/灵元校验、
 `bonus_today/bonus_text`、`talk_stage/talk_for`、`refresh_daily_reset` 分支、礼包码 `max` 与 `upDateTalentsCount`、随机世界/双页签静态接线。
 ADR-0074 另加 `restoration-bond-ui`（`tools/test_restoration_bond_ui.mjs`，全量门禁）：talk_root 隐藏/5s 自动隐藏、
-`talk_cycle` 顺序、切角色重置、GiftDragItem 拖拽 0.35 屏高阈值与普通 click 送礼。
+`talk_cycle` 顺序、切角色重置、GiftDragItem 拖拽 0.35 屏高阈值与普通 click 送礼；
+ADR-0075 起还覆盖礼物面板默认隐藏/打开重建 7×2 网格、原版提示/次数、滚动锁与恢复、
+`×`/背景层/Escape 关闭。
 
 ## 35. CI fast gate
 

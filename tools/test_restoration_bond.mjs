@@ -192,10 +192,15 @@ Meta.CODES = originalCodes;
 
 /* ---------- 静态接线：世界随机按钮 / 双页签 / 滚动条无关 ---------- */
 const html = fs.readFileSync(path.join(ROOT, 'web', 'index.html'), 'utf8');
-for (const id of ['btn-world-random', 'bd-tab-sr', 'bd-tab-ssr', 'bd-hearts', 'bd-bonus', 'bd-gift-count']) {
+for (const id of ['btn-world-random', 'bd-tab-sr', 'bd-tab-ssr', 'bd-hearts', 'bd-bonus', 'bd-gift-count',
+  'bd-gift-open', 'bd-gift-panel', 'bd-gift-close', 'bd-gift-backdrop', 'bd-gift-title', 'bd-gifts']) {
   assert.ok(html.includes('id="' + id + '"'), 'index.html missing #' + id);
 }
 assert.ok(/<p class="bond-talk" id="bd-talk" hidden><\/p>/.test(html), 'talk_root starts hidden (OnEnable)');
+assert.ok(/<div class="bond-gift-panel" id="bd-gift-panel"[^>]*\shidden\b/.test(html),
+  'gift_panel starts hidden and is a dialog');
+assert.ok(html.includes('选择礼物拖到白洛竹身上'), 'gift panel prompt');
+assert.ok(/>×<\/button>/.test(html), 'gift close button uses the original × label');
 const playJs = fs.readFileSync(path.join(ROOT, 'web', 'app', 'play.js'), 'utf8');
 assert.ok(/function pickRandomWorld/.test(playJs), 'play.js missing pickRandomWorld');
 assert.ok(/'magic' : 'xiuxian'/.test(playJs), 'pick_random maps Random.Range(0,2) to magic/xiuxian');
@@ -211,6 +216,12 @@ assert.ok(/function onGiftPointerDown/.test(metaUi) && /function giveGift/.test(
   'gift drag/click share send_gift');
 assert.ok(/giveGift\(g\.id, bondRole\)/.test(metaUi) && /roleId: bondRole/.test(metaUi),
   'gift click/drag passes current role');
+assert.ok(/function renderGiftGrid/.test(metaUi) && /function openGiftPanel/.test(metaUi) &&
+  /function closeGiftPanel/.test(metaUi), 'gift panel build/open/close functions');
+assert.ok(/gift-panel-open/.test(metaUi) && /restoreScroll/.test(metaUi),
+  'gift panel locks/restores page scroll');
+assert.ok(/'礼物次数：' \+ role\.giftNumber \+ '\/' \+ role\.giftNumberMax/.test(metaUi),
+  'gift count text matches 礼物次数：n/max');
 assert.ok(/bondRichText/.test(metaUi), 'meta-ui renders color rich text');
 const schemaV4 = fs.readFileSync(path.join(ROOT, 'db', 'schema-v4.sql'), 'utf8');
 assert.ok(/gift_number\s+INTEGER NOT NULL DEFAULT 5/.test(schemaV4), 'v4 schema has bond_roles.gift_number');

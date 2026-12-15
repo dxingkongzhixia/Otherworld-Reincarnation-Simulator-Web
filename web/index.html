@@ -115,7 +115,7 @@
         <b>都市世界</b><small>原版「游玩页面待接入」</small>
       </button>
     </div>
-    <button class="btn ghost" id="btn-world-random" type="button" data-sfx="click">随机世界</button>
+    <button class="btn ghost" id="btn-world-random" type="button">随机世界</button>
     <button class="btn back" data-back="home">返回</button>
   </section>
 
@@ -205,7 +205,6 @@
       <div class="meta-row"><span>好感等级</span><b id="bd-level">0</b></div>
       <div class="meta-row"><span>羁绊档位</span><b id="bd-tier">0</b></div>
       <div class="meta-row"><span>下级进度</span><b id="bd-progress">0 / 0</b></div>
-      <div class="meta-row"><span>剩余礼物</span><b id="bd-gift-count">5 / 10</b></div>
       <div class="meta-row"><span>SSR 解锁</span><b id="bd-ssr">未解锁</b></div>
       <div class="meta-row"><span>羁绊天赋</span><b id="bd-talents">无</b></div>
       <div class="bond-hearts" id="bd-hearts" aria-label="好感里程碑"></div>
@@ -214,10 +213,27 @@
     <p class="bond-bonus" id="bd-bonus"></p>
     <div class="bond-talk-row">
       <p class="bond-talk" id="bd-talk" hidden></p>
-      <button class="btn small ghost" id="bd-talk-btn" type="button" data-sfx="click">聊天</button>
+      <div class="bond-talk-buttons">
+        <button class="btn small ghost" id="bd-talk-btn" type="button">聊天</button>
+        <button class="btn small ghost" id="bd-gift-open" type="button" aria-haspopup="dialog" aria-controls="bd-gift-panel">赠送礼物</button>
+      </div>
     </div>
-    <div class="talent-list bond-gift-grid" id="bd-gifts"></div>
+    <p class="bond-status" id="bd-status" aria-live="polite"></p>
     <button class="btn ghost" id="btn-bd-back">返回</button>
+    <div class="bond-gift-panel" id="bd-gift-panel" role="dialog" aria-modal="true" aria-labelledby="bd-gift-title" hidden>
+      <button class="bond-gift-backdrop" id="bd-gift-backdrop" type="button" tabindex="-1" data-sfx="none" aria-label="关闭礼物面板"></button>
+      <div class="bond-gift-sheet">
+        <div class="bond-gift-head">
+          <div class="bond-gift-heading">
+            <h3 class="bond-gift-title" id="bd-gift-title">选择礼物拖到白洛竹身上</h3>
+            <p class="bond-gift-count" id="bd-gift-count">礼物次数：5/10</p>
+          </div>
+          <button class="btn small ghost bond-gift-close" id="bd-gift-close" type="button" data-sfx="none" aria-label="关闭礼物面板">×</button>
+        </div>
+        <p class="bond-gift-status" id="bd-gift-status" aria-live="polite"></p>
+        <div class="talent-list bond-gift-grid" id="bd-gifts"></div>
+      </div>
+    </div>
   </section>
 
   <!-- 礼包码 -->

@@ -576,10 +576,52 @@ html, body {
 .bond-talk-row { display: flex; align-items: stretch; gap: 8px; margin-bottom: 14px; }
 .bond-talk-row .bond-talk { flex: 1 1 auto; margin: 0; }
 .bond-talk[hidden] { display: none; }
-.bond-talk-row #bd-talk-btn { align-self: center; white-space: nowrap; }
-.bond-gift-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.bond-gift-grid .gift-card { text-align: left; }
-.bond-gift-grid .gift-card p { margin: 6px 0 0; font-size: 12px; color: var(--text-dim); line-height: 1.55; }
+.bond-talk-buttons { display: flex; flex: 0 0 auto; align-self: center; gap: 6px; }
+.bond-talk-buttons .btn { white-space: nowrap; }
+.bond-gift-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.bond-gift-grid .gift-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 2px 3px;
+  text-align: center;
+  line-height: 1.2;
+  border-radius: 6px;
+  background: rgba(14, 10, 32, .72);
+}
+.bond-gift-grid .gift-card .gift-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #2a1a45;
+  font-size: 11px;
+  background: radial-gradient(circle at 35% 30%, #f0d9a6, #b28a47);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25);
+}
+.bond-gift-grid .gift-card b {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-size: clamp(8px, 2.2vw, 10px);
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bond-gift-grid .gift-card .gift-price,
+.bond-gift-grid .gift-card .gift-exp {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: clamp(7.5px, 1.9vw, 8.5px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bond-gift-grid .gift-card .gift-exp.is-bonus { color: #e6c879; }
 .bond-gift-grid .gift-card.is-soldout { opacity: .55; }
 .bond-gift-grid .gift-card { user-select: none; -webkit-user-select: none; }
 .bond-gift-grid .gift-card.is-dragging { opacity: .4; }
@@ -601,8 +643,68 @@ html, body {
   color: var(--gold);
   box-shadow: 0 0 18px rgba(217, 180, 106, .45);
 }
-.gift-bonus { font-style: normal; font-size: 11px; color: #e6c879; border: 1px solid rgba(230, 200, 121, .45); border-radius: 3px; padding: 1px 4px; }
-.bond-gift-grid .bond-status { grid-column: 1 / -1; }
+/* 礼物面板覆盖层：原版 build_gift_panel（1080×400 底部面板，7×2 网格，提示拖到白洛竹身上） */
+html.gift-panel-open,
+body.gift-panel-open { overflow: hidden; }
+.bond-gift-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 1600;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.bond-gift-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: rgba(4, 3, 12, .45);
+  cursor: default;
+}
+.bond-gift-sheet {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 520px);
+  max-height: 35vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 9px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  color: var(--text);
+  background: linear-gradient(180deg, rgba(37, 25, 74, .98), rgba(11, 8, 26, .99));
+  border-top: 1px solid rgba(217, 180, 106, .5);
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, .55);
+}
+.bond-gift-head { display: flex; align-items: flex-start; gap: 10px; }
+.bond-gift-heading { flex: 1 1 auto; min-width: 0; }
+.bond-gift-title {
+  margin: 0;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: normal;
+  letter-spacing: 1px;
+  line-height: 1.4;
+}
+.bond-gift-count { margin: 2px 0 0; color: var(--text-dim); font-size: 11px; line-height: 1.4; }
+.bond-gift-head .bond-gift-close {
+  display: grid;
+  flex: 0 0 30px;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 20px;
+  line-height: 1;
+}
+.bond-gift-status { margin: 4px 0 0; text-align: center; color: var(--gold); font-size: 12px; line-height: 1.5; }
+.bond-gift-status:empty { display: none; }
+.bond-gift-sheet .bond-gift-grid { margin-top: 6px; }
 
 /* v2 remote store auth overlay (only shown for ?store=remote) */
 [hidden] { display: none !important; }

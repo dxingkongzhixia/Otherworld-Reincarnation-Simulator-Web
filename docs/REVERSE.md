@@ -922,5 +922,65 @@ Advice=0, Loading=1, Start=2, Talent=3, Property=4, Playing=5
 - `spine.js`：`playIdle(role)` / `playTalk(role)` / `playGift(role)` 分别映射到
   `animation_2`/`animation_1`、`animation_3`、`animation_4`；不再自动轮播，只有
   `animation_1`/`animation_2` loop。`#bd-anim` 仍可手动切换。
-- 未做：`build_gift_panel` 的覆盖层礼物面板、`gift_sprite` 图标（ghost 用文字）、
-  `ProgressHeart`/`TalkBtn`/`GiftBtn` 贴图、对话面板的出现/隐藏动画。
+- 礼物面板已在 ADR-0075 补齐（见 §12）；仍未做：`gift_sprite` 图标（网页使用礼物名
+  首字徽章，ghost 用文字）、`ProgressHeart`/`TalkBtn`/`GiftBtn` 贴图、对话面板的
+  出现/隐藏动画。
+
+---
+
+## 12. 2026-12-15 羁绊礼物面板（`build_gift_panel` / `rebuild_gift_grid` / `open_gift_panel` / `close_gift_panel`）
+
+### 12.1 面板结构与文案
+
+- `SoulBondController.build_gift_panel`（`0xA91514`）：
+  - 新建 `GameObject("GiftPanel")`（字面量槽 `0x15FC4F0`）并挂到 `page_root`（0x38）；
+  - `RectTransform`：`anchorMin = anchorMax = pivot = (0.5, 0)`，`sizeDelta = (1080, 400)`，
+    `anchoredPosition = (0, 220)`，即贴底面板而非全屏遮罩；
+  - 标题文本名 `GiftTitle`（字面量槽 `0x15FC4D0`），值 `选择礼物拖到白洛竹身上`
+    （字面量 `0x165D9E0`），字号 30；
+  - 计数文本名 `GiftCount`（槽 `0x15FC4C8`），初始空串；
+  - 关闭按钮名 `GiftClose`（槽 `0x15FC4C0`），文字 `×`（字面量 `0x165D3D0`），字号 40；
+  - 子节点 `GiftGrid`（槽 `0x15FC4E0`），`sizeDelta = (1000, 270)`、
+    `anchoredPosition = (0, -25)`；
+  - 结尾 `GiftPanel.SetActive(false)`（`0xA91A80..8C`）。
+- `build` 中两个图标按钮（`add_icon_button`）：
+  - `GiftButton`（名称槽 `0x15FC1C0`、sprite `GiftBtn` 槽 `0x15FC198`，调用 `0xA8EF3C`）；
+  - `TalkButton`（名称槽 `0x15FC2A0`、sprite `TalkBtn` 槽 `0x15FC2D8`，调用 `0xA8F06C`）。
+  - `open_gift_panel` 没有别的调用入口，对应 `GiftButton` 的按钮回调。
+
+### 12.2 7×2 礼物网格与格子内容
+
+- `rebuild_gift_grid`（`0xA91D04`）：清空 `GiftGrid` 子节点，再 `friendship_store.load_gifts()`；
+  用 `0x24924925` 倒数计算 `row = i / 7`、`col = i % 7`：
+  - 格子位置 `x = col * 150 - 450`、`y = row * (-135) + 65`；
+  - 每格 140×125，14 个礼物恰好 7 列 × 2 行。
+- `add_gift_cell`（`0xA91EBC`）：
+  - 同时挂 `Button`（`onClick → send_gift(item)`）和 `GiftDragItem`（`icon = gift_sprite(id)`、
+    `on_drop = send_gift(item)`）；
+  - 图标图片 `preserveAspect = true`；
+  - `Name` 文本 = `item.name`（字号 16）；
+  - `Price` 文本 = `灵元 ` + `item.price`（字号 14，字面量 `0x165D920`）；
+  - `Exp` 文本 = `+` + `exp_today()` + bonus 时的 ` +20%`（字号 14，bonus 换色，
+    字面量 `0x16525F8`）。
+
+### 12.3 refresh / open / close
+
+- `refresh`（`0xA8F994`）：
+  - 若 `gift_count_text`（0x108）非空：写入 `礼物次数：` + `gift_number` + `/` +
+    `gift_number_max`（字面量 `0x165D980`、`0x1653228`）；
+  - 若 `gift_stock_text`（0x110）非空：写入 `礼物 ` + `gift_number`（字面量 `0x165D968`）；
+    但 `build_gift_panel` 未创建该字段，当前构建的实际界面里它保持为空；
+  - 末尾若 `gift_panel.activeSelf` 为真则调用 `rebuild_gift_grid`（`0xA9043C..4C`），
+    即只有面板打开时刷新网格。
+- `open_gift_panel`（`0xA93D3C`）：`AudioManager.click()` → `rebuild_gift_grid()` →
+  `gift_panel.SetActive(true)` → `SetAsLastSibling()`；随后
+  `transform.Find("Close")`（字面量槽 `0x15FC220`），找到则再 `SetAsLastSibling`。
+  `Close` 根对象的用途/形态未单独确认，按关闭点击区或关闭按钮理解。
+- `close_gift_panel`（`0xA93E68`）：`AudioManager.back()` →
+  `gift_panel.SetActive(false)`。
+- 网页对应取舍（ADR-0075）：`#bd-gift-panel` 贴底覆盖层，`max-height: 35vh` 保证其顶边
+  不进入 `clientY < 65vh` 的 `GiftDragItem` drop 区；打开重建 7×2 网格并滚到角色处、
+  锁定并恢复页面滚动；`×`/背景层/Escape 都走 `back`；`gift_sprite` 图标缺失，用礼物名
+  首字圆形徽章占位；原版 `Name/Price/Exp` 三行保留。
+- 顺带修复：`#bd-talk-btn` 与 `#btn-world-random` 的 `data-sfx="click"` 在
+  `web/audio.js` 的 SFX 字表里没有键名，改为默认 `ui` 音效后才真正发声。

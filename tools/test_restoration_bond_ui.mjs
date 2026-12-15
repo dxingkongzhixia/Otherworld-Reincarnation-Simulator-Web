@@ -79,11 +79,26 @@ try {
     const raw = window.Meta.talkFor(role, level, new Date().getDay(), offset);
     return '「' + String(raw).replace(/<[^>]+>/g, '') + '」';
   }, { role, level, offset });
+  const panelState = () => page.evaluate(() => {
+    const panel = document.getElementById('bd-gift-panel');
+    return {
+      hidden: !!panel.hidden,
+      title: (document.getElementById('bd-gift-title') || {}).textContent || '',
+      count: (document.getElementById('bd-gift-count') || {}).textContent || '',
+      cards: document.querySelectorAll('#bd-gifts .gift-card').length,
+      locked: document.body.classList.contains('gift-panel-open'),
+    };
+  });
 
   /* 1. 进入页面：talk_root 隐藏，refresh 已把文本预填为 day_offset=0 */
   let talk = await talkState();
   assert.equal(talk.hidden, true, 'talk_root hidden on OnEnable');
   assert.ok(talk.text.length > 0, 'refresh prefilled talk_text before showing');
+  let panel = await panelState();
+  assert.equal(panel.hidden, true, 'gift_panel hidden on OnEnable');
+  assert.equal(panel.title, '选择礼物拖到白洛竹身上', 'original gift panel prompt');
+  assert.equal(panel.count, '礼物次数：5/10', 'gift count is prefilled while hidden');
+  assert.equal(panel.cards, 0, 'gift grid is built on open, not on entering the page');
 
   /* 2. 点聊天：先取 talk_cycle=0 显示，再自增；第二次点击用 1 */
   await page.click('#bd-talk-btn');
@@ -122,7 +137,30 @@ try {
   await sleep(160);
   assert.equal((await talkState()).hidden, true, 'SSR talk hides again');
 
-  /* 4. 礼物拖拽：从卡片拖到屏幕上方 65% 区（Unity y > 0.35*height）才送 */
+  /* 4. 礼物面板：GiftButton 打开，重建 7×2 网格；面板整体位于 65% drop 线以下 */
+  await page.click('#bd-gift-open');
+  await sleep(80);
+  panel = await panelState();
+  assert.equal(panel.hidden, false, 'GiftButton opens the gift panel');
+  assert.equal(panel.title, '选择礼物拖到白洛竹身上', 'gift panel title stays original');
+  assert.equal(panel.count, '礼物次数：5/10', 'gift count shown in the panel');
+  assert.equal(panel.cards, await page.evaluate(() => window.Meta.GIFTS.length), 'open_gift_panel rebuilds the grid');
+  assert.equal(panel.locked, true, 'background scroll is locked while the panel is open');
+  const layout = await page.evaluate(() => {
+    const sheet = document.querySelector('.bond-gift-sheet').getBoundingClientRect();
+    const grid = document.getElementById('bd-gifts');
+    return {
+      sheetTop: sheet.top,
+      viewportH: window.innerHeight,
+      columns: getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length,
+      htmlOverflow: getComputedStyle(document.documentElement).overflow,
+    };
+  });
+  assert.ok(layout.sheetTop >= layout.viewportH * 0.65 - 1, 'gift sheet stays below the 65% drop line');
+  assert.equal(layout.columns, 7, 'original 7-column gift grid');
+  assert.equal(layout.htmlOverflow, 'hidden', 'html scroll lock while the panel is open');
+
+  /* 5. 礼物拖拽：从卡片拖到屏幕上方 65% 区（Unity y > 0.35*height）才送 */
   const firstCard = () => page.evaluate(() => {
     const c = document.querySelector('#bd-gifts .gift-card');
     const r = c.getBoundingClientRect();
@@ -133,10 +171,6 @@ try {
       name: c.dataset.giftName,
     };
   });
-  await page.evaluate(() => {
-    document.querySelector('#bd-gifts .gift-card').scrollIntoView({ block: 'center' });
-  });
-  await sleep(60);
   let card = await firstCard();
   const beforeDrag = await page.evaluate(() => window.Meta.data.roles[1].giftNumber);
 
@@ -155,19 +189,22 @@ try {
 
   assert.equal(await page.evaluate(() => window.Meta.data.roles[1].giftNumber), beforeDrag - 1,
     'drop in top zone calls send_gift exactly once');
+  assert.equal(await page.evaluate(() => (document.getElementById('bd-gift-count') || {}).textContent || ''),
+    '礼物次数：4/10', 'gift panel count updates after send_gift');
   assert.equal(await page.evaluate(() => !!document.querySelector('.gift-drag-ghost')), false,
     'ghost removed on drag end');
   assert.equal(await page.evaluate(() => !!document.querySelector('.gift-card.is-dragging')), false,
     'is-dragging removed on drag end');
-  const status = await page.evaluate(() => (document.getElementById('bd-status') || {}).textContent || '');
-  assert.ok(/好感/.test(status), 'send_gift status displayed: ' + status);
+  const statuses = await page.evaluate(() => ({
+    main: (document.getElementById('bd-status') || {}).textContent || '',
+    gift: (document.getElementById('bd-gift-status') || {}).textContent || '',
+  }));
+  assert.ok(/好感/.test(statuses.main), 'send_gift main status displayed: ' + statuses.main);
+  assert.ok(/好感/.test(statuses.gift), 'send_gift panel status displayed: ' + statuses.gift);
+  assert.equal((await panelState()).hidden, false, 'successful gift keeps the panel open');
 
-  /* 5. 拖到屏幕下方：不处于 drop 区，不送礼 */
+  /* 6. 拖到屏幕下方：不处于 drop 区，不送礼 */
   const beforeBottom = await page.evaluate(() => window.Meta.data.roles[1].giftNumber);
-  await page.evaluate(() => {
-    document.querySelector('#bd-gifts .gift-card').scrollIntoView({ block: 'center' });
-  });
-  await sleep(60);
   card = await firstCard();
   await page.mouse.move(card.x, card.y);
   await page.mouse.down();
@@ -182,16 +219,43 @@ try {
   assert.equal(await page.evaluate(() => window.Meta.data.roles[1].giftNumber), beforeBottom,
     'drop outside the top zone does not send');
 
-  /* 6. 普通 click 仍然送一次（原版 add_gift_cell 同时绑 Button.onClick 和 GiftDragItem.on_drop） */
-  await page.evaluate(() => {
-    document.querySelector('#bd-gifts .gift-card').scrollIntoView({ block: 'center' });
-  });
-  await sleep(60);
+  /* 7. 普通 click 仍然送一次（原版 add_gift_cell 同时绑 Button.onClick 和 GiftDragItem.on_drop） */
   const clickCard = await page.$('#bd-gifts .gift-card');
   await clickCard.click();
   await sleep(140);
   assert.equal(await page.evaluate(() => window.Meta.data.roles[1].giftNumber), beforeBottom - 1,
     'plain click still sends a gift');
+  assert.equal(await page.evaluate(() => (document.getElementById('bd-gift-count') || {}).textContent || ''),
+    '礼物次数：3/10', 'gift panel count updates after the click path too');
+
+  /* 8. 关闭：× / 背景层 / Escape，都释放滚动锁 */
+  await page.click('#bd-gift-close');
+  await sleep(80);
+  panel = await panelState();
+  assert.equal(panel.hidden, true, '× closes the gift panel');
+  assert.equal(panel.locked, false, '× releases the background scroll lock');
+
+  await page.click('#bd-gift-open');
+  await sleep(60);
+  await page.mouse.click(12, 12);
+  await sleep(80);
+  assert.equal((await panelState()).hidden, true, 'clicking the backdrop closes the gift panel');
+
+  await page.click('#bd-gift-open');
+  await sleep(60);
+  await page.keyboard.press('Escape');
+  await sleep(80);
+  assert.equal((await panelState()).hidden, true, 'Escape closes the gift panel');
+
+  /* 9. 网页适配：打开时滚到角色处并锁定滚动，关闭后恢复原滚动位置 */
+  await page.evaluate(() => window.scrollTo(0, 20));
+  const scrollBeforeOpen = await page.evaluate(() => window.scrollY);
+  await page.evaluate(() => document.getElementById('bd-gift-open').click());
+  await sleep(60);
+  assert.equal(await page.evaluate(() => window.scrollY), 0, 'opening scrolls the character into view');
+  await page.click('#bd-gift-close');
+  await sleep(80);
+  assert.equal(await page.evaluate(() => window.scrollY), scrollBeforeOpen, 'closing restores the previous scroll');
 
   assert.deepEqual(errors, [], 'no console/page errors');
   console.log('RESTORATION BOND UI TEST PASS');

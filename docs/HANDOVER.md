@@ -9,7 +9,7 @@
 > 本地完整 APK 研究目录只作为参考，不要从其中复制原始 APK、解包物、素材、存档或生成资源到公开主线。
 >
 > **2026-12-15 换会话补充：** 本工作区主线 clone 是 `D:\dshWork\isekai-rebirth-simulator-web`（带 `.git`）；另一环境的本地副本 `D:\dshWork\isekai-rebirth-simulator-full-20261214` 在本工作区不存在，不要按该路径找目录。
-> GitHub `main` 已推进到 ADR-0074（2026-12-15；含 ADR-0066 存档导入/导出 + 冲突 UI、M1/M2、SimpleBar、ADR-0067～0074）；最新哈希以 `git log -1` 为准。
+> GitHub `main` 已推进到 ADR-0075（2026-12-15；含 ADR-0066 存档导入/导出 + 冲突 UI、M1/M2、SimpleBar、ADR-0067～0075）；最新哈希以 `git log -1` 为准。
 > 详细状态、验证结果和下一步见 `docs/HANDOVER-V2.md` 顶部「2026-12-15 换会话状态」。
 >
 > **2026-12-15 玩法侧全面复原专项：** M0 基线与 M1 开局/主链复原已完成，见 `docs/RESTORATION-MATRIX.md`
@@ -48,6 +48,15 @@
 > 循环待机、聊天一次 `animation_3`、送礼一次 `animation_4`。新增浏览器门禁
 > `restoration-bond-ui`（`tools/test_restoration_bond_ui.mjs`）。未做覆盖层 `gift_panel`、
 > 礼物图标与美术贴图。
+>
+> **2026-12-15 羁绊礼物面板覆盖层（ADR-0075，已推送）：** 将礼物网格从主页面移入
+> `#bd-gift-panel` 底部面板，默认隐藏，点「赠送礼物」后才重建（对应 `open_gift_panel`）；
+> 标题为原版 `选择礼物拖到白洛竹身上`，计数 `礼物次数：n/m`、关闭按钮 `×`，7 列 × 2 行紧凑
+> 礼物格（`Name` / `灵元 Price` / `+Exp(+20%)`）。面板 `max-height:35vh` 保证整个面板位于
+> 65% drop 线以下；打开滚到角色并锁页面滚动，`×`/背景层/Escape 关闭并恢复滚动和 `back`
+> 音效。主状态与面板内状态分离；修复聊天/随机世界按钮 `data-sfx="click"` 无对应 SFX 键的
+> 静音问题。`test_restoration_bond_ui.mjs` 追加面板断言，`e2e_meta.mjs` 先开面板再送礼。
+> 未做 `gift_sprite` 礼物图标、`GiftBtn`/`TalkBtn` 贴图与面板背景图。
 
 ---
 
@@ -89,7 +98,7 @@
 1. **游玩 UI / 表现（M2 剩余）**：✅ 行式日志/作者面板/行内选项/三角指示/滚动裁剪/结束页 `share_button`/`death_animator`/`rebirth` 已完成（ADR-0072）；
    `author`/`like`/`dislike` 已由生成器保留并重建 `web/data/*.js`；`picture`/`tag` 与原版纹理仍待 M4。
 2. **M3 经验雨/强化**：✅ `debug_trigger_rain` → 20–29 颗、`spawn_award` 球值公式、1–3s 计时与逐颗出现、LongPress 600ms+40ms 连发、进度条/重置提示已完成（ADR-0073）；剩余原版吸收/飞行曲线与纹理、`award_exp_flow` 分步入账取舍。
-3. **羁绊/礼包剩余表现**：✅ 对话 5 秒自动隐藏、`talk_cycle` 顺序、切角色清 cycle、`GiftDragItem` 拖拽、Spine 动画名已补（ADR-0074）；剩余覆盖层 `gift_panel`、`ProgressHeart`/`TalkBtn`/`GiftBtn` 贴图与对话面板动画。
+3. **羁绊/礼包剩余表现**：✅ 对话 5 秒自动隐藏、`talk_cycle` 顺序、切角色清 cycle、`GiftDragItem` 拖拽、Spine 动画名（ADR-0074）与覆盖层 `gift_panel`（ADR-0075）已补；剩余 `gift_sprite` 礼物图标、`ProgressHeart`/`TalkBtn`/`GiftBtn` 贴图、面板背景图与对话面板动画。
 4. **M4 界面规格与原版资源**：拆 Unity 场景/prefab 布局坐标、字体/颜色/动效/音频触发；建立 APK 资源模式与程序化兜底双轨；逐屏美化。
 5. 同步 GitHub：在本工作区直接 `git pull --ff-only origin main` / `git push`，推完用 `git ls-remote origin main` 确认；不要覆盖本地研究目录 `isekai-rebirth-simulator`。
 
