@@ -837,3 +837,90 @@ Advice=0, Loading=1, Start=2, Talent=3, Property=4, Playing=5
   `awardRain.balls[].delay` 保存 1–3s 间隔；`Meta.collectAward` 仍立即把球值加到 `unExperience`
   以保证 v2 “逐球入账原子且幂等”，原版 `award_exp_flow` 的 1s 等待 + 5 段计数改为 UI 上的
   `+value` 浮字动效。
+
+---
+
+## 11. 2026-12-15 灵魂羁绊：对话隐藏 / 礼物拖拽 / Spine 动画（ADR-0074）
+
+### 11.1 进入与切换角色
+
+- `SoulBondController.OnEnable`（`0xA8CA34`）：
+  - `talk_cycle`（0xF4）= 0；
+  - 若 `talk_hide`（0xB0）存在则 `StopCoroutine`；
+  - `talk_root`（0xA8）与 `gift_panel`（0xF8）都 `SetActive(false)`；
+  - `hide_menu_chrome`（`0xA8F5F8`）后调用 `refresh`（`0xA8F994`）。
+- `refresh`（`0xA8F994`）：
+  - 记录 `DateTime.Now` 到 0x128；
+  - 调 `SoulBondSpine.show_role(current_role)`（`0xA8FB48`）；
+  - 调 `friendship_store.talk_for(current_role, role.level, now, 0)`：
+    `0xA901DC` 处 `w3=wzr`，即 day_offset 固定 0，把结果写进 `talk_text`（0x88）。
+    **显示与否由 `talk_root` 控制，refresh 不显示对话**。
+- `switch_role`（`0xA937CC`）：
+  - `role == 1 && !ssr_unlocked` 时只 `set_status(锁定文案)` 并返回；
+  - 否则 `current_role = role`、`talk_cycle = 0`、`StopCoroutine(talk_hide)`、
+    `talk_root.SetActive(false)`、`heart_tip = -1`、`set_status(空串)`、`refresh`。
+
+### 11.2 refresh_talk / hide_talk
+
+- `SoulBondController.refresh_talk`（`0xA93A34`）：
+  1. `role = friendship_store.role(current_role)`；
+  2. `text = talk_for(current_role, role.level, DateTime.Now, talk_cycle)`；
+  3. 给 `talk_text` 赋值后 **才** `talk_cycle++`（0xF4：`add w8,#1`）；
+  4. `talk_root.SetActive(true)` + `Transform.SetAsLastSibling()`；
+  5. 若有旧 `talk_hide` 协程则 `StopCoroutine`；随后 `StartCoroutine(hide_talk(5.0f))`，
+     把返回的 Coroutine 写回 `talk_hide`；
+  6. `AudioManager.click()`、`SoulBondSpine.play_talk()`、`set_status(空串)`。
+- `hide_talk`（`0xA93C50`）的迭代器 `MoveNext`（`0xA94910`）：
+  `new WaitForSecondsRealtime(seconds)` 后若 `talk_root` 非空则 `SetActive(false)`，
+  并把 `talk_hide` 清空。注意是 **realtime**，不受 `Time.timeScale` 影响。
+
+### 11.3 GiftDragItem / add_gift_cell / send_gift
+
+- `GiftDragItem` 实现 `IBeginDragHandler` / `IDragHandler` / `IEndDragHandler`，
+  字段：`on_drop`(0x20)、`icon`(0x28)、`ghost`(0x30)、`ghost_rect`(0x38)、
+  `canvas`(0x40)。
+- `add_gift_cell`（`0xA91EBC`）：礼物格同时挂 `Button.onClick` 与 `GiftDragItem`；
+  `GiftDragItem` 的 `icon` 取 `gift_sprite(item.id)`、`on_drop` 取一个调用
+  `send_gift(item)` 的委托。因此点击与拖拽释放最终都进入 `send_gift`。
+- `GiftDragItem.OnEndDrag`（`0xA8412C`）：
+  - 销毁并清空 `ghost`；
+  - `PointerEventData.position.y`（0x108）与 `Screen.height * 0.35f` 比较；
+    仅当 `position.y > height * 0.35` 时才执行 `on_drop`。
+  - 0.35f 常量位于 `0x376EE0`（`0x3EB33333`）。
+  - Unity 的 pointer y 从屏幕底部向上，所以网页对应为
+    `clientY < innerHeight * (1 - 0.35)`。
+- `SoulBondController.send_gift`（`0xA93F04`）成功路径尾部（`0xA942DC` 之后）：
+  - 调 `SoulBondSpine.play_gift()`；
+  - 若 `add_exp` 的返回值 ≥1 调 `AudioManager.level_up()`；
+  - `set_status(成功文案)`、`refresh()`。
+
+### 11.4 SoulBondSpine 动画名
+
+字符串字面量先通过 metadata usage 槽（`0x15FC...`）在 `.rela.dyn` 中的
+`R_AARCH64_RELATIVE` addend 定位，再查 `stringliteral.json`：
+
+| 方法 | 槽 | addend | 字面量 |
+|---|---|---|---|
+| `play_talk` (`0xA93CCC`) | `0x15FC610` | `0x1659600` | `animation_3` |
+| `play_gift` (`0xA94394`) | `0x15FC668` | `0x1659608` | `animation_4` |
+| `play_idle` (`0xA95514`) SSR 分支 | `0x15FC6A0` | `0x16595F0` | `animation_1` |
+| `play_idle` (`0xA95514`) SR 分支 | `0x15FC6C0` | `0x16595F8` | `animation_2` |
+
+- `play_idle` 按 `current_role == 1` 用 `csel` 在 `animation_1`/`animation_2` 间选择。
+- `play_anim`（`0xA953EC`）先把传入名与 `animation_1`、`animation_2` 比较，只有这两者
+  `loop=true`；最终调用 `Spine.AnimationState.SetAnimation(trackIndex=0, name, loop)`
+  （`0x12715E8`），**不存在追加待机动画的 `AddAnimation` 调用**。
+- 因此待机是循环动画，`play_talk`/`play_gift` 是一次性动画；网页原先每 5.2 秒轮播 5 段
+  动画的行为在 ADR-0074 中删除并改为上述映射（保留一个非原版「换动作」按钮用于手动浏览）。
+
+### 11.5 网页实现取舍
+
+- `meta-ui.js`：`renderBondTalk` 只预填 `day_offset=0`；`refreshBondTalk` 实现
+  “先取 `talk_cycle` 再自增”、显示、5s 计时器与 `SpineView.playTalk`；
+  `#btn-bond` 与页签切换执行隐藏/清 cycle；`GiftDragItem` 等价逻辑通过 pointer
+  events 实现（ghost、6px 启动阈值、0.35 视口底边比例 drop 区、拖拽后拦截补发 click）。
+- `spine.js`：`playIdle(role)` / `playTalk(role)` / `playGift(role)` 分别映射到
+  `animation_2`/`animation_1`、`animation_3`、`animation_4`；不再自动轮播，只有
+  `animation_1`/`animation_2` loop。`#bd-anim` 仍可手动切换。
+- 未做：`build_gift_panel` 的覆盖层礼物面板、`gift_sprite` 图标（ghost 用文字）、
+  `ProgressHeart`/`TalkBtn`/`GiftBtn` 贴图、对话面板的出现/隐藏动画。

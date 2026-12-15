@@ -91,9 +91,9 @@
 | 灵魂强化公式 | `exp_for_level=(5L+3)L+100`；`upgrade_once` VA 0xA972A4 吸收 `floor(level_exp/100)`、升级循环；`enter_life` 重置 `level=1/useProgressExp=0`、`unExperience<=0→100` | 公式与 `onEnterLife` 已对齐；`upgradeOnce` 循环成本已核对 | ✅ | 仍缺 LongPress 长按连发与吸收/飞行特效（M3/UI） |
 | 重置/每日 | `refresh_daily_reset` VA 0xA7C90C：跨日 `resetDate=today,resetUnmber=1`；否则 `<0→0, >=2→1`；`reset_points`（VA 0xA97DBC）写 `unUsedTime=DateTime.Now.ToString()` | `refreshDaily` 精确分支（本地时区，`giftDay` 即 `resetDate`）+ `resetPoints` 写 `unUsedTime` 并落库 `profile_state.un_used_time`（ADR-0071）；`upDateTime`/`getTalentsCount` 经偏移扫描确认原版无读写点，不落库 | ✅ | 后续若发现新证据再补遗留字段 |
 | 灵魂羁绊公式 | `level_cost`、`need_next`、`add_exp`、`bond_tier`、`ssr_unlocked` 已还原 | `meta-core.js` 实现 | ✅ | 用边界等级 0/19/20 与溢出经验补单测 |
-| 羁绊角色/页签 | `SoulBondController`：SR/SSR 双页签、`switch_role`、`current_role`、`lock_text`、`milestone_hearts`、`bonus_text` | 已补 SR/SSR 双页签、SSR 锁定提示、双角色独立进度、5/15/20 心形里程碑、`bonus_text`、富文本对话与 `talk_cycle` 轮换（ADR-0070） | 🟡 | 规则与 DOM 已对齐；原版贴图/礼物拖拽面板/对话定时隐藏动画仍待 M4 |
-| 礼物/每日次数 | `friendship_role.gift_number/max`；`friendship_gift.exp_today/bonus_today`；`send_gift` 扣 `unExperience` | 每角色 `giftNumber`(默认5)/`giftNumberMax`(默认10) 落库 `bond_roles.gift_number`；`sendGift(giftId, roleId)` 按角色扣次数；`bonusToday/bonusText` 已实现；原版无按天重置礼物次数 | ✅ | 旧全局 `giftsToday` 仅保留兼容；拖拽礼物面板表现见 UI 矩阵 |
-| 对话 | `talk_for(role_id, level, now, day_offset)`、`talk_stage(level)`、富文本 `<color=#FF0000>`、`talk_cycle`/隐藏协程 | `talkFor(roleId, level, weekday, dayOffset)` 按 `talk_stage` + SR/SSR 行 + 星期偏移；UI 渲染 `<color>` 彩色并支持聊天轮换 | 🟡 | 仅剩 5 秒自动隐藏协程/原版对话面板动画 |
+| 羁绊角色/页签 | `SoulBondController`：SR/SSR 双页签、`switch_role`、`current_role`、`lock_text`、`milestone_hearts`、`bonus_text` | 已补 SR/SSR 双页签、SSR 锁定提示、双角色独立进度、5/15/20 心形里程碑、`bonus_text`、富文本对话与 `talk_cycle` 轮换（ADR-0070）；ADR-0074 补对话默认隐藏/点聊天 5 秒隐藏、切角色清 cycle、Spine 待机/闲聊/送礼动画映射 | 🟡 | 行为与 DOM 已对齐；剩余原版贴图、覆盖层礼物面板、对话面板出现/隐藏动画 |
+| 礼物/每日次数 | `friendship_role.gift_number/max`；`friendship_gift.exp_today/bonus_today`；`send_gift` 扣 `unExperience`；`add_gift_cell` 同时挂 Button.onClick + GiftDragItem | 每角色 `giftNumber`(默认5)/`giftNumberMax`(默认10) 落库 `bond_roles.gift_number`；`sendGift(giftId, roleId)` 按角色扣次数；`bonusToday/bonusText` 已实现；原版无按天重置礼物次数；ADR-0074 补 `GiftDragItem` 等价拖拽（ghost、0.35 底边比例 drop 区、拖拽后 click 抑制） | ✅ | 旧全局 `giftsToday` 仅保留兼容；覆盖层礼物面板/`gift_sprite` 图标仍待 M4 |
+| 对话 | `talk_for(role_id, level, now, day_offset)`、`talk_stage(level)`、富文本 `<color=#FF0000>`、`talk_cycle`/隐藏协程 | `talkFor(roleId, level, weekday, dayOffset)` 按 `talk_stage` + SR/SSR 行 + 星期偏移；UI 渲染 `<color>` 彩色；ADR-0074 补 OnEnable/switch_role 隐藏、refresh 预填 day_offset=0、refresh_talk 先取 cycle 再 +1、5s realtime 隐藏与自动重启计时 | ✅ | 原版对话面板出现/隐藏动画与贴图待 M4 |
 | 礼包码 | `GiftCodeController.send` VA 0xA832D8：`unExperience+=max(exp,0)`；`talents>=1` 加到 `upDateTalentsCount`（非 `giftTalents`）；已用码在 PlayerPrefs；成功后 `close_after_delay` | 已实现 `max(0, exp)`、`max(0, talents)>=1` 写入既有 `giftTalents` 列（语义=upDateTalentsCount）、成功 2 秒后自动关闭 | ✅ | usedCodes 按网页存档后端保存（不再用 PlayerPrefs）；`getTalentsCount` 消费路径待后续 |
 | 礼包天赋计数 | `migrate_legacy_rewards` 把 PlayerPrefs 的值加到 `upDateTalentsCount`(0x4C)；`send` 的 `talents` 也写 0x4C | `giftTalents` 承载 `upDateTalentsCount` 并累加；`getTalentsCount` 仍无消费/展示路径 | 🟡 | `getTalentsCount` 来源与消费路径仍待反汇编确认 |
 | 人生流水/中途续玩 | 原版 `save_system.save` 无调用者；网页按 `restore` 语义扩展 `extras`；v2 `life_history` 为网页新增；`rebirth` 回主菜单 | 已实现 `run_save`/`lives`/继续上一世；结束页已补分享/重生与 DeathAnimator 兜底（ADR-0072） | ✅ | 保持兼容；原版结束页纹理待 M4 |
@@ -113,7 +113,7 @@
 | `screen-play` | `PlayingController`：行式日志、行内选项、作者展开、点击推进、死亡动画、分享/重生、三角指示、滚动/裁剪 | ADR-0072：行卡（年龄/正文/嵌套 delta/作者开关/行内选项/三角）、`next_advance_time` 0.4s、40 行裁剪、DeathAnimator 覆盖层；旧 `#choices button` 选择器保留 | 🟡 | 行为/结构已对齐；剩余原版纹理 `ContentText`/`TitleBgNoLine`/`Triangle` 等与精确排版、`picture` 配图 |
 | `screen-death` | `PlayingController.end_view` + `DeathAnimator` + `share_button/rebirth_button` + `Lose_death/Win_death/end_btn` | ADR-0072：结果面板 + 分享（Web Share/剪贴板）+ 再次转生；自然结束叠加纯 CSS DeathAnimator（胜 2.8s / 败 4.2s，可跳过） | 🟡 | 原版 `Lose_death`/`Win_death`/`sharelife`/`returnlife` 纹理与构图待 M4；动画改为先切屏后叠加（有意偏差） |
 | `screen-strengthen` | `SoulStrengthenController`：等级/经验条/重置/长按吸收/四属性/粒子与吸收动画 | 文本行 + 奖励球 + 按钮 + 四属性行 | 🟡 | 缺经验条 Slider、长按、吸收/飞行特效、重置提示、原始纹理 `Attribute*`、`ProgressBar*`、`absorb`、`Level5/15/20`、`exp_ball` 等 |
-| `screen-bond` | `SoulBondController`：SR/SSR 页签、心形里程碑、立绘、礼物网格/拖拽、对话/隐藏、状态/锁定 | 已有双页签/角色切换、心形里程碑、彩色对话、聊天轮换、每角色礼物次数、加成文本、Spine | 🟡 | 缺原版贴图/礼物拖拽面板/对话 5 秒隐藏动画、`ProgressHeart` 等美术资源 |
+| `screen-bond` | `SoulBondController`：SR/SSR 页签、心形里程碑、立绘、礼物网格/拖拽、对话/隐藏、状态/锁定 | 双页签/角色切换、心形里程碑、每角色礼物次数、加成文本；ADR-0074：对话默认隐藏/点击 5s 隐藏、GiftDragItem 拖拽送礼、Spine 待机/闲聊/送礼动画 | 🟡 | 缺原版贴图/覆盖层礼物面板/对话面板动画、`ProgressHeart` 等美术资源 |
 | `screen-giftcode` | `GiftCodeController`：输入框/提示/结果/发送/延时关闭 | 简单输入 + 按钮 + 结果文本 | 🟡 | 缺原版 `InputTextBg`/按钮/关闭时序与视觉 |
 | 加载/公告/健康游戏提示 | `LoadingPage`、`AdvicePage`、`AdaptiveCanvas`；资源 `PleaseWait_1`、`健康游戏文案`、`UpdateBg`、`Update?`、`Tip_1` 等 | 无 | ❌ | 需确认是否要按原版启动流程恢复加载页/公告/健康游戏页，以及是否影响现有 boot 快速启动 |
 | v2 附加弹窗 | 非原版：迁移、存档导入导出、冲突、remote 登录、插件面板 | 已有，风格偏工程 UI | ✅(功能) | 不属于 APK 还原范围，但应在视觉统一时保留功能与可访问性 |
@@ -139,7 +139,7 @@
 | 天赋页 | `Talent_title`、`ContentTalent`、`Talent_btn`、`HaveAllTalent_is`、`Borders`（代码内有 Sprite[] 但资源表未见同名细分待核对） | 未用 | 需还原卡片/稀有度/选中态/按钮 |
 | 游玩/结束 | `fantasy_bg`（已作背景）、`ContentText`、`TitleBg`/`NoLine`、`sharelife`、`returnlife`、`Lose_death`、`Win_death`、`end_btn` | 仅背景 | 需还原日志行/选择行/作者面板/结束页/分享 |
 | 强化/经验雨 | `Attribute*`、`ProgressBar*`、`absorb`、`exp_ball`、`Waward`/`Gaward`、`Level5/15/20`、`ResetAttTxtBg`、`usedAttBg`、`btn_add_gold`/`min` | 未用 | 需还原进度条、球、吸收/飞行特效、属性点视觉 |
-| 羁绊 | `BaiLuozhu*`、`bailuozu`（Spine）、`FriendShipGold*`、`TalkBtn`、`GiftBtn`、`ProgressHeart`、`ProgressLine*`、`LockRole`、`GivrGiftTips`、`Level*` | 头像/徽章/Spine | 缺 SSR、心形里程碑、礼物网格/拖拽、对话/锁定视觉 |
+| 羁绊 | `BaiLuozhu*`、`bailuozu`（Spine）、`FriendShipGold*`、`TalkBtn`、`GiftBtn`、`ProgressHeart`、`ProgressLine*`、`LockRole`、`GivrGiftTips`、`Level*` | 头像/徽章/Spine；ADR-0074 后立绘按角色/闲聊/送礼切动画 | 缺原版切换/拖拽视觉、`ProgressHeart`/`TalkBtn`/`GiftBtn` 贴图、覆盖层礼物面板与图标 |
 | 礼包/通用 | `InputTextBg`、`GiftYesBtn`、`Tip_1`、`WarningSign`、`Tip_*`、117 张小图标 | 未用 | 需分类映射 |
 | 小图标/属性图标 | `mag/lick/wit/magicpower/fam/agi/str/charm/luck/chare/fami/phyi/stre/agim`、`icon_*`、`Att_*` | 未用 | 属性条可用原版图标替换文字 |
 | 音频 | 8 段全部在 `web/assets/audio/`；`audio.js` 已映射 3 BGM + 5 SFX | 已接入 | 映射依据是“挂载位置推断”，需核对原版 AudioSource/触发时机 |
@@ -164,7 +164,7 @@
 
 7. `PlayingController`：✅ 行结构/作者面板/行内选项/三角/`next_advance_time`/`death_animator`/`share_button`/`row` 裁剪已按反汇编复原（ADR-0072）；剩余 `picture=1` 配图与原版纹理。
 8. `SoulStrengthenController`：✅ 数值/计时/长按/进度条/重置提示/逐颗出现已还原（ADR-0073：`spawn_award` 公式、20–29 颗、1–3s timer、600ms+0.04s 长按、progress bar、`今日重置次数已用完` 1.5s）；剩余 `absorb`/`fly` 原版动效与纹理。原版 `award_exp_flow` 1s+5 段入账在网页改为原子入账 + UI 浮字（有意偏差）。
-9. `SoulBondController`：SR/SSR 角色切换、每日次数是否按角色独立、`send_gift` 对 SSR 的行为、`bonus_today/bonus_text`、`talk_for(role_id, level, now, day_offset)`、富文本颜色与 `talk_stage`。
+9. `SoulBondController`：✅ 规则与交互已对齐（ADR-0070：双页签/次数/富文本/`bonus_text`；ADR-0074：`talk_root` 隐藏、`refresh_talk` 5s、`switch_role` 清 cycle、GiftDragItem 拖拽、Spine 动画名）；剩余 `gift_panel` 覆盖层、礼物图标与美术贴图。
 10. `GiftCodeController.send`：`talents` 写回哪个字段，`getTalentsCount/upDateTalentsCount` 如何被消费；兑换成功后的延时关闭/提示。
 11. `AudioSource` 触发：8 段音频在原版 UI 的实际绑定位置和时机（当前为推断）。
 12. 数据异常处理：孤儿 pid（修仙 101 条）、空正文（魔幻 10 条）、`picture=1`（修仙 2 条）、`type=2`（修仙 2 条）、`ismain/ismain=2` 自动链中的年份/跳转。
@@ -198,7 +198,8 @@
 2. ✅ 羁绊/每日/礼包码/随机世界对齐（ADR-0070）：SR/SSR 双页签与锁定、每角色 `gift_number/gift_number_max`（默认 5/10，落库 v3/v4）、`bonus_today/bonus_text`、`talk_for(role,level,now,day_offset)` 富文本、心形里程碑、`refresh_daily_reset` 精确分支（本地时区）、礼包码 `max` 与 `upDateTalentsCount` 映射/延时关闭、`pick_random` 随机世界按钮；新增 `tools/test_restoration_bond.mjs`，fast gate 30 步。
 3. ⏳ RNG 仍为 `mulberry32` vs 原版 `System.Random`；是否复刻触发序列待定。
 4. ✅ 补原版 `PlayingController` 行式 UI/作者面板/结束页/分享/死亡动画（ADR-0072；生成器已保留 author/like/dislike，`picture`/`tag` 待评估；纹理仍属 M4）。
-5. ✅ `unUsedTime` 落库（ADR-0071）；`upDateTime`/`getTalentsCount` 经偏移扫描确认原版无读写点、不落库。⏳ 剩余：礼包码/强化剩余美术表现与礼物拖拽面板。
+5. ✅ `unUsedTime` 落库（ADR-0071）；`upDateTime`/`getTalentsCount` 经偏移扫描确认原版无读写点、不落库。⏳ 剩余：礼包码/强化剩余美术表现与覆盖层礼物面板。
+6. ✅ 羁绊对话 5s 自动隐藏 / `talk_cycle` 先取后增 / 切角色重置 / `GiftDragItem` 拖拽 / Spine 动画名（ADR-0074）；新增浏览器门禁 `restoration-bond-ui`；剩余 `gift_panel` 覆盖层与贴图。
 
 ### M3：元进度/经验雨深挖与功能补齐
 1. 灵魂强化长按连发、吸收/升级循环、每日重置/日期字段完整对齐（✅ 长按 600ms+40ms、进度条、重置提示、每日字段已补，ADR-0073；吸收/飞行视觉仍为 CSS 简化）。
@@ -233,7 +234,7 @@ M2 元进度/羁绊部分已完成（2026-12-15，ADR-0070）：世界随机按�
 仍未完成（后续 M2–M4）：
 
 1. ~~**世界选择缺随机按钮**~~ ✅ 已补（ADR-0070）。
-2. **羁绊系统剩余**：拖拽礼物面板、原版 `ProgressHeart`/`TalkBtn`/`GiftBtn` 贴图、对话 5 秒自动隐藏协程；核心双角色/次数/对话/加成已对齐。
+2. **羁绊系统剩余**：✅ 对话 5 秒隐藏、`talk_cycle` 顺序、切角色重置、`GiftDragItem` 等价拖拽与 Spine 动画名已补（ADR-0074）；剩余覆盖层 `gift_panel`、`gift_sprite` 图标、原版 `ProgressHeart`/`TalkBtn`/`GiftBtn` 贴图与对话面板动画。
 3. **灵魂强化/每日字段剩余**：长按连发、吸收/飞行特效；`unUsedTime` 已落库，`upDateTime`/`getTalentsCount` 确认原版无读写点不落库；礼包码字段映射和延时关闭已完成。
 4. **游玩界面/表现**：行为与 DOM 结构已补（ADR-0072：行卡/作者/分享/死亡动画/行内选择/三角/裁剪）；剩余 `picture`/`tag` 与大量原版 UI 纹理（属性、天赋、羁绊、强化、结束页、112+ 小图标）未接入。
 5. **界面规格尚未系统提取**：原版 Unity 场景/prefab 层级、坐标、字体、颜色、动效、音频触发和 `AdaptiveCanvas` 分辨率待拆；当前 CSS 是近似重绘。

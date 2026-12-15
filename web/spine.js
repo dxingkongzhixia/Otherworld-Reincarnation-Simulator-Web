@@ -20,7 +20,14 @@
 (() => {
   const VENDOR = 'vendor/';
   const SKELETON_URL = 'assets/spine/bailuozhu.json'; // 只作为 Assets 的 key 用，不真的去请求
-  const ANIM_SWITCH_MS = 5200;
+  // 原版 SoulBondSpine：play_idle（0xA95514）按角色选 animation_2（SR）/ animation_1（SSR），
+  // play_talk（0xA93CCC）播 animation_3，play_gift（0xA94394）播 animation_4。
+  // 字符串由 libil2cpp 的 metadata usage 槽 + .rela.dyn 解析；play_anim（0xA953EC）只对
+  // animation_1/animation_2 传 loop=true，talk/gift 是一次性动画。
+  const ANIM_IDLE_SR = 'animation_2';
+  const ANIM_IDLE_SSR = 'animation_1';
+  const ANIM_TALK = 'animation_3';
+  const ANIM_GIFT = 'animation_4';
 
   let pixiPromise = null;
   let fetchPatched = false;
@@ -197,17 +204,31 @@
       // spine 3.8 的 skeletonData.animations 是数组，不是对象
       const names = (spineData.animations || []).map((a) => (a && a.name) || a).filter(Boolean);
       this.animations = names;
-      let index = 0;
-      if (names.length) spine.state.setAnimation(0, names[0], true);
-
-      let timer = null;
+      let boundRole = 0;
+      const hasAnim = (name) => names.indexOf(name) >= 0;
+      const playAnimation = (name, loop) => {
+        if (!hasAnim(name)) return false;
+        spine.state.setAnimation(0, name, loop);
+        return true;
+      };
+      const idleName = (role) => (Number(role) === 1 ? ANIM_IDLE_SSR : ANIM_IDLE_SR);
+      const playIdle = (role) => {
+        boundRole = Number(role) === 1 ? 1 : 0;
+        const name = idleName(boundRole);
+        if (!playAnimation(name, true) && names.length) playAnimation(names[0], true);
+      };
+      const playOnce = (name, role) => {
+        if (role !== undefined) boundRole = Number(role) === 1 ? 1 : 0;
+        playAnimation(name, false);
+      };
+      // 手动「换动作」按钮用：保留所有 5 段动画的浏览入口。
+      let index = Math.max(0, names.indexOf(ANIM_IDLE_SR));
       const cycle = () => {
         if (!names.length) return;
         index = (index + 1) % names.length;
-        spine.state.setAnimation(0, names[index], false);
-        spine.state.addAnimation(0, names[index], true, 0);
+        spine.state.setAnimation(0, names[index], true);
       };
-      timer = window.setInterval(cycle, ANIM_SWITCH_MS);
+      if (names.length) playIdle(0);
 
       const resize = () => {
         const w = Math.max(1, container.clientWidth);
@@ -233,9 +254,11 @@
         spine,
         canvas,
         next: cycle,
+        playIdle,
+        playTalk: (role) => playOnce(ANIM_TALK, role),
+        playGift: (role) => playOnce(ANIM_GIFT, role),
         ready: { PIXI, app, spine, animations: names },
         destroy() {
-          window.clearInterval(timer);
           if (observer) observer.disconnect();
           else window.removeEventListener('resize', resize);
         },
@@ -246,6 +269,21 @@
     /** 换下一段动画（给「换动作」按钮用） */
     next() {
       if (mounted && mounted.next) mounted.next();
+    },
+
+    /** 进入羁绊页 / 切 SR·SSR 页签：回到该角色的循环待机动画 */
+    playIdle(role) {
+      if (mounted && mounted.playIdle) mounted.playIdle(role);
+    },
+
+    /** 点「聊天」：SoulBondSpine.play_talk -> animation_3（一次） */
+    playTalk(role) {
+      if (mounted && mounted.playTalk) mounted.playTalk(role);
+    },
+
+    /** 送礼成功：SoulBondSpine.play_gift -> animation_4（一次） */
+    playGift(role) {
+      if (mounted && mounted.playGift) mounted.playGift(role);
     },
 
     destroy() {
@@ -264,4 +302,3 @@
   window.SpineView = SpineView;
   void fetchPatched;
 })();
-

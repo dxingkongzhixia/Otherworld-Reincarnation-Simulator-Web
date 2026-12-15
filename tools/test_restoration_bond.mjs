@@ -195,12 +195,22 @@ const html = fs.readFileSync(path.join(ROOT, 'web', 'index.html'), 'utf8');
 for (const id of ['btn-world-random', 'bd-tab-sr', 'bd-tab-ssr', 'bd-hearts', 'bd-bonus', 'bd-gift-count']) {
   assert.ok(html.includes('id="' + id + '"'), 'index.html missing #' + id);
 }
+assert.ok(/<p class="bond-talk" id="bd-talk" hidden><\/p>/.test(html), 'talk_root starts hidden (OnEnable)');
 const playJs = fs.readFileSync(path.join(ROOT, 'web', 'app', 'play.js'), 'utf8');
 assert.ok(/function pickRandomWorld/.test(playJs), 'play.js missing pickRandomWorld');
 assert.ok(/'magic' : 'xiuxian'/.test(playJs), 'pick_random maps Random.Range(0,2) to magic/xiuxian');
 const metaUi = fs.readFileSync(path.join(ROOT, 'web', 'app', 'meta-ui.js'), 'utf8');
-assert.ok(/talkFor\(bondRole, role\.level, weekday, talkCycle\)/.test(metaUi), 'meta-ui talkFor call');
-assert.ok(/sendGift\(g\.id, bondRole\)/.test(metaUi), 'meta-ui sendGift passes current role');
+assert.ok(/talkFor\(bondRole, role\.level, weekday, dayOffset\)/.test(metaUi), 'meta-ui talkFor call');
+assert.ok(/setBondTalkText\(role, new Date\(\)\.getDay\(\), talkCycle\)/.test(metaUi),
+  'refresh_talk reads talk_cycle before increment');
+assert.ok(/talkCycle \+= 1/.test(metaUi) && /talkEl\.hidden = false/.test(metaUi),
+  'refresh_talk increments the cycle and shows talk_root');
+assert.ok(/BOND_TALK_HIDE_MS = META_FAST \? 100 : 5000/.test(metaUi), '5s hide_talk coroutine');
+assert.ok(/BOND_GIFT_DROP_BOTTOM_RATIO = 0\.35/.test(metaUi), 'GiftDragItem drop threshold 0.35');
+assert.ok(/function onGiftPointerDown/.test(metaUi) && /function giveGift/.test(metaUi),
+  'gift drag/click share send_gift');
+assert.ok(/giveGift\(g\.id, bondRole\)/.test(metaUi) && /roleId: bondRole/.test(metaUi),
+  'gift click/drag passes current role');
 assert.ok(/bondRichText/.test(metaUi), 'meta-ui renders color rich text');
 const schemaV4 = fs.readFileSync(path.join(ROOT, 'db', 'schema-v4.sql'), 'utf8');
 assert.ok(/gift_number\s+INTEGER NOT NULL DEFAULT 5/.test(schemaV4), 'v4 schema has bond_roles.gift_number');

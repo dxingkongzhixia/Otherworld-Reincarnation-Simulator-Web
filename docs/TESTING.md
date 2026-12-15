@@ -170,6 +170,20 @@ node tools/e2e_award.mjs                    # 真实 Chrome 逐球收集（已�
 `restoration-m3` 为 fast gate 步骤（现 fast gate 31 步）。
 `?fast=1` 同时把经验雨 1–3 秒的 `spawn_award` 计时器压缩 100 倍（仅测试）。
 
+## 7.0.2 羁绊对话隐藏 / 礼物拖拽（ADR-0074）
+
+```powershell
+node tools/test_restoration_bond.mjs      # fast gate：既有元进度/规则 + ADR-0074 静态接线
+node tools/test_restoration_bond_ui.mjs   # 浏览器：进入隐藏、5s、切角色清 cycle、拖拽/点击送礼
+```
+
+`test_restoration_bond_ui.mjs` 用真实 Chrome、`file://` + `?store=v1&fast=1`：先断言进入羁绊页
+时 `#bd-talk` 隐藏且 `refresh` 已预填文本；点击聊天两次分别使用 `talk_cycle=0/1`，等
+`hide_talk` 的测试窗口后再次隐藏；切到 SSR 后 `talk_root` 隐藏、`talk_cycle` 清零；礼物卡片
+拖到屏幕上方 65%（原版 `position.y > Screen.height * 0.35`）才恰好送一次，拖到下方不送，
+普通 click 仍送一次。该步骤已登记为 `check.mjs --all` 的 `restoration-bond-ui`（不在 fast gate 内）。
+`?fast=1` 还会把原版 `hide_talk(5.0f)` 的隐藏计时压缩到 100ms；默认仍为 5000ms。
+
 ## 7. 依赖
 
 - `puppeteer-core` 在 `D:\dshWork\_tmp\e2e\node_modules`（不在项目内）
@@ -814,10 +828,12 @@ node tools\test_check.mjs            # 总门禁自测
 - 依赖缺失默认 skip，`--strict` 视为失败；
 - `--fail-fast` 首个失败停止。
 
-默认 fast 当前 30 步：26 pass / 4 skip（skip 全是缺 `source/*.apk` 的 reverse 步骤；新增 `save-transfer`、`restoration-m1`、`restoration-m2`、`restoration-bond`，
-本地有 `source/*.apk` 时全量运行；全量 `--all` 50 步，开源 checkout 缺 APK 时 4 个 reverse 步骤 skip）。
+默认 fast 当前 31 步：27 pass / 4 skip（skip 全是缺 `source/*.apk` 的 reverse 步骤；新增 `save-transfer`、`restoration-m1`、`restoration-m2`、`restoration-bond`、`restoration-m3`，
+本地有 `source/*.apk` 时全量运行；全量 `--all` 57 步，开源 checkout 缺 APK 时 4 个 reverse 步骤 skip）。
 `restoration-bond`（`tools/test_restoration_bond.mjs`）覆盖：每角色默认礼物次数 5/10、SSR 锁定/解锁与独立次数、满级/次数/灵元校验、
 `bonus_today/bonus_text`、`talk_stage/talk_for`、`refresh_daily_reset` 分支、礼包码 `max` 与 `upDateTalentsCount`、随机世界/双页签静态接线。
+ADR-0074 另加 `restoration-bond-ui`（`tools/test_restoration_bond_ui.mjs`，全量门禁）：talk_root 隐藏/5s 自动隐藏、
+`talk_cycle` 顺序、切角色重置、GiftDragItem 拖拽 0.35 屏高阈值与普通 click 送礼。
 
 ## 35. CI fast gate
 

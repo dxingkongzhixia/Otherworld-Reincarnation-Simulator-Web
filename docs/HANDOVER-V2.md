@@ -3,7 +3,7 @@
 > 给下一次会话/接手开发者的入口。
 >
 > 当前项目已经完成 APK 复刻阶段和 v2 架构设计阶段；v2 主体 + P5/P8 收尾 + hosted 持久化加固 + reverse-kit/运维脚本已完成，P11 AI 目前只保留扩展接口（第二部分按用户决定暂缓），见 §0 与文末 §8。
-> 当前已记录至 **ADR-0072**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
+> 当前已记录至 **ADR-0074**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
 > **阅读提示**：§4 按时间记录每个阶段，各节末尾的「未做/下一步」是当时状态；以 §0、文末最新章节（本轮 P5 收尾 / P8 插件正式入口 / Hosted 补齐 / P9-P10 补齐）与 §8 为准，历史口径已被后续 ADR 取代处已在行内标注。
 >
 > **建议新会话第一句话：**
@@ -17,14 +17,15 @@
 > 「把 `?store=local` 提为 http 默认」或「做 P11 AI Provider 的第一部分」。
 
 > **2026-12-15 换会话状态（重要）：**
-> - 本工作区主线 clone：`D:\dshWork\isekai-rebirth-simulator-web`（带 `.git`；ADR-0073 提交后 `main == origin/main`，最新哈希以 `git log -1` 为准；ADR-0072 玩法 UI 复原提交为 `f6d5a68`）；`D:\dshWork\isekai-rebirth-simulator` 仅作本地研究参考。另一环境的本地副本 `D:\dshWork\isekai-rebirth-simulator-full-20261214` 在本工作区不存在，不要按该路径找目录。
-> - GitHub 远端 `main` 已推进到 ADR-0073（在 ADR-0066～0072 基础上加入经验雨/灵魂强化 M3）；旧的 `web/engine.js` / `web/meta.js` 已删除。
-> - ADR-0066～0073 均已推送；本工作区无未推送改动。
-> - 本工作区验证（2026-12-15 本轮）：`python tools/repo_guard.py` PASS；`node tools/check.mjs --json` **31 步：27 pass / 4 skip**（4 项 skip 为缺 `source/*.apk` 的 reverse-kit / reverse-evidence / claims / method-evidence），`ok=true`。本轮另跑了经验雨/强化/游玩/存档浏览器测试（见下条与 `docs/HANDOVER.md`）。
+> - 本工作区主线 clone：`D:\dshWork\isekai-rebirth-simulator-web`（带 `.git`；ADR-0074 提交后 `main == origin/main`，最新哈希以 `git log -1` 为准；ADR-0072 玩法 UI 复原提交为 `f6d5a68`）；`D:\dshWork\isekai-rebirth-simulator` 仅作本地研究参考。另一环境的本地副本 `D:\dshWork\isekai-rebirth-simulator-full-20261214` 在本工作区不存在，不要按该路径找目录。
+> - GitHub 远端 `main` 已推进到 ADR-0074（在 ADR-0066～0073 基础上加入羁绊对话 5 秒隐藏、礼物拖拽与 Spine 动画名）；旧的 `web/engine.js` / `web/meta.js` 已删除。
+> - ADR-0066～0074 均已推送；本工作区无未推送改动。
+> - 本工作区验证（2026-12-15 ADR-0074 轮）：`python tools/repo_guard.py` PASS；`node tools/check.mjs --json` **31 步：27 pass / 4 skip**（4 项 skip 为缺 `source/*.apk` 的 reverse-kit / reverse-evidence / claims / method-evidence），`ok=true`。本轮另跑了 `test_restoration_bond_ui`、`test_restoration_bond`、`e2e_meta`、`e2e_media`（见下条与 `docs/HANDOVER.md`）。
 > - **玩法侧复原进展（2026-12-15，已推送）**：M1 开局/主链（ADR-0067）、M2 事件引擎（ADR-0068）、SimpleBar 长文本滚动条（ADR-0069）、SR/SSR 双页签与每角色礼物次数/每日重置/随机世界/礼包码（ADR-0070）、`unUsedTime` 落库（ADR-0071）；fast gate 30 步（本工作区 26 pass / 4 skip），`web/` schema 新增 `bond_roles.gift_number` 与 `profile_state.un_used_time`（旧库自动 ALTER）。详细交接见 `docs/HANDOVER.md` 顶部「最新交接」与 `docs/RESTORATION-MATRIX.md`。
 > - **游玩 UI 复原（2026-12-15，ADR-0072，已推送）**：`PlayingController` 行卡（年龄/正文/嵌套 delta/作者开关与面板/行内选项/三角指示）、`next_advance_time` 0.4s、40 行裁剪、`DeathAnimator` 纯 CSS 覆盖层（胜 2.8s / 败 4.2s，可跳过）、`end_view` 分享与重生；`build_web_data.py` 保留 `author`/`like`/`dislike` 并重建 `web/data/*.js`；浏览器测试用 `?fast=1` 验证。新增 `tools/test_restoration_play_ui.mjs`（full-gate 浏览器步骤）。
 > - **经验雨 / 灵魂强化 M3（2026-12-15，ADR-0073，已推送）**：修正 `spawn_award` 球值公式（白球 `level_exp*117/(level+117)`、金球 `floor(8*level_exp/100)+5*level`、抖动 `max(floor(level_exp/50),1)`、RNG 顺序与 `Math.Round` 取偶）；`debugTriggerRain` 生成 20–29 颗，`refresh_award` 1–3s 计时与逐颗出现；灵魂强化 600ms+40ms 长按连发、进度条、`今日重置次数已用完` 1.5s 提示。新增 `tools/test_restoration_m3.mjs`（fast）与 `tools/test_restoration_strengthen.mjs`（full-gate 浏览器）；`e2e_award` 改断言球值总和并带 `?fast=1`。
-> - 推送/CI：本轮 ADR-0073 推送后以 `git log -1` / `git ls-remote origin main` 为准；CI 仍为 push 触发 fast-gate（full-gate 按 workflow 条件 skipped）。下一步为原版吸收/飞行曲线、羁绊剩余表现与原版纹理/界面规格提取。
+> - **羁绊对话隐藏 / 礼物拖拽 / Spine 动画（2026-12-15，ADR-0074，已推送）**：`OnEnable` 与 `switch_role` 隐藏 `talk_root`、清 `talk_cycle`；`refresh` 预填 `day_offset=0`，`refresh_talk` 先取 cycle 再 +1、显示后 5 秒自动隐藏；`add_gift_cell` 的 `GiftDragItem` 等价拖拽（ghost、0.35 屏高 drop 阈值、拖拽后 click 抑制），点击仍走 `send_gift`；Spine 改为 SR `animation_2`/SSR `animation_1` 循环待机，聊天一次 `animation_3`、送礼一次 `animation_4`。新增 `tools/test_restoration_bond_ui.mjs`（full-gate 浏览器步骤 `restoration-bond-ui`）；未做覆盖层 `gift_panel`、礼物图标、贴图与对话面板动画。
+> - 推送/CI：本轮 ADR-0074 推送后以 `git log -1` / `git ls-remote origin main` 为准；CI 仍为 push 触发 fast-gate（full-gate 按 workflow 条件 skipped）。下一步为原版吸收/飞行曲线、羁绊覆盖层礼物面板/贴图与原版纹理/界面规格提取。
 > - 资源中转维持直连 `https://relay.strongholdprotocolcsym.top:51695`；GitHub Runner 不访问 relay，不再使用任何隧道。
 > - 正式存档 hash 仍为 `0FF548AC75AE52F8946B5ED38AEB6623A3A551838335184D4708944612129D0F`。
 

@@ -575,11 +575,32 @@ html, body {
 .bond-bonus { margin: 0 0 10px; min-height: 18px; text-align: center; color: #e6c879; font-size: 13px; letter-spacing: .5px; }
 .bond-talk-row { display: flex; align-items: stretch; gap: 8px; margin-bottom: 14px; }
 .bond-talk-row .bond-talk { flex: 1 1 auto; margin: 0; }
+.bond-talk[hidden] { display: none; }
 .bond-talk-row #bd-talk-btn { align-self: center; white-space: nowrap; }
 .bond-gift-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .bond-gift-grid .gift-card { text-align: left; }
 .bond-gift-grid .gift-card p { margin: 6px 0 0; font-size: 12px; color: var(--text-dim); line-height: 1.55; }
 .bond-gift-grid .gift-card.is-soldout { opacity: .55; }
+.bond-gift-grid .gift-card { user-select: none; -webkit-user-select: none; }
+.bond-gift-grid .gift-card.is-dragging { opacity: .4; }
+.gift-drag-ghost {
+  position: fixed;
+  z-index: 10000;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  padding: 8px 12px;
+  border: 1px solid rgba(217, 180, 106, .45);
+  border-radius: 8px;
+  background: rgba(20, 14, 42, .94);
+  color: var(--text);
+  font-size: 13px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+}
+.gift-drag-ghost.is-armed {
+  border-color: var(--gold);
+  color: var(--gold);
+  box-shadow: 0 0 18px rgba(217, 180, 106, .45);
+}
 .gift-bonus { font-style: normal; font-size: 11px; color: #e6c879; border: 1px solid rgba(230, 200, 121, .45); border-radius: 3px; padding: 1px 4px; }
 .bond-gift-grid .bond-status { grid-column: 1 / -1; }
 

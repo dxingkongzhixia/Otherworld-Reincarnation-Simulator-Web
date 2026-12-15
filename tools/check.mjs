@@ -61,6 +61,7 @@ const STEPS = [
   { id: 'e2e', category: 'browser', fast: false, cmd: 'node', args: ['tools/e2e.mjs', 'xiuxian'], requires: [CHROME, E2E_DEPS] },
   { id: 'restoration-play-ui', category: 'browser', fast: false, cmd: 'node', args: ['tools/test_restoration_play_ui.mjs'], requires: [CHROME, E2E_DEPS] },
   { id: 'restoration-strengthen', category: 'browser', fast: false, cmd: 'node', args: ['tools/test_restoration_strengthen.mjs'], requires: [CHROME, E2E_DEPS] },
+  { id: 'restoration-bond-ui', category: 'browser', fast: false, cmd: 'node', args: ['tools/test_restoration_bond_ui.mjs'], requires: [CHROME, E2E_DEPS] },
   { id: 'e2e-meta', category: 'browser', fast: false, cmd: 'node', args: ['tools/e2e_meta.mjs'], requires: [CHROME, E2E_DEPS] },
   { id: 'e2e-gift', category: 'browser', fast: false, cmd: 'node', args: ['tools/e2e_gift.mjs'], requires: [CHROME, E2E_DEPS] },
   { id: 'e2e-media', category: 'browser', fast: false, cmd: 'node', args: ['tools/e2e_media.mjs'], requires: [CHROME, E2E_DEPS] },

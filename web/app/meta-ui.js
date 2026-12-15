@@ -18,14 +18,22 @@
 
     let bondRole = 0;        // SoulBondController.current_role（UI 状态，不存档）
     let talkCycle = 0;       // SoulBondController.talk_cycle（每次点聊天 +1 天偏移）
+    let talkHideTimer = 0;   // SoulBondController.talk_hide（hide_talk 协程）
     let giftCloseTimer = null;
     let awardTickTimer = null;
     let resetTipTimer = null;
+    let giftDrag = null;     // GiftDragItem 的拖拽状态（不存档）
+    let giftClickSuppressed = false;
     // SoulStrengthenController.REPEAT_INTERVAL = 0.04f；ButtonLongPress.holdTime 默认 0.6f。
     const UPGRADE_HOLD_MS = 600;
     const UPGRADE_REPEAT_MS = 40;
     const AWARD_TICK_MS = 100;
-    const AWARD_FAST = /[?&]fast=1(?:&|$)/.test((window.location && window.location.search) || '');
+    const META_FAST = /[?&]fast=1(?:&|$)/.test((window.location && window.location.search) || '');
+    // SoulBondController.refresh_talk：hide_talk(5.0f)。?fast=1 仅浏览器回归测试压缩到 100ms。
+    const BOND_TALK_HIDE_MS = META_FAST ? 100 : 5000;
+    // GiftDragItem.OnEndDrag：eventData.position.y > Screen.height * 0.35f（Unity 坐标自下而上）。
+    const BOND_GIFT_DROP_BOTTOM_RATIO = 0.35;
+    const BOND_GIFT_DRAG_START_PX = 6;
 
     /** 先读 localStorage 那份，保证 Meta.data 永远可用；再处理每日重置 */
     function loadMeta() {
@@ -51,7 +59,7 @@
         if (!st || !st.active) { stopAwardTick(); return; }
         if (!st.balls.some((b) => !b.spawned && !b.collected)) { stopAwardTick(); return; }
         // 100ms 真实时间推进 0.1s；?fast=1 仅浏览器回归测试把模拟时间压缩 100 倍。
-        const changed = Meta.tickAwardRain((AWARD_TICK_MS / 1000) * (AWARD_FAST ? 100 : 1));
+        const changed = Meta.tickAwardRain((AWARD_TICK_MS / 1000) * (META_FAST ? 100 : 1));
         if (changed) renderAwardRain();
       }, AWARD_TICK_MS);
     }
@@ -148,11 +156,57 @@
         .replace(/&lt;\/color&gt;/g, '</span>');
     }
 
-    function renderBondTalk(role, weekday) {
+    function setBondTalkText(role, weekday, dayOffset) {
       const talkEl = $('#bd-talk');
       if (!talkEl) return;
-      const raw = Meta.talkFor(bondRole, role.level, weekday, talkCycle);
+      const raw = Meta.talkFor(bondRole, role.level, weekday, dayOffset);
       talkEl.innerHTML = raw ? '「' + bondRichText(raw) + '」' : '';
+    }
+
+    function showBondTalk() {
+      const talkEl = $('#bd-talk');
+      if (talkEl) talkEl.hidden = false;
+    }
+
+    function hideBondTalk() {
+      const talkEl = $('#bd-talk');
+      if (talkEl) talkEl.hidden = true;
+    }
+
+    function stopBondTalkHide() {
+      if (talkHideTimer) {
+        window.clearTimeout(talkHideTimer);
+        talkHideTimer = 0;
+      }
+    }
+
+    /**
+     * SoulBondController.refresh：只把 talk_text 预填成 day_offset=0 的内容；
+     * talk_root 在 OnEnable / switch_role 时隐藏，等真正点「聊天」才显示。
+     */
+    function renderBondTalk(role, weekday) {
+      setBondTalkText(role, weekday, 0);
+    }
+
+    /**
+     * SoulBondController.refresh_talk（VA 0xA93A34）：
+     * 先取当前 talk_cycle 调 talk_for，再 talk_cycle++；显示 talk_root，
+     * 停止旧协程并启动 hide_talk(5.0f)，同时播放 Spine play_talk。原版在这里
+     * 还会写 set_status(空串) 和 AudioManager.click（按钮的统一 click 音效已覆盖）。
+     */
+    function refreshBondTalk() {
+      const role = Meta.role(bondRole) || Meta.role(0);
+      if (!role) return;
+      setBondTalkText(role, new Date().getDay(), talkCycle);
+      talkCycle += 1;
+      showBondTalk();
+      stopBondTalkHide();
+      talkHideTimer = window.setTimeout(() => {
+        talkHideTimer = 0;
+        hideBondTalk();
+      }, BOND_TALK_HIDE_MS);
+      if (window.SpineView && window.SpineView.playTalk) window.SpineView.playTalk(bondRole);
+      setStatus('');
     }
 
     function renderBond() {
@@ -238,10 +292,11 @@
         card.innerHTML = '<b>' + escapeHtml(g.name) + (bonus ? ' <em class="gift-bonus">+20%</em>' : '') + '</b><p>' +
           g.price + ' 灵元 · 今日好感 +' + exp +
           (soldOut ? (atMax ? ' · 已满级' : ' · 次数不足') : '') + '</p>';
+        card.dataset.giftId = String(g.id);
+        card.dataset.giftName = g.name;
         card.addEventListener('click', () => {
-          const r = Meta.sendGift(g.id, bondRole);
-          renderBond();
-          setStatus(r.msg);
+          if (giftClickSuppressed) return;
+          giveGift(g.id, bondRole);
         });
         box.appendChild(card);
       }
@@ -254,6 +309,83 @@
     function setStatus(text) {
       const el = $('#bd-status');
       if (el) el.textContent = text;
+    }
+
+    /** SoulBondController.send_gift 的成功/失败公共路径（点击与拖拽释放共用）。 */
+    function giveGift(giftId, roleId) {
+      const r = Meta.sendGift(Number(giftId), roleId);
+      renderBond();  // send_gift 成功后调用 refresh()：礼物次数/心/进度/预填对话都会刷新
+      setStatus(r.msg);
+      if (r.ok && r.ups >= 1 && window.GameAudio) window.GameAudio.sfx('upgrade');
+      if (r.ok && window.SpineView && window.SpineView.playGift) window.SpineView.playGift(roleId);
+      return r;
+    }
+
+    function cleanupGiftDrag() {
+      if (!giftDrag) return;
+      if (giftDrag.ghost && giftDrag.ghost.parentNode) giftDrag.ghost.parentNode.removeChild(giftDrag.ghost);
+      if (giftDrag.card) giftDrag.card.classList.remove('is-dragging');
+      giftDrag = null;
+    }
+
+    function onGiftPointerDown(ev) {
+      const card = ev.target && ev.target.closest ? ev.target.closest('#bd-gifts .gift-card') : null;
+      if (!card || ev.button > 0) return;
+      if (giftDrag) cleanupGiftDrag();
+      giftDrag = {
+        card,
+        roleId: bondRole,
+        giftId: Number(card.dataset.giftId),
+        giftName: card.dataset.giftName || '',
+        pointerId: ev.pointerId,
+        startX: ev.clientX,
+        startY: ev.clientY,
+        active: false,
+        armed: false,
+        ghost: null,
+      };
+    }
+
+    function onGiftPointerMove(ev) {
+      if (!giftDrag || ev.pointerId !== giftDrag.pointerId) return;
+      if (!giftDrag.active) {
+        if (Math.hypot(ev.clientX - giftDrag.startX, ev.clientY - giftDrag.startY) < BOND_GIFT_DRAG_START_PX) return;
+        giftDrag.active = true;
+        giftDrag.card.classList.add('is-dragging');
+        const ghost = document.createElement('div');
+        ghost.className = 'gift-drag-ghost';
+        ghost.textContent = '赠送 · ' + giftDrag.giftName;
+        document.body.appendChild(ghost);
+        giftDrag.ghost = ghost;
+      }
+      giftDrag.ghost.style.left = ev.clientX + 'px';
+      giftDrag.ghost.style.top = ev.clientY + 'px';
+      // Unity 的 y 从屏幕底部算起；浏览器 clientY 从顶部算起，所以等价于
+      // clientY < innerHeight * (1 - 0.35) 才触发 on_drop（send_gift）。
+      giftDrag.armed = ev.clientY < window.innerHeight * (1 - BOND_GIFT_DROP_BOTTOM_RATIO);
+      giftDrag.ghost.classList.toggle('is-armed', giftDrag.armed);
+      ev.preventDefault();
+    }
+
+    function onGiftPointerUp(ev) {
+      if (!giftDrag || ev.pointerId !== giftDrag.pointerId) return;
+      const d = giftDrag;
+      const dropped = d.active && d.armed;
+      cleanupGiftDrag();
+      if (d.active) {
+        giftClickSuppressed = true;
+        window.setTimeout(() => { giftClickSuppressed = false; }, 0);
+      }
+      if (dropped) {
+        // GiftDragItem.on_drop 也走 send_gift；原版 send_gift 自己会播 AudioManager.click。
+        if (window.GameAudio) window.GameAudio.sfx('ui');
+        giveGift(d.giftId, d.roleId);
+      }
+    }
+
+    function onGiftPointerCancel(ev) {
+      if (!giftDrag || ev.pointerId !== giftDrag.pointerId) return;
+      cleanupGiftDrag();
     }
 
     /* ---------------- 过往人生 ---------------- */
@@ -284,7 +416,11 @@
       const stage = $('#bd-stage');
       if (!stage) return;
       window.SpineView.mount(stage).then((handle) => {
-        if (!handle) console.info('[spine] 立绘退回静态图：' + window.SpineView.lastError);
+        if (!handle) {
+          console.info('[spine] 立绘退回静态图：' + window.SpineView.lastError);
+          return;
+        }
+        if (window.SpineView.playIdle) window.SpineView.playIdle(bondRole);
       }).catch((e) => {
         console.info('[spine] 立绘初始化异常：' + e.message);
       });
@@ -371,30 +507,51 @@
         if (Meta.startAwardRain()) renderAwardRain();
       });
       $('#btn-strengthen').addEventListener('click', () => { renderStrengthen(); show('strengthen'); });
-      $('#btn-bond').addEventListener('click', () => { Meta.refreshDaily(); renderBond(); show('bond'); mountBondSpine(); });
+      $('#btn-bond').addEventListener('click', () => {
+        Meta.refreshDaily();
+        // OnEnable（0xA8CA34）：talk_cycle=0、停止 hide_talk、talk_root 隐藏后再 refresh。
+        talkCycle = 0;
+        stopBondTalkHide();
+        hideBondTalk();
+        renderBond();
+        show('bond');
+        mountBondSpine();
+        if (window.SpineView && window.SpineView.playIdle) window.SpineView.playIdle(bondRole);
+      });
       document.querySelectorAll('.bond-tab').forEach((tab) => {
         tab.addEventListener('click', () => {
           const rid = Number(tab.dataset.role);
           if (rid === 1 && !Meta.ssrUnlocked()) {
-            bondRole = 0;
-            renderBond();
             setStatus('白洛竹 SSR 尚未解锁（SR 好感 5 级解锁）');
             return;
           }
           bondRole = rid;
           talkCycle = 0;
+          // switch_role（0xA937CC）：停止 hide_talk、隐藏 talk_root、talk_cycle=0。
+          stopBondTalkHide();
+          hideBondTalk();
           renderBond();
           setStatus('');
+          if (window.SpineView && window.SpineView.playIdle) window.SpineView.playIdle(bondRole);
         });
       });
       const talkBtn = $('#bd-talk-btn');
       if (talkBtn) {
-        talkBtn.addEventListener('click', () => {
-          talkCycle += 1;
-          const role = Meta.role(bondRole) || Meta.role(0);
-          if (role) renderBondTalk(role, new Date().getDay());
-        });
+        talkBtn.addEventListener('click', () => refreshBondTalk());
       }
+      const giftBox = $('#bd-gifts');
+      if (giftBox) {
+        giftBox.addEventListener('pointerdown', onGiftPointerDown);
+        // 拖拽结束后浏览器可能补一个 click；在委托层拦掉，避免这次拖拽被当成送礼。
+        giftBox.addEventListener('click', (ev) => {
+          if (!giftClickSuppressed) return;
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+        }, true);
+      }
+      window.addEventListener('pointermove', onGiftPointerMove, { passive: false });
+      window.addEventListener('pointerup', onGiftPointerUp);
+      window.addEventListener('pointercancel', onGiftPointerCancel);
       $('#btn-st-back').dataset.sfx = 'back';
       $('#btn-st-back').addEventListener('click', () => show('home'));
       $('#btn-giftcode').addEventListener('click', () => {
