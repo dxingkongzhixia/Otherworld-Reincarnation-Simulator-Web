@@ -4,7 +4,10 @@
 - 日期：2026-12-15
 - 关联：`web/app/strengthen-fx.js`（新）、`web/app/meta-ui.js`、`web/index.html`、
   `web/style.css`、`tools/test_restoration_m3.mjs`、`tools/test_restoration_strengthen.mjs`、
-  `tools/e2e_award.mjs`、`docs/REVERSE.md §14`、`docs/RESTORATION-MATRIX.md`
+  `tools/e2e_award.mjs`、`tools/il2cpp_slots.py`（新）、`tools/unity_scene.py`（新）、
+  `tools/rev_m3_evidence.py`（新）、`tools/test_rev_m3_tools.py`（新，`reverse-m3-tools` 门禁）、
+  `tools/check.mjs`、`docs/REVERSE.md §14`、`docs/PIPELINE.md §4.5`、
+  `docs/RESTORATION-MATRIX.md`
 
 ## 背景
 
@@ -71,6 +74,23 @@ AbsorbPoint=(12,-361.5) 861×337.5；`FlyTemplate` = `exp_ball` + `ExpBallTrail`
 10. **`test_restoration_m3.mjs` / `test_restoration_strengthen.mjs` / `e2e_award.mjs` 追加断言**
     （见 §验证）；`e2e_meta.mjs` 回归验证属性按钮点击命中不受浮动影响。
 
+## 工具与证据留存
+
+本轮最初写在 `_tmp` 里的一次性脚本（槽位解析、场景提取、证据汇总）没有直接提交，而是整理成
+三个可复用工具 + 一个门禁测试；**原始反汇编/场景字节不提交**（与 `reverse/`、`unpacked/` 同一
+边界），结论保留在 `REVERSE.md §14`，原始证据可用工具一键重建：
+
+| 文件 | 作用 |
+|---|---|
+| `tools/il2cpp_slots.py` | metadata usage 槽 → 方法/类型/字符串；`Field$<PrivateImplementationDetails>` 经 `game-types.cs`/`dump.cs` 的 `/*Metadata offset*/` 读 `global-metadata.dat`，解码 FieldRVA float32/int32 数组（absorb scale0/1/2） |
+| `tools/unity_scene.py` | UnityPy 读 `level0`（`.split*` 在 `_tmp/reverse-kit/scene-cache/` 拼接）：层级、页面坐标/CSS%、Image(sprite,color)、Text(文案/字号/颜色)、脚本名；`--root` 取任意页面（M4 可复用） |
+| `tools/rev_m3_evidence.py` | 一键重放 M3 证据：18 槽位 + 3 FieldRVA 数组 + 21 段 `a64dis` 原始反汇编 + 场景锚点 + 输入 sha256 → `_tmp/reverse-kit/m3-evidence/raw.md`（约 110 KB）+ `summary.json` |
+| `tools/test_rev_m3_tools.py` | 门禁测试：槽位/数组/场景/证据生成器；研究目录用 `--inputs <dir>` 或 `ISEKAI_REVERSE_INPUTS`；缺输入/缺 `pyelftools`/`capstone`/`UnityPy` 时按 reverse 惯例 SKIP |
+
+`check.mjs` 新增 fast/reverse 步骤 `reverse-m3-tools`（`requiresSource`，无 `source/*.apk` 时 skip）。
+本工作区用 `--inputs D:\dshWork\isekai-rebirth-simulator` 实跑通过；`docs/PIPELINE.md §4.5` 有
+命令清单，`docs/REVERSE.md §14.9` 有分段 VA 列表与证据留存口径。
+
 ## 验证（本工作区）
 
 ```text
@@ -78,8 +98,9 @@ node tools/test_restoration_m3.mjs          RESTORATION M3 TEST PASS
 node tools/test_restoration_strengthen.mjs  RESTORATION STRENGTHEN TEST PASS
 node tools/e2e_award.mjs                    AWARD E2E PASS（local + sqlite 各 16 项）
 node tools/e2e_meta.mjs                     META E2E PASS
-node tools/check.mjs --json                 ok=true（31 步：27 pass / 4 skip，skip 为缺 source/*.apk）
-node tools/check.mjs --all --json           ok=true（57 步：53 pass / 4 skip，skip 为缺 source/*.apk）
+node tools/check.mjs --json                 ok=true（32 步：27 pass / 5 skip，skip 为缺 source/*.apk）
+node tools/check.mjs --all --json           ok=true（58 步：53 pass / 5 skip，skip 为缺 source/*.apk）
+python tools/test_rev_m3_tools.py --inputs D:\dshWork\isekai-rebirth-simulator   REV M3 TOOLS TEST PASS
 python tools/repo_guard.py                  PASS
 ```
 
@@ -104,8 +125,9 @@ full gate 途中顺手修了两处**既有测试问题**（与 ADR-0076 功能�
 - `e2e_award.mjs`：每个后端断言雨球 `AwardExpBezierObj` 路径（参数、贝塞尔位置误差 ≤12px、
   飞行中位移）、`AwardPulse`、守恒/幂等、升级触发 absorb/fly、fly 贝塞尔位置、1.2s 销毁、
   4.0s 吸收消失；`e2e_meta` 回归通过。
-- `check.mjs` fast gate 仍为 31 步（未新增步骤）；`restoration-m3` 覆盖新纯函数，
-  `restoration-strengthen` / `e2e-award` 为 full-gate 浏览器步骤。
+- `check.mjs` fast gate **32 步**（新增 `reverse-m3-tools`，缺 `source/*.apk` 时 skip；其余 27 pass /
+  5 skip）；`restoration-m3` 覆盖新纯函数，`restoration-strengthen` / `e2e-award` 为 full-gate
+  浏览器步骤；`test_rev_m3_tools.py` 覆盖反汇编取证工具（研究目录实跑 PASS）。
 
 ## 未解决 / 后续
 

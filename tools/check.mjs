@@ -48,6 +48,7 @@ const STEPS = [
   { id: 'reverse-evidence', category: 'reverse', fast: true, requiresSource: true, cmd: 'python', args: ['tools/test_reverse_evidence.py'] },
   { id: 'claims', category: 'reverse', fast: true, requiresSource: true, cmd: 'python', args: ['tools/test_claims.py'] },
   { id: 'method-evidence', category: 'reverse', fast: true, requiresSource: true, cmd: 'python', args: ['tools/test_method_evidence.py'] },
+  { id: 'reverse-m3-tools', category: 'reverse', fast: true, requiresSource: true, cmd: 'python', args: ['tools/test_rev_m3_tools.py'] },
   { id: 'pipeline-executor', category: 'reverse', fast: true, cmd: 'python', args: ['tools/test_pipeline_executor.py'] },
   { id: 'backup-restore', category: 'ops', fast: true, cmd: 'python', args: ['tools/test_backup_restore.py'] },
   { id: 'resource-guard', category: 'ops', fast: true, cmd: 'python', args: ['tools/test_resource_guard.py'] },

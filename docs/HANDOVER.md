@@ -38,7 +38,7 @@
 > 灵魂强化补 ButtonLongPress 600ms+40ms 连发、进度条、`今日重置次数已用完` 1.5s 提示；
 > `collectAward` 保持 v2 原子入账（与原版 `award_exp_flow` 1s+5 段入账的取舍见 ADR）。
 > 新增 fast 门禁 `restoration-m3` 与浏览器门禁 `restoration-strengthen`；`e2e_award` 改为
-> 校验球值总和并带 `?fast=1`。fast gate 现为 **31 步：27 pass / 4 skip**（缺 `source/*.apk`）。
+> 校验球值总和并带 `?fast=1`。fast gate 现为 **32 步：27 pass / 5 skip**（缺 `source/*.apk`；ADR-0076 新增 `reverse-m3-tools`）。
 >
 > **2026-12-15 羁绊对话 / 礼物拖拽（ADR-0074，已推送）：** `SoulBondController` 的
 > `talk_root` 在 OnEnable/switch_role 隐藏，`refresh` 只预填 `day_offset=0`，点击聊天时
@@ -69,7 +69,11 @@
 > CSS 兜底与礼物首字徽章。验证：`test_restoration_m3` / `test_restoration_strengthen` /
 > `e2e_award`（两后端各 16 项）/ `e2e_meta` 全部 PASS；fast gate 31 步 27 pass / 4 skip。
 > 未做：原版纹理接入、M4 整页重构、经验雨「漏点即销毁/持续刷球」复刻（见 ADR-0076）。
-> 本工作区 full gate：`node tools/check.mjs --all --json` **57 步：53 pass / 4 skip**（skip 为缺
+> 反汇编取证工具：`tools/il2cpp_slots.py`（槽位/FieldRVA 常量）、`tools/unity_scene.py`
+> （场景锚点/模板/文案/贴图）、`tools/rev_m3_evidence.py`（原始证据重放到 `_tmp`，不提交）、
+> `tools/test_rev_m3_tools.py`（门禁 `reverse-m3-tools`）；见 `docs/PIPELINE.md §4.5`、
+> `REVERSE.md §14.9`。
+> 本工作区 full gate：`node tools/check.mjs --all --json` **58 步：53 pass / 5 skip**（skip 为缺
 > `source/*.apk`），`ok=true`；顺手修了两处既有测试问题（`restoration-play-ui` 的 seed/pagehide
 > 竞态、`restoration-bond` 的周三日期 bug，见 `docs/TESTING.md`）。
 

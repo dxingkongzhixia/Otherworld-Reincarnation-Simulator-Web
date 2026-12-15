@@ -74,6 +74,39 @@ python tools\a64dis.py unpacked\lib\arm64-v8a\libil2cpp.so reverse\script.json p
 python tools\a64dis.py ... proceed 130 A0
 ```
 
+### 4.5 反汇编取证辅助工具（ADR-0076 起）
+
+`a64dis.py` 只打印槽位地址与指令；把「槽位 → 类型/方法/字符串/常量数组」和
+「level0 → 页面坐标/模板/文案/贴图」读懂需要下面三个只读工具。它们不写 `source/`，
+输出默认落 `_tmp/reverse-kit/`；研究参考目录用 `--research <dir>` 直接指过去
+（`unpacked/`、`reverse/` 是 `.gitignore` 里的逆向产物，主线没有时或缺 `source/*.apk` 时，
+测试按 reverse 惯例 SKIP）。
+
+```powershell
+# 4.5.1 metadata usage 槽解析：.rela.dyn addend → ScriptMetadata/ScriptMetadataMethod/
+#       stringliteral / FieldRVA 初始化数组（absorb_anim 的 scale0/1/2 就是 FieldRVA 解出来的）
+python tools\il2cpp_slots.py --research D:\dshWork\isekai-rebirth-simulator --slot 0x15fb950 --slot 0x15fc7f0
+python tools\il2cpp_slots.py --research D:\dshWork\isekai-rebirth-simulator --slot 0x15fc7f0 --json
+# FieldRVA 数据定位需要 reverse/game-types.cs 或 reverse/dump.cs 里的 /*Metadata offset 0x...*/ 注释
+
+# 4.5.2 场景提取：level0 层级 / RectTransform / 锚点 / 模板 / 文本 / 贴图 / 脚本
+python tools\unity_scene.py --research D:\dshWork\isekai-rebirth-simulator --root SoulStrengthenPage
+python tools\unity_scene.py --research D:\dshWork\isekai-rebirth-simulator --root SoulStrengthenPage --json --out _tmp\scene.md
+# 依赖系统 Python 的 UnityPy；.split* 分片会在 _tmp/reverse-kit/scene-cache/ 重新拼接
+
+# 4.5.3 一键重放 M3 原始证据（槽位 + absorb 常量数组 + 场景锚点 + 20 段反汇编）
+python tools\rev_m3_evidence.py --research D:\dshWork\isekai-rebirth-simulator
+# → _tmp\reverse-kit\m3-evidence\raw.md（~110 KB）、summary.json（含输入 sha256）
+
+# 4.5.4 回归（check.mjs 的 reverse-m3-tools 步骤；需要 source/unpacked/reverse）
+python tools\test_rev_m3_tools.py
+python tools\test_rev_m3_tools.py --inputs D:\dshWork\isekai-rebirth-simulator
+```
+
+证据留存口径：**结论/VA/常量/取舍写进 `docs/REVERSE.md §14` 与 ADR-0076；原始反汇编与场景字节
+不提交**（逆向产物边界），需要时用 `rev_m3_evidence.py` 重建到 `_tmp/`。`tools/unity_scene.py`
+的 Image/Text 字段偏移与 `MB_*` 解析按本作 Unity 2022.3 场景实测，换版本要重新核对。
+
 ## 5. 导出美术 / 音频 / 文本资源
 
 ```powershell
@@ -146,4 +179,3 @@ node tools\e2e_media.mjs            # 音频 + Spine + SQLite 持久化（会自
 | 礼包码/存档写不进库 | 没跑 `tools/serve.py`，或页面是 `file://` 打开的（页脚会显示「浏览器本地」） |
 | `saves/isekai.db` 报 `no such column: currency` | 旧 v1 库，删掉重建（v2 取消了 currency 列，灵元就是 `un_experience`） |
 | `audioop` 在 Python 3.13 被移除 | 只有 `build_web_audio.py` 用，届时改用 ffmpeg 或保留旧产物 |
-

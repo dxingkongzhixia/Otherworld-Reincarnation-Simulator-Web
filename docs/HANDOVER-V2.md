@@ -20,7 +20,7 @@
 > - 本工作区主线 clone：`D:\dshWork\isekai-rebirth-simulator-web`（带 `.git`；ADR-0076 提交后 `main == origin/main`，最新哈希以 `git log -1` 为准；ADR-0072 玩法 UI 复原提交为 `f6d5a68`，ADR-0076 动效提交见 `git log`）；`D:\dshWork\isekai-rebirth-simulator` 仅作本地研究参考。另一环境的本地副本 `D:\dshWork\isekai-rebirth-simulator-full-20261214` 在本工作区不存在，不要按该路径找目录。
 > - GitHub 远端 `main` 已推进到 ADR-0076（在 ADR-0066～0075 基础上加入 M3 吸收/飞行/浮动/经验雨球原版动效与强化页场景取证）；旧的 `web/engine.js` / `web/meta.js` 已删除。
 > - ADR-0066～0076 均已推送；本工作区无未推送改动。
-> - 本工作区验证（2026-12-15/16 ADR-0076 轮）：`python tools/repo_guard.py` PASS；`node tools/check.mjs --json` **31 步：27 pass / 4 skip**，`ok=true`；`node tools/check.mjs --all --json` **57 步：53 pass / 4 skip**，`ok=true`（4 项 skip 均为缺 `source/*.apk` 的 reverse-kit / reverse-evidence / claims / method-evidence）。本轮另跑了 `test_restoration_m3`、`test_restoration_strengthen`、`e2e_award`（两后端各 16 项）、`e2e_meta`，全部 PASS。full gate 途中顺手修了两处既有测试问题（与 ADR-0076 无关，基线可复现）：`test_restoration_play_ui` 的 `seedRun()` 先 `flushCheckpoint()` 避免 pagehide 覆盖 seed；`test_restoration_bond` 的 `mondayExp` 改用固定时钟星期（旧测试逢周三必红）。详见 `docs/TESTING.md`。
+> - 本工作区验证（2026-12-15/16 ADR-0076 轮）：`python tools/repo_guard.py` PASS；`node tools/check.mjs --json` **32 步：27 pass / 5 skip**，`ok=true`；`node tools/check.mjs --all --json` **58 步：53 pass / 5 skip**，`ok=true`（5 项 skip 均为缺 `source/*.apk` 的 reverse-kit / reverse-evidence / claims / method-evidence / reverse-m3-tools）。本轮另跑了 `test_restoration_m3`、`test_restoration_strengthen`、`e2e_award`（两后端各 16 项）、`e2e_meta`，全部 PASS；`test_rev_m3_tools.py --inputs D:\dshWork\isekai-rebirth-simulator` PASS（工具回归，主线无 source 时门禁 SKIP）。full gate 途中顺手修了两处既有测试问题（与 ADR-0076 无关，基线可复现）：`test_restoration_play_ui` 的 `seedRun()` 先 `flushCheckpoint()` 避免 pagehide 覆盖 seed；`test_restoration_bond` 的 `mondayExp` 改用固定时钟星期（旧测试逢周三必红）。详见 `docs/TESTING.md`。
 > - **玩法侧复原进展（2026-12-15，已推送）**：M1 开局/主链（ADR-0067）、M2 事件引擎（ADR-0068）、SimpleBar 长文本滚动条（ADR-0069）、SR/SSR 双页签与每角色礼物次数/每日重置/随机世界/礼包码（ADR-0070）、`unUsedTime` 落库（ADR-0071）；fast gate 30 步（本工作区 26 pass / 4 skip），`web/` schema 新增 `bond_roles.gift_number` 与 `profile_state.un_used_time`（旧库自动 ALTER）。详细交接见 `docs/HANDOVER.md` 顶部「最新交接」与 `docs/RESTORATION-MATRIX.md`。
 > - **游玩 UI 复原（2026-12-15，ADR-0072，已推送）**：`PlayingController` 行卡（年龄/正文/嵌套 delta/作者开关与面板/行内选项/三角指示）、`next_advance_time` 0.4s、40 行裁剪、`DeathAnimator` 纯 CSS 覆盖层（胜 2.8s / 败 4.2s，可跳过）、`end_view` 分享与重生；`build_web_data.py` 保留 `author`/`like`/`dislike` 并重建 `web/data/*.js`；浏览器测试用 `?fast=1` 验证。新增 `tools/test_restoration_play_ui.mjs`（full-gate 浏览器步骤）。
 > - **经验雨 / 灵魂强化 M3（2026-12-15，ADR-0073，已推送）**：修正 `spawn_award` 球值公式（白球 `level_exp*117/(level+117)`、金球 `floor(8*level_exp/100)+5*level`、抖动 `max(floor(level_exp/50),1)`、RNG 顺序与 `Math.Round` 取偶）；`debugTriggerRain` 生成 20–29 颗，`refresh_award` 1–3s 计时与逐颗出现；灵魂强化 600ms+40ms 长按连发、进度条、`今日重置次数已用完` 1.5s 提示。新增 `tools/test_restoration_m3.mjs`（fast）与 `tools/test_restoration_strengthen.mjs`（full-gate 浏览器）；`e2e_award` 改断言球值总和并带 `?fast=1`。
@@ -34,7 +34,11 @@
 >   3 层拖尾，1.2s 销毁）、四属性「＋」浮动（2×duration ping-pong）、经验雨球贝塞尔 + 0.08/0.7s
 >   脉动；`renderAwardRain` 改 keyed diff，修复每 100ms 整块重建导致动画重置。证据与取舍见
 >   `docs/REVERSE.md §14`、`ADR-0076`。从 `level0` 提取了强化页场景坐标/模板/文案（§14.5），
->   供 M4 使用。原版贴图（gift 图标、absorb、exp_ball 等）仍缺：relay 只镜像 27 个既有文件、
+>   供 M4 使用。反汇编取证工具已归档为 `tools/il2cpp_slots.py`（槽位/FieldRVA 常量）、
+>   `tools/unity_scene.py`（场景锚点/模板/文案/贴图）、`tools/rev_m3_evidence.py`（一键重放
+>   原始证据到 `_tmp/reverse-kit/m3-evidence/`，原始反汇编不提交）与 `tools/test_rev_m3_tools.py`
+>   （门禁 `reverse-m3-tools`，缺 source 时 skip）；`docs/PIPELINE.md §4.5`、`REVERSE.md §14.9`。
+>   原版贴图（gift 图标、absorb、exp_ball 等）仍缺：relay 只镜像 27 个既有文件、
 >   新增贴图 404；按规则不自动复制，保持 CSS 兜底与礼物首字徽章。
 > - **下一会话建议方向（未开始）：** ① M4 界面与双轨美化：可按 §14.5 的强化页场景规格先做
 >   强化页（属性/进度条/按钮/吸收/飞行位置），再推进其余屏幕；② 若要做礼物图标/美术贴图：

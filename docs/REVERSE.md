@@ -1094,8 +1094,10 @@ python tools\a64dis.py D:\dshWork\isekai-rebirth-simulator\unpacked\lib\arm64-v8
 > metadata usage 槽解析成 `ScriptMetadata`/`ScriptMetadataMethod`/`stringliteral.json`；
 > 场景用 UnityPy 读 `level0`（`globalgamemanagers.assets`/`sharedassets0.assets` 由研究目录的
 > `.split*` 分片在 `_tmp` 重新拼接；不复制素材）。
-> 大量原始反汇编与逐条证据在 `_tmp/m3-reverse/`（临时目录，不提交）；本节保留可复现的
-> VA、常量与结论。
+> 原始反汇编与逐条证据**不提交**（逆向产物边界）；本轮 `_tmp` 里的 scratch 已清理。
+> 结论、VA、常量与取舍在本节；原始证据可用 `tools/rev_m3_evidence.py` 一键重建到
+> `_tmp/reverse-kit/m3-evidence/`（见 §14.9），场景/常量读取工具在 `tools/il2cpp_slots.py`
+> 与 `tools/unity_scene.py`。
 
 ### 14.1 `play_absorb`（0xA96AE0）与 `absorb_anim`（MoveNext 0xA9815C）
 
@@ -1211,6 +1213,8 @@ python tools\a64dis.py D:\dshWork\isekai-rebirth-simulator\unpacked\lib\arm64-v8
   `x ∈ center ± 0.75*Screen.width`、`y ∈ [center, center + 0.125*Screen.height]`。
   `Update`：`t=clamp01(elapsed/time)`，`localPosition = bezier(starPos, curvePos, enPos, t)`；
   `t>=1` → `Destroy(gameObject)`（**不是** SetActive）。
+  `collect_award` 的 `Debug.Log` 字面量（槽 `0x15fc7b8`/`0x15fc7b0`）为
+  `SOUL_AWARD_COLLECT exp=` + 球值 + `left=` + `localAwardNumber`。
 - `AwardPulse`：`Awake` 记录 `base_scale = localScale`；
   `scale = base_scale * (1 + scale_amount * (0.5*sin(2π*time/duration) + 0.5))`；
   场景序列化 `scale_amount=0.08`、`duration=0.7`。即周期 0.7s、在 1.00–1.08 间脉动
@@ -1325,3 +1329,35 @@ node tools/e2e_meta.mjs                       # 回归：强化加点/重置（�
 - 原版贴图（gift 图标、absorb、exp_ball、Waward/Gaward、ProgressHeart、TalkBtn 等）仍缺；
   程序化兜底只覆盖时序/布局/颜色，不追求像素级还原。
 - 原版「飞行」确认是 icon + 拖尾，不是文字数字；§13.1 中「飞行数字」的假设已修正。
+
+### 14.9 证据留存与复现工具
+
+本轮的反汇编结论在 §14.1–14.8；**原始 disassembly / 场景字节不提交**（与 `reverse/`、`unpacked/`
+同一口径：它们是 .gitignore 的逆向产物，且仓库只保留结论/公式/证据指针）。为此把本轮在
+`_tmp` 里写的一次性脚本整理成了三个可复用工具（`docs/PIPELINE.md §4.5`）：
+
+| 工具 | 作用 | 关键输出 |
+|---|---|---|
+| `tools/il2cpp_slots.py` | `.rela.dyn` → `ScriptMetadata`/`ScriptMetadataMethod`/`stringliteral`；`Field$<PrivateImplementationDetails>` 通过 `reverse/game-types.cs` 或 `dump.cs` 的 `/*Metadata offset*/` 读 `global-metadata.dat` 的 FieldRVA 字节并按 float32/int32 解码 | 槽 → 方法/类型/字符串；`scale0/1/2` = `[8.8307095,3.7198489,0.9665705]` 等 |
+| `tools/unity_scene.py` | UnityPy 读 `level0`（`.split*` 在 `_tmp/reverse-kit/scene-cache/` 拼接）；MonoScript→脚本名、RectTransform→页面坐标/CSS%、Image→sprite/color、Text→文案/字号/颜色 | `SoulStrengthenPage` 23 个关键锚点、模板组成、文案、贴图 |
+| `tools/rev_m3_evidence.py` | 一键重放：18 个槽位 + 3 个 FieldRVA 数组 + 21 段 `a64dis` 原始反汇编 + 场景锚点；输出输入文件 sha256 | `_tmp/reverse-kit/m3-evidence/raw.md`（约 110 KB）、`summary.json` |
+
+研究目录调用方式（主线没有 `source/`/`unpacked/`/`reverse/` 时）：
+
+```powershell
+python tools\il2cpp_slots.py --research D:\dshWork\isekai-rebirth-simulator --slot 0x15fc7f0
+python tools\unity_scene.py --research D:\dshWork\isekai-rebirth-simulator --root SoulStrengthenPage
+python tools\rev_m3_evidence.py --research D:\dshWork\isekai-rebirth-simulator
+```
+
+回归：`tools/test_rev_m3_tools.py`（`check.mjs` 的 `reverse-m3-tools` 步骤，`requiresSource`；
+缺输入/缺 `pyelftools`/`capstone`/`UnityPy` 时显式 SKIP 退出 0）。本工作区用
+`--inputs D:\dshWork\isekai-rebirth-simulator` 实跑：`il2cpp_slots` 9 槽 + 3 数组、
+`unity_scene` 1080×1920/锚点/模板/文案、`rev_m3_evidence` 21 段/111 KB 全 PASS。
+
+证据生成器读取的 `a64dis` 分段（VA 区间与 `limit`/`offset` 在 `tools/rev_m3_evidence.py` 的
+`DISASM_SEGMENTS`）：`piecewise`；`play_absorb` entry/tail；`absorb_anim.MoveNext`；
+`play_fly` part1/part2/error；`ExperienceBezierObj` + Update tail；`ExpBallTrail`；
+`start_float`；`float_loop`/`float_step` MoveNext；`AwardExpBezierObj` + Update tail；
+`AwardPulse` Awake/Update；`fix_award_visuals`/`fix_award_label`；`upgrade_once`；`OnEnable`。
+`game-types.cs` 可用 `dump.cs` 代替（两者都含 `/*Metadata offset 0x...*/`；后者 8.5 MB，略慢）。

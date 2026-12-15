@@ -176,7 +176,7 @@ node tools/e2e_award.mjs                    # 真实 Chrome 逐球收集（已�
 
 `test_restoration_m3.mjs` 固定在 level 0/5、seed 42、count 10 的球值/随机顺序基线；
 `test_restoration_strengthen.mjs` 已登记为 `check.mjs --all` 的 `restoration-strengthen`；
-`restoration-m3` 为 fast gate 步骤（现 fast gate 31 步）。
+`restoration-m3` 为 fast gate 步骤（ADR-0076 起 fast gate 32 步，新增 `reverse-m3-tools`）。
 `?fast=1` 同时把经验雨 1–3 秒的 `spawn_award` 计时器压缩 100 倍（仅测试）。
 
 ## 7.0.2 羁绊对话隐藏 / 礼物拖拽（ADR-0074）
@@ -225,7 +225,7 @@ node tools/e2e_meta.mjs                       # 回归：属性按钮浮动不�
 `startAwardFlight` / `reset` / `debugState`）只在浏览器运行。反汇编数值与取舍见
 `docs/REVERSE.md §14`、`ADR-0076`。
 
-- `test_restoration_m3.mjs`（fast gate `restoration-m3`，不新增步骤，仍 31 步）：
+- `test_restoration_m3.mjs`（fast gate `restoration-m3`；步骤数见 §34）：
   absorb 三通道 5 个时刻的 scale/alpha、`piecewise` 边界与 clamp、二次贝塞尔、
   `random_curve` 先 x 后 y、AwardPulse 4 个相位（1.04/1.08/1.04/1.00/1.04）、
   float ping-pong（周期 2×duration）、1..29 颗雨球落点/控制点范围。
@@ -243,6 +243,33 @@ node tools/e2e_meta.mjs                       # 回归：属性按钮浮动不�
 - `e2e_meta.mjs` 回归：`#st-attrs button[data-f]` 点击命中仍正常（浮动只动
   `pointer-events:none` 的 `.attr-plus` 字形）。
 - `?fast=1` 不改变 absorb/fly/award 动画时长；`?store=v1` 固定旧后端。
+
+## 7.0.5 反汇编取证工具（ADR-0076）
+
+```powershell
+python tools\il2cpp_slots.py --research D:\dshWork\isekai-rebirth-simulator --slot 0x15fc7f0
+python tools\unity_scene.py --research D:\dshWork\isekai-rebirth-simulator --root SoulStrengthenPage
+python tools\rev_m3_evidence.py --research D:\dshWork\isekai-rebirth-simulator
+python tools\test_rev_m3_tools.py --inputs D:\dshWork\isekai-rebirth-simulator
+```
+
+- `il2cpp_slots.py`：`.rela.dyn` addend → `ScriptMetadata` / `ScriptMetadataMethod` /
+  `stringliteral`；`Field$<PrivateImplementationDetails>` 用 `reverse/game-types.cs`（缺则
+  `reverse/dump.cs`）的 `/*Metadata offset*/` 读 `global-metadata.dat` 并解码 float32/int32。
+  测试断言 9 个槽位 + absorb `scale0/1/2` 三个 FieldRVA 数组。
+- `unity_scene.py`：UnityPy 读 `level0`（`.split*` 在 `_tmp/reverse-kit/scene-cache/` 拼接）；
+  输出 CanvasScaler 参考分辨率（本作 1080×1920）、页面坐标/CSS%、Image/Text/自定义脚本。
+  测试断言 FlyStart/FlyEnd/FlyCurve/AbsorbPoint 坐标、`FlyTemplate`（`exp_ball` +
+  `ExpBallTrail` + `ExperienceBezierObj`，无 Text）、Absorb 三通道 `absorb` alpha 0、
+  强化页文案、`AwardExpBezierObj`/`AwardPulse`/`Waward`/`Gaward` 模板。
+- `rev_m3_evidence.py`：一键重放 18 槽位 + 3 FieldRVA 数组 + 21 段 `a64dis` 原始反汇编 +
+  场景锚点 + 输入 sha256，输出 `_tmp/reverse-kit/m3-evidence/raw.md`（约 110 KB）与
+  `summary.json`。**原始反汇编/场景字节不提交**（逆向产物边界）；结论在 `REVERSE.md §14`。
+- `test_rev_m3_tools.py`：`check.mjs` 的 `reverse-m3-tools` 步骤（fast/reverse，`requiresSource`；
+  主线无 `source/*.apk` 时 skip；研究目录用 `--inputs` 或 `ISEKAI_REVERSE_INPUTS` 实跑）。
+  缺 `pyelftools`/`capstone`/`UnityPy` 时打印 SKIP 并退出 0。
+- 本轮本工作区实测（研究目录）：`PASS il2cpp_slots` / `PASS unity_scene` /
+  `PASS rev_m3_evidence`（21 段、111,729 bytes、3 数组、23 锚点）/ `REV M3 TOOLS TEST PASS`。
 
 ## 7. 依赖
 
@@ -888,8 +915,11 @@ node tools\test_check.mjs            # 总门禁自测
 - 依赖缺失默认 skip，`--strict` 视为失败；
 - `--fail-fast` 首个失败停止。
 
-默认 fast 当前 31 步：27 pass / 4 skip（skip 全是缺 `source/*.apk` 的 reverse 步骤；新增 `save-transfer`、`restoration-m1`、`restoration-m2`、`restoration-bond`、`restoration-m3`，
-本地有 `source/*.apk` 时全量运行；全量 `--all` 57 步，开源 checkout 缺 APK 时 4 个 reverse 步骤 skip）。
+默认 fast 当前 32 步：27 pass / 5 skip（skip 全是缺 `source/*.apk` 的 reverse 步骤；
+新增 `save-transfer`、`restoration-m1`、`restoration-m2`、`restoration-bond`、`restoration-m3`、
+`reverse-m3-tools`；本地有 `source/*.apk` 时全量运行；全量 `--all` 58 步，开源 checkout 缺 APK 时
+5 个 reverse 步骤 skip）。`reverse-m3-tools` 需要 `pyelftools`/`capstone`/`UnityPy` 与
+`unpacked/`+`reverse/`（含 `game-types.cs` 或 `dump.cs` 的 `/*Metadata offset*/`）。
 `restoration-bond`（`tools/test_restoration_bond.mjs`）覆盖：每角色默认礼物次数 5/10、SSR 锁定/解锁与独立次数、满级/次数/灵元校验、
 `bonus_today/bonus_text`、`talk_stage/talk_for`、`refresh_daily_reset` 分支、礼包码 `max` 与 `upDateTalentsCount`、随机世界/双页签静态接线。
 ADR-0074 另加 `restoration-bond-ui`（`tools/test_restoration_bond_ui.mjs`，全量门禁）：talk_root 隐藏/5s 自动隐藏、
