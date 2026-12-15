@@ -101,14 +101,19 @@ def il2cpp_dump_tests(fx):
     check_help(script)
 
     # Default plan in a checkout without unpacked inputs: blocked (exit 2), no crash.
-    code, payload, stdout, stderr = run([script, '--json'])
-    assert code == 2, (code, stdout, stderr)
-    assert payload and payload['status'] == 'blocked', payload
-    assert payload['ok'] is False
-    assert 'unpacked/lib/arm64-v8a/libil2cpp.so' in payload['missingInputs']
-    assert 'unpacked/assets/bin/Data/Managed/Metadata/global-metadata.dat' in payload['missingInputs']
-    assert payload['dumper']['source'] == 'pipeline'
-    assert payload['dumper']['ok'] is False
+    # Local research checkouts have real unpacked inputs; keep the missing-input
+    # contract only when those defaults are actually absent.
+    default_so = ROOT / 'unpacked' / 'lib' / 'arm64-v8a' / 'libil2cpp.so'
+    default_metadata = ROOT / 'unpacked' / 'assets' / 'bin' / 'Data' / 'Managed' / 'Metadata' / 'global-metadata.dat'
+    if not default_so.exists() and not default_metadata.exists():
+        code, payload, stdout, stderr = run([script, '--json'])
+        assert code == 2, (code, stdout, stderr)
+        assert payload and payload['status'] == 'blocked', payload
+        assert payload['ok'] is False
+        assert 'unpacked/lib/arm64-v8a/libil2cpp.so' in payload['missingInputs']
+        assert 'unpacked/assets/bin/Data/Managed/Metadata/global-metadata.dat' in payload['missingInputs']
+        assert payload['dumper']['source'] == 'pipeline'
+        assert payload['dumper']['ok'] is False
 
     # Fixture inputs + explicit dumper: plan is ready and runs nothing.
     out = TMP / 'il2cpp-out'
@@ -151,8 +156,12 @@ def il2cpp_dump_tests(fx):
     assert report['runId'] == payload['runId']
     assert report['dumper'] == str(fx['fakeDumper'].resolve().relative_to(ROOT.resolve())).replace('\\', '/')
     assert all(ev['result'] in ('pass', 'unresolved') for ev in report['evidence'])
-    assert any(ev['result'] == 'unresolved' for ev in report['evidence']), 'no source APK -> source evidence unresolved'
-    assert all(ev['result'] == 'pass' for ev in report['evidence'] if ev['claim'] != 'source APK unchanged')
+    has_source_apk = bool(list((ROOT / 'source').glob('*.apk')))
+    if not has_source_apk:
+        assert any(ev['result'] == 'unresolved' for ev in report['evidence']), 'no source APK -> source evidence unresolved'
+        assert all(ev['result'] == 'pass' for ev in report['evidence'] if ev['claim'] != 'source APK unchanged')
+    else:
+        assert all(ev['result'] == 'pass' for ev in report['evidence'])
     fake_argv = json.loads((out / 'fake-argv.json').read_text(encoding='utf-8'))
     assert fake_argv[0] == str(fx['so'])
     assert fake_argv[1] == str(fx['metadata'])
@@ -205,12 +214,15 @@ def disassemble_tests(fx):
     expected_ready_code = 0 if deps_ok else 3
 
     # Default plan in a checkout without IL2CPP artifacts: blocked (exit 2).
-    code, payload, stdout, stderr = run([script, '--json'])
-    assert code == 2, (code, stdout, stderr)
-    assert payload['status'] == 'blocked' and payload['ok'] is False, payload
-    assert 'unpacked/lib/arm64-v8a/libil2cpp.so' in payload['missingInputs']
-    assert 'reverse/script.json' in payload['missingInputs']
-    assert payload['dependencies'] == [{'name': 'capstone', 'ok': deps_ok}, {'name': 'pyelftools', 'ok': deps_ok}]
+    default_so = ROOT / 'unpacked' / 'lib' / 'arm64-v8a' / 'libil2cpp.so'
+    default_script = ROOT / 'reverse' / 'script.json'
+    if not default_so.exists() and not default_script.exists():
+        code, payload, stdout, stderr = run([script, '--json'])
+        assert code == 2, (code, stdout, stderr)
+        assert payload['status'] == 'blocked' and payload['ok'] is False, payload
+        assert 'unpacked/lib/arm64-v8a/libil2cpp.so' in payload['missingInputs']
+        assert 'reverse/script.json' in payload['missingInputs']
+        assert payload['dependencies'] == [{'name': 'capstone', 'ok': deps_ok}, {'name': 'pyelftools', 'ok': deps_ok}]
 
     # Fixture inputs: plan state depends only on whether capstone/pyelftools exist.
     out_dir = TMP / 'disasm-out'
@@ -291,11 +303,12 @@ def disassemble_tests(fx):
 
     # tools/a64dis.py keeps its positional CLI but gains a safe --plan mode.
     check_help(a64dis)
-    code, payload, stdout, stderr = run([a64dis, '--plan', '--json'])
-    assert code == 2, (code, stdout, stderr)
-    assert payload['status'] == 'blocked', payload
-    assert 'unpacked/lib/arm64-v8a/libil2cpp.so' in payload['missingInputs']
-    assert 'reverse/script.json' in payload['missingInputs']
+    if not default_so.exists() and not default_script.exists():
+        code, payload, stdout, stderr = run([a64dis, '--plan', '--json'])
+        assert code == 2, (code, stdout, stderr)
+        assert payload['status'] == 'blocked', payload
+        assert 'unpacked/lib/arm64-v8a/libil2cpp.so' in payload['missingInputs']
+        assert 'reverse/script.json' in payload['missingInputs']
 
     code, payload, stdout, stderr = run([a64dis, '--plan', '--json', '--so', str(fx['so']),
                                          '--script', str(fx['script']), '--method', 'fixture$$alpha'])
@@ -331,11 +344,12 @@ def scan_strings_tests(fx):
     check_help(script)
 
     # Default plan: unpacked/ missing -> blocked (exit 2).
-    code, payload, stdout, stderr = run([script, '--json'])
-    assert code == 2, (code, stdout, stderr)
-    assert payload['status'] == 'blocked', payload
-    assert payload['missingInputs'] == ['unpacked']
-    assert payload['input']['kind'] is None
+    if not (ROOT / 'unpacked').exists():
+        code, payload, stdout, stderr = run([script, '--json'])
+        assert code == 2, (code, stdout, stderr)
+        assert payload['status'] == 'blocked', payload
+        assert payload['missingInputs'] == ['unpacked']
+        assert payload['input']['kind'] is None
 
     # Directory scan fixture: plan ready, execute writes text-by-file.txt + text-dump.txt.
     src_dir = TMP / 'text-src'

@@ -25,6 +25,33 @@
     </div>
   </div>
 </div>
+<div class="store-modal" id="save-transfer" hidden>
+  <div class="store-modal-card">
+    <h2 id="save-transfer-title">存档导入 / 导出</h2>
+    <pre class="store-migrate-body" id="save-transfer-body"></pre>
+    <p class="store-migrate-note" id="save-transfer-note"></p>
+    <p class="save-transfer-status" id="save-transfer-status"></p>
+    <input type="file" id="save-import-file" accept=".sqlite,.db,application/vnd.isekai.save+sqlite" hidden>
+    <div class="store-modal-actions">
+      <button class="btn primary" type="button" id="save-export">导出存档</button>
+      <button class="btn small" type="button" id="save-import-pick">选择文件导入</button>
+      <button class="btn small" type="button" id="save-import-confirm" hidden>确认导入</button>
+      <button class="btn small ghost" type="button" id="save-transfer-close">关闭</button>
+    </div>
+  </div>
+</div>
+<div class="store-modal" id="store-conflict" hidden>
+  <div class="store-modal-card">
+    <h2>存档冲突</h2>
+    <pre class="store-migrate-body" id="store-conflict-body"></pre>
+    <p class="store-migrate-note" id="store-conflict-note"></p>
+    <div class="store-modal-actions">
+      <button class="btn primary" type="button" id="store-conflict-reload">重新载入最新存档</button>
+      <button class="btn small" type="button" id="store-conflict-download">下载本地快照</button>
+      <button class="btn small ghost" type="button" id="store-conflict-close">关闭</button>
+    </div>
+  </div>
+</div>
 <div class="remote-auth" id="remote-auth" hidden>
   <form class="remote-auth-card" id="remote-auth-form">
     <h2>云端存档</h2>
@@ -59,6 +86,7 @@
     <button class="btn resume" id="btn-resume" type="button" hidden></button>
     <div class="version">网页复刻 v0.1 · 原版 v1.6.0</div>
   <div class="storage" id="storage-badge"></div>
+  <button class="btn small ghost store-mode-btn" id="btn-save-transfer" type="button">存档导入 / 导出</button>
   <button class="btn small ghost store-mode-btn" id="btn-store-mode" type="button" hidden></button>
   <div class="remote-account" id="remote-account" hidden>
     <span class="remote-account-label">云端</span>
@@ -239,6 +267,8 @@
 <script src="app/play.js"></script>
 <script src="app/meta-ui.js"></script>
 <script src="app.js"></script>
+<script src="app/save-transfer.js"></script>
+<script src="app/store-conflict.js"></script>
 <script src="store-mode.js"></script>
 <script>
   if (window.IsekaiStoreMode.resolve() === 'remote') {

@@ -108,6 +108,57 @@ try {
   if (imported.legacyMeta.level !== 5) fail('legacy mirror lost meta');
   if (!imported.legacyRun.save || imported.legacyRun.save.year !== 2) fail('legacy mirror lost run');
 
+  const entry = await page.evaluate(() => ({
+    checkpoint: typeof (window.__isekai && window.__isekai.flushCheckpoint),
+    transfer: typeof window.SaveTransfer,
+    conflict: typeof window.StoreConflict,
+  }));
+  if (entry.checkpoint !== 'function') fail('app checkpoint flush hook missing');
+  if (entry.transfer !== 'object') fail('SaveTransfer was not loaded');
+  if (entry.conflict !== 'object') fail('StoreConflict was not loaded');
+
+  const transfer = await page.evaluate(async () => {
+    const bytes = await window.Store.exportBundle();
+    const preview = await window.SaveTransfer.previewImport(bytes);
+    const importedBundle = await window.Store.importBundle(bytes);
+    window.Store.adapter.onConflict({ code: 'REVISION_CONFLICT' });
+    const conflictVisible = !document.getElementById('store-conflict').hidden;
+    window.StoreConflict.hide();
+    return {
+      bytes: bytes.length,
+      kind: preview.kind,
+      imported: importedBundle.ok,
+      level: importedBundle.snapshot && importedBundle.snapshot.profile ? importedBundle.snapshot.profile.level : null,
+      supported: window.SaveTransfer.supportsBundle(),
+      conflictVisible,
+    };
+  });
+  if (transfer.bytes < 1000) fail('SQLite export bundle too small: ' + transfer.bytes);
+  if (transfer.kind !== 'local') fail('v4 import preview kind changed: ' + transfer.kind);
+  if (!transfer.imported) fail('v4 importBundle did not return ok');
+  if (transfer.level !== 5) fail('v4 importBundle did not restore profile level: ' + transfer.level);
+  if (!transfer.supported) fail('v4 SaveTransfer should support bundle import/export');
+  if (!transfer.conflictVisible) fail('StoreConflict modal did not open');
+
+  const transferUi = await page.evaluate(() => {
+    document.getElementById('btn-save-transfer').click();
+    const panel = document.getElementById('save-transfer');
+    const result = {
+      visible: !panel.hidden,
+      body: document.getElementById('save-transfer-body').textContent,
+      exportDisabled: document.getElementById('save-export').disabled,
+      confirmHidden: document.getElementById('save-import-confirm').hidden,
+    };
+    document.getElementById('save-transfer-close').click();
+    result.closed = panel.hidden;
+    return result;
+  });
+  if (!transferUi.visible) fail('save transfer panel did not open');
+  if (!transferUi.closed) fail('save transfer panel did not close');
+  if (transferUi.exportDisabled) fail('save export should be enabled for v4');
+  if (!transferUi.confirmHidden) fail('import confirm should stay hidden before a file is chosen');
+  if (!transferUi.body.includes('浏览器 v4')) fail('save transfer panel did not show v4 backend: ' + transferUi.body);
+
   await page.evaluate(async () => {
     window.Meta.data.level = 6;
     window.Meta.data.usedCodes.push('NEXT');

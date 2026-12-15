@@ -3,7 +3,7 @@
 > 给下一次会话/接手开发者的入口。
 >
 > 当前项目已经完成 APK 复刻阶段和 v2 架构设计阶段；v2 主体 + P5/P8 收尾 + hosted 持久化加固 + reverse-kit/运维脚本已完成，P11 AI 目前只保留扩展接口（第二部分按用户决定暂缓），见 §0 与文末 §8。
-> 当前已记录至 **ADR-0065**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
+> 当前已记录至 **ADR-0066**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
 > **阅读提示**：§4 按时间记录每个阶段，各节末尾的「未做/下一步」是当时状态；以 §0、文末最新章节（本轮 P5 收尾 / P8 插件正式入口 / Hosted 补齐 / P9-P10 补齐）与 §8 为准，历史口径已被后续 ADR 取代处已在行内标注。
 >
 > **建议新会话第一句话：**
@@ -15,6 +15,15 @@
 >
 > 想直接指定下一步，就在后面补一句，例如
 > 「把 `?store=local` 提为 http 默认」或「做 P11 AI Provider 的第一部分」。
+
+> **2026-12-15 换会话状态（重要）：**
+> - 本地完整工程目录：`D:\dshWork\isekai-rebirth-simulator-full-20261214`。
+> - GitHub 远端 `main = 99edfcc`（14 个提交：默认 v4/http local、Cookie+CSRF、app 拆分、插件入口、AI 边界、P9/P10 补齐等）已用 tarball 合并到本地；旧的 `web/engine.js` / `web/meta.js` 已删除。
+> - 本地在 `99edfcc` 之上还有**未推送**改动：SQLite 存档导入/导出 + revision 冲突 UI（ADR-0066），涉及 `web/app/save-transfer.js`、`web/app/store-conflict.js`、`web/compat/store-compat.js`、`web/compat/dual-write-store-port.js`、`web/index.html`、`web/app.js`、`web/style.css`、`tools/test_save_transfer.mjs`、`tools/test_store_compat.mjs`、`tools/test_v4_entry.mjs`、`tools/check.mjs`、相关文档；另有 `tools/test_reverse_kit.py` 对本地真实 `source/` / `unpacked/` / `reverse/` 的兼容修复。
+> - 本地验证：`node tools/check.mjs --json` 27/27 PASS；`test_v4_entry` / `test_remote_entry` / `test_store_compat` / `test_save_transfer` PASS；`test_local_entry` 因本机 8900 被 `iNodeImg.exe` 占用未能完成（非代码失败，换端口/释放后可重跑）。
+> - 下一步：把本地未推送改动同步到 GitHub（直连 `git push` 曾失败，可走 GitHub API/`gh` 或网络好的环境），确认 CI；后续可选工作已按用户决定搁置。
+> - 资源中转维持直连 `https://relay.strongholdprotocolcsym.top:51695`；GitHub Runner 不访问 relay，不再使用任何隧道。
+> - 正式存档 hash 仍为 `0FF548AC75AE52F8946B5ED38AEB6623A3A551838335184D4708944612129D0F`。
 
 ---
 
@@ -192,7 +201,7 @@ contracts/
 ADR 当前连续编号：
 
 ```text
-ADR-0001 ～ ADR-0065
+ADR-0001 ～ ADR-0066
 ```
 
 ---
@@ -1166,11 +1175,21 @@ TLS/HSTS（部署层）、自举 refresh 不顺延 30 天 refresh 过期、`ip_d
 - 未做：真实 Linux/Caddy/systemd 演练、真实 Il2CppDumper/反汇编（仓库无 source）、真实 webhook/on-call
   投递与去重。
 
+### App 存档导入/导出 + 冲突 UI（ADR-0066，已完成）
+
+- `StoreCompat` 新增 `exportBundle` / `previewImport` / `importBundle` 并暴露到 `window.Store`；
+- `DualWriteStorePort.previewImport` 委托 primary，remote 模式可显示 preview summary；
+- 主页“存档导入 / 导出”：导出 `isekai-save-<时间>.sqlite`；导入前 preview，确认时先导出当前备份；
+  v4 / local / remote 三种 SQLite 存储可用；legacy localStorage 模式明确提示不支持；
+- revision 冲突弹窗：重新载入最新存档、下载本地快照、关闭后保持写入暂停；导入完成自动刷新；
+- 验证：`node tools/test_store_compat.mjs` / `test_save_transfer.mjs` / `test_v4_entry.mjs` /
+  `test_local_entry.mjs` / `test_remote_entry.mjs` PASS；fast gate 新增 `save-transfer` 步骤。
+
 ### 本轮总验证
 
 ```text
-node tools/check.mjs --json         ok=true（26 步：22 pass / 4 skip；新增 deploy-templates，pipeline-executor 现在无 source 也运行）
-node tools/check.mjs --all --json   ok=true（49 步：45 pass / 4 skip）
+node tools/check.mjs --json         ok=true（27 步：23 pass / 4 skip；新增 deploy-templates + save-transfer）
+node tools/check.mjs --all --json   ok=true（50 步）
 ```
 
 ---

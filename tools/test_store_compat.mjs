@@ -122,6 +122,23 @@ class MockPort {
     this.snapshot.revision += 1;
     return { ok: true, revision: this.snapshot.revision, collectedExp: 8 };
   }
+
+  async exportBundle() {
+    this.log.push(['exportBundle']);
+    return new Uint8Array([1, 2, 3, 4]);
+  }
+
+  async previewImport(bundle) {
+    this.log.push(['previewImport', bundle.length]);
+    return { preview: true, bytes: bundle.length, summary: { lives: 2 } };
+  }
+
+  async importBundle(bundle) {
+    this.log.push(['importBundle', bundle.length]);
+    this.snapshot.profile.level = 42;
+    this.snapshot.revision += 1;
+    return { ok: true, revision: this.snapshot.revision, snapshot: clone(this.snapshot) };
+  }
 }
 
 const tests = [];
@@ -203,7 +220,8 @@ test('clearRun is idempotent and preserves revision tracking', async () => {
 
 test('revision conflict stops queue and can be reset', async () => {
   const port = new MockPort();
-  const adapter = StoreCompat.create(port);
+  let notified = null;
+  const adapter = StoreCompat.create(port, { onConflict: (conflict) => { notified = conflict; } });
   await adapter.open();
   port.conflictOnce = true;
   await assert.rejects(
@@ -212,12 +230,28 @@ test('revision conflict stops queue and can be reset', async () => {
   );
   assert.equal(adapter.blocked, true);
   assert.equal(adapter.conflict.code, 'REVISION_CONFLICT');
+  assert.equal(notified.code, 'REVISION_CONFLICT');
   await assert.rejects(adapter.save({ level: 10 }), (err) => (err.code || (err.error && err.error.code)) === 'REVISION_CONFLICT');
   assert.equal(port.log.filter((x) => x[0] === 'commit').length, 1);
   await adapter.resetAfterConflict();
   assert.equal(adapter.blocked, false);
   assert.equal(adapter.conflict, null);
   pass('revision conflict stops queue and can be reset');
+});
+
+test('export/import bundle delegates to the StorePort', async () => {
+  const port = new MockPort();
+  const adapter = StoreCompat.create(port);
+  await adapter.open();
+  const bytes = await adapter.exportBundle();
+  assert.deepEqual(Array.from(bytes), [1, 2, 3, 4]);
+  const preview = await adapter.previewImport(new Uint8Array([9, 9]));
+  assert.equal(preview.preview, true);
+  assert.equal(preview.bytes, 2);
+  const imported = await adapter.importBundle(new Uint8Array([9, 9]));
+  assert.equal(imported.snapshot.profile.level, 42);
+  assert.equal(adapter.snapshot.profile.level, 42);
+  pass('export/import bundle delegates to the StorePort');
 });
 
 test('open failure is surfaced', async () => {
@@ -264,6 +298,10 @@ test('installLegacy keeps the v1 Store shape', async () => {
   assert.equal((await store.lives()).length, 2);
   await store.clearRun();
   assert.equal(await store.loadRun(), null);
+  assert.deepEqual(Array.from(await store.exportBundle()), [1, 2, 3, 4]);
+  const imported = await store.importBundle(new Uint8Array([5]));
+  assert.equal(imported.ok, true);
+  assert.equal(store.snapshot.profile.level, 42);
   pass('installLegacy keeps the v1 Store shape');
 });
 

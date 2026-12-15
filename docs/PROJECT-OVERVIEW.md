@@ -37,6 +37,7 @@
   回滚到 v1 只看到迁移前副本（v4 数据保留）。
 - v4 SQLite schema（14 张表）、v3→v4 迁移（dry-run / 备份 / 原子替换 / 回滚校验）、StorePort 兼容层
   （StoreCompat / LegacyStorePort / DualWriteStorePort / Browser·Local·Remote 适配器）。
+- 存档导入/导出 UI：SQLite bundle 导出、preview、导入前回滚备份；revision 冲突弹窗（重新载入 / 下载本地快照）。
 - 模式判定唯一实现：`web/runtime/store-default.js`，优先级 `显式 ?store= > ?dualwrite=1 > 记忆 > 协议默认`。
 
 ## 4. 在线服务与安全（hosted API）
@@ -87,8 +88,8 @@
 
 ## 9. 文档体系
 
-- **ADR-0001～0065**（连续无缺号；本轮 0061 http 默认 local/M6、0062 app 拆分、0063 插件正式入口、
-  0064 hosted 持久化/refresh CSRF、0065 reverse-kit/运维）。
+- **ADR-0001～0066**（连续无缺号；本轮 0061 http 默认 local/M6、0062 app 拆分、0063 插件正式入口、
+  0064 hosted 持久化/refresh CSRF、0065 reverse-kit/运维、0066 存档导入/导出与冲突 UI）。
 - 14 篇 `docs/human/V2-*`、`contracts/README`、各目录 README、`HANDOVER-V2`、`V2-FINAL-DESIGN-STATUS`、
   `TESTING`、`INDEX`、运行手册；已完成内容均有「契约/ADR + 实现 + 测试」对应。
 

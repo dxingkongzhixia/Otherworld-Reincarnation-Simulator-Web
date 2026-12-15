@@ -86,6 +86,11 @@ window.__isekai = {
   get awardRain() { return Meta.awardRainState ? Meta.awardRainState() : null; },
   startAwardRain: () => { const ok = Meta.startAwardRain(); metaUi.renderAwardRain(); return ok; },
   collectAward: (id) => { const r = Meta.collectAward(id); metaUi.renderAwardRain(); metaUi.renderStrengthen(); return r; },
+  get checkpoint() { return checkpoint; },
+  flushCheckpoint: async () => {
+    if (checkpoint) await checkpoint.flush();
+    if (Store && Store.flush) await Store.flush();
+  },
 };
 
 /* ---------------- 启动：探测存档后端 ---------------- */

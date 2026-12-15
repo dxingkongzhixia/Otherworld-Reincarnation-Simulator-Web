@@ -121,6 +121,7 @@ node tools/check.mjs --all          # 全量门禁（含浏览器/hosted）
 node tools/test_core_equivalence.mjs   # 旧/新 engine+meta 等价性
 node tools/test_app_flow.mjs           # run 序列化/恢复/人生流水
 node tools/test_app_boot.mjs           # 启动/存档探测
+node tools/test_save_transfer.mjs      # SQLite 存档导入/导出参数
 node tools/test_api_v1.mjs             # hosted API v1（游客绑定）
 node tools/test_remote_store.mjs       # RemoteSqliteStore + hosted API
 node tools/test_hosted_browser.mjs     # 真实浏览器 + hosted API E2E

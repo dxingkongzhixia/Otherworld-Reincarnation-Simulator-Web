@@ -326,6 +326,11 @@
     return this.primary.exportBundle(options);
   };
 
+  DualWriteStorePort.prototype.previewImport = function previewImport(bundle) {
+    if (typeof this.primary.previewImport === 'function') return this.primary.previewImport(bundle);
+    return Promise.resolve({ preview: false, bytes: bundle && bundle.length ? bundle.length : 0 });
+  };
+
   DualWriteStorePort.prototype.importBundle = function importBundle(bundle, options) {
     return this.primary.importBundle(bundle, options);
   };

@@ -277,6 +277,21 @@ node tools\test_app_boot.mjs
 
 浏览器 E2E `e2e` / `e2e_media` / `e2e_run` 继续覆盖真实启动路径。
 
+## 17.1 App 存档导入/导出与冲突 UI
+
+```powershell
+node tools\test_save_transfer.mjs
+```
+
+覆盖 `web/app/save-transfer.js`：
+
+- 只对 non-legacy StorePort 启用 bundle；
+- 导出字节、文件名、时间戳；
+- 远程 preview 的 `importToken`/summary、本地 preview 的通用结果；
+- 16 MiB 大小限制和空文件校验；
+- 导入时把 `expectedRevision` 传给 StorePort；
+- `StoreConflict` 与存档面板由 `test_v4_entry.mjs` 覆盖真实浏览器入口。
+
 ## 18. Hosted API v1 测试（P6 原型）
 
 ```powershell
@@ -754,7 +769,7 @@ node tools\test_plugin_entry.mjs     # 插件正式入口（harness + 真实 ind
 ## 34. 统一 check.mjs 总门禁
 
 ```powershell
-node tools\check.mjs                 # 默认 fast（26 步：22 pass / 4 skip，skip 全是缺 APK 的 reverse）
+node tools\check.mjs                 # 默认 fast（27 步：23 pass / 4 skip，skip 全是缺 APK 的 reverse）
 node tools\check.mjs --all           # 含浏览器 E2E 与 hosted API
 node tools\check.mjs --dry-run --json
 node tools\check.mjs --only contracts --json
@@ -769,8 +784,8 @@ node tools\test_check.mjs            # 总门禁自测
 - 依赖缺失默认 skip，`--strict` 视为失败；
 - `--fail-fast` 首个失败停止。
 
-默认 fast 当前 26 步：22 pass / 4 skip（skip 全是缺 `source/*.apk` 的 reverse 步骤；新增 `deploy-templates`，
-`pipeline-executor` 去掉 requiresSource 后无 source 也运行；全量 `--all` 49 步 45 pass / 4 skip）。
+默认 fast 当前 27 步：23 pass / 4 skip（skip 全是缺 `source/*.apk` 的 reverse 步骤；新增 `save-transfer`，
+本地有 `source/*.apk` 时全量运行；全量 `--all` 50 步，开源 checkout 缺 APK 时 4 个 reverse 步骤 skip）。
 
 ## 35. CI fast gate
 

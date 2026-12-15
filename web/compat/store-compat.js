@@ -65,6 +65,7 @@
     this._flushPromise = null;
     this._opening = null;
     this._warned = {};
+    this.onConflict = typeof this.options.onConflict === 'function' ? this.options.onConflict : null;
   }
 
   StoreCompatAdapter.prototype._setSnapshot = function _setSnapshot(snapshot) {
@@ -179,6 +180,9 @@
             if (isRevisionConflict(error)) {
               this.conflict = errorInfo(error);
               this.blocked = true;
+              if (typeof this.onConflict === 'function') {
+                try { this.onConflict(this.conflict); } catch (callbackError) { /* UI callback must not break the queue */ }
+              }
               item.reject(error);
               while (this.queue.length) this.queue.shift().reject(this.conflict);
             } else {
@@ -345,6 +349,42 @@
     });
   };
 
+  StoreCompatAdapter.prototype.exportBundle = async function exportBundle(options) {
+    await this.ready();
+    await this.flush();
+    if (!this.port || typeof this.port.exportBundle !== 'function') {
+      throw { code: 'SCHEMA_UNSUPPORTED', message: 'current store has no SQLite bundle export' };
+    }
+    return this.port.exportBundle(options || {});
+  };
+
+  StoreCompatAdapter.prototype.previewImport = async function previewImport(bundle) {
+    await this.ready();
+    await this.flush();
+    if (this.port && typeof this.port.previewImport === 'function') {
+      return this.port.previewImport(bundle);
+    }
+    return { preview: false, bytes: bundle && bundle.length ? bundle.length : 0 };
+  };
+
+  StoreCompatAdapter.prototype.importBundle = async function importBundle(bundle, options) {
+    await this.ready();
+    await this.flush();
+    if (!this.port || typeof this.port.importBundle !== 'function') {
+      throw { code: 'SCHEMA_UNSUPPORTED', message: 'current store has no SQLite bundle import' };
+    }
+    const result = await this.port.importBundle(bundle, options || {});
+    if (result && result.snapshot) {
+      this._setSnapshot(result.snapshot);
+    } else {
+      try {
+        const snapshot = this._normalizeSnapshot(await this.port.loadSnapshot());
+        if (snapshot) this._setSnapshot(snapshot);
+      } catch (error) { /* keep current snapshot; caller can reload */ }
+    }
+    return result;
+  };
+
   StoreCompatAdapter.prototype.hydrate = function hydrate(data) {
     const snapshot = this.snapshot;
     if (!snapshot || !snapshot.profile || !data) return 0;
@@ -420,6 +460,9 @@
       clearRun() { return legacySafe(adapter.clearRun(), 'clearRun'); },
       load() { return adapter.load(); },
       flush() { return adapter.flush(); },
+      exportBundle(options) { return adapter.exportBundle(options); },
+      previewImport(bundle) { return adapter.previewImport(bundle); },
+      importBundle(bundle, options) { return adapter.importBundle(bundle, options); },
       close() { return adapter.close(); },
       getStatus() { return adapter.getStatus(); },
     };
