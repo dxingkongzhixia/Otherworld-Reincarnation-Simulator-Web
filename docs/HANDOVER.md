@@ -9,7 +9,7 @@
 > 本地完整 APK 研究目录只作为参考，不要从其中复制原始 APK、解包物、素材、存档或生成资源到公开主线。
 >
 > **2026-12-15 换会话补充：** 本地完整工程路径是 `D:\dshWork\isekai-rebirth-simulator-full-20261214`；
-> GitHub `main = 99edfcc` 已合并到本地，本地另有未推送的存档导入/导出 + 冲突 UI（ADR-0066）改动。
+> GitHub `main` 已推进到 `5340ea4`（本会话通过 GitHub API 推送）：ADR-0066 存档导入/导出 + 冲突 UI，以及 M1/M2、SimpleBar、ADR-0067～0071。
 > 详细未推送清单、验证结果和下一步见 `docs/HANDOVER-V2.md` 顶部「2026-12-15 换会话状态」。
 >
 > **2026-12-15 玩法侧全面复原专项：** M0 基线与 M1 开局/主链复原已完成，见 `docs/RESTORATION-MATRIX.md`
@@ -30,7 +30,8 @@
 
 ### 当前状态
 
-- 工程目录：`D:\dshWork\isekai-rebirth-simulator-full-20261214`（本地没有 `.git`；所有 M1/M2/SimpleBar/ADR-0067~0071 改动均未推送）。
+- 工程目录：`D:\dshWork\isekai-rebirth-simulator-full-20261214`（本地没有 `.git`）。
+- GitHub `main = 5340ea4fcc441ea152501850dadf13107bba973c`：M1/M2、SimpleBar、ADR-0066～0071 已通过 GitHub API 推送；CI run `49511524308` 的 fast-gate **success**（full-gate 按该 workflow 条件 skipped）。
 - 本轮新增 ADR：`ADR-0067`（M1 开局/主链）、`ADR-0068`（M2 事件引擎）、`ADR-0069`（SimpleBar 长文本滚动条）、
   `ADR-0070`（SR/SSR 双页签、每角色礼物次数、bonus_text、talk_for、每日重置、随机世界、礼包码）、
   `ADR-0071`（`unUsedTime` 落库；`upDateTime`/`getTalentsCount` 审计为原版无读写点）。
