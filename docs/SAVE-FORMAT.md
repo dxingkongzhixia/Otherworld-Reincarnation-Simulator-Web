@@ -42,7 +42,7 @@
 | 0x28 | `useProgressExp` | int | 本级已投入的经验 | `useProgressExp` |
 | 0x2C | `attribute` | int | 可用属性点 | `attribute` |
 | 0x30 | `resetUnmber` | int | 剩余重置次数（原文如此拼写） | `resetUnmber` |
-| 0x38 | `unUsedTime` | string | 未使用时间 | 未复刻 |
+| 0x38 | `unUsedTime` | string | 未使用时间（`reset_points` 时写 ISO UTC） | `unUsedTime` |
 | 0x40 | `upDateTime` | string | 更新时间 | 未复刻 |
 | 0x48 | `getTalentsCount` | int | 已获得天赋数 | → `giftTalents` 的近似 |
 | 0x4C | `upDateTalentsCount` | int | 已更新天赋数 | 未复刻 |
@@ -300,7 +300,7 @@ python -c "import sqlite3;c=sqlite3.connect(r'saves/isekai.db');[print(r) for r 
 | `gift_number_max` | 0x20 | `roles[].giftNumberMax`（兼容别名 `giftMax`） | `bond_roles.gift_max` |
 | `resetDate` | 0x60 | `giftDay` | `profile_state.gift_day`（本地时区 `YYYY-MM-DD`） |
 | `upDateTalentsCount` | 0x4C | `giftTalents` | `profile_state.gift_talents` |
-| `unUsedTime` | 0x38 | `unUsedTime`（`reset_points` 时写 `new Date().toString()`） | `profile_state.un_used_time`（v3 `player_state.un_used_time`） |
+| `unUsedTime` | 0x38 | `unUsedTime`（`reset_points` 时写 ISO UTC，等价记录原版 `DateTime.Now.ToString()`） | `profile_state.un_used_time`（v3 `player_state.un_used_time`） |
 | `upDateTime` | 0x40 | 不落库（已核对的反汇编方法无读写点） | 不落库 |
 | `getTalentsCount` | 0x48 | 不落库（已核对的反汇编方法无读写点） | 不落库 |
 

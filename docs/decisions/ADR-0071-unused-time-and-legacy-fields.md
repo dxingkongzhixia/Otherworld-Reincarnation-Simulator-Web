@@ -22,7 +22,8 @@
 
 ## 决策
 
-1. `Meta.data` 增加 `unUsedTime: ''`；`Meta.resetPoints()` 成功时写 `new Date().toString()` 并保存。
+1. `Meta.data` 增加 `unUsedTime: ''`；`Meta.resetPoints()` 成功时写 `new Date().toISOString()` 并保存。
+   原版是 `DateTime.Now.ToString()`（依赖本机 culture）；网页字段没有消费方，用 ISO UTC 保证 Windows/Linux/CI 可复现，语义仍是“上次重置时间”。
 2. SQLite v3 `player_state` / v4 `profile_state` 增加列 `un_used_time TEXT NOT NULL DEFAULT ''`；
    - `tools/serve.py`、`tools/store_server.py`、`server/api_v1.py` 启动时对旧库自动 `ALTER TABLE` 补列；
    - `BrowserSqliteStore._migrateColumns()` 对旧 IndexedDB 库自动补列；
@@ -33,7 +34,7 @@
 
 ```text
 node tools/check.mjs --json        30/30 PASS
-node tools/test_core_equivalence.mjs PASS（meta digest 更新为 7a2f505bbfb3fb31aba3b38ca02b7b96de18c24b50872a57ea1dec3ca066ffad）
+node tools/test_core_equivalence.mjs PASS（meta digest 更新为 56c9e2b12c2b75f876ba62d561202c928c52cf372b79468a7255030dd4454700）
 node tools/test_restoration_bond.mjs PASS（新增 resetPoints 写 unUsedTime 断言）
 node tools/e2e_meta.mjs PASS（重置后 unUsedTime 非空）
 python tools/test_migrate_v3_v4.py PASS

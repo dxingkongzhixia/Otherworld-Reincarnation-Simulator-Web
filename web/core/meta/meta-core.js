@@ -264,7 +264,9 @@
       d.resetUnmber -= 1;
       d.attribute += ATTR_FIELDS.reduce((s, f) => s + d[f], 0);
       for (const f of ATTR_FIELDS) d[f] = 0;
-      d.unUsedTime = new Date().toString();
+      // ??? DateTime.Now.ToString()????? culture??????? ISO UTC?
+      // ????? Windows/Linux ? CI ??????????????????
+      d.unUsedTime = new Date().toISOString();
       this.save();
       return true;
     },
