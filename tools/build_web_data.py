@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """把从 APK 提取的原始事件表压缩成网页版用的紧凑数据。
 
-原始表每条 51 个字段、大量冗余（作者/点赞/时间戳/图片ID）。这里只保留引擎真正用到的字段，
-并转成定长数组，体积约降到原来的 1/4。
+原始表每条 51 个字段、大量冗余（时间戳/图片ID 等）。这里保留引擎真正用到的字段，
+以及游玩行卡作者面板用到的 author/like/dislike（ADR-0072），并转成定长数组，
+体积约降到原来的 1/4。
 
 输出：
     web/data/<world>.json    {"name":..., "roots":[...], "events": {id: [...]}}
@@ -24,6 +25,9 @@ FIELDS = [
     'lessstr', 'lesswit', 'lessmag', 'lessfam', 'lessphy', 'lesslick', 'lessagi', 'lesscharm',
     'isstr', 'iswit', 'ismag', 'isfam', 'isphy', 'islick', 'isagi', 'ischarm',
     'number',
+    # PlayingController.add_author_toggle / create_author_panel（ADR-0072）
+    # 需要的展示字段。原始表这些字段是独立列，以前被生成器丢弃。
+    'author', 'like', 'dislike',
 ]
 
 WORLDS = {

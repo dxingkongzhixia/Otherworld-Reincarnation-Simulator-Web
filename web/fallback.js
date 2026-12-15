@@ -12,7 +12,7 @@
 
   function row(id, pid, years, content, opts) {
     const o = opts || {};
-    const r = new Array(42).fill(null);
+    const r = new Array(45).fill(null);
     r[0] = String(pid);
     r[1] = content;
     r[2] = 100;
@@ -28,6 +28,10 @@
       r[33 + i] = null;
     }
     r[41] = 0;
+    // 作者面板字段（ADR-0072）；简易模式没有作者/点赞数据。
+    r[42] = o.author || '';
+    r[43] = o.like || '0';
+    r[44] = o.dislike || '0';
     return [String(id), r];
   }
 

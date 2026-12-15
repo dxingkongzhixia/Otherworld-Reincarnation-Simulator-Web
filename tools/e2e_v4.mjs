@@ -13,7 +13,7 @@ const puppeteer = require('puppeteer-core');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
-const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=v4';
+const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=v4&fast=1';
 const world = process.argv[2] || 'xiuxian';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

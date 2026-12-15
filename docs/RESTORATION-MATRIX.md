@@ -78,7 +78,7 @@
 | 年份变化 | `year_change(record,last_year)` 区分本世根/负 years/分支 | `yearChange` 实现 | ✅ | 需用原始样例逐条对照 |
 | 随机数 | 原版 Unity `Random`/`new Random(seed)`（`game_session.rng`） | `mulberry32` | ❓ | 若要求可复现原版种子轨迹，需还原原版 RNG；至少确认“同种子体验一致”目标 |
 | 属性变化文案 | `describe_delta` 结构已还原；前缀/分隔符字面量未静态拿到 | `DELTA_PREFIX='属性 '`、`DELTA_SEP='，'`；负数现在会真实出现（属性不钳零） | 🟡 | 模拟器/真机跑一条属性变化事件，确认字面量和实际拼接 |
-| 作者/互动/图片字段 | `PlayingController` 有 author_obj/author_panel；原始事件含 author/like/dislike/islike/isdislike/picture/tag | `build_web_data.py` 丢弃这些字段；网页不显示作者面板 | ❌ | 评估是否恢复作者面板/点赞展示；核对 `picture=1` 的 2 条修仙事件是否有配图 UI；10 条魔幻空正文如何处理 |
+| 作者/互动/图片字段 | `PlayingController` 有 author_obj/author_panel；原始事件含 author/like/dislike/islike/isdislike/picture/tag | ADR-0072：生成器保留 author/like/dislike（下标 42–44），行卡作者开关/面板显示 `作者：xxx    赞 n    踩 m`；`picture`/`tag`/`islike`/`isdislike` 仍未接入 | 🟡 | 核对 `picture=1` 的 2 条修仙事件是否有配图 UI；`picture`/`tag` 是否值得恢复；10 条魔幻空正文如何处理 |
 | 数据异常 | 修仙原始表 101 条 pid 找不到目标；魔幻 10 条空 content；魔幻 `type=2` 0 条、修仙 2 条 | 生成数据保留异常；引擎目前不会因缺 pid 崩溃 | ❓ | 用 `event_database.load_from_file` 反汇编确认原版是否过滤孤儿/空正文 |
 
 ### 1.3 结算、经验雨与元进度
@@ -96,7 +96,7 @@
 | 对话 | `talk_for(role_id, level, now, day_offset)`、`talk_stage(level)`、富文本 `<color=#FF0000>`、`talk_cycle`/隐藏协程 | `talkFor(roleId, level, weekday, dayOffset)` 按 `talk_stage` + SR/SSR 行 + 星期偏移；UI 渲染 `<color>` 彩色并支持聊天轮换 | 🟡 | 仅剩 5 秒自动隐藏协程/原版对话面板动画 |
 | 礼包码 | `GiftCodeController.send` VA 0xA832D8：`unExperience+=max(exp,0)`；`talents>=1` 加到 `upDateTalentsCount`（非 `giftTalents`）；已用码在 PlayerPrefs；成功后 `close_after_delay` | 已实现 `max(0, exp)`、`max(0, talents)>=1` 写入既有 `giftTalents` 列（语义=upDateTalentsCount）、成功 2 秒后自动关闭 | ✅ | usedCodes 按网页存档后端保存（不再用 PlayerPrefs）；`getTalentsCount` 消费路径待后续 |
 | 礼包天赋计数 | `migrate_legacy_rewards` 把 PlayerPrefs 的值加到 `upDateTalentsCount`(0x4C)；`send` 的 `talents` 也写 0x4C | `giftTalents` 承载 `upDateTalentsCount` 并累加；`getTalentsCount` 仍无消费/展示路径 | 🟡 | `getTalentsCount` 来源与消费路径仍待反汇编确认 |
-| 人生流水/中途续玩 | 原版 `save_system.save` 无调用者；网页按 `restore` 语义扩展 `extras`；v2 `life_history` 为网页新增；`rebirth` 回主菜单 | 已实现 `run_save`/`lives`/继续上一世 | ✅ | 保持兼容；UI 原版结束页的分享/重生按钮需单独补 |
+| 人生流水/中途续玩 | 原版 `save_system.save` 无调用者；网页按 `restore` 语义扩展 `extras`；v2 `life_history` 为网页新增；`rebirth` 回主菜单 | 已实现 `run_save`/`lives`/继续上一世；结束页已补分享/重生与 DeathAnimator 兜底（ADR-0072） | ✅ | 保持兼容；原版结束页纹理待 M4 |
 
 ---
 
@@ -110,8 +110,8 @@
 | `screen-world` | `WorldSelectController`：魔法/修仙/都市/随机/Close | 3 张文字卡片（都市禁用）+ 返回 | 🟡 | 缺随机按钮；未用 `ChoseWorldBg`、`choseWorld_Mohuan`、`choseWorld_Xiuxian`、`choseWorld_Random`；卡片用文字而非原版构图 |
 | `screen-attrs` | `PropertyController`：四属性消耗 20 点、长按加减、随机、返回、已选天赋预览 | M1 已实现四维 20 点/长按/随机/返回/预览（以基础 DOM 样式） | 🟡 | 未用 `AttributeBg`、`Attribute_title`、`Family/Wisdom/Physique/Power`、`isAttribute`/`unAttribute`、`RandomAttributeBtn`、`TalentBorders` 等原版资源 |
 | `screen-talents` | `TalentController`：10 抽、3 选、Reroll、Submit、HaveAllTalent、边框/选中态 | M1 已实现 10 卡片多选/重抽/全都要/提交/返回与选中态 | 🟡 | 未用 `Talent_title`、`ContentTalent`、`Talent_btn`、`HaveAllTalent_is` 等原版资源 |
-| `screen-play` | `PlayingController`：行式日志、行内选项、作者展开、点击推进、死亡动画、分享/重生、三角指示、滚动/裁剪 | 顶部 HUD + 文本日志 + 底部 choices + 继续/重开 | 🟡 | 缺作者面板/分享/结束页/死亡动画/行式选择与滚动行为；未用 `ContentText`、`TitleBgNoLine`、`TitleBg...`、`sharelife`、`returnlife` 等；原版 vs 网页文本排版差异大 |
-| `screen-death` | `PlayingController.end_view` + `DeathAnimator` + `share_button/rebirth_button` + `Lose_death/Win_death/end_btn` | 简单结果面板 + 再次转生 | 🟡 | 缺死亡/胜利动画、分享按钮、原版结束页构图与纹理 |
+| `screen-play` | `PlayingController`：行式日志、行内选项、作者展开、点击推进、死亡动画、分享/重生、三角指示、滚动/裁剪 | ADR-0072：行卡（年龄/正文/嵌套 delta/作者开关/行内选项/三角）、`next_advance_time` 0.4s、40 行裁剪、DeathAnimator 覆盖层；旧 `#choices button` 选择器保留 | 🟡 | 行为/结构已对齐；剩余原版纹理 `ContentText`/`TitleBgNoLine`/`Triangle` 等与精确排版、`picture` 配图 |
+| `screen-death` | `PlayingController.end_view` + `DeathAnimator` + `share_button/rebirth_button` + `Lose_death/Win_death/end_btn` | ADR-0072：结果面板 + 分享（Web Share/剪贴板）+ 再次转生；自然结束叠加纯 CSS DeathAnimator（胜 2.8s / 败 4.2s，可跳过） | 🟡 | 原版 `Lose_death`/`Win_death`/`sharelife`/`returnlife` 纹理与构图待 M4；动画改为先切屏后叠加（有意偏差） |
 | `screen-strengthen` | `SoulStrengthenController`：等级/经验条/重置/长按吸收/四属性/粒子与吸收动画 | 文本行 + 奖励球 + 按钮 + 四属性行 | 🟡 | 缺经验条 Slider、长按、吸收/飞行特效、重置提示、原始纹理 `Attribute*`、`ProgressBar*`、`absorb`、`Level5/15/20`、`exp_ball` 等 |
 | `screen-bond` | `SoulBondController`：SR/SSR 页签、心形里程碑、立绘、礼物网格/拖拽、对话/隐藏、状态/锁定 | 已有双页签/角色切换、心形里程碑、彩色对话、聊天轮换、每角色礼物次数、加成文本、Spine | 🟡 | 缺原版贴图/礼物拖拽面板/对话 5 秒隐藏动画、`ProgressHeart` 等美术资源 |
 | `screen-giftcode` | `GiftCodeController`：输入框/提示/结果/发送/延时关闭 | 简单输入 + 按钮 + 结果文本 | 🟡 | 缺原版 `InputTextBg`/按钮/关闭时序与视觉 |
@@ -162,7 +162,7 @@
 
 ### P0/P1：表现层与体验规则
 
-7. `PlayingController`：日志行结构、作者面板（字段被生成器丢弃）、行内选项/三角指示、`next_advance_time`、`death_animator`、`share_button`、`row` 裁剪与滚动。
+7. `PlayingController`：✅ 行结构/作者面板/行内选项/三角/`next_advance_time`/`death_animator`/`share_button`/`row` 裁剪已按反汇编复原（ADR-0072）；剩余 `picture=1` 配图与原版纹理。
 8. `SoulStrengthenController`：完整 `Update`/`refresh_award`/`spawn_award`/`award_exp_flow`/`absorb`/`fly` 动画和长按参数；`ButtonLongPress` 的 `holdTime`/`REPEAT_INTERVAL`。
 9. `SoulBondController`：SR/SSR 角色切换、每日次数是否按角色独立、`send_gift` 对 SSR 的行为、`bonus_today/bonus_text`、`talk_for(role_id, level, now, day_offset)`、富文本颜色与 `talk_stage`。
 10. `GiftCodeController.send`：`talents` 写回哪个字段，`getTalentsCount/upDateTalentsCount` 如何被消费；兑换成功后的延时关闭/提示。
@@ -197,7 +197,7 @@
 1. ✅ 事件引擎逐字段核对完成（ADR-0068）：门槛默认值/高门槛、不钳零、权重抽取边界、branchyear 整数、jump weight 过滤/失败回退、choice 目标/错误事件/lastYear、option 文本 Trim；新增 `tools/test_restoration_m2.mjs`。
 2. ✅ 羁绊/每日/礼包码/随机世界对齐（ADR-0070）：SR/SSR 双页签与锁定、每角色 `gift_number/gift_number_max`（默认 5/10，落库 v3/v4）、`bonus_today/bonus_text`、`talk_for(role,level,now,day_offset)` 富文本、心形里程碑、`refresh_daily_reset` 精确分支（本地时区）、礼包码 `max` 与 `upDateTalentsCount` 映射/延时关闭、`pick_random` 随机世界按钮；新增 `tools/test_restoration_bond.mjs`，fast gate 30 步。
 3. ⏳ RNG 仍为 `mulberry32` vs 原版 `System.Random`；是否复刻触发序列待定。
-4. ⏳ 补原版 `PlayingController` 行式 UI/作者面板/结束页/分享/死亡动画（作者字段生成器丢弃，需先决定数据层方案）。
+4. ✅ 补原版 `PlayingController` 行式 UI/作者面板/结束页/分享/死亡动画（ADR-0072；生成器已保留 author/like/dislike，`picture`/`tag` 待评估；纹理仍属 M4）。
 5. ✅ `unUsedTime` 落库（ADR-0071）；`upDateTime`/`getTalentsCount` 经偏移扫描确认原版无读写点、不落库。⏳ 剩余：礼包码/强化剩余美术表现与礼物拖拽面板。
 
 ### M3：元进度/经验雨深挖与功能补齐
@@ -235,7 +235,7 @@ M2 元进度/羁绊部分已完成（2026-12-15，ADR-0070）：世界随机按�
 1. ~~**世界选择缺随机按钮**~~ ✅ 已补（ADR-0070）。
 2. **羁绊系统剩余**：拖拽礼物面板、原版 `ProgressHeart`/`TalkBtn`/`GiftBtn` 贴图、对话 5 秒自动隐藏协程；核心双角色/次数/对话/加成已对齐。
 3. **灵魂强化/每日字段剩余**：长按连发、吸收/飞行特效；`unUsedTime` 已落库，`upDateTime`/`getTalentsCount` 确认原版无读写点不落库；礼包码字段映射和延时关闭已完成。
-4. **游玩界面/表现**：作者面板/分享/死亡动画/行内选择/三角指示/滚动裁剪；大量原版 UI 纹理（属性、天赋、羁绊、强化、结束页、112+ 小图标）未接入。
+4. **游玩界面/表现**：行为与 DOM 结构已补（ADR-0072：行卡/作者/分享/死亡动画/行内选择/三角/裁剪）；剩余 `picture`/`tag` 与大量原版 UI 纹理（属性、天赋、羁绊、强化、结束页、112+ 小图标）未接入。
 5. **界面规格尚未系统提取**：原版 Unity 场景/prefab 层级、坐标、字体、颜色、动效、音频触发和 `AdaptiveCanvas` 分辨率待拆；当前 CSS 是近似重绘。
 6. **程序化兜底只是占位**：还不是“缺资源也完整好看的程序化主题”，需要单独做双轨视觉兜底层。
 7. **经验雨精修（M3）**：`beginAwardRain` 仍是非原版的「按总经验分摊」模型；原版 `debug_trigger_rain` 生成 20–29 颗并按 `spawn_award` 球值公式计算，后续需替换并保留守恒/幂等测试。

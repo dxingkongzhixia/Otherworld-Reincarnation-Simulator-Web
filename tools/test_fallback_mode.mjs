@@ -9,6 +9,7 @@ const puppeteer = require('puppeteer-core');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
 const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href;
+const PAGE_FAST = PAGE + '?fast=1';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const browser = await puppeteer.launch({
@@ -27,7 +28,7 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 
-  await page.goto(PAGE, { waitUntil: 'load' });
+  await page.goto(PAGE_FAST, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__ISEKAI_FALLBACK_MODE__, { timeout: 20000 });
   await page.waitForFunction(() => {
     const img = document.querySelector('.logo-img');

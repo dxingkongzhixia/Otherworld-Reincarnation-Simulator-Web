@@ -3,7 +3,7 @@
 > 给下一次会话/接手开发者的入口。
 >
 > 当前项目已经完成 APK 复刻阶段和 v2 架构设计阶段；v2 主体 + P5/P8 收尾 + hosted 持久化加固 + reverse-kit/运维脚本已完成，P11 AI 目前只保留扩展接口（第二部分按用户决定暂缓），见 §0 与文末 §8。
-> 当前已记录至 **ADR-0066**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
+> 当前已记录至 **ADR-0072**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
 > **阅读提示**：§4 按时间记录每个阶段，各节末尾的「未做/下一步」是当时状态；以 §0、文末最新章节（本轮 P5 收尾 / P8 插件正式入口 / Hosted 补齐 / P9-P10 补齐）与 §8 为准，历史口径已被后续 ADR 取代处已在行内标注。
 >
 > **建议新会话第一句话：**
@@ -22,7 +22,8 @@
 > - ADR-0066 及 M1/M2/SimpleBar/ADR-0067～0071 均已推送；本工作区无未推送改动。
 > - 本工作区验证（2026-12-15 拉取后）：`python tools/repo_guard.py` PASS（1124 个受跟踪文件）；`node tools/check.mjs --json` **30 步：26 pass / 4 skip**（4 项 skip 为缺 `source/*.apk` 的 reverse-kit / reverse-evidence / claims / method-evidence），`ok=true`。本轮未重跑浏览器 E2E 与迁移专项。
 > - **玩法侧复原进展（2026-12-15，已推送）**：M1 开局/主链（ADR-0067）、M2 事件引擎（ADR-0068）、SimpleBar 长文本滚动条（ADR-0069）、SR/SSR 双页签与每角色礼物次数/每日重置/随机世界/礼包码（ADR-0070）、`unUsedTime` 落库（ADR-0071）；fast gate 30 步（本工作区 26 pass / 4 skip），`web/` schema 新增 `bond_roles.gift_number` 与 `profile_state.un_used_time`（旧库自动 ALTER）。详细交接见 `docs/HANDOVER.md` 顶部「最新交接」与 `docs/RESTORATION-MATRIX.md`。
-> - 推送/CI：GitHub `main = 812024e`，CI run `49511878260` fast-gate success（full-gate 按 workflow 条件 skipped）。玩法侧下一步为游玩 UI 作者面板/结束页/死亡动画与经验雨 M3。
+> - **游玩 UI 复原（2026-12-15，ADR-0072，已推送）**：`PlayingController` 行卡（年龄/正文/嵌套 delta/作者开关与面板/行内选项/三角指示）、`next_advance_time` 0.4s、40 行裁剪、`DeathAnimator` 纯 CSS 覆盖层（胜 2.8s / 败 4.2s，可跳过）、`end_view` 分享与重生；`build_web_data.py` 保留 `author`/`like`/`dislike` 并重建 `web/data/*.js`；浏览器测试用 `?fast=1` 验证。新增 `tools/test_restoration_play_ui.mjs`（full-gate 浏览器步骤）。
+> - 推送/CI：本轮 ADR-0072 推送后以 `git log -1` / `git ls-remote origin main` 为准；CI 仍为 push 触发 fast-gate（full-gate 按 workflow 条件 skipped）。下一步为经验雨 M3 精修、原版纹理与界面规格提取。
 > - 资源中转维持直连 `https://relay.strongholdprotocolcsym.top:51695`；GitHub Runner 不访问 relay，不再使用任何隧道。
 > - 正式存档 hash 仍为 `0FF548AC75AE52F8946B5ED38AEB6623A3A551838335184D4708944612129D0F`。
 

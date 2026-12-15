@@ -69,7 +69,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
   // Bare URL: no store parameter, no localBase. This is the default path.
-  await page.goto(BASE, { waitUntil: 'load' });
+  await page.goto(BASE + '?fast=1', { waitUntil: 'load' });
   await page.waitForFunction(() => window.__localStore && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
 
   const boot = await page.evaluate(() => ({

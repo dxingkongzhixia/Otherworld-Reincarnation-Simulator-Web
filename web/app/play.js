@@ -20,6 +20,13 @@
   const PROPERTY_REPEAT_MS = 70;     // PropertyController.REPEAT_INTERVAL = 0.07f
   const TALENT_ROLL_COUNT = 10;      // TalentController.roll_talents: roll(10)
   const TALENT_MAX_CHOICE = 3;       // TalentController.MAX_CHOICE = 3
+  // PlayingController.advance / choose_in_row: next_advance_time = unscaledTime + 0.4f
+  // (float const at libil2cpp 0x3770a0 = 0.4). ?fast=1 is a browser-test hook only.
+  const PLAY_ADVANCE_DELAY_MS = 400;
+  const PLAY_FAST = /[?&]fast=1(?:&|$)/.test((window.location && window.location.search) || '');
+  // PlayingController.trim_rows_soon: active rows >= 40, scroll near bottom, remove up to 20.
+  const ROW_TRIM_THRESHOLD = 40;
+  const ROW_TRIM_COUNT = 20;
   const PROPERTY_ATTRS = [
     { key: 'powerAtt', label: '力量' },
     { key: 'wisdomAtt', label: '智慧' },
@@ -46,6 +53,188 @@
     const $ = ui.$;
     const escapeHtml = ui.escapeHtml;
     const show = ui.show;
+    let choicesEl = null;
+
+    function nowMs() {
+      return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    }
+
+    function armAdvanceDelay() {
+      state.nextAdvanceAt = nowMs() + (PLAY_FAST ? 0 : PLAY_ADVANCE_DELAY_MS);
+    }
+
+    function advanceAllowed() {
+      if (PLAY_FAST) return true;
+      return nowMs() >= (Number(state.nextAdvanceAt) || 0);
+    }
+
+    function logScroller() {
+      const log = $('#log');
+      if (!log) return null;
+      const bar = log.__simpleBar;
+      if (bar && typeof bar.getScrollElement === 'function') return bar.getScrollElement();
+      return log;
+    }
+
+    function logNearBottom() {
+      const scroller = logScroller();
+      if (!scroller) return true;
+      const gap = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+      return gap <= Math.max(64, scroller.clientHeight * 0.1);
+    }
+
+    function scrollLogToBottom() {
+      const log = $('#log');
+      if (!log) return;
+      if (window.AppScrollbars) window.AppScrollbars.scrollToBottom(log);
+      else log.scrollTop = log.scrollHeight;
+      if (window.AppScrollbars) window.AppScrollbars.refresh(log);
+    }
+
+    function appendToLog(node) {
+      const log = $('#log');
+      if (!log) return;
+      if (window.AppScrollbars) window.AppScrollbars.append(log, node);
+      else log.appendChild(node);
+    }
+
+    function clearLog() {
+      detachChoices();
+      const log = $('#log');
+      if (!log) return;
+      if (window.AppScrollbars) window.AppScrollbars.clear(log);
+      else log.innerHTML = '';
+      state.lastRow = null;
+    }
+
+    function choicesBox() {
+      if (!choicesEl) {
+        choicesEl = document.getElementById('choices') || document.createElement('div');
+        choicesEl.id = 'choices';
+        choicesEl.className = 'choices';
+      }
+      return choicesEl;
+    }
+
+    function detachChoices() {
+      const el = choicesBox();
+      if (el.parentNode) el.parentNode.removeChild(el);
+      el.innerHTML = '';
+      return el;
+    }
+
+    function eventRows() {
+      return Array.from(document.querySelectorAll('#log .event-row'));
+    }
+
+    function markCurrentRow() {
+      const session = state.session;
+      const cur = session && session.current;
+      const rows = eventRows();
+      rows.forEach((row) => row.classList.remove('is-current'));
+      let row = null;
+      if (cur) {
+        for (let i = rows.length - 1; i >= 0; i--) {
+          if (rows[i].dataset.eventId === String(cur.id)) { row = rows[i]; break; }
+        }
+      }
+      if (!row) row = rows[rows.length - 1] || null;
+      if (row) row.classList.add('is-current');
+      state.lastRow = row;
+      return row;
+    }
+
+    function trimRowsSoon() {
+      const rows = eventRows();
+      if (rows.length < ROW_TRIM_THRESHOLD) return;
+      if (!logNearBottom()) return;
+      const cur = state.session && state.session.current;
+      const currentId = cur ? String(cur.id) : null;
+      for (let i = 0; i < ROW_TRIM_COUNT && rows.length > 1; i++) {
+        const row = rows[0];
+        if (currentId !== null && row.dataset.eventId === currentId) break;
+        row.remove();
+        rows.shift();
+      }
+    }
+
+    function authorPanelText(rec) {
+      // PlayingController.create_author_panel: "作者：" + (author or "佚名")
+      // + "    赞 " + like + "    踩 " + dislike
+      return '作者：' + (rec.author || '佚名') +
+        '    赞 ' + rec.like + '    踩 ' + rec.dislike;
+    }
+
+    function appendEventRow(h) {
+      const card = document.createElement('article');
+      card.className = 'entry event-row fresh';
+      card.dataset.eventId = String(h.id);
+
+      const age = document.createElement('div');
+      age.className = 'row-age';
+      age.innerHTML = h.year !== undefined && h.year !== null
+        ? `<span class="age">${escapeHtml(String(h.year))}岁：</span>` : '';
+
+      const body = document.createElement('div');
+      body.className = 'row-body';
+
+      const content = document.createElement('div');
+      content.className = 'row-content';
+      content.textContent = h.content == null ? '' : String(h.content);
+      body.appendChild(content);
+
+      const rec = state.world && state.world.get ? state.world.get(String(h.id)) : null;
+      if (rec && rec.author) {
+        const bar = document.createElement('div');
+        bar.className = 'row-author-bar';
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'author-toggle';
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.textContent = '作者';
+        const panel = document.createElement('div');
+        panel.className = 'row-author-panel';
+        panel.hidden = true;
+        panel.textContent = authorPanelText(rec);
+        toggle.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          panel.hidden = !panel.hidden;
+          toggle.setAttribute('aria-expanded', String(!panel.hidden));
+        });
+        bar.appendChild(toggle);
+        bar.appendChild(panel);
+        body.appendChild(bar);
+      }
+
+      if (h.delta || (state.session && state.session.current &&
+          String(state.session.current.id) === String(h.id) && state.session.lastDeltaText)) {
+        const delta = document.createElement('div');
+        delta.className = 'entry delta';
+        delta.textContent = h.delta || state.session.lastDeltaText;
+        body.appendChild(delta);
+      }
+
+      const slot = document.createElement('div');
+      slot.className = 'row-choice-slot';
+      body.appendChild(slot);
+
+      const chosen = document.createElement('div');
+      chosen.className = 'row-chosen';
+      chosen.hidden = true;
+      body.appendChild(chosen);
+
+      const triangle = document.createElement('div');
+      triangle.className = 'row-triangle';
+      triangle.setAttribute('aria-hidden', 'true');
+      body.appendChild(triangle);
+
+      card.appendChild(age);
+      card.appendChild(body);
+      appendToLog(card);
+      state.lastRow = card;
+      scrollLogToBottom();
+      return card;
+    }
 
     function talentPool() {
       return TALENTS[state.worldKey] || [];
@@ -336,14 +525,17 @@
       if (Meta.onEnterLife) Meta.onEnterLife();
       state.session = session;
       state.pendingTalents = state.chosenTalents.slice();
+      state.ending = false;
+      state.nextAdvanceAt = 0;
+      removeDeathAnim();
       session.start(state.rootId);
-      if (window.AppScrollbars) window.AppScrollbars.clear($('#log')); else $('#log').innerHTML = '';
+      clearLog();
       renderHud();
       // start() can autoplay an entire ismain==2 chain.  Render every newly
       // entered event, not only session.current (the final event in the chain).
       renderCurrent(true, 0);
       show('play');
-      if (window.AppScrollbars) window.AppScrollbars.refresh($('#log'));
+      scrollLogToBottom();
     }
 
     /* ---------------- 游玩 ---------------- */
@@ -362,24 +554,11 @@
       hud.innerHTML = ATTRS.map((a) => `<div class="cell">${a.label}<b>${session.attrs[a.key]}</b></div>`).join('');
     }
 
-    function addLog(content, year, cls) {
-      const div = document.createElement('div');
-      div.className = 'entry fresh' + (cls ? ' ' + cls : '');
-      const age = year !== undefined ? `<span class="age">${year}岁：</span>` : '';
-      div.innerHTML = age + escapeHtml(content);
-      const log = $('#log');
-      if (window.AppScrollbars) window.AppScrollbars.append(log, div);
-      else log.appendChild(div);
-      if (window.AppScrollbars) window.AppScrollbars.scrollToBottom(log);
-      else log.scrollTop = log.scrollHeight;
-    }
-
     function renderHistory(from) {
       const session = state.session;
       const entries = session.history.slice(Math.max(0, from));
-      entries.forEach((h, i) => {
-        addLog(h.content, h.year, i === 0 && !from ? 'first' : '');
-        if (h.delta) addLog(h.delta, undefined, 'delta');
+      entries.forEach((h) => {
+        appendEventRow(h);
       });
     }
 
@@ -387,22 +566,23 @@
       const session = state.session;
       const cur = session.current;
       renderHud();
-      if (!cur) { endLife(); return; }
+      detachChoices();
+      if (!cur) { endLife({ animate: false }); return; }
       if (historyFrom === undefined) {
-        const h = session.history[session.history.length - 1];
-        if (h) {
-          addLog(h.content, h.year, initial ? 'first' : '');
-          if (h.delta || session.lastDeltaText) addLog(h.delta || session.lastDeltaText, undefined, 'delta');
+        const last = state.lastRow;
+        if (!last || last.dataset.eventId !== String(cur.id)) {
+          const h = session.history[session.history.length - 1];
+          if (h) appendEventRow(h);
         }
       } else {
         renderHistory(historyFrom);
       }
+      const row = markCurrentRow();
 
-      const choices = $('#choices');
-      choices.innerHTML = '';
+      const choices = choicesBox();
       if (session.finished) {
         $('#btn-proceed').disabled = true;
-        setTimeout(endLife, 500);
+        setTimeout(() => endLife({ animate: true }), 500);
         return;
       }
       if (cur.hasChoice) {
@@ -411,20 +591,38 @@
           const b = document.createElement('button');
           b.className = 'btn';
           b.textContent = cur.optionText(raw) || (yes ? '是' : '否');
-          b.addEventListener('click', () => {
-            choices.innerHTML = '';
+          b.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            if (!state.session || state.session !== session) return;
+            const chosenText = b.textContent;
+            const answeredRow = row || state.lastRow;
+            if (answeredRow) {
+              const chosen = answeredRow.querySelector('.row-chosen');
+              if (chosen) {
+                chosen.textContent = chosenText;
+                chosen.hidden = false;
+              }
+              answeredRow.classList.remove('is-current');
+            }
+            detachChoices();
             const historyFrom = session.history.length;
             session.choose(yes);
+            armAdvanceDelay();
             renderCurrent(false, historyFrom);
           });
           return b;
         };
         if (cur.yes) choices.appendChild(mk(cur.yes, true));
         if (cur.no) choices.appendChild(mk(cur.no, false));
+        choices.className = 'choices in-row';
+        const slot = row && row.querySelector('.row-choice-slot');
+        if (slot) slot.appendChild(choices);
+        else $('#screen-play').appendChild(choices);
       } else {
         $('#btn-proceed').disabled = false;
       }
       persistRun();
+      trimRowsSoon();
     }
 
     /* ---------------- 进行中的一世（原版 isekai_save.json） ---------------- */
@@ -478,16 +676,74 @@
         paintResume();
         return false;
       }
-      if (window.AppScrollbars) window.AppScrollbars.clear($('#log')); else $('#log').innerHTML = '';
+      state.ending = false;
+      state.nextAdvanceAt = 0;
+      removeDeathAnim();
+      clearLog();
       renderHistory(0);
       renderHud();
       renderCurrent(false, state.session.history.length);
       show('play');
+      scrollLogToBottom();
       return true;
     }
 
-    function endLife() {
+    function deathSummaryText(s, talents, attrText) {
+      const lastContent = s.history.length ? s.history[s.history.length - 1].content : '';
+      return [
+        lastContent,
+        `享年 ${s.year} 岁（${s.reason || '终'}）`,
+        attrText,
+        `天赋：${talents}`,
+        `经历事件 ${s.eventsPlayed} 条 · 种子 ${s.seed}`,
+      ].filter((line) => line !== '').join('\n');
+    }
+
+    function removeDeathAnim() {
+      const anim = state.deathAnim;
+      if (!anim) return;
+      if (anim.timer) clearTimeout(anim.timer);
+      if (anim.el && anim.el.parentNode) anim.el.parentNode.removeChild(anim.el);
+      state.deathAnim = null;
+    }
+
+    /**
+     * PlayingController.finish_life -> DeathAnimator.play(age, win, callback)。
+     * 反汇编：win = 当前事件 type == 2；lose 2.8s / win 4.2s（0x377510 两档），
+     * 点击可跳过，动画结束回调 show_end。
+     */
+    function playDeathAnimation(s) {
+      const win = !!(s.current && s.current.type === 2);
+      const duration = win ? 2800 : 4200;
+      const overlay = document.createElement('div');
+      overlay.id = 'death-anim';
+      overlay.className = 'death-anim ' + (win ? 'death-win' : 'death-lose');
+      overlay.style.setProperty('--death-duration', duration + 'ms');
+      overlay.setAttribute('role', 'button');
+      overlay.setAttribute('tabindex', '0');
+      overlay.setAttribute('aria-label', '点击继续');
+      overlay.innerHTML = `
+        <div class="death-scene" aria-hidden="true">
+          <div class="death-aura"></div>
+          <div class="death-human"></div>
+          <div class="death-stele"></div>
+          <div class="death-age">${win ? '' : `享年<br><b>${escapeHtml(String(s.year))}</b>岁`}</div>
+        </div>
+        <div class="death-hint">点击继续</div>`;
+      const dismiss = () => removeDeathAnim();
+      overlay.addEventListener('click', dismiss);
+      overlay.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); dismiss(); }
+      });
+      document.body.appendChild(overlay);
+      state.deathAnim = { el: overlay, timer: setTimeout(dismiss, duration) };
+    }
+
+    function endLife(options) {
+      const opts = options || {};
       const s = state.session;
+      if (!s || state.ending) return;
+      state.ending = true;
       // 反汇编确认：PlayingController.finish_life/show_end 不发经验，
       // localAwardNumber 只有调试入口 debug_trigger_rain 会写入 20–29；
       // 因此一世结束不自动创建经验雨，lifeRecord 的 expGain 保持 0。
@@ -511,13 +767,40 @@
       paintResume();
       const talents = s.talents.map((t) => t.name).join('、') || '无';
       const attrText = ATTRS.map((a) => `${a.label} ${s.attrs[a.key]}`).join('　');
+      const summaryText = deathSummaryText(s, talents, attrText);
+      state.lastSummary = summaryText;
       $('#death-summary').innerHTML = `
         <p>${escapeHtml(s.history.length ? s.history[s.history.length - 1].content : '')}</p>
         <p>享年 <b>${s.year}</b> 岁（${escapeHtml(s.reason || '终')}）</p>
         <p>${attrText}</p>
         <p>天赋：<b>${escapeHtml(talents)}</b></p>
         <p>经历事件 <b>${s.eventsPlayed}</b> 条 · 种子 ${s.seed}</p>`;
+      const shareStatus = $('#death-share-status');
+      if (shareStatus) shareStatus.textContent = '';
       show('death');
+      removeDeathAnim();
+      if (opts.animate) playDeathAnimation(s);
+    }
+
+    async function shareLife() {
+      const status = $('#death-share-status');
+      const text = state.lastSummary || '';
+      if (!text) return;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: '异世界转生模拟器', text });
+          if (status) status.textContent = '已分享';
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          if (status) status.textContent = '已复制到剪贴板';
+          return;
+        }
+        if (status) status.textContent = '当前环境不支持分享';
+      } catch (error) {
+        if (status) status.textContent = '分享失败';
+      }
     }
 
     /* ---------------- 绑定 ---------------- */
@@ -541,18 +824,27 @@
 
       $('#btn-proceed').addEventListener('click', () => {
         const session = state.session;
-        if (session.finished) return;
+        if (!session || session.finished) return;
+        // PlayingController.advance: current.has_choice / next_advance_time 闸门。
+        if (session.current && session.current.hasChoice) return;
+        if (!advanceAllowed()) return;
         const historyFrom = session.history.length;
         session.proceed();
+        armAdvanceDelay();
         renderCurrent(false, historyFrom);
       });
 
       $('#btn-giveup').addEventListener('click', () => {
         if (state.session) state.session.finish('主动重开');
-        endLife();
+        endLife({ animate: false });
       });
 
       $('#btn-again').addEventListener('click', () => {
+        removeDeathAnim();
+        detachChoices();
+        state.ending = false;
+        state.nextAdvanceAt = 0;
+        state.lastRow = null;
         state.session = null;
         state.shownTalents = [];
         state.chosenTalents = [];
@@ -560,6 +852,8 @@
         show('home');
       });
 
+      const shareBtn = $('#btn-share');
+      if (shareBtn) shareBtn.addEventListener('click', shareLife);
       $('#btn-resume').addEventListener('click', () => { resumeRun(); });
     }
 

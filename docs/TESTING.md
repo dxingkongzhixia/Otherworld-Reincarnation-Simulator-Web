@@ -140,6 +140,23 @@ node tools/e2e_award.mjs
 | **清掉 localStorage 后仍能续玩** | 证明读的是库，不是缓存幻觉 |
 | 一世结束后 `run_save` 被清 | `GET /api/run` 返回 null |
 
+## 7.0 游玩 UI 复原专项（ADR-0072）
+
+```powershell
+node tools/test_restoration_play_ui.mjs
+```
+
+真实 Chrome、`file://` + `?store=v1&fast=1`：先用一个带作者+选项的修仙事件构造
+`localStorage['isekai.run.v1']` 并续玩，断言行卡（年龄/正文/三角/作者开关/行内 `#choices`）、
+作者面板文本 `作者：xxx    赞 n    踩 m`、选择后行内显示所选文本；再用 type=1 结束事件断言
+`screen-death` + `#death-anim`（败 4.2s，可点击跳过）、分享按钮（Web Share 不可用时复制到剪贴板）与
+重生回主菜单。该步骤已登记为 `tools/check.mjs --all` 的 `restoration-play-ui` 浏览器步骤
+（不在 fast gate 内）。
+
+`?fast=1` 是浏览器测试钩子：跳过 `PlayingController.advance` 的 0.4s `next_advance_time`
+闸门；默认（不带参数）保留原版节奏。`e2e` / `e2e_v4` / `e2e_local` / `e2e_run` /
+`test_fallback_mode` 已带该参数。
+
 ## 7. 依赖
 
 - `puppeteer-core` 在 `D:\dshWork\_tmp\e2e\node_modules`（不在项目内）

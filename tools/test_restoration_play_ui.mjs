@@ -1,0 +1,197 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { CHROME, E2E_DEPS } from './paths.mjs';
+
+/**
+ * 游玩 UI 复原专项（ADR-0072）：PlayingController 行卡、作者面板、行内选项、
+ * 三角指示、DeathAnimator 覆盖层与 end_view 分享/重生。
+ *
+ * 用法：node tools/test_restoration_play_ui.mjs
+ */
+const require = createRequire(path.join(E2E_DEPS, 'package.json'));
+const puppeteer = require('puppeteer-core');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PROJECT = path.dirname(HERE);
+const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=v1&fast=1';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function waitFor(fn, timeout = 8000, step = 40) {
+  const started = Date.now();
+  for (;;) {
+    const value = await fn().catch(() => null);
+    if (value) return value;
+    if (Date.now() - started > timeout) return null;
+    await sleep(step);
+  }
+}
+
+function pickEvent(page, predicate) {
+  return page.evaluate((predicateSource) => {
+    const F = window.Isekai.F;
+    const rows = window.__WORLD_XIUXIAN__.events;
+    const match = new Function('row', 'F', 'return (' + predicateSource + ')(row, F)');
+    for (const [id, row] of Object.entries(rows)) {
+      if (match(row, F)) {
+        return {
+          id: Number(id),
+          content: String(row[F.content] || ''),
+          author: String(row[F.author] || '').trim(),
+          like: String(row[F.like] || '0'),
+          dislike: String(row[F.dislike] || '0'),
+          yes: String(row[F.yes] || ''),
+          no: String(row[F.no] || ''),
+        };
+      }
+    }
+    return null;
+  }, predicate.toString());
+}
+
+function seedRun(page, ev) {
+  return page.evaluate((event) => {
+    const run = {
+      world: 'xiuxian',
+      rootId: 2000001,
+      seed: 42,
+      save: {
+        version: 1, eventId: event.id, year: 5, ended: false,
+        str: 1, wit: 1, physique: 1, fam: 1, phy: 1, lick: 1, agi: 1, charm: 1,
+        site: 0, profession: 0,
+      },
+      extras: {
+        talentIds: [],
+        consumed: [event.id],
+        eventsPlayed: 1,
+        history: [{ year: 5, id: event.id, eventId: event.id, content: event.content, delta: '' }],
+      },
+    };
+    localStorage.setItem('isekai.run.v1', JSON.stringify(run));
+  }, ev);
+}
+
+async function openResume(page) {
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.__storageBackend === 'local', { timeout: 15000 });
+  const visible = await waitFor(() => page.evaluate(() => {
+    const b = document.querySelector('#btn-resume');
+    return b && !b.hidden;
+  }), 6000);
+  assert.ok(visible, 'seeded run must show resume button');
+  await page.click('#btn-resume');
+  await page.waitForFunction(() => document.querySelector('.screen.active')?.id === 'screen-play', { timeout: 5000 });
+}
+
+const browser = await puppeteer.launch({
+  executablePath: CHROME,
+  headless: 'new',
+  args: ['--allow-file-access-from-files', '--no-sandbox', '--disable-gpu'],
+});
+try {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 480, height: 900, deviceScaleFactor: 1 });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+
+  await page.goto(PAGE, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__storageBackend === 'local', { timeout: 15000 });
+
+  /* 1. 行卡 + 作者面板 + 行内选项 */
+  const choiceEvent = await pickEvent(page, (row, F) =>
+    String(row[F.author] || '').trim() !== '' &&
+    (String(row[F.yes] || '').trim() !== '' || String(row[F.no] || '').trim() !== ''));
+  assert.ok(choiceEvent, 'xiuxian should have an authored event with a choice');
+  await seedRun(page, choiceEvent);
+  await openResume(page);
+
+  const rowState = await waitFor(() => page.evaluate(() => {
+    const row = document.querySelector('#log .event-row');
+    const choices = document.getElementById('choices');
+    return row ? {
+      rowCount: document.querySelectorAll('#log .event-row').length,
+      content: row.querySelector('.row-content')?.textContent || '',
+      age: row.querySelector('.row-age')?.textContent || '',
+      hasTriangle: !!row.querySelector('.row-triangle'),
+      authorToggle: !!row.querySelector('.author-toggle'),
+      choicesInRow: !!(choices && choices.closest('.event-row') === row &&
+        choices.parentElement?.classList.contains('row-choice-slot')),
+      choiceCount: choices ? choices.querySelectorAll('button').length : 0,
+    } : null;
+  }), 5000);
+  assert.ok(rowState, 'event row should render');
+  assert.equal(rowState.content, choiceEvent.content);
+  assert.match(rowState.age, /5岁：/);
+  assert.equal(rowState.hasTriangle, true, 'row should carry the triangle indicator');
+  assert.equal(rowState.authorToggle, true, 'authored event should expose the author toggle');
+  assert.equal(rowState.choicesInRow, true, 'choices should render inside the current row');
+  assert.ok(rowState.choiceCount >= 1);
+
+  const panelBefore = await page.$eval('.row-author-panel', (el) => el.hidden);
+  assert.equal(panelBefore, true);
+  await page.click('.author-toggle');
+  const panel = await page.$eval('.row-author-panel', (el) => ({ hidden: el.hidden, text: el.textContent }));
+  assert.equal(panel.hidden, false);
+  assert.ok(panel.text.includes('作者：' + choiceEvent.author), panel.text);
+  assert.ok(panel.text.includes('赞 ' + choiceEvent.like), panel.text);
+  assert.ok(panel.text.includes('踩 ' + choiceEvent.dislike), panel.text);
+
+  const firstChoiceText = await page.$eval('#choices button', (b) => b.textContent);
+  await page.click('#choices button');
+  const answered = await waitFor(() => page.evaluate((picked) => {
+    const oldRow = Array.from(document.querySelectorAll('#log .event-row'))
+      .find((r) => r.querySelector('.row-chosen')?.textContent === picked);
+    const rows = document.querySelectorAll('#log .event-row');
+    return oldRow && rows.length > 1
+      ? { chosen: oldRow.querySelector('.row-chosen').textContent, rows: rows.length }
+      : null;
+  }, firstChoiceText), 5000);
+  assert.ok(answered, 'chosen option should be shown in-row and the next event appended');
+  assert.equal(answered.chosen, firstChoiceText);
+
+  /* 2. end_view：死亡动画、分享、重生 */
+  const endEvent = await pickEvent(page, (row, F) =>
+    String(row[F.type] || '0') === '1' && String(row[F.yes] || '').trim() === '' &&
+    String(row[F.no] || '').trim() === '');
+  assert.ok(endEvent, 'xiuxian should have a non-choice type=1 end event');
+  await seedRun(page, endEvent);
+  await openResume(page);
+  await page.click('#btn-proceed');
+  const dying = await waitFor(() => page.evaluate(() => {
+    const screen = document.querySelector('.screen.active')?.id;
+    const anim = document.getElementById('death-anim');
+    return screen === 'screen-death' && anim ? { cls: anim.className } : null;
+  }), 5000);
+  assert.ok(dying, 'natural end should show end screen and the death animation');
+  assert.match(dying.cls, /death-lose/);
+  await page.click('#death-anim');
+  assert.equal(await page.$('#death-anim'), null, 'clicking the death animation should skip it');
+
+  const summary = await page.$eval('#death-summary', (el) => el.innerText);
+  assert.ok(summary.includes('享年'), summary);
+  assert.ok(await page.$('#btn-share'), 'end view should expose the share button');
+  assert.ok(await page.$('#btn-again'), 'end view should expose rebirth');
+  await page.evaluate(() => {
+    try { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); } catch (e) {}
+    try {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async (text) => { window.__sharedText = text; } },
+        configurable: true,
+      });
+    } catch (e) {}
+  });
+  await page.click('#btn-share');
+  const shared = await waitFor(() => page.evaluate(() => window.__sharedText || null), 2000);
+  assert.ok(shared && shared.includes('享年'), 'share should copy the life summary when Web Share is unavailable');
+  assert.equal(await page.$eval('#death-share-status', (el) => el.textContent), '已复制到剪贴板');
+
+  await page.click('#btn-again');
+  assert.equal(await page.$eval('.screen.active', (el) => el.id), 'screen-home');
+  assert.equal(await page.$('#death-anim'), null, 'rebirth should clear the death animation');
+  assert.equal(errors.length, 0, errors.join(' | '));
+
+  console.log('RESTORATION PLAY UI TEST PASS');
+} finally {
+  await browser.close();
+}

@@ -28,7 +28,7 @@ const PORT = 8793;
 const BASE = `http://127.0.0.1:${PORT}/`;
 // ADR-0057 made v4 the page default; these gates cover the v1 localStorage and
 // serve.py SQLite backends, so pin the mode explicitly.
-const V1 = '?store=v1';
+const V1 = '?store=v1&fast=1';
 const TMP_DB = path.join(TMP_ROOT, 'isekai_e2e_run.db');
 
 const log = (...a) => console.log(...a);

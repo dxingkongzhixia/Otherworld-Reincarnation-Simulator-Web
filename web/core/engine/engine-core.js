@@ -47,6 +47,8 @@ const F = {
   isstr: 33, iswit: 34, ismag: 35, isfam: 36, isphy: 37, islick: 38, isagi: 39, ischarm: 40,
   // number 追加在最后（branchyears 的百分比概率，见 event_database.branch_year_ok）
   number: 41,
+  // PlayingController 作者面板字段（ADR-0072）：原始表字段顺序按生成器追加
+  author: 42, like: 43, dislike: 44,
 };
 
 const GATE_MIN = -2147483648;
@@ -135,6 +137,10 @@ class Rec {
   get hasJump() { return !!this.jump; }
   /** type 1/2 = 这一世结束（game_session.proceed 里直接置 finished） */
   get isEnd() { return this.type === 1 || this.type === 2; }
+  /** PlayingController 作者面板：event_record.author / like / dislike */
+  get author() { return String(this.row[F.author] || '').trim(); }
+  get like() { return toInt(this.row[F.like], 0); }
+  get dislike() { return toInt(this.row[F.dislike], 0); }
 
   delta(i) { return toInt(this.row[F[ATTR_KEYS[i]]], 0); }
   /**
@@ -474,12 +480,15 @@ class Session {
 
   /** 构造 game_session.make_error_event 的等价伪事件（目标缺失/已消耗） */
   makeErrorEvent(source, target) {
-    const row = new Array(42).fill('');
+    const row = new Array(45).fill('');
     row[F.pid] = source ? source.pid : '';
     row[F.weight] = '1';
     row[F.content] = '事件目标不可用：' + String(target || '');
     row[F.type] = '0';
     row[F.ismain] = '0';
+    row[F.author] = '';
+    row[F.like] = '0';
+    row[F.dislike] = '0';
     for (const k of ATTR_KEYS) {
       row[F['less' + k]] = '100000';
       row[F['is' + k]] = null;

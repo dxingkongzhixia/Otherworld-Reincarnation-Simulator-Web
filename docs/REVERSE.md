@@ -702,3 +702,62 @@ Advice=0, Loading=1, Start=2, Talent=3, Property=4, Playing=5
 - 礼包码 `GiftCodeController.send` 写 `upDateTalentsCount`（见 §7.5），网页当前仍以 v2 兼容字段 `giftTalents` 承载，
   待 M3 统一字段映射。
 
+---
+
+## 9. 2026-12-15 游玩 UI 反汇编（PlayingController / DeathAnimator，ADR-0072）
+
+工具：`tools/a64dis.py` + `research/unpacked/lib/arm64-v8a/libil2cpp.so` + `reverse/script.json`；
+对象路径/文案来自 `reverse/stringliteral.json`（地址为字面量 VA）。
+
+### 9.1 PlayingController
+
+- `PlayingController.append_current`（`0xA86608`）：
+  - 以 `row_template` 在 `log_content` 下实例化行，`SetActive(true)`；
+  - 行内正文 Text（路径字面量 `ContentText`，`0x1654808`）取 `event_record.content`（`0x40`）；
+  - `has_choice`（`0xA78A9C`）为真时调用 `bind_choice`（`0xA86EF4`）并启动 `pop_choice` 协程
+    （`0xA87334`），否则行内选项容器不显示；
+  - 调用 `add_author_toggle`（`0xA873A0`）、`scroll_to_bottom_soon`（`0xA87C7C`）、
+    `trim_rows_soon`（`0xA87CD0`）。
+- `add_author_toggle`（`0xA873A0`）+ `create_author_panel`（`0xA88010`）：
+  - `record.author`（`0x48`）`Trim` 后非空才会添加可点击组件；空作者时开关 Image 关闭；
+  - 面板文本 = `作者：` + (`author` 为空时 `佚名`) + `    赞 ` + `like`（`0x50`）
+    + `    踩 ` + `dislike`（`0x58`），字面量分别在 `0x165d7c0` / `0x165d7b8` /
+    `0x1652568` / `0x1652570`；
+  - 面板 `Text` 作为行的子物体，默认关闭，点击作者开关 `SetActive(!active)`。
+- `bind_choice`（`0xA86EF4`）：读取 `event_record.option_text`（`yes` 0x60 / `no` 0x68）填两个
+  按钮；按钮回调闭包 `<>c__DisplayClass39_0` 调 `choose_in_row`（`0xA86C90`）。
+- `choose_in_row`（`0xA86C90`）：
+  - 当前事件有选项且未结束时，取所选 `option_text`，隐藏行内选项对象，显示已选文本对象并写入；
+  - `game_session.choose(yes)`；`next_advance_time = Time.unscaledTime + 0.4f`（常量 `0x3770a0`）；
+  - `append_if_new`，若 `session.finished` 走 `finish_life`，否则 `refresh_status`。
+- `PlayingController.advance`（`0xA86A70`）：
+  - 未 bound / session 为空 / 已 finished / 当前 `has_choice` 均直接返回；
+  - `unscaledTime < next_advance_time` 时返回；否则 `next_advance_time = now + 0.4f`；
+  - `game_session.proceed` → `append_if_new` → `finish_life` 或 `refresh_status`。
+- 协程时长：`pop_choice` 淡入/缩放 `0.15f`（`0x376e90`）；`settle_row`（`0xA8944C`）行稳定
+  `0.12f`（`0x376ef0`）。
+- 行裁剪 `trim_rows_soon`（`0xA87CD0`）：
+  - `active_row_count`（`0xA88688`）统计 `log_content` 下非模板且 active 的行；
+  - 数量 `>= 0x28`（40）且 `ScrollRect.verticalNormalizedPosition <= 0.1f`（`0x376f78`）时，
+    从最旧行开始停用/销毁最多 `0x14`（20）行，然后 `scroll_to_bottom_soon`。
+- 对象路径字面量：`ForAuthor`（`0x16552d0`）、`Triangle` / `TriangleRow`（`0x1658120` /
+  `0x1658128`）、`TitleBg` / `TitleBgNoLine`（`0x1658068` / `0x1658070`）、
+  `ContentText`、`MsgRow` / `MsgChoice`（`0x1654800` / `0x16547f8`）。
+
+### 9.2 结束与 DeathAnimator
+
+- `PlayingController.finish_life`（`0xA86B54`）：`finishing` 防重入；`win = current.type == 2`；
+  存在 `DeathAnimator` 时调用 `DeathAnimator.play(age, win, show_end)`（`0xA7FAD4`），
+  否则直接 `show_end`（`0xA887EC`）。
+  `finish_life` 不写 `localAwardNumber`（与 M1 结论一致）。
+- `DeathAnimator.play`（`0xA7FAD4`）：失败时年龄文本 = `享年\n` + age + `岁`
+  （字面量 `0x165d788` / `0x165d860`），胜利时为空；失败/胜利图片分别为
+  `Lose_death` / `Win_death`；play_flow 时长表 `0x377510` = `[2.8f, 4.2f]`（胜利取 2.8s、
+  失败取 4.2s）；`skip_click`（`0xA80C2C`）置 `skipped` 跳过。
+- `PlayingController.show_end`（`0xA887EC`）：`AudioManager.back()`，`end_view.SetActive(true)`，
+  `end_view.transform.SetAsLastSibling()`。
+- `PlayingController.rebirth`（`0xA8889C`）：`TalentSelection.begin()`、`PlayerMod.clear()`、
+  清空 session/database/标记、`save_system.delete()`、隐藏 `end_view`、`GameFlow.SetState(2)`
+  （回主菜单 Start）。
+- `share_button` 在 `PlayingController.bind`（`0xA85488`）里绑定；`PlayingController` 方法表
+  无独立分享方法，属于平台分享/外部打开，网页以 Web Share API / 剪贴板降级实现。
