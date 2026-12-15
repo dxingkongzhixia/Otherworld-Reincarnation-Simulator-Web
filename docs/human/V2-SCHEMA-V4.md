@@ -156,6 +156,7 @@ family_att          INTEGER NOT NULL DEFAULT 0
 gift_talents        INTEGER NOT NULL DEFAULT 0
 gifts_today         INTEGER NOT NULL DEFAULT 0
 gift_day            TEXT NOT NULL DEFAULT ''
+un_used_time        TEXT NOT NULL DEFAULT ''
 play_event_number   INTEGER NOT NULL DEFAULT 0
 local_award_number INTEGER NOT NULL DEFAULT 0
 award_frequency    INTEGER NOT NULL DEFAULT 0
@@ -166,7 +167,8 @@ updated_at          TEXT NOT NULL
 
 - 没有 `currency` 字段；
 - `un_experience` 仍然是灵元/未使用经验同一池；
-- 原版字符串字段 `unUsedTime`、`upDateTime` 如无业务用途暂存到迁移 extras，不伪造新语义；
+- 原版 `unUsedTime`（0x38）在 `reset_points` 成功时写 `DateTime.Now.ToString()`，已落库为 `un_used_time`（旧库启动时自动 `ALTER TABLE` 补列，默认 `''`）；
+- 原版 `upDateTime`（0x40）与 `getTalentsCount`（0x48）在已核对的反汇编方法里没有读写点，暂不落库（ADR-0071）；
 - 原版 `resetDate` 在 v1 中已映射为 `gift_day`，v4 不再保留重复的 `reset_date` 列；
 - `play_event_number`、`local_award_number`、`award_frequency` 是原版字段，v1 未消费；迁移时置 0，v2 先保留字段但不改变现有玩法；
 - 基础属性默认值由应用初始化策略决定。v2 新档沿用 v1 `Meta.blank()` 的 `8 / 0 / 8 / 4` 作为产品默认值（这是界面观测铺底，不是原版新档事实）；迁移档保留源值；schema 里的 `DEFAULT 0` 只是列默认值。
@@ -180,11 +182,15 @@ profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE
 role_id    INTEGER NOT NULL
 name       TEXT NOT NULL
 rank       TEXT NOT NULL
-level      INTEGER NOT NULL DEFAULT 0
-exp        INTEGER NOT NULL DEFAULT 0
-gift_max   INTEGER NOT NULL DEFAULT 10
+level       INTEGER NOT NULL DEFAULT 0
+exp         INTEGER NOT NULL DEFAULT 0
+gift_max    INTEGER NOT NULL DEFAULT 10
+gift_number INTEGER NOT NULL DEFAULT 5
 PRIMARY KEY(profile_id, role_id)
 ```
+
+> `gift_number` 对应原版 `friendship_role.gift_number`（每角色剩余礼物次数，新角色默认 5；与 `gift_max=10` 一起来自 `ensure_role` 常量）。
+> 旧 v4 库在 `store_server.py` / `api_v1.py` / `BrowserSqliteStore` 打开时自动 `ALTER TABLE` 补列，默认值 5。
 
 ### used_codes
 

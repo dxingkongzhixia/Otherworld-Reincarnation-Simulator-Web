@@ -72,12 +72,13 @@ PLAYER_COLS = [
     ('gift_talents', 'giftTalents'),
     ('gifts_today', 'giftsToday'),
     ('gift_day', 'giftDay'),
+    ('un_used_time', 'unUsedTime'),
 ]
 
 DEFAULTS = {
     'level': 0, 'unExperience': 0, 'useProgressExp': 0, 'attribute': 0,
-    'resetUnmber': 1, 'powerAtt': 8, 'wisdomAtt': 0, 'physiqueAtt': 8,
-    'familyAtt': 4, 'giftTalents': 0, 'giftsToday': 0, 'giftDay': '',
+    'resetUnmber': 1, 'powerAtt': 0, 'wisdomAtt': 0, 'physiqueAtt': 0,
+    'familyAtt': 0, 'giftTalents': 0, 'giftsToday': 0, 'giftDay': '', 'unUsedTime': '',
 }
 
 now = lambda: datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -90,6 +91,12 @@ def connect(db_path):
     return conn
 
 
+def ensure_column(conn, table, column, ddl):
+    cols = [r[1] for r in conn.execute('PRAGMA table_info(%s)' % table).fetchall()]
+    if cols and column not in cols:
+        conn.execute('ALTER TABLE %s ADD COLUMN %s %s' % (table, column, ddl))
+
+
 def init_db(db_path):
     os.makedirs(os.path.dirname(db_path) or '.', exist_ok=True)
     with io.open(SCHEMA, encoding='utf-8') as fh:
@@ -97,6 +104,9 @@ def init_db(db_path):
     conn = connect(db_path)
     try:
         conn.executescript(ddl)
+        # ?????v3 bond_roles ???? gift_number????????????? 5?
+        ensure_column(conn, 'bond_roles', 'gift_number', 'INTEGER NOT NULL DEFAULT 5')
+        ensure_column(conn, 'player_state', 'un_used_time', "TEXT NOT NULL DEFAULT ''")
         conn.commit()
     finally:
         conn.close()
@@ -125,7 +135,8 @@ def read_save(conn, slot):
             player[key] = prow[col]
     roles = [
         {'id': r['role_id'], 'name': r['name'], 'rank': r['rank'],
-         'level': r['level'], 'exp': r['exp'], 'giftMax': r['gift_max']}
+         'level': r['level'], 'exp': r['exp'], 'giftMax': r['gift_max'],
+         'giftNumber': r['gift_number'], 'giftNumberMax': r['gift_max']}
         for r in conn.execute(
             'SELECT * FROM bond_roles WHERE slot_id = ? ORDER BY role_id', (slot_id,))
     ]
@@ -166,10 +177,11 @@ def write_save(conn, slot, payload):
         conn.execute('DELETE FROM bond_roles WHERE slot_id = ?', (slot_id,))
         for r in roles:
             conn.execute(
-                'INSERT INTO bond_roles(slot_id, role_id, name, rank, level, exp, gift_max) '
-                'VALUES (?, ?, ?, ?, ?, ?, ?)',
+                'INSERT INTO bond_roles(slot_id, role_id, name, rank, level, exp, gift_max, gift_number) '
+                'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
                 (slot_id, r.get('id', 0), r.get('name', ''), r.get('rank', 'SR'),
-                 r.get('level', 0), r.get('exp', 0), r.get('giftMax', 10)),
+                 r.get('level', 0), r.get('exp', 0),
+                 r.get('giftNumberMax', r.get('giftMax', 10)), r.get('giftNumber', 5)),
             )
 
         # 礼包码：只增不删，保留首次兑换时间

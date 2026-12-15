@@ -95,10 +95,16 @@ try {
   await page.click('#btn-enter');
   await page.click(`.world-card[data-world="${world}"]`);
   await sleep(250);
-  await page.click('#btn-attrs-ok');
+  for (let i = 0; i < 3; i++) {
+    const card = await page.$('#talent-list .talent-card:not(.selected)');
+    if (!card) break;
+    await card.click();
+    await sleep(30);
+  }
+  await page.click('#btn-talent-submit');
   await sleep(250);
-  await page.click('.talent-card');
-  await sleep(350);
+  await page.click('#btn-attrs-ok');
+  await sleep(300);
 
   const deadline = Date.now() + 90000;
   let clicks = 0;
@@ -123,7 +129,11 @@ try {
   }
   if ((await active()) !== 'screen-death') throw new Error('did not reach death screen');
 
-  await page.evaluate(() => window.Store.flush());
+  // 原版一世结束不发经验雨；这里显式创建一条待收集记录来覆盖 v4 持久化。
+  await page.evaluate(() => {
+    window.Meta.beginAwardRain(100, { seed: 7, count: 4 });
+    return window.Store.flush();
+  });
   await page.waitForFunction(async () => {
     const lives = await window.__localStore.listLives();
     return lives.length >= 1;

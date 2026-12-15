@@ -215,16 +215,16 @@ def build_pending(source, pending, schema_path, force, warnings):
                     dst.execute(
                         'INSERT INTO profile_state(profile_id, level, un_experience, use_progress_exp, attribute, '
                         'reset_unmber, power_att, wisdom_att, physique_att, family_att, gift_talents, gifts_today, '
-                        'gift_day, play_event_number, local_award_number, award_frequency, updated_at) '
-                        'VALUES (?, 0, 0, 0, 0, 1, 8, 0, 8, 4, 0, 0, \'\', 0, 0, 0, ?)',
+                        'gift_day, un_used_time, play_event_number, local_award_number, award_frequency, updated_at) '
+                        'VALUES (?, 0, 0, 0, 0, 1, 8, 0, 8, 4, 0, 0, \'\', \'\', 0, 0, 0, ?)',
                         (profile_id, now),
                     )
                 else:
                     dst.execute(
                         'INSERT INTO profile_state(profile_id, level, un_experience, use_progress_exp, attribute, '
                         'reset_unmber, power_att, wisdom_att, physique_att, family_att, gift_talents, gifts_today, '
-                        'gift_day, play_event_number, local_award_number, award_frequency, updated_at) '
-                        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?)',
+                        'gift_day, un_used_time, play_event_number, local_award_number, award_frequency, updated_at) '
+                        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?)',
                         (
                             profile_id,
                             row_get(state, 'level', 0), row_get(state, 'un_experience', 0),
@@ -233,6 +233,7 @@ def build_pending(source, pending, schema_path, force, warnings):
                             row_get(state, 'wisdom_att', 0), row_get(state, 'physique_att', 8),
                             row_get(state, 'family_att', 4), row_get(state, 'gift_talents', 0),
                             row_get(state, 'gifts_today', 0), str(row_get(state, 'gift_day', '')),
+                            str(row_get(state, 'un_used_time', '')),
                             str(row_get(state, 'updated_at', now)),
                         ),
                     )
@@ -240,12 +241,13 @@ def build_pending(source, pending, schema_path, force, warnings):
                 if table_exists(src, 'bond_roles') and slot_id is not None:
                     for role in src.execute('SELECT * FROM bond_roles WHERE slot_id = ? ORDER BY role_id', (slot_id,)).fetchall():
                         dst.execute(
-                            'INSERT INTO bond_roles(profile_id, role_id, name, rank, level, exp, gift_max) '
-                            'VALUES (?, ?, ?, ?, ?, ?, ?)',
+                            'INSERT INTO bond_roles(profile_id, role_id, name, rank, level, exp, gift_max, gift_number) '
+                            'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
                             (
                                 profile_id, row_get(role, 'role_id', 0), str(row_get(role, 'name', '')),
                                 str(row_get(role, 'rank', '')), row_get(role, 'level', 0),
                                 row_get(role, 'exp', 0), row_get(role, 'gift_max', 10),
+                                row_get(role, 'gift_number', 5),
                             ),
                         )
 

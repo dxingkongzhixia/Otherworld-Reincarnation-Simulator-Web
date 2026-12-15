@@ -49,7 +49,8 @@ const F = {
   number: 41,
 };
 
-const GATE_INF = 100000;
+const GATE_MIN = -2147483648;
+const GATE_MAX = 2147483647;
 
 /**
  * describe_delta 的两个字面量（前缀 / 分隔符）。
@@ -73,6 +74,34 @@ function toInt(v, def = 0) {
   if (v === null || v === undefined || v === '') return def;
   const n = parseInt(v, 10);
   return Number.isFinite(n) ? n : def;
+}
+
+/**
+ * TalentRepository.roll(count) / get_pool(world) 的等价实现。
+ *
+ * 反汇编依据（tools/a64dis.py）：
+ *   - 池只过滤 hiddent == 1，不看 weight（weight=0 的天赋仍会进入池）；
+ *   - 先对整个池做 Fisher-Yates（Random.Range(0, i) 的整数上界排他，j ∈ [0, i-1]），
+ *     再取前 min(count, pool.Length) 个；
+ *   - TalentController.roll_talents 固定传 10。
+ */
+function rollTalents(pool, count, rng) {
+  const rand = typeof rng === 'function' ? rng : Math.random;
+  const list = [];
+  for (const t of (pool || [])) {
+    if (!t) continue;
+    const hidden = t.hiddent !== undefined ? t.hiddent : t.hidden;
+    if (Number(hidden) === 1) continue;
+    list.push(t);
+  }
+  for (let i = list.length - 1; i >= 1; i--) {
+    const j = Math.floor(rand() * i);
+    const tmp = list[i];
+    list[i] = list[j];
+    list[j] = tmp;
+  }
+  const n = Math.max(0, Math.min(toInt(count, 0), list.length));
+  return list.slice(0, n);
 }
 
 /** 单条事件 */
@@ -100,27 +129,52 @@ class Rec {
   get profession() { return toInt(this.row[F.profession], 0); }
   get site() { return toInt(this.row[F.site], 0); }
   get issite() { return toInt(this.row[F.issite], 0); }
-  get hasChoice() { return !!(this.yes || this.no); }
+  get hasChoice() {
+    return String(this.yes || '').trim() !== '' || String(this.no || '').trim() !== '';
+  }
   get hasJump() { return !!this.jump; }
   /** type 1/2 = 这一世结束（game_session.proceed 里直接置 finished） */
   get isEnd() { return this.type === 1 || this.type === 2; }
 
   delta(i) { return toInt(this.row[F[ATTR_KEYS[i]]], 0); }
-  /** 下限：属性必须 >= isX（0 表示无要求） */
-  isFor(i) { return toInt(this.row[F['is' + ATTR_KEYS[i]]], 0); }
-  /** 上限：属性必须 < lessX（100000 起视为无上限） */
+  /**
+   * 下限：属性必须 >= isX。
+   * 反汇编 event_record.is_for（0xA78D50）：字段为空/空白时返回 int.MinValue，
+   * 否则 parse_int；不能把缺失当成 0（属性可为负）。
+   */
+  isFor(i) {
+    const raw = this.row[F['is' + ATTR_KEYS[i]]];
+    if (raw === null || raw === undefined || String(raw).trim() === '') return GATE_MIN;
+    return toInt(raw, 0);
+  }
+  /**
+   * 上限：属性必须 < lessX。
+   * 反汇编 event_record.less_for（0xA78E4C）：字段为空/空白时返回 int.MaxValue，
+   * 否则 parse_int；原数据里显式写着的 100000 / 100001 / 250000 都是真实门槛，
+   * 不能把 >=100000 一律裁成“无门槛”。
+   */
   lessFor(i) {
-    const v = toInt(this.row[F['less' + ATTR_KEYS[i]]], GATE_INF);
-    return v >= GATE_INF ? GATE_INF : v;
+    const raw = this.row[F['less' + ATTR_KEYS[i]]];
+    if (raw === null || raw === undefined || String(raw).trim() === '') return GATE_MAX;
+    return toInt(raw, 0);
   }
   optionText(raw) {
-    const i = raw.lastIndexOf('-');
-    return i > 0 ? raw.slice(0, i) : raw;
+    const s = String(raw === null || raw === undefined ? '' : raw);
+    if (s.trim() === '') return '';
+    const t = s.trim();
+    const i = t.lastIndexOf('-');
+    if (i < 1) return t;
+    return t.slice(0, i).trim();
   }
   optionId(raw) {
-    const i = raw.lastIndexOf('-');
-    const tail = i > 0 ? raw.slice(i + 1) : raw;
-    return /^\d+$/.test(tail) ? tail : '';
+    const s = String(raw === null || raw === undefined ? '' : raw);
+    if (s.trim() === '') return '';
+    const t = s.trim();
+    const i = t.lastIndexOf('-');
+    if (i < 0) return '';
+    const tail = t.slice(i + 1).trim();
+    const n = parseInt(tail, 10);
+    return Number.isFinite(n) && n >= 1 ? String(n) : '';
   }
 }
 
@@ -183,7 +237,8 @@ class Session {
 
   addAttr(i, delta) {
     const k = ATTR_KEYS[i];
-    if (delta) this.attrs[k] = Math.max(0, (this.attrs[k] || 0) + delta);
+    // game_state.add_attr（0xA7C0EC）：直接相加，原版不把属性下限钳到 0。
+    this.attrs[k] = (this.attrs[k] || 0) + delta;
   }
 
   /** game_state.can_use 的 JS 版 */
@@ -237,20 +292,33 @@ class Session {
     if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
     if (a > year) return false;
     if (b < year) return false;
-    return this.rng() * 100 < rec.number;
+    // rng.Next(0, 100) → [0,99]，再与 number 比较（0xA78780）
+    return Math.floor(this.rng() * 100) < rec.number;
   }
 
-  /** event_database.pick_weighted */
+  /**
+   * event_database.pick_weighted（0xA7825C）：
+   *   roll = rng.Next(0, max)，max = total>0x7ffffffe ? 2147483647 : total+1；
+   *   acc += weight; if (acc >= roll) return record；
+   * total<=0 时从候选列表中随机取一个。保持与原版相同的边界。
+   */
   pickWeighted(list) {
-    const usable = list.filter((r) => r.weight >= 1);
-    if (!usable.length) return null;
-    const total = usable.reduce((s, r) => s + r.weight, 0);
-    let n = Math.floor(this.rng() * total);
-    for (const r of usable) {
-      n -= r.weight;
-      if (n < 0) return r;
+    if (!list || !list.length) return null;
+    let total = 0;
+    for (const r of list) total += r.weight;
+    if (total <= 0) {
+      const idx = Math.floor(this.rng() * list.length);
+      return list[idx] || list[list.length - 1];
     }
-    return usable[usable.length - 1];
+    // 反汇编：total > 0x7ffffffe 时 max=int.MaxValue，否则为 total+1（csinc）
+    const max = total > 0x7ffffffe ? 0x7fffffff : total + 1;
+    const roll = Math.floor(this.rng() * max);
+    let acc = 0;
+    for (const r of list) {
+      acc += r.weight;
+      if (acc >= roll) return r;
+    }
+    return list[list.length - 1];
   }
 
   /** event_database.pick_father_event */
@@ -266,15 +334,19 @@ class Session {
     return this.pickWeighted(cands);
   }
 
-  /** event_database.pick_jump_target：jump 可能是逗号分隔的候选集 */
+  /**
+   * event_database.pick_jump_target（0xA77E54）：
+   * jump 逗号分隔；只保留 id>=1、存在、is_available、can_use、weight>=1 的候选，
+   * 然后按权重抽；没有候选返回 null（不直接拿 weight=0 的候选兜底）。
+   */
   pickJumpTarget(src) {
-    const ids = src.jump.split(',').map((s) => s.trim()).filter(Boolean);
+    if (!src || !src.jump) return null;
+    const ids = src.jump.split(',').map((s) => toInt(s.trim(), 0)).filter((id) => id >= 1);
     const cands = ids
-      .map((id) => this.world.get(id))
-      .filter((r) => r && this.canUse(r) && this.isAvailable(r));
-    if (cands.length === 1) return cands[0];
+      .map((id) => this.world.get(String(id)))
+      .filter((r) => r && this.isAvailable(r) && this.canUse(r) && r.weight >= 1);
     if (!cands.length) return null;
-    return this.pickWeighted(cands) || cands[0];
+    return this.pickWeighted(cands);
   }
 
   /** 八维快照（game_session.snapshot_attrs） */
@@ -344,12 +416,15 @@ class Session {
       this.yearChange(cur, ly);
       if (cur.ismain !== 2) return true;
       if (cur.hasJump) {
-        const next = this.pickJumpTarget(cur);
-        if (!next) { this.finish('事件跳转失败'); return false; }
-        cur = next;
-        ly = cur.years;
-        continue;
+        const jumpNext = this.pickJumpTarget(cur);
+        if (jumpNext) {
+          cur = jumpNext;
+          ly = cur.years;
+          continue;
+        }
       }
+      // 反汇编：auto 链 jump 失败不会直接结束，而是回退到同年的
+      // pick_father_event；只有事件池为空才 finish（0xA7AFB8）。
       ly = this.year;
       const next = this.pickFatherEvent(ly);
       if (!next) { this.finish('事件池耗尽'); return false; }
@@ -397,31 +472,70 @@ class Session {
     return out.sort((a, b) => b.maxYear - a.maxYear);
   }
 
-  /** game_session.choose */
-  choose(yes) {
-    if (!this.current || this.finished) return false;
-    const raw = yes ? this.current.yes : this.current.no;
-    const target = this.current.optionId(raw);
-    const next = target ? this.world.get(target) : null;
-    if (!next) { this.finish('事件链中断'); return false; }
-    return this.enter(next, this.year);
+  /** 构造 game_session.make_error_event 的等价伪事件（目标缺失/已消耗） */
+  makeErrorEvent(source, target) {
+    const row = new Array(42).fill('');
+    row[F.pid] = source ? source.pid : '';
+    row[F.weight] = '1';
+    row[F.content] = '事件目标不可用：' + String(target || '');
+    row[F.type] = '0';
+    row[F.ismain] = '0';
+    for (const k of ATTR_KEYS) {
+      row[F['less' + k]] = '100000';
+      row[F['is' + k]] = null;
+      row[F[k]] = '0';
+    }
+    row[F.years] = '';
+    row[F.branchyears] = '';
+    row[F.number] = '0';
+    row[F.site] = '0';
+    row[F.issite] = '0';
+    row[F.profession] = '0';
+    row[F.isprofession] = '0';
+    row[F.talent_id] = '0';
+    row[F.istalent_id] = '0';
+    row[F.deltalent] = '0';
+    row[F.jump] = '';
+    row[F.yes] = '';
+    row[F.no] = '';
+    row[F.type] = '0';
+    row[F.ismain] = '0';
+    return new Rec(String(target || 0), row);
   }
 
-  /** game_session.proceed */
+  /**
+   * game_session.choose（0xA7ADB8）：
+   * choice_target 只接受存在且 is_available 的目标；成功时 last_year = 目标.years。
+   * 目标缺失/已消耗时进入 make_error_event 伪事件（type 0），而不是直接结束。
+   */
+  choose(yes) {
+    if (!this.current || this.finished) return false;
+    if (!this.current.hasChoice) return false;
+    const raw = yes ? this.current.yes : this.current.no;
+    const optionId = this.current.optionId(raw);
+    const targetId = toInt(optionId, 0);
+    let next = targetId >= 1 ? this.world.get(String(targetId)) : null;
+    if (next && !this.isAvailable(next)) next = null;
+    if (!next) {
+      const err = this.makeErrorEvent(this.current, optionId);
+      return this.enter(err, 0);
+    }
+    return this.enter(next, next.years);
+  }
+
+  /** game_session.proceed（0xA7B128） */
   proceed() {
     if (this.finished || !this.current) return false;
     if (this.current.isEnd) { this.finish('寿终'); return false; }
     if (this.current.hasChoice) return false;
-    const lastYear = this.year;
-    let next = null;
-    if (!this.current.jump || !this.current.jump.trim()) {
-      next = this.pickFatherEvent(lastYear);
-    } else {
-      next = this.pickJumpTarget(this.current);
-      if (next) return this.enter(next, next.years);
+    if (this.current.jump && this.current.jump.trim()) {
+      const jumpNext = this.pickJumpTarget(this.current);
+      if (jumpNext) return this.enter(jumpNext, jumpNext.years);
+      // 反汇编：jump 失败回退到同年 pick_father_event（0xA7B21C）
     }
+    const next = this.pickFatherEvent(this.year);
     if (!next) { this.finish('事件池耗尽'); return false; }
-    return this.enter(next, lastYear);
+    return this.enter(next, this.year);
   }
 
   finish(reason) {
@@ -466,7 +580,7 @@ class Session {
       str: save.str, wit: save.wit, mag: save.physique, fam: save.fam,
       phy: save.phy, lick: save.lick, agi: save.agi, charm: save.charm,
     };
-    for (const k of ATTR_KEYS) this.attrs[k] = Math.max(0, toInt(src[k], 0));
+    for (const k of ATTR_KEYS) this.attrs[k] = toInt(src[k], 0);
     this.site = toInt(save.site, 0);
     this.profession = toInt(save.profession, 0);
     this.finished = false;
@@ -490,7 +604,7 @@ class Session {
 
 /* 经典脚本形式挂到独立全局，供 P5 等价性测试使用。 */
 window.IsekaiCore = {
-  ATTRS, ATTR_KEYS, F, mulberry32, toInt, Rec, World, Session,
+  ATTRS, ATTR_KEYS, F, mulberry32, toInt, rollTalents, Rec, World, Session,
   DELTA_PREFIX, DELTA_SEP,
 };
 })();

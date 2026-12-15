@@ -664,6 +664,10 @@ class Api(object):
             # not orphan the sessions already in it, so backfill one token each.
             if 'csrf_token' not in table_columns(con, 'auth_sessions'):
                 con.execute('ALTER TABLE auth_sessions ADD COLUMN csrf_token TEXT')
+            if 'gift_number' not in table_columns(con, 'bond_roles'):
+                con.execute('ALTER TABLE bond_roles ADD COLUMN gift_number INTEGER NOT NULL DEFAULT 5')
+            if 'un_used_time' not in table_columns(con, 'profile_state'):
+                con.execute("ALTER TABLE profile_state ADD COLUMN un_used_time TEXT NOT NULL DEFAULT ''")
             con.execute('UPDATE auth_sessions SET csrf_token = ? WHERE csrf_token IS NULL',
                         (new_token(24),))
             con.commit()
@@ -820,7 +824,7 @@ class Api(object):
                 'INSERT INTO profile_state(profile_id, level, un_experience, use_progress_exp, attribute, reset_unmber, '
                 'power_att, wisdom_att, physique_att, family_att, gift_talents, gifts_today, gift_day, '
                 'play_event_number, local_award_number, award_frequency, updated_at) '
-                "VALUES (?, 0, 0, 0, 0, 1, 8, 0, 8, 4, 0, 0, '', 0, 0, 0, ?)",
+                "VALUES (?, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, '', 0, 0, 0, ?)",
                 (profile_id, ts),
             )
             con.commit()

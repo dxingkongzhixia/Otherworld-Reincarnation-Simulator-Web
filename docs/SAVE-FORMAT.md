@@ -296,9 +296,16 @@ python -c "import sqlite3;c=sqlite3.connect(r'saves/isekai.db');[print(r) for r 
 | `physiqueAtt` | 0x18 | `physiqueAtt` | `physique_att` |
 | `familyAtt` | 0x1C | `familyAtt` | `family_att` |
 | `level` | 0x20 | `level` | `level` |
-| `gift_number` | 0x1C | `giftsToday` | `gifts_today` |
-| `gift_number_max` | 0x20 | `giftMax` | `gift_max` |
-| `resetDate` | 0x60 | `giftDay` | `gift_day` |
+| `gift_number` | 0x1C | `roles[].giftNumber` | `bond_roles.gift_number`（v3/v4，默认 5） |
+| `gift_number_max` | 0x20 | `roles[].giftNumberMax`（兼容别名 `giftMax`） | `bond_roles.gift_max` |
+| `resetDate` | 0x60 | `giftDay` | `profile_state.gift_day`（本地时区 `YYYY-MM-DD`） |
+| `upDateTalentsCount` | 0x4C | `giftTalents` | `profile_state.gift_talents` |
+| `unUsedTime` | 0x38 | `unUsedTime`（`reset_points` 时写 `new Date().toString()`） | `profile_state.un_used_time`（v3 `player_state.un_used_time`） |
+| `upDateTime` | 0x40 | 不落库（已核对的反汇编方法无读写点） | 不落库 |
+| `getTalentsCount` | 0x48 | 不落库（已核对的反汇编方法无读写点） | 不落库 |
+
+> 旧字段 `giftsToday` / `profile_state.gifts_today` 仍保留在 schema 中做旧档兼容，新逻辑不再读写它。
+> `roles[].giftNumber` / `giftNumberMax` 在 v2/v3/v4 老库启动时由 `ALTER TABLE bond_roles ADD COLUMN gift_number INTEGER NOT NULL DEFAULT 5` 自动补齐（`serve.py` / `store_server.py` / `api_v1.py` / `BrowserSqliteStore`）。
 
 命名约定：JS 驼峰 / SQL 蛇形 / 两边靠 `tools/serve.py` 里的 `PLAYER_COLS` 和
 `web/store.js` 里的 `STATE_KEYS` 映射。**加字段必须同时改这两处 + `db/schema.sql`。**
@@ -345,13 +352,15 @@ python -c "import sqlite3;c=sqlite3.connect(r'saves/isekai.db');[print(r) for r 
 
 ---
 
-## 10. 还没确认的
+## 10. ??????M1 ????
 
-| 项 | 现状 | 怎么确认 |
+| ? | ?? | ???? |
 |---|---|---|
-| 四项基础属性初值 | 网页用 `8/0/8/4`（照属性分配界面首屏） | 清存档起新档，看首屏是不是这几个数 |
-| `resetUnmber` 新档 = 1 | 来自 `PlayerDataStore.load` 反汇编 | 同上，看界面显示剩余几次 |
-| `getTalentsCount` 与 `giftTalents` 的关系 | 网页把礼包码的 `talents` 累加进 `giftTalents`，未验证 | 反汇编 `GiftCodeController` 兑换后的写回 |
-| ~~天赋 89–93 的接入方式~~ | ✅ 已还原：`apply_talents` 阈值 5/15/20（SR）与 5/15（SSR），见 `REVERSE.md §5.3` | — |
-| ~~中途存档（`isekai_save.json`）~~ | ✅ 已实现；原版其实从未写过这个文件，网页版按 `restore` 语义接线 | 见 §5 |
-| `describe_delta` 的前缀 / 分隔符 | 结构已还原，两个字面量没静态拿到（网页暂时拼「属性 力量+3，魅力-1」） | 模拟器里跑一条会改属性的事件，看日志行 |
+| ~~????????~~ | ? ????M1??`PlayerDataStore.load` ???? `resetUnmber=1`?`resetDate=today`???????? 0???? `8/0/8/4` ??? 0?? `REVERSE.md ?7.3` | ? |
+| ~~`resetUnmber` ?? = 1~~ | ? ????M1??`PlayerDataStore.load` ? 1?`refresh_daily_reset`?????? 1??? `<0?0`?`>=2?1` | ? |
+| `getTalentsCount` ? `upDateTalentsCount` ??? | ??? `GiftCodeController.send` ? `talents` ?? `upDateTalentsCount`?0x4C???? `giftTalents`?`getTalentsCount` ????????`giftTalents` ?? v2 schema ???? | ??? `getTalentsCount/upDateTalentsCount` ?????? M2 ???? |
+| ~~?? 89?93 ?????~~ | ? ????`apply_talents` ?? 5/15/20?SR?? 5/15?SSR??? `REVERSE.md ?5.3` | ? |
+| ~~?????`isekai_save.json`?~~ | ? ????????????????????? `restore` ???? | ? ?5 |
+| `describe_delta` ??? / ??? | ????????????????????????? ??+3???-1?? | ??????????????????? |
+| ~~????????~~ | ? ????M1??`PlayingController.finish_life/show_end` ?????`localAwardNumber` ?? `debug_trigger_rain` ? 20?29?`collect_award` ??????????????????? | ? |
+| `refresh_daily_reset` ?????/?? | `today()` ? `DateTime.Now.ToString(<???>)`????????????M1 ??????????? | ??? `PlayerData.json` ? `resetDate`/`giftDay` ?? |

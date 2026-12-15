@@ -16,7 +16,7 @@
   const PROFILE_KEYS = [
     'level', 'unExperience', 'useProgressExp', 'attribute', 'resetUnmber',
     'powerAtt', 'wisdomAtt', 'physiqueAtt', 'familyAtt',
-    'giftTalents', 'giftsToday', 'giftDay',
+    'giftTalents', 'giftsToday', 'giftDay', 'unUsedTime',
   ];
 
   function errorInfo(error) {

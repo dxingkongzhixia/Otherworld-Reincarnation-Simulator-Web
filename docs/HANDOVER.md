@@ -11,6 +11,59 @@
 > **2026-12-15 换会话补充：** 本地完整工程路径是 `D:\dshWork\isekai-rebirth-simulator-full-20261214`；
 > GitHub `main = 99edfcc` 已合并到本地，本地另有未推送的存档导入/导出 + 冲突 UI（ADR-0066）改动。
 > 详细未推送清单、验证结果和下一步见 `docs/HANDOVER-V2.md` 顶部「2026-12-15 换会话状态」。
+>
+> **2026-12-15 玩法侧全面复原专项：** M0 基线与 M1 开局/主链复原已完成，见 `docs/RESTORATION-MATRIX.md`
+> 与 `docs/decisions/ADR-0067-gameplay-restoration-m1.md`。M1 已恢复 世界→天赋(10抽/3选/重抽/全都要)→属性(20点/长按/随机)
+> →游玩 流程，修正新档四维=0、`enter_life` 重置、移除一世结束自动经验雨（原版无正常来源）。
+> M2 事件引擎部分已完成（ADR-0068）：高门槛/不钳零/权重抽取边界/jump 回退/choice 错误伪事件、负数属性续玩。
+> 另完成长文本区 SimpleBar 自定义滚动条（ADR-0069，vendor MIT，原生回退）：日志 + 迁移/导入导出/冲突三个预览面板。
+> 已完成 M2 元进度/羁绊（ADR-0070）：SR/SSR 双页签与锁定、每角色 `gift_number/gift_number_max`（默认 5/10，落库 v3/v4）、
+> `bonus_today/bonus_text`、`talk_for` 富文本、心形里程碑、`refresh_daily_reset` 精确分支、礼包码 `max`/延时关闭、随机世界按钮；fast gate 30 步。
+> 另补 `unUsedTime` 落库（ADR-0071，`profile_state.un_used_time`）；`upDateTime`/`getTalentsCount` 经反汇编偏移扫描确认原版无读写点，不落库。
+> 下一步：游玩 UI 作者面板/结束页/分享/死亡动画、经验雨 M3 精修、界面规格提取与资源接入。
+
+---
+
+## 最新交接（2026-12-15 玩法侧复原会话结束）
+
+**新会话第一句话：**「读 `docs/HANDOVER.md` 和 `docs/RESTORATION-MATRIX.md`，接着做游玩 UI 复原」。
+
+### 当前状态
+
+- 工程目录：`D:\dshWork\isekai-rebirth-simulator-full-20261214`（本地没有 `.git`；所有 M1/M2/SimpleBar/ADR-0067~0071 改动均未推送）。
+- 本轮新增 ADR：`ADR-0067`（M1 开局/主链）、`ADR-0068`（M2 事件引擎）、`ADR-0069`（SimpleBar 长文本滚动条）、
+  `ADR-0070`（SR/SSR 双页签、每角色礼物次数、bonus_text、talk_for、每日重置、随机世界、礼包码）、
+  `ADR-0071`（`unUsedTime` 落库；`upDateTime`/`getTalentsCount` 审计为原版无读写点）。
+- fast gate：**30/30 PASS**（`node tools/check.mjs --json`；新增 `restoration-bond` 步骤）。
+- 浏览器 E2E 已通过：`e2e.mjs xiuxian`、`e2e_meta.mjs`、`e2e_gift.mjs`、`e2e_media.mjs`、`e2e_run.mjs`、`e2e_v4.mjs`、`e2e_local.mjs`、
+  `test_fallback_mode.mjs`；另通过了 `test_store_mode / test_v4_entry / test_store_compat / test_store_ports / test_dual_write* / test_migrate_v3_v4.py`。
+- 已知环境问题：`tools/test_local_entry.mjs` 固定使用 8900 端口，本机被 `iNodeImg.exe` 占用导致失败（非代码问题）；已用 8911 端口验证 `tools/serve.py` 的健康检查与同源 v4 RPC 正常。
+- 受保护文件未动：`source/`、`saves/isekai.db`、`web/data/*.js`、`web/assets/` 均未修改。
+
+### 关键实现点 / 改动清单
+
+1. **M1 / M2 规则**：`web/core/engine/engine-core.js`、`web/core/meta/meta-core.js`、`web/app/play.js`、`web/app/ui.js`、
+   `web/app/meta-ui.js`、`tools/simulate.mjs`、`tools/test_restoration_m1.mjs`、`tools/test_restoration_m2.mjs`、`tools/test_restoration_bond.mjs`。
+2. **SimpleBar 6.3.3（MIT，本地 vendor）**：`web/vendor/simplebar/`、`web/app/scrollbars.js`、`web/index.html`、`web/style.css`；
+   接入 `#log` 与迁移/导入导出/版本冲突三个 `pre` 预览。日志/预览文本必须走 `AppScrollbars.append/clear/setText`，不能直接写 `innerHTML`/`textContent`；vendor 失败自动保留原生滚动。
+3. **存档 schema 新列（旧库自动 ALTER，不丢档）**：
+   - `bond_roles.gift_number INTEGER NOT NULL DEFAULT 5`（原版 `friendship_role.gift_number`，默认 5；`gift_max=10`）
+   - `profile_state.un_used_time TEXT NOT NULL DEFAULT ''`（v3 表名 `player_state`）
+   - 全链路已改：`db/schema.sql`、`db/schema-v4.sql`、`web/adapters/store/schema-v4.js`（由 `db/schema-v4.sql` 生成，勿手改）、
+     `web/adapters/store/sqlite-core.js`、`web/adapters/store/browser-sqlite-store.js`、`tools/serve.py`、`tools/store_server.py`、
+     `server/api_v1.py`、`tools/migrate_v3_v4.py`、`web/store.js`、`web/compat/*`。
+4. **礼包码**：`redeemCode()` 写 `max(0, experience)`，`max(0, talents) >= 1` 加到既有 `giftTalents` 列（语义=`upDateTalentsCount`），成功后 2 秒自动返回首页。
+5. **羁绊 UI**：`#screen-bond` 现有 SR/SSR 双页签、锁定提示、剩余礼物、5/15/20 心形、`bonus_text`、彩色 `talk_for`、聊天轮换；`giftNumber` 持久化已在默认 `file://` v4 IndexedDB 下验证刷新后保持。
+6. **测试基线更新**：`tools/test_core_equivalence.mjs` 最新 meta digest = `7a2f505bbfb3fb31aba3b38ca02b7b96de18c24b50872a57ea1dec3ca066ffad`；任何有意改 meta 行为需同步更新并写 ADR 说明。
+
+### 下一步（按优先级）
+
+1. **游玩 UI / 表现（M2 剩余，建议下一会话首选）**：`PlayingController` 行式日志/作者面板/行内选项/三角指示/滚动裁剪/结束页 `share_button`/`death_animator`/`rebirth`；
+   作者/like/dislike/picture 字段目前被 `tools/build_web_data.py` 丢弃，需先决定是否改生成器重建 `web/data/*.js`（不要手改 `web/data/*.js`）。
+2. **M3 经验雨/强化**：`debug_trigger_rain` → 20–29 颗、`spawn_award` 球值公式、逐颗入账队列/吸收动画；灵魂强化 LongPress 长按连发与进度条/吸收特效。
+3. **羁绊/礼包剩余表现**：拖拽礼物面板、`ProgressHeart`/`TalkBtn`/`GiftBtn` 贴图、对话 5 秒自动隐藏协程。
+4. **M4 界面规格与原版资源**：拆 Unity 场景/prefab 布局坐标、字体/颜色/动效/音频触发；建立 APK 资源模式与程序化兜底双轨；逐屏美化。
+5. 若需同步 GitHub：本地无 `.git`，按 `docs/HANDOVER-V2.md` 的未推送说明走 GitHub API/`gh` 或网络好的环境；不要覆盖本地研究目录。
 
 ---
 

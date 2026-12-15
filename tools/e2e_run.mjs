@@ -66,10 +66,15 @@ async function startLife(page, world = 'xiuxian') {
   await sleep(120);
   await page.click(`.world-card[data-world="${world}"]`);
   await sleep(120);
-  await page.click('#btn-attrs-ok');
+  for (let i = 0; i < 3; i++) {
+    const card = await page.$('#talent-list .talent-card:not(.selected)');
+    if (!card) break;
+    await card.click();
+    await sleep(30);
+  }
+  await page.click('#btn-talent-submit');
   await sleep(120);
-  const cards = await page.$$('#talent-list .talent-card');
-  if (cards.length) await cards[0].click();
+  await page.click('#btn-attrs-ok');
   await sleep(200);
 }
 

@@ -90,7 +90,7 @@ async function main() {
   // Migration direction: new primary (Browser-like) seeded from legacy secondary.
   const legacyData = new MemoryPort(snapshot({
     level: 5, unExperience: 50, usedCodes: ['SEED'],
-    roles: [{ id: 0, name: '白洛竹', rank: 'SR', level: 3, exp: 20, giftMax: 10 }],
+    roles: [{ id: 0, name: '白洛竹', rank: 'SR', level: 3, exp: 20, giftMax: 10, giftNumber: 5, giftNumberMax: 10 }],
   }, { world: 'magic', rootId: 1000001, save: { version: 1, eventId: 1000001, year: 2 }, extras: { talentIds: [], consumed: [], eventsPlayed: 3, history: [] } }, 7));
   const fresh = new MemoryPort(snapshot({}, null, 0));
   const migrated = DualWriteStorePort.create({ primary: fresh, secondary: legacyData, seedFrom: 'secondary' });

@@ -183,7 +183,10 @@
   }
 
   function showLines(lines, note) {
-    if (bodyEl) bodyEl.textContent = lines.join('\n');
+    if (bodyEl) {
+      if (window.AppScrollbars && window.AppScrollbars.setText) window.AppScrollbars.setText(bodyEl, lines.join('\n'));
+      else bodyEl.textContent = lines.join('\n');
+    }
     if (noteEl) noteEl.textContent = note || '';
   }
 

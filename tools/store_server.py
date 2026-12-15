@@ -116,6 +116,13 @@ class Store(object):
                 raise StoreError('MIGRATION_REQUIRED', 'schema_version missing', 409)
             if version['value'] != '4':
                 raise StoreError('MIGRATION_REQUIRED', 'database schema is %s, expected 4' % version['value'], 409)
+            # ?????bond_roles ?????????????? 5????? gift_number??
+            role_cols = [r['name'] for r in q(con, 'PRAGMA table_info(bond_roles)')]
+            if role_cols and 'gift_number' not in role_cols:
+                con.execute('ALTER TABLE bond_roles ADD COLUMN gift_number INTEGER NOT NULL DEFAULT 5')
+            prof_cols = [r['name'] for r in q(con, 'PRAGMA table_info(profile_state)')]
+            if prof_cols and 'un_used_time' not in prof_cols:
+                con.execute("ALTER TABLE profile_state ADD COLUMN un_used_time TEXT NOT NULL DEFAULT ''")
             self.ensure_profile(con)
             con.commit()
         finally:
@@ -133,9 +140,9 @@ class Store(object):
         )
         con.execute(
             'INSERT INTO profile_state(profile_id, level, un_experience, use_progress_exp, attribute, reset_unmber, '
-            'power_att, wisdom_att, physique_att, family_att, gift_talents, gifts_today, gift_day, '
+            'power_att, wisdom_att, physique_att, family_att, gift_talents, gifts_today, gift_day, un_used_time, '
             'play_event_number, local_award_number, award_frequency, updated_at) '
-            "VALUES (?, 0, 0, 0, 0, 1, 8, 0, 8, 4, 0, 0, '', 0, 0, 0, ?)",
+            "VALUES (?, 0, 0, 0, 0, 1, 8, 0, 8, 4, 0, 0, '', '', 0, 0, 0, ?)",
             (self.profile_id, ts),
         )
 
@@ -172,8 +179,9 @@ class Store(object):
             raise StoreError('NOT_FOUND', 'profile state not found', 404)
         roles = [
             {'id': to_int(r['role_id']), 'name': r['name'], 'rank': r['rank'], 'level': to_int(r['level']),
-             'exp': to_int(r['exp']), 'giftMax': to_int(r['gift_max'])}
-            for r in q(con, 'SELECT role_id, name, rank, level, exp, gift_max FROM bond_roles WHERE profile_id = ? ORDER BY role_id', (self.profile_id,))
+             'exp': to_int(r['exp']), 'giftMax': to_int(r['gift_max']), 'giftNumberMax': to_int(r['gift_max']),
+             'giftNumber': to_int(r['gift_number'])}
+            for r in q(con, 'SELECT role_id, name, rank, level, exp, gift_max, gift_number FROM bond_roles WHERE profile_id = ? ORDER BY role_id', (self.profile_id,))
         ]
         codes = [r['code'] for r in q(con, 'SELECT code FROM used_codes WHERE profile_id = ? ORDER BY code', (self.profile_id,))]
         profile = {
@@ -189,6 +197,7 @@ class Store(object):
             'giftTalents': to_int(row['gift_talents']),
             'giftsToday': to_int(row['gifts_today']),
             'giftDay': text_of(row['gift_day']),
+            'unUsedTime': text_of(row['un_used_time']),
             'usedCodes': codes,
             'roles': roles,
         }
@@ -249,21 +258,24 @@ class Store(object):
         con.execute(
             'UPDATE profile_state SET level=?, un_experience=?, use_progress_exp=?, attribute=?, reset_unmber=?, '
             'power_att=?, wisdom_att=?, physique_att=?, family_att=?, gift_talents=?, gifts_today=?, gift_day=?, '
-            'updated_at=? WHERE profile_id=?',
+            'un_used_time=?, updated_at=? WHERE profile_id=?',
             (to_int(pick('level', 'level')), to_int(pick('unExperience', 'un_experience')),
              to_int(pick('useProgressExp', 'use_progress_exp')), to_int(pick('attribute', 'attribute')),
              to_int(pick('resetUnmber', 'reset_unmber'), 1), to_int(pick('powerAtt', 'power_att')),
              to_int(pick('wisdomAtt', 'wisdom_att')), to_int(pick('physiqueAtt', 'physique_att')),
              to_int(pick('familyAtt', 'family_att')), to_int(pick('giftTalents', 'gift_talents')),
-             to_int(pick('giftsToday', 'gifts_today')), text_of(pick('giftDay', 'gift_day')), now(), self.profile_id),
+             to_int(pick('giftsToday', 'gifts_today')), text_of(pick('giftDay', 'gift_day')),
+             text_of(pick('unUsedTime', 'un_used_time')), now(), self.profile_id),
         )
         if isinstance(profile.get('roles'), list):
             con.execute('DELETE FROM bond_roles WHERE profile_id = ?', (self.profile_id,))
             for role in profile['roles']:
                 con.execute(
-                    'INSERT INTO bond_roles(profile_id, role_id, name, rank, level, exp, gift_max) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                    'INSERT INTO bond_roles(profile_id, role_id, name, rank, level, exp, gift_max, gift_number) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
                     (self.profile_id, to_int(role.get('id')), text_of(role.get('name')), text_of(role.get('rank')),
-                     to_int(role.get('level')), to_int(role.get('exp')), to_int(role.get('giftMax'), 10)),
+                     to_int(role.get('level')), to_int(role.get('exp')),
+                     to_int(role.get('giftNumberMax') if role.get('giftNumberMax') is not None else role.get('giftMax'), 10),
+                     to_int(role.get('giftNumber'), 5)),
                 )
         if isinstance(profile.get('usedCodes'), list):
             con.execute('DELETE FROM used_codes WHERE profile_id = ?', (self.profile_id,))

@@ -14,11 +14,13 @@
     const body = document.getElementById('store-conflict-body');
     const note = document.getElementById('store-conflict-note');
     if (body) {
-      body.textContent = [
+      const text = [
         '存档版本冲突，写入已暂停。',
         '错误：' + codeOf(error),
         '本地缓存和服务器/revision 已经不一致，系统不会自动覆盖任何一方。',
       ].join('\n');
+      if (window.AppScrollbars && window.AppScrollbars.setText) window.AppScrollbars.setText(body, text);
+      else body.textContent = text;
     }
     if (note) note.textContent = '建议先下载本地未保存快照，再重新载入最新存档。';
     if (modal) modal.hidden = false;

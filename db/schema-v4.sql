@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS profile_state (
   gift_talents      INTEGER NOT NULL DEFAULT 0,
   gifts_today       INTEGER NOT NULL DEFAULT 0,
   gift_day          TEXT NOT NULL DEFAULT '',
+  un_used_time      TEXT NOT NULL DEFAULT '',
   play_event_number INTEGER NOT NULL DEFAULT 0,
   local_award_number INTEGER NOT NULL DEFAULT 0,
   award_frequency   INTEGER NOT NULL DEFAULT 0,
@@ -78,6 +79,7 @@ CREATE TABLE IF NOT EXISTS bond_roles (
   level      INTEGER NOT NULL DEFAULT 0,
   exp        INTEGER NOT NULL DEFAULT 0,
   gift_max   INTEGER NOT NULL DEFAULT 10,
+  gift_number INTEGER NOT NULL DEFAULT 5,
   PRIMARY KEY (profile_id, role_id)
 );
 

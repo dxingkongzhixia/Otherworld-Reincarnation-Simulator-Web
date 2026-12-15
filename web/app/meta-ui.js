@@ -16,6 +16,10 @@
     const escapeHtml = ui.escapeHtml;
     const show = ui.show;
 
+    let bondRole = 0;        // SoulBondController.current_role（UI 状态，不存档）
+    let talkCycle = 0;       // SoulBondController.talk_cycle（每次点聊天 +1 天偏移）
+    let giftCloseTimer = null;
+
     /** 先读 localStorage 那份，保证 Meta.data 永远可用；再处理每日重置 */
     function loadMeta() {
       Meta.load();
@@ -88,19 +92,76 @@
 
     /* ---------------- 灵魂羁绊 ---------------- */
 
+    function bondRichText(raw) {
+      return escapeHtml(String(raw || ''))
+        .replace(/&lt;color=#([0-9a-fA-F]{3,8})&gt;/g, '<span style="color:#$1">')
+        .replace(/&lt;\/color&gt;/g, '</span>');
+    }
+
+    function renderBondTalk(role, weekday) {
+      const talkEl = $('#bd-talk');
+      if (!talkEl) return;
+      const raw = Meta.talkFor(bondRole, role.level, weekday, talkCycle);
+      talkEl.innerHTML = raw ? '「' + bondRichText(raw) + '」' : '';
+    }
+
     function renderBond() {
+      if (Meta.normalize) Meta.normalize();
       const d = Meta.data;
-      const sr = Meta.role(0);
-      const tier = Meta.bondTier(sr.level);
       const weekday = new Date().getDay();
+      const unlocked = Meta.ssrUnlocked();
+      if (bondRole === 1 && !unlocked) bondRole = 0;
+      const role = Meta.role(bondRole) || Meta.role(0);
+      if (!role) return;
+      const tier = Meta.bondTier(role.level);
+
+      document.querySelectorAll('.bond-tab').forEach((tab) => {
+        const active = Number(tab.dataset.role) === bondRole;
+        tab.classList.toggle('is-active', active);
+        tab.setAttribute('aria-selected', active ? 'true' : 'false');
+        if (tab.dataset.role === '1') {
+          tab.classList.toggle('is-locked', !unlocked);
+          tab.textContent = '白洛竹 SSR' + (unlocked ? '' : ' 🔒');
+        }
+      });
+
+      const avatar = $('#bd-avatar');
+      if (avatar) avatar.alt = role.name + '（' + role.rank + '）';
+      const rank = $('#bd-rank');
+      if (rank) {
+        rank.src = bondRole === 1 ? 'assets/BaiLuozhuSSR.png' : 'assets/BaiLuozhuSR.png';
+        rank.alt = role.rank;
+      }
 
       $('#bd-currency').textContent = d.unExperience;
-      $('#bd-name').textContent = sr.name + '（SR）';
-      $('#bd-level').textContent = sr.level;
+      $('#bd-name').textContent = role.name + '（' + role.rank + '）';
+      $('#bd-level').textContent = role.level;
       $('#bd-tier').textContent = ['陌生', '熟悉', '亲密', '挚爱'][tier] + '（' + tier + '）';
-      const need = Meta.needNext(sr);
-      $('#bd-progress').textContent = need ? sr.exp + ' / ' + need : '已满级';
-      $('#bd-ssr').textContent = Meta.ssrUnlocked() ? '已解锁' : '未解锁（SR 等级 5 解锁）';
+      const need = Meta.needNext(role);
+      $('#bd-progress').textContent = need ? role.exp + ' / ' + need : '已满级';
+      $('#bd-gift-count').textContent = role.giftNumber + ' / ' + role.giftNumberMax;
+      $('#bd-ssr').textContent = unlocked ? '已解锁' : '未解锁（SR 等级 5 解锁）';
+
+      const lockEl = $('#bd-lock');
+      if (lockEl) lockEl.textContent = (bondRole === 1 && !unlocked) ? '白洛竹 SSR 尚未解锁（SR 好感 5 级解锁）' : '';
+
+      // 心形里程碑：5 / 15 / 20 级
+      const heartsEl = $('#bd-hearts');
+      if (heartsEl) {
+        heartsEl.innerHTML = '';
+        [5, 15, 20].forEach((lv) => {
+          const heart = document.createElement('span');
+          heart.className = 'bond-heart' + (role.level >= lv ? ' is-on' : '');
+          heart.textContent = '♥';
+          heart.title = '好感 ' + lv + ' 级';
+          heart.dataset.level = String(lv);
+          heartsEl.appendChild(heart);
+        });
+      }
+
+      // bonus_text：今日 +20% 的礼物名
+      const bonusEl = $('#bd-bonus');
+      if (bonusEl) bonusEl.textContent = Meta.bonusText ? Meta.bonusText(weekday) : '';
 
       // 羁绊天赋 89–93：档位到了就并进每一世的初始天赋 id 列表（apply_talents）
       const bondTalents = Meta.bondTalents();
@@ -112,20 +173,23 @@
           (next ? '（下一档 ' + (next.role === 0 ? 'SR' : 'SSR') + ' ' + next.need + ' 级）' : '');
       }
 
-      const talkEl = $('#bd-talk');
-      if (talkEl) talkEl.textContent = '「' + Meta.talkFor(sr.level, weekday) + '」';
+      renderBondTalk(role, weekday);
 
       const box = $('#bd-gifts');
       box.innerHTML = '';
+      const atMax = role.level >= 20;
       for (const g of Meta.GIFTS) {
         const exp = Meta.giftExp(g, weekday);
+        const bonus = Meta.bonusToday ? Meta.bonusToday(g, weekday) : false;
+        const soldOut = role.giftNumber <= 0 || atMax || (bondRole === 1 && !unlocked);
         const card = document.createElement('button');
-        card.className = 'talent-card gift-card';
-        const soldOut = d.giftsToday >= sr.giftMax;
-        card.innerHTML = '<b>' + g.name + '</b><p>' + g.price + ' 灵元 · 今日好感 +' + exp +
-          (soldOut ? ' · 次数已用完' : '') + '</p>';
+        card.type = 'button';
+        card.className = 'talent-card gift-card' + (soldOut ? ' is-soldout' : '');
+        card.innerHTML = '<b>' + escapeHtml(g.name) + (bonus ? ' <em class="gift-bonus">+20%</em>' : '') + '</b><p>' +
+          g.price + ' 灵元 · 今日好感 +' + exp +
+          (soldOut ? (atMax ? ' · 已满级' : ' · 次数不足') : '') + '</p>';
         card.addEventListener('click', () => {
-          const r = Meta.sendGift(g.id);
+          const r = Meta.sendGift(g.id, bondRole);
           renderBond();
           setStatus(r.msg);
         });
@@ -183,22 +247,59 @@
         if (Meta.startAwardRain()) renderAwardRain();
       });
       $('#btn-strengthen').addEventListener('click', () => { renderStrengthen(); show('strengthen'); });
-      $('#btn-bond').addEventListener('click', () => { renderBond(); show('bond'); mountBondSpine(); });
+      $('#btn-bond').addEventListener('click', () => { Meta.refreshDaily(); renderBond(); show('bond'); mountBondSpine(); });
+      document.querySelectorAll('.bond-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const rid = Number(tab.dataset.role);
+          if (rid === 1 && !Meta.ssrUnlocked()) {
+            bondRole = 0;
+            renderBond();
+            setStatus('白洛竹 SSR 尚未解锁（SR 好感 5 级解锁）');
+            return;
+          }
+          bondRole = rid;
+          talkCycle = 0;
+          renderBond();
+          setStatus('');
+        });
+      });
+      const talkBtn = $('#bd-talk-btn');
+      if (talkBtn) {
+        talkBtn.addEventListener('click', () => {
+          talkCycle += 1;
+          const role = Meta.role(bondRole) || Meta.role(0);
+          if (role) renderBondTalk(role, new Date().getDay());
+        });
+      }
       $('#btn-st-back').dataset.sfx = 'back';
       $('#btn-st-back').addEventListener('click', () => show('home'));
       $('#btn-giftcode').addEventListener('click', () => {
+        if (giftCloseTimer) { window.clearTimeout(giftCloseTimer); giftCloseTimer = null; }
         const box = $('#gift-result');
         if (box) box.textContent = '';
         show('giftcode');
       });
       $('#btn-gift-back').dataset.sfx = 'back';
-      $('#btn-gift-back').addEventListener('click', () => show('home'));
+      $('#btn-gift-back').addEventListener('click', () => {
+        if (giftCloseTimer) { window.clearTimeout(giftCloseTimer); giftCloseTimer = null; }
+        show('home');
+      });
       $('#btn-gift-send').addEventListener('click', () => {
         const input = $('#gift-input');
         const r = Meta.redeemCode(input.value);
         const box = $('#gift-result');
         if (box) box.textContent = r.msg;
-        if (r.ok) { input.value = ''; renderStrengthen(); }
+        if (r.ok) {
+          input.value = '';
+          renderStrengthen();
+          // GiftCodeController.close_after_delay：成功后延时自动关闭
+          if (giftCloseTimer) window.clearTimeout(giftCloseTimer);
+          giftCloseTimer = window.setTimeout(() => {
+            giftCloseTimer = null;
+            const active = document.querySelector('.screen.active');
+            if (active && active.id === 'screen-giftcode') show('home');
+          }, 2000);
+        }
       });
       $('#btn-bd-back').dataset.sfx = 'back';
       $('#btn-bd-back').addEventListener('click', () => show('home'));

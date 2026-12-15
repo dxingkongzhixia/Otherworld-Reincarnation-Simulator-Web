@@ -56,11 +56,14 @@ try {
   await page.click('#btn-enter');
   await page.click('.world-card[data-world="magic"]');
   await sleep(200);
-  await page.click('#btn-attrs-ok');
-  await sleep(200);
+  assert.equal(await active(), 'screen-talents');
   const talent = await page.$('.talent-card');
   assert.ok(talent, 'fallback talents should render');
   await talent.click();
+  await page.click('#btn-talent-submit');
+  await sleep(200);
+  assert.equal(await active(), 'screen-attrs');
+  await page.click('#btn-attrs-ok');
   await sleep(250);
   assert.equal(await active(), 'screen-play');
 
@@ -128,7 +131,7 @@ try {
   await noIdb.click('#btn-enter');
   await noIdb.click('.world-card[data-world="magic"]');
   await sleep(200);
-  assert.equal(await noIdb.evaluate(() => document.querySelector('.screen.active').id), 'screen-attrs');
+  assert.equal(await noIdb.evaluate(() => document.querySelector('.screen.active').id), 'screen-talents');
   assert.equal(noIdbErrors.length, 0, noIdbErrors.join(' | '));
   await noIdb.close();
 

@@ -28,7 +28,7 @@ async function main() {
     level: 2, unExperience: 100, useProgressExp: 0, attribute: 0, resetUnmber: 1,
     powerAtt: 8, wisdomAtt: 0, physiqueAtt: 8, familyAtt: 4,
     giftTalents: 0, giftsToday: 0, giftDay: '', usedCodes: ['test'],
-    roles: [{ id: 0, name: '白洛竹', rank: 'SR', level: 2, exp: 40, giftMax: 10 }],
+    roles: [{ id: 0, name: '白洛竹', rank: 'SR', level: 2, exp: 40, giftMax: 10, giftNumber: 5, giftNumberMax: 10 }],
   };
   const ctx = {
     window: { Meta: { data: JSON.parse(JSON.stringify(profile)) } },
@@ -85,7 +85,7 @@ async function main() {
     level: 2, unExperience: 60, useProgressExp: 0, attribute: 0, resetUnmber: 1,
     powerAtt: 8, wisdomAtt: 0, physiqueAtt: 8, familyAtt: 4,
     giftTalents: 0, giftsToday: 0, giftDay: '', usedCodes: ['legacy'],
-    roles: [{ id: 0, name: '白洛竹', rank: 'SR', level: 1, exp: 5, giftMax: 10 }],
+    roles: [{ id: 0, name: '白洛竹', rank: 'SR', level: 1, exp: 5, giftMax: 10, giftNumber: 5, giftNumberMax: 10 }],
   };
   const legacyState = { profile: JSON.parse(JSON.stringify(legacyProfile)), run: null };
   const legacy2 = {

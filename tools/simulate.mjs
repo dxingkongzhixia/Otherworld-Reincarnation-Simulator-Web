@@ -27,8 +27,8 @@ function runWorld(key, payload, talents) {
       const pool = talents.filter((t) => t.weight > 0);
       if (pool.length) {
         const t = pool[i % pool.length];
-        s.talents.push(t);
-        for (const k of ATTR_KEYS) s.attrs[k] += t[k] || 0;
+        // 与原版一样只登记天赋 id，不把 TalentData 八维数值加到开局属性。
+        s.addTalentId(Number(t.id));
       }
       s.start(Number(process.env.ROOT_ID || ROOTS[key]));
       let guard = 0;

@@ -21,7 +21,8 @@
 > - GitHub 远端 `main = 99edfcc`（14 个提交：默认 v4/http local、Cookie+CSRF、app 拆分、插件入口、AI 边界、P9/P10 补齐等）已用 tarball 合并到本地；旧的 `web/engine.js` / `web/meta.js` 已删除。
 > - 本地在 `99edfcc` 之上还有**未推送**改动：SQLite 存档导入/导出 + revision 冲突 UI（ADR-0066），涉及 `web/app/save-transfer.js`、`web/app/store-conflict.js`、`web/compat/store-compat.js`、`web/compat/dual-write-store-port.js`、`web/index.html`、`web/app.js`、`web/style.css`、`tools/test_save_transfer.mjs`、`tools/test_store_compat.mjs`、`tools/test_v4_entry.mjs`、`tools/check.mjs`、相关文档；另有 `tools/test_reverse_kit.py` 对本地真实 `source/` / `unpacked/` / `reverse/` 的兼容修复。
 > - 本地验证：`node tools/check.mjs --json` 27/27 PASS；`test_v4_entry` / `test_remote_entry` / `test_store_compat` / `test_save_transfer` PASS；`test_local_entry` 因本机 8900 被 `iNodeImg.exe` 占用未能完成（非代码失败，换端口/释放后可重跑）。
-> - 下一步：把本地未推送改动同步到 GitHub（直连 `git push` 曾失败，可走 GitHub API/`gh` 或网络好的环境），确认 CI；后续可选工作已按用户决定搁置。
+> - **玩法侧复原进展（2026-12-15 最新，未推送）**：在本地又完成 M1 开局/主链（ADR-0067）、M2 事件引擎（ADR-0068）、SimpleBar 长文本滚动条（ADR-0069）、SR/SSR 双页签与每角色礼物次数/每日重置/随机世界/礼包码（ADR-0070）、`unUsedTime` 落库（ADR-0071）；fast gate 30/30 PASS，`web/` schema 新增 `bond_roles.gift_number` 与 `profile_state.un_used_time`（旧库自动 ALTER）。详细交接见 `docs/HANDOVER.md` 顶部「最新交接」与 `docs/RESTORATION-MATRIX.md`。
+> - 下一步：把本地未推送改动同步到 GitHub（直连 `git push` 曾失败，可走 GitHub API/`gh` 或网络好的环境），确认 CI；玩法侧下一步为游玩 UI 作者面板/结束页/死亡动画与经验雨 M3。
 > - 资源中转维持直连 `https://relay.strongholdprotocolcsym.top:51695`；GitHub Runner 不访问 relay，不再使用任何隧道。
 > - 正式存档 hash 仍为 `0FF548AC75AE52F8946B5ED38AEB6623A3A551838335184D4708944612129D0F`。
 

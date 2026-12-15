@@ -72,6 +72,17 @@ await page.click('#btn-st-back');
 await page.click('#btn-bond');
 await wait(250);
 console.log('灵魂羁绊界面:', await active());
+const ssrLockUi = await page.evaluate(() => {
+  const tab = document.getElementById('bd-tab-ssr');
+  if (tab) tab.click();
+  return {
+    locked: !!tab && tab.classList.contains('is-locked'),
+    name: (document.getElementById('bd-name') || {}).textContent || '',
+    status: (document.getElementById('bd-status') || {}).textContent || '',
+    giftCount: (document.getElementById('bd-gift-count') || {}).textContent || '',
+  };
+});
+console.log('SSR 锁定页签:', JSON.stringify(ssrLockUi));
 const bondBefore = await page.evaluate(() => JSON.parse(JSON.stringify(window.Meta.data.roles[0])));
 
 const gift1 = await page.$(GIFT_SEL);
@@ -100,6 +111,29 @@ await wait(200);
 const talentRow = await page.$eval('#bd-talents', (el) => el.textContent).catch(() => '');
 console.log('羁绊页天赋行:', talentRow);
 
+// SSR 解锁后可切页签，两个角色各自保留礼物次数
+const ssrTab = await page.evaluate(async () => {
+  const meta = window.Meta;
+  meta.data.unExperience = 100000;
+  meta.data.roles[0].giftNumber = 5;
+  meta.data.roles[1].giftNumber = 5;
+  meta.save();
+  const tab = document.getElementById('bd-tab-ssr');
+  tab.click();
+  await new Promise((r) => setTimeout(r, 60));
+  const before = document.getElementById('bd-name').textContent;
+  const card = document.querySelector('#bd-gifts .talent-card');
+  if (card) card.click();
+  await new Promise((r) => setTimeout(r, 60));
+  return {
+    name: before,
+    srGift: meta.data.roles[0].giftNumber,
+    ssrGift: meta.data.roles[1].giftNumber,
+    count: document.getElementById('bd-gift-count').textContent,
+  };
+});
+console.log('SSR 页签送礼:', JSON.stringify(ssrTab));
+
 await browser.close();
 
 const ok =
@@ -107,12 +141,15 @@ const ok =
   afterUp.attribute > 0 &&
   afterPoint.powerAtt > before.powerAtt &&
   afterReset.attribute > afterPoint.attribute &&
+  typeof afterReset.unUsedTime === 'string' && afterReset.unUsedTime.length > 0 &&
   (bondAfter.exp !== bondBefore.exp || bondAfter.level > bondBefore.level) &&
   JSON.stringify(talentLadder.sr5) === '[89]' &&
   JSON.stringify(talentLadder.sr15) === '[89,90]' &&
   JSON.stringify(talentLadder.sr20) === '[89,90,91]' &&
   JSON.stringify(talentLadder.ssr15) === '[89,90,91,92,93]' &&
   /SR/.test(talentRow) &&
+  ssrLockUi.locked && /SR/.test(ssrLockUi.name) && ssrLockUi.status.includes('未解锁') &&
+  /SSR/.test(ssrTab.name) && ssrTab.srGift === 5 && ssrTab.ssrGift === 4 &&
   errors.length === 0;
 
 console.log('\nJS 错误:', errors.length ? errors.join('\n') : '无');

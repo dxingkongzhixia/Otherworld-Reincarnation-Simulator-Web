@@ -7,13 +7,14 @@
 <meta name="isekai-asset-server" content="">
 <title>异世界转生模拟器 · 网页复刻版</title>
 <link rel="icon" href="assets/Game_logo.png">
+<link rel="stylesheet" href="vendor/simplebar/simplebar.min.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="store-modal" id="store-migrate" hidden>
   <div class="store-modal-card">
     <h2 id="store-migrate-title">迁移到 v4</h2>
-    <pre class="store-migrate-body" id="store-migrate-body"></pre>
+    <pre class="store-migrate-body" id="store-migrate-body" data-scrollbar-enhance="migrate-preview" aria-label="????"></pre>
     <p class="store-migrate-note" id="store-migrate-note"></p>
     <div class="store-modal-actions">
       <button class="btn primary" type="button" id="store-migrate-confirm">确认迁移</button>
@@ -28,7 +29,7 @@
 <div class="store-modal" id="save-transfer" hidden>
   <div class="store-modal-card">
     <h2 id="save-transfer-title">存档导入 / 导出</h2>
-    <pre class="store-migrate-body" id="save-transfer-body"></pre>
+    <pre class="store-migrate-body" id="save-transfer-body" data-scrollbar-enhance="transfer-preview" aria-label="????????"></pre>
     <p class="store-migrate-note" id="save-transfer-note"></p>
     <p class="save-transfer-status" id="save-transfer-status"></p>
     <input type="file" id="save-import-file" accept=".sqlite,.db,application/vnd.isekai.save+sqlite" hidden>
@@ -43,7 +44,7 @@
 <div class="store-modal" id="store-conflict" hidden>
   <div class="store-modal-card">
     <h2>存档冲突</h2>
-    <pre class="store-migrate-body" id="store-conflict-body"></pre>
+    <pre class="store-migrate-body" id="store-conflict-body" data-scrollbar-enhance="conflict-preview" aria-label="??????"></pre>
     <p class="store-migrate-note" id="store-conflict-note"></p>
     <div class="store-modal-actions">
       <button class="btn primary" type="button" id="store-conflict-reload">重新载入最新存档</button>
@@ -114,6 +115,7 @@
         <b>都市世界</b><small>原版「游玩页面待接入」</small>
       </button>
     </div>
+    <button class="btn ghost" id="btn-world-random" type="button" data-sfx="click">随机世界</button>
     <button class="btn back" data-back="home">返回</button>
   </section>
 
@@ -127,20 +129,30 @@
     </div>
     <div class="attr-list" id="attr-list"></div>
     <div class="talents-preview" id="talent-preview"></div>
-    <button class="btn primary" id="btn-attrs-ok">进入转生</button>
+    <div class="play-footer">
+      <button class="btn primary" id="btn-attrs-ok">进入转生</button>
+      <button class="btn small ghost" id="btn-attrs-back">返回天赋</button>
+    </div>
   </section>
 
   <!-- 天赋选择 -->
   <section class="screen" id="screen-talents">
     <div class="stars"></div>
     <h2 class="title-bar">选择天赋</h2>
+    <p class="talent-status" id="talent-status"></p>
     <div class="talent-list" id="talent-list"></div>
+    <div class="play-footer">
+      <button class="btn small" id="btn-talent-reroll">重抽</button>
+      <button class="btn small" id="btn-talent-all">全都要</button>
+      <button class="btn primary" id="btn-talent-submit" disabled>确认选择</button>
+      <button class="btn small ghost" id="btn-talent-back">返回</button>
+    </div>
   </section>
 
   <!-- 游玩 -->
   <section class="screen" id="screen-play">
     <header class="hud" id="hud"></header>
-    <div class="log" id="log"></div>
+    <div class="log" id="log" data-scrollbar-enhance="life-log" aria-label="人生经历"></div>
     <div class="choices" id="choices"></div>
     <div class="play-footer">
       <button class="btn" id="btn-proceed">继续</button>
@@ -176,22 +188,33 @@
   <section class="screen" id="screen-bond">
     <div class="stars"></div>
     <h2 class="title-bar">灵魂羁绊</h2>
+    <div class="bond-tabs" role="tablist" aria-label="羁绊角色">
+      <button class="btn small bond-tab is-active" id="bd-tab-sr" data-role="0" role="tab" type="button" aria-selected="true">白洛竹 SR</button>
+      <button class="btn small bond-tab" id="bd-tab-ssr" data-role="1" role="tab" type="button" aria-selected="false">白洛竹 SSR</button>
+    </div>
     <div class="panel meta-panel">
       <div class="meta-row"><span>灵元 / 未使用经验</span><b id="bd-currency">0</b></div>
       <div class="bond-stage" id="bd-stage">
-        <img class="bond-avatar" src="assets/BaiLuozhu_SRP.png" alt="白洛竹">
-        <img class="bond-rank" src="assets/BaiLuozhuSR.png" alt="SR">
+        <img class="bond-avatar" id="bd-avatar" src="assets/BaiLuozhu_SRP.png" alt="白洛竹">
+        <img class="bond-rank" id="bd-rank" src="assets/BaiLuozhuSR.png" alt="SR">
         <button class="btn small ghost bond-anim" id="bd-anim" type="button">换动作</button>
       </div>
       <div class="meta-row"><span>角色</span><b id="bd-name">白洛竹</b></div>
       <div class="meta-row"><span>好感等级</span><b id="bd-level">0</b></div>
       <div class="meta-row"><span>羁绊档位</span><b id="bd-tier">0</b></div>
       <div class="meta-row"><span>下级进度</span><b id="bd-progress">0 / 0</b></div>
+      <div class="meta-row"><span>剩余礼物</span><b id="bd-gift-count">5 / 10</b></div>
       <div class="meta-row"><span>SSR 解锁</span><b id="bd-ssr">未解锁</b></div>
       <div class="meta-row"><span>羁绊天赋</span><b id="bd-talents">无</b></div>
+      <div class="bond-hearts" id="bd-hearts" aria-label="好感里程碑"></div>
     </div>
-    <p class="bond-talk" id="bd-talk"></p>
-    <div class="talent-list" id="bd-gifts"></div>
+    <p class="bond-lock" id="bd-lock"></p>
+    <p class="bond-bonus" id="bd-bonus"></p>
+    <div class="bond-talk-row">
+      <p class="bond-talk" id="bd-talk"></p>
+      <button class="btn small ghost" id="bd-talk-btn" type="button" data-sfx="click">聊天</button>
+    </div>
+    <div class="talent-list bond-gift-grid" id="bd-gifts"></div>
     <button class="btn ghost" id="btn-bd-back">返回</button>
   </section>
 
@@ -266,6 +289,8 @@
 <script src="app/ui.js"></script>
 <script src="app/play.js"></script>
 <script src="app/meta-ui.js"></script>
+<script src="vendor/simplebar/simplebar.min.js"></script>
+<script src="app/scrollbars.js"></script>
 <script src="app.js"></script>
 <script src="app/save-transfer.js"></script>
 <script src="app/store-conflict.js"></script>

@@ -22,7 +22,7 @@
   const STATE_KEYS = [
     'level', 'unExperience', 'useProgressExp', 'attribute', 'resetUnmber',
     'powerAtt', 'wisdomAtt', 'physiqueAtt', 'familyAtt',
-    'giftTalents', 'giftsToday', 'giftDay',
+    'giftTalents', 'giftsToday', 'giftDay', 'unUsedTime',
   ];
 
   let pushTimer = null;
@@ -57,6 +57,7 @@
       roles: (data.roles || []).map((r) => ({
         id: r.id, name: r.name, rank: r.rank,
         level: r.level, exp: r.exp, giftMax: r.giftMax,
+        giftNumber: r.giftNumber, giftNumberMax: r.giftNumberMax,
       })),
       usedCodes: (data.usedCodes || []).slice(),
     };
@@ -120,6 +121,7 @@
         data.roles = snap.roles.map((r) => ({
           id: r.id, name: r.name, rank: r.rank,
           level: r.level, exp: r.exp, giftMax: r.giftMax,
+          giftNumber: r.giftNumber, giftNumberMax: r.giftNumberMax,
         }));
         adopted++;
       }

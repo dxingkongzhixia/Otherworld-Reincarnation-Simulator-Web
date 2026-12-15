@@ -19,6 +19,7 @@
     giftTalents: 'gift_talents',
     giftsToday: 'gifts_today',
     giftDay: 'gift_day',
+    unUsedTime: 'un_used_time',
   };
   const RUN_SAVE_FIELDS = {
     version: 'version',
@@ -132,8 +133,8 @@
       'INSERT INTO profiles(id, account_id, guest_id, kind, display_name, revision, created_at, updated_at) VALUES (?, NULL, ?, ?, ?, 0, ?, ?)',
       [id, guestId || 'local-guest:main', 'local-guest', displayName || 'local', ts, ts]);
     run(db,
-      'INSERT INTO profile_state(profile_id, level, un_experience, use_progress_exp, attribute, reset_unmber, power_att, wisdom_att, physique_att, family_att, gift_talents, gifts_today, gift_day, play_event_number, local_award_number, award_frequency, updated_at) ' +
-      'VALUES (?, 0, 0, 0, 0, 1, 8, 0, 8, 4, 0, 0, \'\', 0, 0, 0, ?)',
+      'INSERT INTO profile_state(profile_id, level, un_experience, use_progress_exp, attribute, reset_unmber, power_att, wisdom_att, physique_att, family_att, gift_talents, gifts_today, gift_day, un_used_time, play_event_number, local_award_number, award_frequency, updated_at) ' +
+      'VALUES (?, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, \'\', \'\', 0, 0, 0, ?)',
       [id, ts]);
   }
 
@@ -142,8 +143,11 @@
       'SELECT p.id, p.revision, p.updated_at, s.* FROM profiles p JOIN profile_state s ON s.profile_id = p.id WHERE p.id = ?',
       [profileId]);
     if (!row) throw err('NOT_FOUND', 'profile not found: ' + profileId);
-    const roles = q(db, 'SELECT role_id, name, rank, level, exp, gift_max FROM bond_roles WHERE profile_id = ? ORDER BY role_id', [profileId])
-      .map((r) => ({ id: toInt(r.role_id), name: r.name, rank: r.rank, level: toInt(r.level), exp: toInt(r.exp), giftMax: toInt(r.gift_max) }));
+    const roles = q(db, 'SELECT role_id, name, rank, level, exp, gift_max, gift_number FROM bond_roles WHERE profile_id = ? ORDER BY role_id', [profileId])
+      .map((r) => ({
+        id: toInt(r.role_id), name: r.name, rank: r.rank, level: toInt(r.level), exp: toInt(r.exp),
+        giftMax: toInt(r.gift_max), giftNumberMax: toInt(r.gift_max), giftNumber: toInt(r.gift_number),
+      }));
     const usedCodes = q(db, 'SELECT code FROM used_codes WHERE profile_id = ? ORDER BY code', [profileId]).map((r) => r.code);
     return {
       profile: {
@@ -159,6 +163,7 @@
         giftTalents: toInt(row.gift_talents),
         giftsToday: toInt(row.gifts_today),
         giftDay: row.gift_day == null ? '' : String(row.gift_day),
+        unUsedTime: row.un_used_time == null ? '' : String(row.un_used_time),
         usedCodes,
         roles,
       },
@@ -241,18 +246,19 @@
       merged[key] = profile[key] !== undefined ? profile[key] : current[column];
     }
     run(db,
-      'UPDATE profile_state SET level=?, un_experience=?, use_progress_exp=?, attribute=?, reset_unmber=?, power_att=?, wisdom_att=?, physique_att=?, family_att=?, gift_talents=?, gifts_today=?, gift_day=?, updated_at=? WHERE profile_id=?',
+      'UPDATE profile_state SET level=?, un_experience=?, use_progress_exp=?, attribute=?, reset_unmber=?, power_att=?, wisdom_att=?, physique_att=?, family_att=?, gift_talents=?, gifts_today=?, gift_day=?, un_used_time=?, updated_at=? WHERE profile_id=?',
       [
         toInt(merged.level), toInt(merged.unExperience), toInt(merged.useProgressExp), toInt(merged.attribute),
         toInt(merged.resetUnmber, 1), toInt(merged.powerAtt), toInt(merged.wisdomAtt), toInt(merged.physiqueAtt),
         toInt(merged.familyAtt), toInt(merged.giftTalents), toInt(merged.giftsToday), String(merged.giftDay || ''),
-        now(), profileId,
+        String(merged.unUsedTime || ''), now(), profileId,
       ]);
     if (Array.isArray(profile.roles)) {
       run(db, 'DELETE FROM bond_roles WHERE profile_id = ?', [profileId]);
       for (const role of profile.roles) {
-        run(db, 'INSERT INTO bond_roles(profile_id, role_id, name, rank, level, exp, gift_max) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          [profileId, toInt(role.id), String(role.name || ''), String(role.rank || ''), toInt(role.level), toInt(role.exp), toInt(role.giftMax, 10)]);
+        run(db, 'INSERT INTO bond_roles(profile_id, role_id, name, rank, level, exp, gift_max, gift_number) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [profileId, toInt(role.id), String(role.name || ''), String(role.rank || ''), toInt(role.level), toInt(role.exp),
+            toInt(role.giftNumberMax !== undefined ? role.giftNumberMax : role.giftMax, 10), toInt(role.giftNumber, 5)]);
       }
     }
     if (Array.isArray(profile.usedCodes)) {

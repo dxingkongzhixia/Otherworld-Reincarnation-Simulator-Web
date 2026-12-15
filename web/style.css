@@ -214,8 +214,10 @@ html, body {
   cursor: pointer;
 }
 .talent-card:hover { border-color: var(--gold); }
+.talent-card.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 18px #d9b46a33; }
 .talent-card b { color: var(--gold); font-size: 17px; letter-spacing: 1px; }
 .talent-card p { margin: 8px 0 0; font-size: 14px; color: #d7cfe6; line-height: 1.7; }
+.talent-status { margin: 0 0 14px; text-align: center; color: var(--text-dim); font-size: 13px; line-height: 1.6; }
 
 /* ---------- 游玩 ---------- */
 .hud {
@@ -288,6 +290,50 @@ html, body {
 }
 .entry.fresh { animation: fade .35s ease; }
 @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* SimpleBar theme for the life log; native scroll remains the fallback. */
+.log[data-simplebar] { display: block; }
+.log .simplebar-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.log .simplebar-track.simplebar-vertical {
+  top: 6px;
+  bottom: 6px;
+  width: 10px;
+  right: 3px;
+}
+.log .simplebar-scrollbar:before {
+  background: linear-gradient(180deg, var(--gold), var(--gold-dim));
+  opacity: .55;
+  border-radius: 8px;
+  left: 2px;
+  right: 2px;
+}
+.log .simplebar-scrollbar.simplebar-visible:before { opacity: .9; }
+.log .simplebar-track.simplebar-vertical:hover .simplebar-scrollbar:before { opacity: 1; }
+.log .simplebar-track.simplebar-horizontal { display: none; }
+
+/* Same SimpleBar treatment for long-text preview panels (migration/transfer/conflict). */
+.store-migrate-body[data-simplebar] { display: block; }
+.store-migrate-body .simplebar-content { white-space: pre-wrap; }
+.store-migrate-body .simplebar-track.simplebar-vertical {
+  top: 4px;
+  bottom: 4px;
+  right: 2px;
+  width: 9px;
+}
+.store-migrate-body .simplebar-scrollbar:before {
+  background: linear-gradient(180deg, var(--gold), var(--gold-dim));
+  opacity: .5;
+  border-radius: 6px;
+  left: 1px;
+  right: 1px;
+}
+.store-migrate-body .simplebar-scrollbar.simplebar-visible:before { opacity: .85; }
+.store-migrate-body .simplebar-track.simplebar-vertical:hover .simplebar-scrollbar:before { opacity: 1; }
+.store-migrate-body .simplebar-track.simplebar-horizontal { display: none; }
 
 .choices { display: flex; gap: 12px; margin-top: 14px; }
 .choices button { flex: 1; }
@@ -516,6 +562,26 @@ html, body {
   opacity: .75;
 }
 .bond-anim:hover { opacity: 1; }
+
+/* ---------- 羁绊双页签 / 心形里程碑 / 礼物网格 ---------- */
+.bond-tabs { display: flex; gap: 10px; margin-bottom: 12px; }
+.bond-tab { flex: 1 1 0; padding: 8px 10px; opacity: .72; }
+.bond-tab.is-active { opacity: 1; border-color: var(--gold); color: var(--gold); background: rgba(217, 180, 106, .12); }
+.bond-tab.is-locked { opacity: .5; }
+.bond-hearts { display: flex; justify-content: space-around; gap: 8px; padding: 10px 0 2px; font-size: 22px; }
+.bond-heart { color: #3a2f5c; transition: color .2s, transform .2s; }
+.bond-heart.is-on { color: #e56a8c; text-shadow: 0 0 10px rgba(229, 106, 140, .55); transform: scale(1.12); }
+.bond-lock { margin: 0 0 8px; min-height: 18px; text-align: center; color: #c98a9a; font-size: 13px; }
+.bond-bonus { margin: 0 0 10px; min-height: 18px; text-align: center; color: #e6c879; font-size: 13px; letter-spacing: .5px; }
+.bond-talk-row { display: flex; align-items: stretch; gap: 8px; margin-bottom: 14px; }
+.bond-talk-row .bond-talk { flex: 1 1 auto; margin: 0; }
+.bond-talk-row #bd-talk-btn { align-self: center; white-space: nowrap; }
+.bond-gift-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.bond-gift-grid .gift-card { text-align: left; }
+.bond-gift-grid .gift-card p { margin: 6px 0 0; font-size: 12px; color: var(--text-dim); line-height: 1.55; }
+.bond-gift-grid .gift-card.is-soldout { opacity: .55; }
+.gift-bonus { font-style: normal; font-size: 11px; color: #e6c879; border: 1px solid rgba(230, 200, 121, .45); border-radius: 3px; padding: 1px 4px; }
+.bond-gift-grid .bond-status { grid-column: 1 / -1; }
 
 /* v2 remote store auth overlay (only shown for ?store=remote) */
 [hidden] { display: none !important; }

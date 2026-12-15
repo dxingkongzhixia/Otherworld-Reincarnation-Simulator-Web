@@ -129,6 +129,24 @@
     return balls;
   }
 
+  const GIFT_DEFAULT_NUMBER = 5;   // friendship_store.ensure_role 常量 (5, 10)
+  const GIFT_DEFAULT_MAX = 10;
+
+  function localDateKey(date) {
+    const d = date || new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  function blankRole(id, rank) {
+    return {
+      id, name: '白洛竹', rank, level: 0, exp: 0,
+      giftNumber: GIFT_DEFAULT_NUMBER, giftNumberMax: GIFT_DEFAULT_MAX,
+      // v2 兼容别名，等于 giftNumberMax
+      giftMax: GIFT_DEFAULT_MAX,
+    };
+  }
+
   function blank() {
     return {
       // 灵魂强化
@@ -137,20 +155,25 @@
       useProgressExp: 0,
       attribute: 0,
       resetUnmber: 1,    // 新存档被置为 1（PlayerDataStore.load → str w8,#0x30，w8=1）
-      // 首屏属性取自原版属性分配界面；存档本身新档是全 0，这里按观测值铺底
-      powerAtt: 8,
+      // 原版 PlayerDataStore.load 无存档时新建 PlayerSaveData：数值字段全 0，
+      // 只设置 resetUnmber=1 与 resetDate=today；四维加成来自灵魂强化的加点。
+      powerAtt: 0,
       wisdomAtt: 0,
-      physiqueAtt: 8,
-      familyAtt: 4,
+      physiqueAtt: 0,
+      familyAtt: 0,
       // 灵魂羁绊
       usedCodes: [],
+      // 礼包码 talents 写在原版 PlayerSaveData.upDateTalentsCount（0x4C），
+      // 网页沿用已有 v2 列名 giftTalents 承载同一个值。
       giftTalents: 0,
+      // v2 旧字段：giftDay 现在等价于 resetDate（每日重置日期，本地时区 YYYY-MM-DD）；
+      // giftsToday 保留给旧存档迁移/兼容，新逻辑使用 roles[].giftNumber。
       giftsToday: 0,
       giftDay: '',
-      roles: [
-        { id: 0, name: '白洛竹', rank: 'SR', level: 0, exp: 0, giftMax: 10 },
-        { id: 1, name: '白洛竹', rank: 'SSR', level: 0, exp: 0, giftMax: 10 },
-      ],
+      // ?? PlayerSaveData.unUsedTime?0x38??reset_points ???? DateTime.Now.ToString()?
+      // upDateTime?0x40?? getTalentsCount?0x48?????????????????????
+      unUsedTime: '',
+      roles: [blankRole(0, 'SR'), blankRole(1, 'SSR')],
     };
   }
 
@@ -164,8 +187,33 @@
       } catch (e) {
         this.data = blank();
       }
-      if (!Array.isArray(this.data.roles) || this.data.roles.length !== 2) this.data.roles = blank().roles;
+      this.normalize();
       return this.data;
+    },
+
+    /** 兼容旧存档：补齐 roles[].giftNumber / giftNumberMax（giftMax 为 v2 别名）。 */
+    normalize() {
+      const d = this.data || blank();
+      this.data = d;
+      if (!Array.isArray(d.roles) || d.roles.length !== 2) {
+        const old = Array.isArray(d.roles) ? d.roles : [];
+        d.roles = [blankRole(0, 'SR'), blankRole(1, 'SSR')].map((base) => {
+          const prev = old.find((r) => r && Number(r.id) === base.id);
+          return prev ? Object.assign(base, prev) : base;
+        });
+      }
+      if (typeof d.unUsedTime !== 'string') d.unUsedTime = d.unUsedTime == null ? '' : String(d.unUsedTime);
+      d.roles.forEach((role, idx) => {
+        if (!role || typeof role !== 'object') { d.roles[idx] = blankRole(idx, idx === 0 ? 'SR' : 'SSR'); return; }
+        const max = Number(role.giftNumberMax !== undefined ? role.giftNumberMax : role.giftMax);
+        role.giftNumberMax = Number.isFinite(max) && max > 0 ? Math.trunc(max) : GIFT_DEFAULT_MAX;
+        const remain = Number(role.giftNumber);
+        role.giftNumber = Number.isFinite(remain) && remain >= 0
+          ? Math.trunc(remain)
+          : Math.min(GIFT_DEFAULT_NUMBER, role.giftNumberMax);
+        role.giftMax = role.giftNumberMax;
+      });
+      return d;
     },
 
     save() {
@@ -216,6 +264,7 @@
       d.resetUnmber -= 1;
       d.attribute += ATTR_FIELDS.reduce((s, f) => s + d[f], 0);
       for (const f of ATTR_FIELDS) d[f] = 0;
+      d.unUsedTime = new Date().toString();
       this.save();
       return true;
     },
@@ -268,49 +317,100 @@
 
     /** 礼物当天经验：直接用 bond_items 里对应星期的值（原版 exp_today 即如此） */
     giftExp(gift, weekday) {
-      const idx = DAY_INDEX[weekday % 7];
+      const idx = DAY_INDEX[((weekday % 7) + 7) % 7];
       return gift.exp[idx] || gift.exp[0] || 0;
     },
 
-    /** 羁绊对话：bond_talks 按好感等级 + 星期取一句 */
-    talkFor(level, weekday) {
+    /**
+     * bonus_today（VA 0xA790AC）：exp 数组里存在某天 < 今天经验时为 true。
+     * 礼物表里加成日比基础值高 20%，所以等价于「今天经验 > 全周最小值」。
+     */
+    bonusToday(gift, weekday) {
+      if (!gift || !Array.isArray(gift.exp) || !gift.exp.length) return false;
+      const today = this.giftExp(gift, weekday);
+      return gift.exp.some((v) => Number(v) < today);
+    },
+
+    bonusGifts(weekday) {
+      return GIFTS.filter((g) => this.bonusToday(g, weekday));
+    },
+
+    /** bonus_text（VA 0xA93544）：今日 +20% 的礼物名列表；字面量来自资源字符串。 */
+    bonusText(weekday) {
+      const names = this.bonusGifts(weekday).map((g) => g.name);
+      return names.length ? '今日+20%：' + names.join('、') : '';
+    },
+
+    /** talk_stage（VA 0xA7A624）：好感等级 → 对话阶段 0..4 */
+    talkStage(level) {
+      if (level > 19) return 4;
+      if (level > 14) return 3;
+      if (level > 9) return 2;
+      if (level > 4) return 1;
+      return 0;
+    },
+
+    /**
+     * talk_for（VA 0xA7A214）：按 role_id + 好感阶段选对话行（SR 1..5，SSR 6..10），
+     * 星期列 = (weekday_index + day_offset) mod 7。返回原文（保留 <color=...> 标签，
+     * UI 侧负责渲染色字）。
+     */
+    talkFor(roleId, level, weekday, dayOffset) {
       const talks = META_DATA.talks || [];
       if (!talks.length) return '';
-      const idx = Math.min(Math.max(level, 1), talks.length) - 1;
-      const row = talks[idx];
-      const text = row.days[DAY_INDEX[weekday % 7]] || row.days[0] || '';
-      // 去掉 <color=#RRGGBB> 富文本标签
-      return text.replace(/<[^>]+>/g, '');
+      const stage = this.talkStage(Number(level) || 0);
+      const id = stage + (Number(roleId) === 0 ? 1 : 6);
+      const row = talks.find((t) => Number(t.id) === id) || talks[Math.min(id - 1, talks.length - 1)];
+      if (!row || !Array.isArray(row.days)) return '';
+      const base = DAY_INDEX[(((Number(weekday) || 0) % 7) + 7) % 7];
+      const idx = (((base + (Number(dayOffset) || 0)) % 7) + 7) % 7;
+      return row.days[idx] || row.days[0] || '';
     },
 
-    sendGift(giftId) {
+    /** send_gift（VA 0xA93F04）：对 current_role 赠送礼物，扣灵元与角色剩余次数。 */
+    sendGift(giftId, roleId) {
+      this.normalize();
       const d = this.data;
+      const rid = roleId === undefined ? 0 : Number(roleId);
       const gift = GIFTS.find((g) => g.id === giftId);
-      const role = this.role(0);
+      const role = this.role(rid);
       if (!gift || !role) return { ok: false, msg: '礼物不存在' };
-      // 灵元就是 unExperience：和灵魂强化共用一个池子（原版 send_gift 减的就是 [save+0x24]）
-      if (d.unExperience < gift.price) return { ok: false, msg: '灵元不足' };
-      if (d.giftsToday >= role.giftMax) return { ok: false, msg: '今日礼物次数已用完' };
+      // 原版顺序：先判灵元（0x24 >= price），再查角色/满级/剩余礼物次数
+      if (d.unExperience < gift.price) return { ok: false, msg: '灵元不足，无法赠送' };
+      if (rid === 1 && !this.ssrUnlocked()) return { ok: false, msg: '白洛竹 SSR 尚未解锁' };
+      if (role.level >= BOND_MAX_LEVEL) return { ok: false, msg: '这个角色已经满级了' };
+      if (role.giftNumber <= 0) return { ok: false, msg: '礼物次数不足，等待补充礼物次数' };
+      const oldTier = bondTier(role.level);
       d.unExperience -= gift.price;
-      if (d.unExperience < 0) d.unExperience = 0;
-      d.giftsToday += 1;
-      const exp = this.giftExp(gift, new Date().getDay(), bondTier(role.level));
+      role.giftNumber -= 1;
+      const exp = this.giftExp(gift, new Date().getDay());
       const ups = this.addBondExp(role, exp);
       this.save();
-      return { ok: true, exp, ups, msg: `好感 +${exp}${ups ? `，羁绊升 ${ups} 级` : ''}` };
+      const newTier = bondTier(role.level);
+      return {
+        ok: true, exp, ups, roleId: rid, remaining: role.giftNumber, tierUp: newTier > oldTier,
+        msg: `好感 +${exp}，剩余礼物 ${role.giftNumber}${ups ? `，等级提升 ${ups}` : ''}`,
+      };
     },
 
-    /** 每天重置：礼物次数归零，重置次数恢复到至少 1（原版 PlayerDataStore.refresh_daily_reset） */
+    /**
+     * refresh_daily_reset（VA 0xA7C90C）+ load 迁移：
+     *  - 本地日期（resetDate）与 giftDay 不同：写回今天并把 resetUnmber 置 1，保存；
+     *  - 同一天：resetUnmber < 0 → 0；resetUnmber >= 2 → 1（不落盘，等下一次 save）。
+     * 注意：friendship_save 本身没有日期字段，原版礼物次数不按天重置（只有 debug_add_gift 补充）。
+     */
     refreshDaily() {
+      this.normalize();
       const d = this.data;
-      const today = new Date().toISOString().slice(0, 10);
+      const today = localDateKey(new Date());
       if (d.giftDay !== today) {
         d.giftDay = today;
-        d.giftsToday = 0;
-        // refresh_daily_reset 里能看到常量 1 与 2 的比较，每日把重置次数拉回 1；
-        // 具体分支条件没完全还原，这里按「至少保证 1 次」实现
-        if (d.resetUnmber < 1) d.resetUnmber = 1;
+        d.resetUnmber = 1;
         this.save();
+      } else if (d.resetUnmber < 0) {
+        d.resetUnmber = 0;
+      } else if (d.resetUnmber >= 2) {
+        d.resetUnmber = 1;
       }
     },
 
@@ -319,24 +419,54 @@
       ? window.__META_DATA__.codes
       : [{ code: 'test', experience: 100, talents: 0 }],
 
-    /** 兑换码不区分大小写；每个码只能用一次 */
+    /** 兑换码不区分大小写；每个码只能用一次。写 max(exp,0) 与 upDateTalentsCount。 */
     redeemCode(input) {
       const raw = String(input || '').trim().toLowerCase();
       if (!raw) return { ok: false, msg: '请输入兑换码' };
       const hit = this.CODES.find((c) => c.code.trim().toLowerCase() === raw);
       if (!hit) return { ok: false, msg: '兑换码不存在' };
       if (this.data.usedCodes.includes(hit.code)) return { ok: false, msg: '该兑换码已使用过' };
+      const exp = Math.max(0, Math.trunc(Number(hit.experience) || 0));
+      const talents = Math.max(0, Math.trunc(Number(hit.talents) || 0));
       this.data.usedCodes.push(hit.code);
-      this.data.unExperience += hit.experience || 0;
-      this.data.giftTalents += hit.talents || 0;
+      this.data.unExperience += exp;
+      // 原版 GiftCodeController.send（VA 0xA832D8）：talents>=1 加到 upDateTalentsCount（0x4C），
+      // 网页沿用已有 profile_state.gift_talents 列承载该计数。
+      if (talents >= 1) this.data.giftTalents += talents;
       this.save();
-      return { ok: true, msg: `兑换成功：经验 +${hit.experience}${hit.talents ? `，天赋 +${hit.talents}` : ''}` };
+      return {
+        ok: true, exp, talents,
+        msg: `兑换成功：经验 +${exp}${talents >= 1 ? `，天赋 +${talents}` : ''}`,
+      };
     },
 
-    /** 一世结束后发经验（[推断] 原版由「经验雨」小游戏发放） */
+    /**
+     * 原版 PlayingController.enter_life 在进入新一世时执行：
+     *   data.level = 1
+     *   data.useProgressExp = 0
+     *   if (data.unExperience <= 0) data.unExperience = 100
+     *   PlayerDataStore.save(data)
+     * 该行为在 PropertyController.enter_life（VA 0xA8BF00）中确认。
+     */
+    onEnterLife() {
+      const d = this.data;
+      if (!d) return null;
+      d.level = 1;
+      d.useProgressExp = 0;
+      if ((d.unExperience || 0) <= 0) d.unExperience = 100;
+      this.save();
+      return d;
+    },
+
+    /**
+     * 旧网页版按「事件数×1.5」推断的一生结算经验。
+     * 反汇编确认原版 PlayingController.finish_life / show_end 不发经验，
+     * PlayerSaveData.localAwardNumber 也没有正常写入点（只有调试入口
+     * debug_trigger_rain 写 20–29）；因此 play.js 不再在一世结束时调用它，
+     * 仅保留给显式调试/兼容调用。
+     */
     awardLifeExp(eventsPlayed) {
       const gain = Math.max(10, Math.floor(eventsPlayed * 1.5));
-      // 原版不是在结算页直接入账，而是把经验拆成奖励球，在灵魂强化页收集。
       this.beginAwardRain(gain);
       return gain;
     },
@@ -423,6 +553,9 @@
     expForLevel,
     bondLevelCost,
     bondTier,
+    localDateKey,
+    GIFT_DEFAULT_NUMBER,
+    GIFT_DEFAULT_MAX,
     BOND_TALENTS,
     ATTR_FIELDS,
     ATTR_LABEL,

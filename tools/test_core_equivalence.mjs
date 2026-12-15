@@ -27,8 +27,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXED_NOW = '2026-12-14T04:00:00.000Z';
 // Update only for an intended gameplay change (and say so in the ADR).
-const EXPECTED_ENGINE_DIGEST = '3aeef0bb84f8d9de26df8033c2fa925ae1d80dd278924d85d5d2d25e0ee23a2a';
-const EXPECTED_META_DIGEST = '103a4927120285793c228144579b43ca2c308da5b41ca20afeabcdaef1f37b60';
+const EXPECTED_ENGINE_DIGEST = '35372b9bd2fa67a77c278c1fff39aeb8d94c3d58bcdf42cfd692f5084aa6d43a';
+const EXPECTED_META_DIGEST = '7a2f505bbfb3fb31aba3b38ca02b7b96de18c24b50872a57ea1dec3ca066ffad';
 
 /** Deterministic clock: meta's daily reset / gift weekday depend on "today". */
 function fixedDate() {
@@ -141,6 +141,7 @@ function exerciseMeta(ctx) {
   const collected = Meta.collectAward(rain.balls[0] ? rain.balls[0].id : 1);
   const gift = Meta.sendGift(1);
   const giftBroke = Meta.sendGift(999);
+  const giftSsr = Meta.sendGift(1, 1);
   Meta.refreshDaily();
   return {
     ups,
@@ -151,8 +152,12 @@ function exerciseMeta(ctx) {
     redeemAgain,
     gift,
     giftBroke,
+    giftSsr,
     collected,
-    talk: Meta.talkFor(5, 1),
+    talk: Meta.talkFor(0, 5, 1, 0),
+    talkSsr: Meta.talkFor(1, 5, 1, 0),
+    talkStages: [0, 4, 5, 9, 10, 14, 15, 19, 20].map((n) => Meta.talkStage(n)),
+    bonusText: Meta.bonusText(2),
     rain: JSON.parse(JSON.stringify(Meta.awardRainState())),
     data: JSON.parse(JSON.stringify(data)),
     functions: {
@@ -219,8 +224,12 @@ function main() {
   assert.equal(meta.redeemAgain.ok, false, 'a code must not be redeemed twice');
   assert.equal(meta.gift.ok, true, 'gift 1 should be affordable');
   assert.equal(meta.giftBroke.ok, false, 'unknown gift id must be rejected');
+  assert.equal(meta.giftSsr.ok, true, 'SSR gift should work once SR level 5 unlocked it');
   assert.equal(meta.collected.ok, true, 'first award ball should be collectable');
-  assert.ok(meta.talk.length > 0, 'bond talk for level 5 should resolve from meta-data');
+  assert.ok(meta.talk.length > 0, 'bond talk for SR level 5 should resolve from meta-data');
+  assert.ok(meta.talkSsr.length > 0, 'bond talk for SSR level 5 should resolve from meta-data');
+  assert.deepEqual(meta.talkStages, [0, 0, 1, 1, 2, 2, 3, 3, 4], 'talk_stage boundaries');
+  assert.ok(meta.bonusText.indexOf('今日+20%：') === 0, 'bonus_text should list Wednesday bonus gifts');
   const metaDigest = digest(meta);
   assert.equal(metaDigest, EXPECTED_META_DIGEST,
     'meta-core behavior digest changed; verify the gameplay change is intended, then update EXPECTED_META_DIGEST. actual=' + metaDigest);

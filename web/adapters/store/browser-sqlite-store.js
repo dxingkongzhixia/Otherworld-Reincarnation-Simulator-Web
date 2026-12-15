@@ -225,6 +225,7 @@
           throw err('CORRUPT_DATABASE', 'cannot open stored database: ' + e.message);
         }
         this._checkSchema(this.db);
+        this._migrateColumns();
       } else {
         this.db = new this.SQL.Database();
         this.db.exec('PRAGMA foreign_keys = ON');
@@ -245,6 +246,22 @@
       this.lastError = e;
       throw e;
     }
+  };
+
+  BrowserSqliteStore.prototype._migrateColumns = function _migrateColumns() {
+    // Older IndexedDB saves were created before bond_roles.gift_number existed.
+    try {
+      const info = this.db.exec("PRAGMA table_info('bond_roles')");
+      const cols = info[0] ? info[0].values.map((v) => String(v[1])) : [];
+      if (cols.length && cols.indexOf('gift_number') < 0) {
+        this.db.exec('ALTER TABLE bond_roles ADD COLUMN gift_number INTEGER NOT NULL DEFAULT 5');
+      }
+      const pinfo = this.db.exec("PRAGMA table_info('profile_state')");
+      const pcols = pinfo[0] ? pinfo[0].values.map((v) => String(v[1])) : [];
+      if (pcols.length && pcols.indexOf('un_used_time') < 0) {
+        this.db.exec("ALTER TABLE profile_state ADD COLUMN un_used_time TEXT NOT NULL DEFAULT ''");
+      }
+    } catch (e) { /* schema already migrated or table missing */ }
   };
 
   BrowserSqliteStore.prototype._core = function _core() {

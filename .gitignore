@@ -22,3 +22,6 @@
 __pycache__/
 .DS_Store
 Thumbs.db
+# local-only regenerable dependencies / generated JSON debug exports
+/vendor/pylibs/
+/web/data/*.json

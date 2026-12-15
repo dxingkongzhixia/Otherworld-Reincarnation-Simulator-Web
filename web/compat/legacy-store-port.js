@@ -56,6 +56,7 @@
       giftTalents: Number(base.giftTalents || 0),
       giftsToday: Number(base.giftsToday || 0),
       giftDay: base.giftDay || '',
+      unUsedTime: base.unUsedTime || '',
       usedCodes: usedCodes.slice(),
       roles: roles.map((r) => Object.assign({}, r)),
     };

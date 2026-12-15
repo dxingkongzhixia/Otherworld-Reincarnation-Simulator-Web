@@ -4,3 +4,6 @@ PixiJS: https://github.com/pixijs/pixijs
 pixi-spine: https://github.com/pixijs/spine
 
 See the license notices embedded in the distributed JavaScript files. The original game's extracted art, audio, Spine data and event data are intentionally not included in this public release.
+
+SimpleBar (MIT): https://github.com/grsmto/simplebar
+Bundled as web/vendor/simplebar/simplebar.min.js + simplebar.min.css; used as a progressive enhancement for the life log.

@@ -726,10 +726,15 @@ async function runPhaseB() {
     /* 3b. start a real life: session.get now returns the live, sanitized snapshot */
     await page.click('#btn-enter');
     await page.click('.world-card[data-world="magic"]');
+    await page.waitForSelector('.talent-card', { timeout: 5000 });
+    for (let i = 0; i < 3; i++) {
+      const card = await page.$('#talent-list .talent-card:not(.selected)');
+      if (!card) break;
+      await card.click();
+    }
+    await page.click('#btn-talent-submit');
     await page.waitForFunction(() => Boolean(document.querySelector('#screen-attrs.active')), { timeout: 5000 });
     await page.click('#btn-attrs-ok');
-    await page.waitForSelector('.talent-card', { timeout: 5000 });
-    await page.click('.talent-card');
     await page.waitForFunction(() => Boolean(document.querySelector('#screen-play.active')), { timeout: 5000 });
     await openPanel(page);
     await clickCardAction(page, 'real.entry.plugin', 0); // disable

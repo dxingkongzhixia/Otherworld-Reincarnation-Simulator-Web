@@ -59,9 +59,15 @@ try {
   await page.click('#btn-enter');
   await page.click('.world-card[data-world="xiuxian"]');
   await new Promise((r) => setTimeout(r, 200));
-  await page.click('#btn-attrs-ok');
+  for (let i = 0; i < 3; i++) {
+    const card = await page.$('#talent-list .talent-card:not(.selected)');
+    if (!card) break;
+    await card.click();
+    await new Promise((r) => setTimeout(r, 30));
+  }
+  await page.click('#btn-talent-submit');
   await new Promise((r) => setTimeout(r, 200));
-  await page.click('.talent-card');
+  await page.click('#btn-attrs-ok');
   await new Promise((r) => setTimeout(r, 600));
   if ((await active()) !== 'screen-play') fail('did not reach screen-play');
 

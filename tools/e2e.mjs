@@ -49,17 +49,49 @@ step('点击进入转生 -> ' + (await active()));
 await page.click(`.world-card[data-world="${world}"]`);
 await new Promise((r) => setTimeout(r, 200));
 step(`选择世界 ${world} -> ` + (await active()));
+if ((await active()) !== 'screen-talents') throw new Error('恢复流程应先进入天赋页');
 
-await page.screenshot({ path: path.join(shotDir, '01-attrs.png') });
+await page.screenshot({ path: path.join(shotDir, '01-talents.png') });
+for (let i = 0; i < 3; i++) {
+  const card = await page.$('#talent-list .talent-card:not(.selected)');
+  if (!card) break;
+  await card.click();
+  await new Promise((r) => setTimeout(r, 30));
+}
+await page.click('#btn-talent-submit');
+await new Promise((r) => setTimeout(r, 200));
+step('天赋确认 -> ' + (await active()));
+if ((await active()) !== 'screen-attrs') throw new Error('天赋确认后应进入属性页');
+const points = await page.$eval('#points', (el) => Number(el.textContent));
+if (points !== 20) throw new Error('属性分配初始可用点数应为 20，实际 ' + points);
+const plus = await page.$('#attr-list button[data-d="1"]');
+if (plus) await plus.click();
+await page.screenshot({ path: path.join(shotDir, '02-attrs.png') });
 
 await page.click('#btn-attrs-ok');
-await new Promise((r) => setTimeout(r, 200));
+await new Promise((r) => setTimeout(r, 250));
 step('属性确认 -> ' + (await active()));
-await page.screenshot({ path: path.join(shotDir, '02-talents.png') });
-
-await page.click('.talent-card');
-await new Promise((r) => setTimeout(r, 300));
-step('选择天赋 -> ' + (await active()));
+const scrollUi = await page.evaluate(() => ({
+  simplebar: typeof window.SimpleBar,
+  app: typeof window.AppScrollbars,
+  enhanced: !!document.querySelector('#log.simplebar-enhanced'),
+  tracks: document.querySelectorAll('#log .simplebar-track').length,
+  viewportScrollable: !!document.querySelector('#log .simplebar-content-wrapper'),
+}));
+if (scrollUi.simplebar !== 'function' || scrollUi.app !== 'object' || !scrollUi.enhanced || scrollUi.tracks < 1 || !scrollUi.viewportScrollable) {
+  throw new Error('life log did not use SimpleBar: ' + JSON.stringify(scrollUi));
+}
+const previewUi = await page.evaluate(() => ['store-migrate-body', 'save-transfer-body', 'store-conflict-body'].map((id) => {
+  const el = document.getElementById(id);
+  return {
+    id,
+    enhanced: !!el && el.classList.contains('simplebar-enhanced'),
+    wrapper: !!el && !!el.querySelector('.simplebar-content-wrapper'),
+  };
+}));
+if (!previewUi.every((item) => item.enhanced && item.wrapper)) {
+  throw new Error('long-text preview panels did not use SimpleBar: ' + JSON.stringify(previewUi));
+}
 await page.screenshot({ path: path.join(shotDir, '03-play-start.png') });
 
 let clicks = 0;

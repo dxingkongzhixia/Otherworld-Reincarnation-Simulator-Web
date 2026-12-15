@@ -34,6 +34,12 @@
   const downloadBtn = document.getElementById('store-migrate-download');
   const reportBtn = document.getElementById('store-migrate-report');
 
+  function setBody(text) {
+    if (!bodyEl) return;
+    if (window.AppScrollbars && window.AppScrollbars.setText) window.AppScrollbars.setText(bodyEl, text);
+    else bodyEl.textContent = text;
+  }
+
   const params = new URLSearchParams(location.search);
   const mode = window.IsekaiStoreMode
     ? window.IsekaiStoreMode.resolve(location.search)
@@ -148,7 +154,7 @@
       rain ? `经验雨：剩余 ${rain.remaining} 颗 · 已收集 +${rain.collected}` : '经验雨：无进行中的一轮',
     ];
     if (titleEl) titleEl.textContent = '迁移到 v4';
-    if (bodyEl) bodyEl.textContent = lines.join('\n');
+    setBody(lines.join('\n'));
     if (noteEl) noteEl.textContent = '会把当前 v1 存档导入 IndexedDB；此后 v4 写入不再回写 localStorage，v1 副本停留在导入前。';
     setButtons('preview');
     if (modal) modal.hidden = false;
@@ -184,7 +190,7 @@
       rain ? `经验雨：${rain.status || 'pending'} · ${rain.collectedExp}/${rain.totalExp}` : '经验雨：无',
     ];
     if (titleEl) titleEl.textContent = 'v4 迁移完成';
-    if (bodyEl) bodyEl.textContent = lines.join('\n');
+    setBody(lines.join('\n'));
     if (noteEl) noteEl.textContent = 'v1 localStorage 迁移前副本已保留；之后 v4 的写入不再镜像回 v1，回到 v1 看到的是迁移前的存档。';
     setButtons('report');
     if (modal) modal.hidden = false;
