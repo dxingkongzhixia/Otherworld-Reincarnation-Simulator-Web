@@ -8,9 +8,9 @@
 > **v2 主线说明（2026-12-14）：** 后续开发以 GitHub 仓库当前 `main` 为准；请优先阅读 `docs/HANDOVER-V2.md`。
 > 本地完整 APK 研究目录只作为参考，不要从其中复制原始 APK、解包物、素材、存档或生成资源到公开主线。
 >
-> **2026-12-15 换会话补充：** 本地完整工程路径是 `D:\dshWork\isekai-rebirth-simulator-full-20261214`；
-> GitHub `main` 已推进到 `5340ea4`（本会话通过 GitHub API 推送）：ADR-0066 存档导入/导出 + 冲突 UI，以及 M1/M2、SimpleBar、ADR-0067～0071。
-> 详细未推送清单、验证结果和下一步见 `docs/HANDOVER-V2.md` 顶部「2026-12-15 换会话状态」。
+> **2026-12-15 换会话补充：** 本工作区主线 clone 是 `D:\dshWork\isekai-rebirth-simulator-web`（带 `.git`）；另一环境的本地副本 `D:\dshWork\isekai-rebirth-simulator-full-20261214` 在本工作区不存在，不要按该路径找目录。
+> GitHub `main` 已推进到 `812024e`：ADR-0066 存档导入/导出 + 冲突 UI，以及 M1/M2、SimpleBar、ADR-0067～0071。
+> 详细状态、验证结果和下一步见 `docs/HANDOVER-V2.md` 顶部「2026-12-15 换会话状态」。
 >
 > **2026-12-15 玩法侧全面复原专项：** M0 基线与 M1 开局/主链复原已完成，见 `docs/RESTORATION-MATRIX.md`
 > 与 `docs/decisions/ADR-0067-gameplay-restoration-m1.md`。M1 已恢复 世界→天赋(10抽/3选/重抽/全都要)→属性(20点/长按/随机)
@@ -26,19 +26,19 @@
 
 ## 最新交接（2026-12-15 玩法侧复原会话结束）
 
-**新会话第一句话：**「读 `docs/HANDOVER.md` 和 `docs/RESTORATION-MATRIX.md`，接着做游玩 UI 复原」。
+**新会话第一句话：**「读 `docs/HANDOVER.md`、`docs/RESTORATION-MATRIX.md` 和 `docs/HANDOVER-V2.md` 顶部状态，接着做游玩 UI 复原」。
 
 ### 当前状态
 
-- 工程目录：`D:\dshWork\isekai-rebirth-simulator-full-20261214`（本地没有 `.git`）。
-- GitHub `main = 5340ea4fcc441ea152501850dadf13107bba973c`：M1/M2、SimpleBar、ADR-0066～0071 已通过 GitHub API 推送；CI run `49511524308` 的 fast-gate **success**（full-gate 按该 workflow 条件 skipped）。
+- 工程目录：`D:\dshWork\isekai-rebirth-simulator-web`（有 `.git`；`main == origin/main == 812024e`，工作树干净）。
+- GitHub `main = 812024e6de9a8325252ed25b3ebca117f1def568`：M1/M2、SimpleBar、ADR-0066～0071 已推送；CI run `49511878260` 的 fast-gate **success**（full-gate 按该 workflow 条件 skipped）。
 - 本轮新增 ADR：`ADR-0067`（M1 开局/主链）、`ADR-0068`（M2 事件引擎）、`ADR-0069`（SimpleBar 长文本滚动条）、
   `ADR-0070`（SR/SSR 双页签、每角色礼物次数、bonus_text、talk_for、每日重置、随机世界、礼包码）、
   `ADR-0071`（`unUsedTime` 落库；`upDateTime`/`getTalentsCount` 审计为原版无读写点）。
-- fast gate：**30/30 PASS**（`node tools/check.mjs --json`；新增 `restoration-bond` 步骤）。
-- 浏览器 E2E 已通过：`e2e.mjs xiuxian`、`e2e_meta.mjs`、`e2e_gift.mjs`、`e2e_media.mjs`、`e2e_run.mjs`、`e2e_v4.mjs`、`e2e_local.mjs`、
+- fast gate（本工作区 2026-12-15 拉取后实测）：**30 步，26 pass / 4 skip，ok=true**；4 项 skip 为缺 `source/*.apk` 的 reverse-kit / reverse-evidence / claims / method-evidence（另一环境含 `source/` 时记录为 30/30 PASS）。
+- 浏览器 E2E（另一环境记录，本轮未重跑）：`e2e.mjs xiuxian`、`e2e_meta.mjs`、`e2e_gift.mjs`、`e2e_media.mjs`、`e2e_run.mjs`、`e2e_v4.mjs`、`e2e_local.mjs`、
   `test_fallback_mode.mjs`；另通过了 `test_store_mode / test_v4_entry / test_store_compat / test_store_ports / test_dual_write* / test_migrate_v3_v4.py`。
-- 已知环境问题：`tools/test_local_entry.mjs` 固定使用 8900 端口，本机被 `iNodeImg.exe` 占用导致失败（非代码问题）；已用 8911 端口验证 `tools/serve.py` 的健康检查与同源 v4 RPC 正常。
+- 已知环境问题（另一环境记录，本工作区未复现）：`tools/test_local_entry.mjs` 固定使用 8900 端口，当时被 `iNodeImg.exe` 占用导致失败（非代码问题）；已用 8911 端口验证 `tools/serve.py` 的健康检查与同源 v4 RPC 正常。
 - 受保护文件未动：`source/`、`saves/isekai.db`、`web/data/*.js`、`web/assets/` 均未修改。
 
 ### 关键实现点 / 改动清单
@@ -64,16 +64,16 @@
 2. **M3 经验雨/强化**：`debug_trigger_rain` → 20–29 颗、`spawn_award` 球值公式、逐颗入账队列/吸收动画；灵魂强化 LongPress 长按连发与进度条/吸收特效。
 3. **羁绊/礼包剩余表现**：拖拽礼物面板、`ProgressHeart`/`TalkBtn`/`GiftBtn` 贴图、对话 5 秒自动隐藏协程。
 4. **M4 界面规格与原版资源**：拆 Unity 场景/prefab 布局坐标、字体/颜色/动效/音频触发；建立 APK 资源模式与程序化兜底双轨；逐屏美化。
-5. 若需同步 GitHub：本地无 `.git`，按 `docs/HANDOVER-V2.md` 的未推送说明走 GitHub API/`gh` 或网络好的环境；不要覆盖本地研究目录。
+5. 同步 GitHub：在本工作区直接 `git pull --ff-only origin main` / `git push`，推完用 `git ls-remote origin main` 确认；不要覆盖本地研究目录 `isekai-rebirth-simulator`。
 
 ---
 
 ## 0. 三十秒现状
 
 ```powershell
-cd D:\dshWork\isekai-rebirth-simulator
-start web\index.html          # 立刻能玩（file://，存档走 localStorage）
-python tools\serve.py         # 或者这条（http://，存档走 SQLite，自动开浏览器）
+cd D:\dshWork\isekai-rebirth-simulator-web
+start web\index.html          # 立刻能玩（file:// 默认 v4 IndexedDB；?store=v1 才走 localStorage）
+python tools\serve.py         # 或者这条（http:// 默认 local v4，落 saves\isekai-v4.db）
 ```
 
 **六套浏览器 E2E + 一套无头模拟，全绿**：

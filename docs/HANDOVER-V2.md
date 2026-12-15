@@ -17,12 +17,12 @@
 > 「把 `?store=local` 提为 http 默认」或「做 P11 AI Provider 的第一部分」。
 
 > **2026-12-15 换会话状态（重要）：**
-> - 本地完整工程目录：`D:\dshWork\isekai-rebirth-simulator-full-20261214`。
-> - GitHub 远端 `main` 已推进到 `5340ea4`（含此前的 `99edfcc`、`bca044a` 以及 M1/M2/SimpleBar/ADR-0067～0071）；旧的 `web/engine.js` / `web/meta.js` 已删除。
-> - ADR-0066 及 M1/M2/SimpleBar/ADR-0067～0071 均已通过 GitHub API 推送；本地不再有未推送的玩法/schema 改动。
-> - 本地验证：`node tools/check.mjs --json` 27/27 PASS；`test_v4_entry` / `test_remote_entry` / `test_store_compat` / `test_save_transfer` PASS；`test_local_entry` 因本机 8900 被 `iNodeImg.exe` 占用未能完成（非代码失败，换端口/释放后可重跑）。
-> - **玩法侧复原进展（2026-12-15，已推送）**：M1 开局/主链（ADR-0067）、M2 事件引擎（ADR-0068）、SimpleBar 长文本滚动条（ADR-0069）、SR/SSR 双页签与每角色礼物次数/每日重置/随机世界/礼包码（ADR-0070）、`unUsedTime` 落库（ADR-0071）；fast gate 30/30 PASS，`web/` schema 新增 `bond_roles.gift_number` 与 `profile_state.un_used_time`（旧库自动 ALTER）。详细交接见 `docs/HANDOVER.md` 顶部「最新交接」与 `docs/RESTORATION-MATRIX.md`。
-> - 推送/CI：GitHub `main = 5340ea4`，CI run `49511524308` fast-gate success（full-gate 按 workflow 条件 skipped）。玩法侧下一步为游玩 UI 作者面板/结束页/死亡动画与经验雨 M3。
+> - 本工作区主线 clone：`D:\dshWork\isekai-rebirth-simulator-web`（带 `.git`，`main == origin/main == 812024e`，工作树干净）；`D:\dshWork\isekai-rebirth-simulator` 仅作本地研究参考。另一环境的本地副本 `D:\dshWork\isekai-rebirth-simulator-full-20261214` 在本工作区不存在，不要按该路径找目录。
+> - GitHub 远端 `main` 已推进到 `812024e`（含 `5340ea4`、`f97cb30`、`99edfcc`、`bca044a`，即 ADR-0066～0071 与 M1/M2/SimpleBar）；旧的 `web/engine.js` / `web/meta.js` 已删除。
+> - ADR-0066 及 M1/M2/SimpleBar/ADR-0067～0071 均已推送；本工作区无未推送改动。
+> - 本工作区验证（2026-12-15 拉取后）：`python tools/repo_guard.py` PASS（1124 个受跟踪文件）；`node tools/check.mjs --json` **30 步：26 pass / 4 skip**（4 项 skip 为缺 `source/*.apk` 的 reverse-kit / reverse-evidence / claims / method-evidence），`ok=true`。本轮未重跑浏览器 E2E 与迁移专项。
+> - **玩法侧复原进展（2026-12-15，已推送）**：M1 开局/主链（ADR-0067）、M2 事件引擎（ADR-0068）、SimpleBar 长文本滚动条（ADR-0069）、SR/SSR 双页签与每角色礼物次数/每日重置/随机世界/礼包码（ADR-0070）、`unUsedTime` 落库（ADR-0071）；fast gate 30 步（本工作区 26 pass / 4 skip），`web/` schema 新增 `bond_roles.gift_number` 与 `profile_state.un_used_time`（旧库自动 ALTER）。详细交接见 `docs/HANDOVER.md` 顶部「最新交接」与 `docs/RESTORATION-MATRIX.md`。
+> - 推送/CI：GitHub `main = 812024e`，CI run `49511878260` fast-gate success（full-gate 按 workflow 条件 skipped）。玩法侧下一步为游玩 UI 作者面板/结束页/死亡动画与经验雨 M3。
 > - 资源中转维持直连 `https://relay.strongholdprotocolcsym.top:51695`；GitHub Runner 不访问 relay，不再使用任何隧道。
 > - 正式存档 hash 仍为 `0FF548AC75AE52F8946B5ED38AEB6623A3A551838335184D4708944612129D0F`。
 
