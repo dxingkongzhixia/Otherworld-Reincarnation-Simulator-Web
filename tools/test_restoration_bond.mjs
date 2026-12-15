@@ -90,7 +90,10 @@ assert.equal(srGift.roleId, 0);
 assert.equal(data.roles[0].giftNumber, 4, 'SR gift count decremented');
 assert.equal(data.roles[1].giftNumber, 5, 'SSR gift count untouched');
 assert.equal(data.unExperience, beforeMoney - Meta.GIFTS.find((g) => g.id === 1).price);
-const mondayExp = Meta.giftExp(Meta.GIFTS.find((g) => g.id === 1), new Date().getDay());
+// 用固定时钟的星期，而不是宿主真实日期：vm 里的 Date 固定为 FIXED_NOW，
+// 若这里用 new Date()，周三等 bonus 日会与 vm 内的 sendGift 不一致（旧测试在周三会红）。
+const fixedWeekday = new Date(FIXED_NOW).getDay();
+const mondayExp = Meta.giftExp(Meta.GIFTS.find((g) => g.id === 1), fixedWeekday);
 assert.equal(srGift.exp, mondayExp, 'gift exp uses exp_today(weekday)');
 assert.ok(data.roles[0].level > 0 || data.roles[0].exp === mondayExp, 'bond exp added');
 

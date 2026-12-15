@@ -353,14 +353,16 @@ html, body {
 .award-panel { margin: 0 0 16px; padding: 10px; border: 1px solid rgba(220,180,90,.5); border-radius: 8px; background: rgba(15,18,38,.78); }
 .award-head { display:flex; justify-content:space-between; color: var(--gold); font-size: 13px; margin: 0 4px 6px; }
 .award-stage { position:relative; height: 190px; overflow:hidden; border-radius: 6px; background: radial-gradient(circle at center, rgba(90,110,180,.2), rgba(4,6,18,.75)); }
-.award-drop { position:absolute; top:var(--top); width:44px; height:44px; padding:0; border:2px solid rgba(255,255,255,.8); border-radius:50%; color:#202032; font-size:11px; font-weight:700; cursor:pointer; z-index:2; box-shadow:0 0 12px rgba(255,255,255,.55); animation-duration:2.4s; animation-timing-function:ease-in-out; animation-fill-mode:forwards; }
-.award-drop.white { background: radial-gradient(circle at 35% 30%, #fff, #b9d4ff 55%, #6281bb); }
-.award-drop.gold { background: radial-gradient(circle at 35% 30%, #fff7b0, #f3c64f 55%, #bd6b16); box-shadow:0 0 16px rgba(255,201,65,.9); }
-.award-drop.left { left:-48px; animation-name: award-fly-left; }
-.award-drop.right { right:-48px; animation-name: award-fly-right; }
-.award-drop.collected { pointer-events:none; opacity:0; transform:scale(.3); transition:opacity .15s, transform .15s; }
-@keyframes award-fly-left { 0% { transform:translate(0,0) rotate(-20deg); } 45% { transform:translate(45vw,55px) rotate(140deg); } 100% { transform:translate(90vw,120px) rotate(300deg); } }
-@keyframes award-fly-right { 0% { transform:translate(0,0) rotate(20deg); } 45% { transform:translate(-45vw,55px) rotate(-140deg); } 100% { transform:translate(-90vw,120px) rotate(-300deg); } }
+/* 经验雨球（ADR-0076）：位置由 strengthen-fx.js 按 AwardExpBezierObj 的贝塞尔逐帧写 transform；
+   内层 .award-orb 复现 AwardPulse（scale_amount 0.08 / duration 0.7s）。 */
+.award-drop { position:absolute; left:0; top:0; width:36px; height:36px; padding:0; border:0; background:none; color:#202032; font-size:10px; font-weight:700; cursor:pointer; z-index:2; will-change:transform; }
+.award-orb { position:absolute; inset:0; border:2px solid rgba(255,255,255,.8); border-radius:50%; box-shadow:0 0 12px rgba(255,255,255,.55); transform-origin:50% 50%; animation: award-pulse .7s linear infinite; }
+.award-drop.white .award-orb { background: radial-gradient(circle at 35% 30%, #fff, #b9d4ff 55%, #6281bb); }
+.award-drop.gold .award-orb { background: radial-gradient(circle at 35% 30%, #fff7b0, #f3c64f 55%, #bd6b16); box-shadow:0 0 16px rgba(255,201,65,.9); }
+.award-val { position:relative; z-index:1; display:flex; align-items:center; justify-content:center; width:100%; height:100%; }
+.award-drop.collected { pointer-events:none; opacity:0; transition:opacity .15s; }
+/* AwardPulse：1 + 0.08*(0.5*sin(2π t/0.7)+0.5) → 1.04 起，0.7s 内 1.08 → 1.0 → 1.04 */
+@keyframes award-pulse { 0% { transform:scale(1.04); } 25% { transform:scale(1.08); } 50% { transform:scale(1.04); } 75% { transform:scale(1); } 100% { transform:scale(1.04); } }
 .award-panel .btn { margin-top:8px; width:100%; }
 
 /* ---------- 灵魂强化 / 羁绊 ---------- */
@@ -1144,3 +1146,86 @@ body.gift-panel-open { overflow: hidden; }
   to { opacity: 0; transform: translate(-50%, -46px) scale(1.05); }
 }
 #btn-upgrade:active { transform: scale(.98); }
+
+/* ---------- 灵魂强化 M3 原版动效：吸收 / 经验球飞行 / 属性按钮浮动（ADR-0076） ---------- */
+/* 原版贴图（absorb / exp_ball / Waward / Gaward）不在开源仓库，按
+   docs/OPEN-SOURCE-ASSETS.md 不自动复制；这里用 CSS 程序化兜底，
+   时序与坐标来自反汇编（REVERSE.md §14）。 */
+.st-absorb {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+.st-absorb-ray {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  filter: blur(.6px);
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(255,255,255,.78) 0%, rgba(255,255,255,.34) 24%, rgba(255,255,255,.12) 46%, rgba(255,255,255,0) 68%),
+    repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.55) 0deg 2.2deg, rgba(255,255,255,0) 2.2deg 18deg);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 50%, #000 0%, rgba(0,0,0,.9) 34%, rgba(0,0,0,.42) 62%, transparent 78%);
+  mask-image: radial-gradient(ellipse at 50% 50%, #000 0%, rgba(0,0,0,.9) 34%, rgba(0,0,0,.42) 62%, transparent 78%);
+}
+.st-fly-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  overflow: visible;
+}
+/* FlyTemplate = exp_ball（120×120 紫白星芒球）+ ExpBallTrail（紫→蓝残影） */
+.st-fly-orb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform;
+  background: radial-gradient(circle at 38% 34%, #fff 0%, #f3e9ff 10%, #c9b3ff 26%, #a07dff 46%, rgba(140,100,255,.55) 62%, rgba(120,90,230,.12) 76%, transparent 82%);
+  box-shadow: 0 0 16px rgba(190,160,255,.9), 0 0 34px rgba(140,105,255,.55), 0 0 60px rgba(110,80,255,.3);
+}
+.st-fly-orb::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 96px;
+  height: 96px;
+  margin: -48px 0 0 -48px;
+  border-radius: 50%;
+  opacity: .8;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.65) 0deg 3deg, rgba(255,255,255,0) 3deg 24deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 0%, transparent 68%);
+}
+.st-fly-trail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(1px);
+  will-change: transform;
+}
+/* start_float / float_step：四属性「＋」字形线性上下浮动（按钮本体不动，避免点击命中漂移） */
+.attr-plus {
+  display: inline-block;
+  pointer-events: none;
+  animation: st-attr-float var(--st-float-dur, 2.8s) linear infinite;
+  will-change: transform;
+}
+@keyframes st-attr-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(calc(-1 * var(--st-float-amp, 4px))); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .attr-plus, .award-orb { animation: none !important; }
+}

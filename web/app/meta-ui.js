@@ -15,6 +15,8 @@
     const $ = ui.$;
     const escapeHtml = ui.escapeHtml;
     const show = ui.show;
+    // M3 原版动效（absorb / fly / float / 经验雨贝塞尔 + 脉动）；见 web/app/strengthen-fx.js。
+    const FX = window.StrengthenFx || null;
 
     let bondRole = 0;        // SoulBondController.current_role（UI 状态，不存档）
     let talkCycle = 0;       // SoulBondController.talk_cycle（每次点聊天 +1 天偏移）
@@ -76,6 +78,61 @@
       window.setTimeout(() => { if (fx.parentNode) fx.parentNode.removeChild(fx); }, 700);
     }
 
+    /** 经验雨球：外层 button 由 strengthen-fx.js 做贝塞尔位移；内层 .award-orb 做 AwardPulse。 */
+    function createAwardBall(ball) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'award-drop ' + (ball.gold ? 'gold ' : 'white ') + ball.side;
+      el.dataset.ballId = String(ball.id);
+      el.dataset.exp = String(ball.value);
+      el.innerHTML = '<span class="award-orb" aria-hidden="true"></span><span class="award-val">+' +
+        escapeHtml(String(ball.value)) + '</span>';
+      el.addEventListener('click', () => {
+        const rect = el.getBoundingClientRect();
+        const result = Meta.collectAward(ball.id);
+        if (!result.ok) return;
+        window.__lastAwardCollect = result.value;
+        el.classList.add('collected');
+        renderAwardRain();
+        renderStrengthen();
+        spawnAwardGainFx(result.value, rect);
+      });
+      return el;
+    }
+
+    /**
+     * 按球 id 的差量更新：保留已存在的球（避免每 100ms 整块重建导致飞行重置），
+     * 只追加新出现的球、删除已收集/消失的球。新球创建时注册一次贝塞尔飞行。
+     */
+    function syncAwardBalls(wanted) {
+      const stage = $('#award-stage');
+      if (!stage) return;
+      const wantedIds = {};
+      for (const ball of wanted) wantedIds[String(ball.id)] = true;
+      Array.prototype.slice.call(stage.children).forEach((el) => {
+        if (!wantedIds[el.dataset.ballId] && el.parentNode) el.parentNode.removeChild(el);
+      });
+      for (const ball of wanted) {
+        let el = stage.querySelector('[data-ball-id="' + ball.id + '"]');
+        if (!el) {
+          el = createAwardBall(ball);
+          stage.appendChild(el);
+        }
+        // 舞台隐藏（display:none）时拿不到布局尺寸；等下次可见的 render 再注册飞行。
+        if (!el._fxFlight && FX && FX.startAwardFlight) {
+          const stageRect = stage.getBoundingClientRect();
+          if (stageRect.width > 0 && stageRect.height > 0) {
+            FX.startAwardFlight(el, {
+              side: ball.side,
+              ballId: ball.id,
+              stageWidth: stageRect.width,
+              stageHeight: stageRect.height,
+            });
+          }
+        }
+      }
+    }
+
     function renderAwardRain() {
       const panel = $('#award-panel');
       const stage = $('#award-stage');
@@ -83,36 +140,20 @@
       const start = $('#btn-award-start');
       if (!panel || !stage || !status || !start) return;
       const state = Meta.awardRainState && Meta.awardRainState();
-      if (!state || !state.balls.length) { panel.hidden = true; stopAwardTick(); return; }
+      if (!state || !state.balls.length) {
+        panel.hidden = true;
+        stage.textContent = '';
+        stopAwardTick();
+        return;
+      }
       panel.hidden = false;
-      stage.innerHTML = '';
       status.textContent = state.active
         ? `剩余 ${state.remaining} 颗 · 已出现 ${state.spawnedRemaining} · 已收集 +${state.collected}`
         : (state.remaining ? `待收集 ${state.remaining} 颗 · 本轮 +${state.collected}` : `已收集全部 · +${state.collected}`);
       start.hidden = state.active || state.remaining === 0;
       start.textContent = state.collected ? '继续收集' : '开始收集';
+      syncAwardBalls(state.balls.filter((b) => b.spawned && !b.collected));
       if (!state.active) { stopAwardTick(); return; }
-      state.balls.filter((b) => b.spawned && !b.collected).forEach((ball, i) => {
-        const el = document.createElement('button');
-        el.type = 'button';
-        el.className = 'award-drop ' + (ball.gold ? 'gold ' : 'white ') + ball.side;
-        el.dataset.ballId = String(ball.id);
-        el.dataset.exp = String(ball.value);
-        el.style.setProperty('--top', (8 + ((i * 37) % 140)) + 'px');
-        el.textContent = '+' + ball.value;
-        el.addEventListener('click', () => {
-          const rect = el.getBoundingClientRect();
-          el.classList.add('collected');
-          const result = Meta.collectAward(ball.id);
-          if (result.ok) {
-            window.__lastAwardCollect = result.value;
-            renderAwardRain();
-            renderStrengthen();
-            spawnAwardGainFx(result.value, rect);
-          }
-        });
-        stage.appendChild(el);
-      });
       ensureAwardTick();
     }
 
@@ -135,12 +176,21 @@
       if (resetTip && !resetTipTimer) resetTip.textContent = '每天回复一点';
       const box = $('#st-attrs');
       box.innerHTML = '';
-      for (const f of Meta.ATTR_FIELDS) {
+      const floatRows = (FX && FX.FLOAT) || [];
+      for (let i = 0; i < Meta.ATTR_FIELDS.length; i++) {
+        const f = Meta.ATTR_FIELDS[i];
+        const fl = floatRows[i];
+        // start_float / float_loop / float_step（0xA95F50）：四属性按钮线性上下浮动；
+        // 周期 = 2×duration（起点→终点→起点），网页把幅度缩到「＋」字形上。
+        const floatStyle = fl
+          ? ' style="--st-float-amp:' + fl.cssAmplitude + 'px;--st-float-dur:' + (fl.duration * 2).toFixed(1) + 's"'
+          : '';
         const row = document.createElement('div');
         row.className = 'attr-row';
         row.innerHTML = '<span class="name">' + Meta.ATTR_LABEL[f] + '</span><span></span>' +
           '<span class="val">' + d[f] + '</span>' +
-          '<button data-f="' + f + '" data-sfx="attr"' + (d.attribute < 1 ? ' disabled' : '') + '>＋</button>';
+          '<button data-f="' + f + '" data-sfx="attr"' + (d.attribute < 1 ? ' disabled' : '') +
+          '><span class="attr-plus"' + floatStyle + '>＋</span></button>';
         box.appendChild(row);
       }
       box.querySelectorAll('button[data-f]').forEach((b) => {
@@ -507,8 +557,20 @@
         if (holdTimer) { window.clearTimeout(holdTimer); holdTimer = 0; }
         if (repeatTimer) { window.clearInterval(repeatTimer); repeatTimer = 0; }
       }
-      function upgradeTick() {
+      /**
+       * upgrade_once（0xA972A4）的网页触发：
+       *   - unExperience < 1 直接返回（不播 absorb / fly）；
+       *   - UpgradeButton.onPress == 0（单点，非长按连发）才 play_absorb()；
+       *   - play_fly() 每次成功吸收都播（长按连发同样每 0.04s 一颗）。
+       */
+      function upgradeTick(isHold) {
+        const before = Number(Meta.data && Meta.data.unExperience) || 0;
         Meta.upgradeOnce();
+        const after = Number(Meta.data && Meta.data.unExperience) || 0;
+        if (FX && before - after > 0) {
+          if (!isHold) FX.playAbsorb();
+          FX.playFly();
+        }
         renderStrengthen();
         if (!Meta.data || (Number(Meta.data.unExperience) || 0) < 1) stopTimers();
       }
@@ -526,7 +588,7 @@
           holdTimer = 0;
           if (!pressed) return;
           held = true;
-          repeatTimer = window.setInterval(upgradeTick, UPGRADE_REPEAT_MS);
+          repeatTimer = window.setInterval(() => upgradeTick(true), UPGRADE_REPEAT_MS);
         }, UPGRADE_HOLD_MS);
       });
       btn.addEventListener('pointerup', () => {
@@ -534,7 +596,7 @@
         pressed = false;
         const wasHeld = held;
         stopTimers();
-        if (!wasHeld) upgradeTick();
+        if (!wasHeld) upgradeTick(false);
         suppressNextClick();
       });
       function cancelPress() {
@@ -547,7 +609,7 @@
       btn.addEventListener('pointercancel', cancelPress);
       btn.addEventListener('click', () => {
         if (suppressClick) { suppressClick = false; return; }
-        upgradeTick();
+        upgradeTick(false);
       });
     }
 
@@ -555,7 +617,12 @@
       $('#btn-award-start').addEventListener('click', () => {
         if (Meta.startAwardRain()) renderAwardRain();
       });
-      $('#btn-strengthen').addEventListener('click', () => { renderStrengthen(); show('strengthen'); });
+      $('#btn-strengthen').addEventListener('click', () => {
+        if (FX) FX.reset();
+        // 先切屏再渲染：renderAwardRain 需要 #award-stage 已有布局尺寸（否则飞行路径会落到 320px 兜底）。
+        show('strengthen');
+        renderStrengthen();
+      });
       $('#btn-bond').addEventListener('click', () => {
         Meta.refreshDaily();
         // OnEnable 同时把 gift_panel 隐藏；这里静默关闭，避免面板仍留在别的屏幕上。
@@ -624,7 +691,10 @@
       window.addEventListener('pointerup', onGiftPointerUp);
       window.addEventListener('pointercancel', onGiftPointerCancel);
       $('#btn-st-back').dataset.sfx = 'back';
-      $('#btn-st-back').addEventListener('click', () => show('home'));
+      $('#btn-st-back').addEventListener('click', () => {
+        if (FX) FX.reset();
+        show('home');
+      });
       $('#btn-giftcode').addEventListener('click', () => {
         if (giftCloseTimer) { window.clearTimeout(giftCloseTimer); giftCloseTimer = null; }
         const box = $('#gift-result');

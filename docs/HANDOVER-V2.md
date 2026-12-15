@@ -3,7 +3,7 @@
 > 给下一次会话/接手开发者的入口。
 >
 > 当前项目已经完成 APK 复刻阶段和 v2 架构设计阶段；v2 主体 + P5/P8 收尾 + hosted 持久化加固 + reverse-kit/运维脚本已完成，P11 AI 目前只保留扩展接口（第二部分按用户决定暂缓），见 §0 与文末 §8。
-> 当前已记录至 **ADR-0075**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
+> 当前已记录至 **ADR-0076**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
 > **阅读提示**：§4 按时间记录每个阶段，各节末尾的「未做/下一步」是当时状态；以 §0、文末最新章节（本轮 P5 收尾 / P8 插件正式入口 / Hosted 补齐 / P9-P10 补齐）与 §8 为准，历史口径已被后续 ADR 取代处已在行内标注。
 >
 > **建议新会话第一句话：**
@@ -17,27 +17,34 @@
 > 「把 `?store=local` 提为 http 默认」或「做 P11 AI Provider 的第一部分」。
 
 > **2026-12-15 换会话状态（重要）：**
-> - 本工作区主线 clone：`D:\dshWork\isekai-rebirth-simulator-web`（带 `.git`；ADR-0075 提交后 `main == origin/main`，最新哈希以 `git log -1` 为准；ADR-0072 玩法 UI 复原提交为 `f6d5a68`）；`D:\dshWork\isekai-rebirth-simulator` 仅作本地研究参考。另一环境的本地副本 `D:\dshWork\isekai-rebirth-simulator-full-20261214` 在本工作区不存在，不要按该路径找目录。
-> - GitHub 远端 `main` 已推进到 ADR-0075（在 ADR-0066～0074 基础上加入羁绊礼物面板覆盖层、7×2 网格与原版提示/关闭）；旧的 `web/engine.js` / `web/meta.js` 已删除。
-> - ADR-0066～0075 均已推送；本工作区无未推送改动。
-> - 本工作区验证（2026-12-15 ADR-0075 轮）：`python tools/repo_guard.py` PASS；`node tools/check.mjs --json` **31 步：27 pass / 4 skip**（4 项 skip 为缺 `source/*.apk` 的 reverse-kit / reverse-evidence / claims / method-evidence），`ok=true`。本轮另跑了 `test_restoration_bond_ui`、`test_restoration_bond`、`e2e_meta`（见下条与 `docs/HANDOVER.md`）。
+> - 本工作区主线 clone：`D:\dshWork\isekai-rebirth-simulator-web`（带 `.git`；ADR-0076 提交后 `main == origin/main`，最新哈希以 `git log -1` 为准；ADR-0072 玩法 UI 复原提交为 `f6d5a68`，ADR-0076 动效提交见 `git log`）；`D:\dshWork\isekai-rebirth-simulator` 仅作本地研究参考。另一环境的本地副本 `D:\dshWork\isekai-rebirth-simulator-full-20261214` 在本工作区不存在，不要按该路径找目录。
+> - GitHub 远端 `main` 已推进到 ADR-0076（在 ADR-0066～0075 基础上加入 M3 吸收/飞行/浮动/经验雨球原版动效与强化页场景取证）；旧的 `web/engine.js` / `web/meta.js` 已删除。
+> - ADR-0066～0076 均已推送；本工作区无未推送改动。
+> - 本工作区验证（2026-12-15/16 ADR-0076 轮）：`python tools/repo_guard.py` PASS；`node tools/check.mjs --json` **31 步：27 pass / 4 skip**，`ok=true`；`node tools/check.mjs --all --json` **57 步：53 pass / 4 skip**，`ok=true`（4 项 skip 均为缺 `source/*.apk` 的 reverse-kit / reverse-evidence / claims / method-evidence）。本轮另跑了 `test_restoration_m3`、`test_restoration_strengthen`、`e2e_award`（两后端各 16 项）、`e2e_meta`，全部 PASS。full gate 途中顺手修了两处既有测试问题（与 ADR-0076 无关，基线可复现）：`test_restoration_play_ui` 的 `seedRun()` 先 `flushCheckpoint()` 避免 pagehide 覆盖 seed；`test_restoration_bond` 的 `mondayExp` 改用固定时钟星期（旧测试逢周三必红）。详见 `docs/TESTING.md`。
 > - **玩法侧复原进展（2026-12-15，已推送）**：M1 开局/主链（ADR-0067）、M2 事件引擎（ADR-0068）、SimpleBar 长文本滚动条（ADR-0069）、SR/SSR 双页签与每角色礼物次数/每日重置/随机世界/礼包码（ADR-0070）、`unUsedTime` 落库（ADR-0071）；fast gate 30 步（本工作区 26 pass / 4 skip），`web/` schema 新增 `bond_roles.gift_number` 与 `profile_state.un_used_time`（旧库自动 ALTER）。详细交接见 `docs/HANDOVER.md` 顶部「最新交接」与 `docs/RESTORATION-MATRIX.md`。
 > - **游玩 UI 复原（2026-12-15，ADR-0072，已推送）**：`PlayingController` 行卡（年龄/正文/嵌套 delta/作者开关与面板/行内选项/三角指示）、`next_advance_time` 0.4s、40 行裁剪、`DeathAnimator` 纯 CSS 覆盖层（胜 2.8s / 败 4.2s，可跳过）、`end_view` 分享与重生；`build_web_data.py` 保留 `author`/`like`/`dislike` 并重建 `web/data/*.js`；浏览器测试用 `?fast=1` 验证。新增 `tools/test_restoration_play_ui.mjs`（full-gate 浏览器步骤）。
 > - **经验雨 / 灵魂强化 M3（2026-12-15，ADR-0073，已推送）**：修正 `spawn_award` 球值公式（白球 `level_exp*117/(level+117)`、金球 `floor(8*level_exp/100)+5*level`、抖动 `max(floor(level_exp/50),1)`、RNG 顺序与 `Math.Round` 取偶）；`debugTriggerRain` 生成 20–29 颗，`refresh_award` 1–3s 计时与逐颗出现；灵魂强化 600ms+40ms 长按连发、进度条、`今日重置次数已用完` 1.5s 提示。新增 `tools/test_restoration_m3.mjs`（fast）与 `tools/test_restoration_strengthen.mjs`（full-gate 浏览器）；`e2e_award` 改断言球值总和并带 `?fast=1`。
 > - **羁绊对话隐藏 / 礼物拖拽 / Spine 动画（2026-12-15，ADR-0074，已推送）**：`OnEnable` 与 `switch_role` 隐藏 `talk_root`、清 `talk_cycle`；`refresh` 预填 `day_offset=0`，`refresh_talk` 先取 cycle 再 +1、显示后 5 秒自动隐藏；`add_gift_cell` 的 `GiftDragItem` 等价拖拽（ghost、0.35 屏高 drop 阈值、拖拽后 click 抑制），点击仍走 `send_gift`；Spine 改为 SR `animation_2`/SSR `animation_1` 循环待机，聊天一次 `animation_3`、送礼一次 `animation_4`。新增 `tools/test_restoration_bond_ui.mjs`（full-gate 浏览器步骤 `restoration-bond-ui`）；未做覆盖层 `gift_panel`、礼物图标、贴图与对话面板动画。
 > - **羁绊礼物面板覆盖层（2026-12-15，ADR-0075，已推送）**：把礼物网格从主页面移入底部面板 `#bd-gift-panel`，默认隐藏、点「赠送礼物」后才重建；面板标题为原版 `选择礼物拖到白洛竹身上`，计数为 `礼物次数：n/m`、关闭按钮 `×`，7 列 × 2 行紧凑礼物格。面板 `max-height:35vh` 保证整体在 65% drop 线以下；打开时滚到角色处并锁页面滚动，关闭（`×`/背景层/Escape）恢复。主状态与面板内状态分离；修正 `data-sfx="click"` 无对应 SFX 键导致聊天/随机世界按钮静音的问题。未做 `gift_sprite` 礼物图标、`GiftBtn`/`TalkBtn` 贴图与面板背景。
 > - 推送/CI：本轮 ADR-0075 推送后以 `git log -1` / `git ls-remote origin main` 为准；CI 仍为 push 触发 fast-gate（full-gate 按 workflow 条件 skipped）。
-> - **下一会话执行（2026-12-15 晚交接，尚未实现功能）：** 新会话第一句建议：
->   「读 `docs/HANDOVER-V2.md`、`docs/REVERSE.md` §13 和 `docs/RESTORATION-MATRIX.md`，按交接继续 M3 吸收/飞行动效；不要动研究目录。」
->   优先按 §13.1 继续反汇编 `SoulStrengthenController` 的 `play_absorb` / `play_fly` 剩余段
->   （入口字段、下一段 offset 与 `a64dis.py` 命令已写入 §13.1），收尾 `absorb_anim` /
->   `piecewise` / `float_step` / `float_loop`，再在网页实现原版吸收/飞行视觉并补
->   `test_restoration_m3.mjs`、`test_restoration_strengthen.mjs`、`e2e_award.mjs` 断言。
->   保留现有逐球幂等/守恒与 `award_exp_flow` 的已有取舍。礼物图标 14 项 id→贴图映射
->   已在 §13.2 **由 `gift_sprite` 槽确认**；但贴图只在研究参考目录，主线无 `source/`，
->   必须按 `docs/OPEN-SOURCE-ASSETS.md` 的 relay/APK 路径恢复，不得自动复制，资源缺失时
->   保留当前首字徽章兜底。`GiftBtn`/`TalkBtn`/`ProgressHeart` 等贴图同理，接入前先确认
->   资源策略。本轮只整理文档，未改代码。
+> - **本轮 M3 收尾（2026-12-15 晚，ADR-0076，已推送）：** 按 §13.1 完成了
+>   `play_absorb` / `play_fly` / `absorb_anim` / `piecewise` / `start_float` / `float_loop` /
+>   `float_step`，并顺带收尾经验雨球 `AwardExpBezierObj` / `AwardPulse` / `ExpBallTrail`；
+>   新模块 `web/app/strengthen-fx.js` 落地原版吸收（4.0s 三通道）、经验球飞行（1.0s 贝塞尔 +
+>   3 层拖尾，1.2s 销毁）、四属性「＋」浮动（2×duration ping-pong）、经验雨球贝塞尔 + 0.08/0.7s
+>   脉动；`renderAwardRain` 改 keyed diff，修复每 100ms 整块重建导致动画重置。证据与取舍见
+>   `docs/REVERSE.md §14`、`ADR-0076`。从 `level0` 提取了强化页场景坐标/模板/文案（§14.5），
+>   供 M4 使用。原版贴图（gift 图标、absorb、exp_ball 等）仍缺：relay 只镜像 27 个既有文件、
+>   新增贴图 404；按规则不自动复制，保持 CSS 兜底与礼物首字徽章。
+> - **下一会话建议方向（未开始）：** ① M4 界面与双轨美化：可按 §14.5 的强化页场景规格先做
+>   强化页（属性/进度条/按钮/吸收/飞行位置），再推进其余屏幕；② 若要做礼物图标/美术贴图：
+>   先由维护者更新 relay/manifest（或提供可复原的 APK 路径），再评估
+>   `restore_assets.py --from-apk --apk <APK>`（会重跑生成链并重建 `web/data/*.js`），
+>   当前不得把新条目直接加进 `resource-manifest.json`（`--verify`/full-gate 会失败）；
+>   ③ 剩余可深挖项：`SafeArea` 运行时高度、`piecewise` 未内联调用者、经验雨「漏点即销毁/持续
+>   刷球」是否值得复刻、`AwardExpBezierObj` 在 1440×2560 设备像素下的实际曲线范围。
+>   建议新会话第一句：「读 `docs/HANDOVER-V2.md`、`docs/REVERSE.md` §14 和
+>   `docs/RESTORATION-MATRIX.md`，接着做 M4 或先核对剩余未闭合项；不要动研究目录。」
 > - 资源中转维持直连 `https://relay.strongholdprotocolcsym.top:51695`；GitHub Runner 不访问 relay，不再使用任何隧道。
 > - 正式存档 hash 仍为 `0FF548AC75AE52F8946B5ED38AEB6623A3A551838335184D4708944612129D0F`。
 
@@ -80,7 +87,7 @@ P11 AI 后续（路由/真实适配器/审计/UI/成本告警）、`remote` 默�
 13. `docs/human/V2-MIGRATION-OPS-UX.md` —— 代码迁移、运维、导入导出 UX
 14. `docs/human/V2-CONTRACT-CHECK.md` —— 契约门禁
 15. `docs/human/V2-TEST-GATES.md` —— 总测试门禁
-16. `docs/decisions/` —— ADR-0001 至 ADR-0060
+16. `docs/decisions/` —— ADR-0001 至 ADR-0076
 17. `docs/ai/V2-CONTEXT.md` —— AI 工作规则
 
 ---
@@ -217,7 +224,7 @@ contracts/
 ADR 当前连续编号：
 
 ```text
-ADR-0001 ～ ADR-0066
+ADR-0001 ～ ADR-0076
 ```
 
 ---

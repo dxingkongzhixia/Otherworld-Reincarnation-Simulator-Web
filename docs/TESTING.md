@@ -157,6 +157,15 @@ node tools/test_restoration_play_ui.mjs
 闸门；默认（不带参数）保留原版节奏。`e2e` / `e2e_v4` / `e2e_local` / `e2e_run` /
 `test_fallback_mode` 已带该参数。
 
+> 2026-12-15 小修（两处既有测试问题，与 ADR-0076 功能无关，基线可复现）：
+> 1. `test_restoration_play_ui.mjs` 的 `seedRun()` 在写 `localStorage['isekai.run.v1']`
+>    之前先 `await window.__isekai.flushCheckpoint()`。此前在选完选项后立刻 seed 并 reload 时，
+>    pagehide 的 checkpoint flush 会把刚写入的 seed run 覆盖回旧 run，导致
+>    `restoration-play-ui` 在 full gate 偶发失败。
+> 2. `test_restoration_bond.mjs` 的 `mondayExp` 改用固定时钟的星期
+>    （`new Date(FIXED_NOW).getDay()`），不再用宿主真实日期 `new Date().getDay()`；
+>    vm 内 `sendGift` 用的是固定时钟，两者在周三（bonus 日）会不一致，旧测试逢周三必红。
+
 ## 7.0.1 经验雨 / 灵魂强化 M3（ADR-0073）
 
 ```powershell
@@ -199,6 +208,41 @@ node tools/test_restoration_bond_ui.mjs   # 浏览器：进入隐藏、5s、切�
   `openGiftPanel`/`closeGiftPanel`/`renderGiftGrid` 接线；
 - `tools/e2e_meta.mjs` 改为先点 `#bd-gift-open` 再选礼物，返回前先点 `#bd-gift-close`；
   SSR 页签送礼在 evaluate 内重新打开面板。
+
+## 7.0.4 灵魂强化 M3 吸收 / 飞行 / 浮动 / 经验雨球（ADR-0076）
+
+```powershell
+node tools/test_restoration_m3.mjs            # fast gate：FX 常量/公式 + 既有球值/守恒
+node tools/test_restoration_strengthen.mjs    # 浏览器：float / absorb / fly / 雨球飞行与落点
+node tools/e2e_award.mjs                      # 真实 Chrome：两后端雨球曲线 + 升级吸收/飞行
+node tools/e2e_meta.mjs                       # 回归：属性按钮浮动不影响点击命中
+```
+
+`web/app/strengthen-fx.js` 是 classic script + IIFE（先于 `app/meta-ui.js` 加载）；
+纯数学（`piecewise` / `bezier2` / `bezierPoint` / `absorbFrame` / `randomCurve` /
+`flyControl` / `awardControl` / `awardPulse` / `floatPhase` / `floatOffset` /
+`awardFlightPath`）在 Node vm 里直接校验，DOM 编排（`playAbsorb` / `playFly` /
+`startAwardFlight` / `reset` / `debugState`）只在浏览器运行。反汇编数值与取舍见
+`docs/REVERSE.md §14`、`ADR-0076`。
+
+- `test_restoration_m3.mjs`（fast gate `restoration-m3`，不新增步骤，仍 31 步）：
+  absorb 三通道 5 个时刻的 scale/alpha、`piecewise` 边界与 clamp、二次贝塞尔、
+  `random_curve` 先 x 后 y、AwardPulse 4 个相位（1.04/1.08/1.04/1.00/1.04）、
+  float ping-pong（周期 2×duration）、1..29 颗雨球落点/控制点范围。
+- `test_restoration_strengthen.mjs`（full gate `restoration-strengthen`）：
+  四属性 `.attr-plus` 的 `st-attr-float` 动画（2.8/3.2/2.4/2.6s、幅度 5.7/7.6/3.8/5.7px）；
+  单点 → `#st-absorb` 3 通道与 `absorbFrame` 对齐、1 颗 orb + 3 拖尾、起点=「灵元」行/
+  终点=进度条、orb 在贝塞尔上（≤10px）、1.2s 后 fly 移除、4.0s 后吸收移除；
+  长按 800ms → 无 `#st-absorb`、≥1 orb、`trails == orbs*3`；经验雨球 `_fxFlight` 参数、
+  起点在舞台外/落点在舞台内、`award-pulse 0.7s`、`done` 后落点误差 ≤2px。
+  absorb 4.0s 与 fly 1.2s 用真实时间（`?fast=1` 只压缩 spawn_award 1–3s 计时与
+  hide_talk，不压缩这两个动效），所以该测试约多等 4–5s。
+- `e2e_award.mjs`：local/sqlite 每个后端 16 项。新增：雨球 `AwardExpBezierObj` 参数与
+  贝塞尔位置（≤12px）、飞行中位移、`AwardPulse`、升级后 `play_absorb` 3 通道、
+  `play_fly` orb+3 拖尾、起点/终点、贝塞尔位置、1.2s 销毁、4.0s 吸收消失。
+- `e2e_meta.mjs` 回归：`#st-attrs button[data-f]` 点击命中仍正常（浮动只动
+  `pointer-events:none` 的 `.attr-plus` 字形）。
+- `?fast=1` 不改变 absorb/fly/award 动画时长；`?store=v1` 固定旧后端。
 
 ## 7. 依赖
 

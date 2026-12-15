@@ -184,6 +184,8 @@
       <button class="btn" id="btn-st-reset">重置加点</button>
       <button class="btn ghost" id="btn-st-back">返回</button>
     </div>
+    <!-- 经验飞行层（exp_ball 从「灵元」行飞到进度条；absorb 层由 strengthen-fx.js 动态创建） -->
+    <div class="st-fly-layer" id="st-fly-layer" aria-hidden="true"></div>
   </section>
 
   <!-- 灵魂羁绊 -->
@@ -310,6 +312,7 @@
 <script src="app/checkpoint-coordinator.js"></script>
 <script src="app/ui.js"></script>
 <script src="app/play.js"></script>
+<script src="app/strengthen-fx.js"></script>
 <script src="app/meta-ui.js"></script>
 <script src="vendor/simplebar/simplebar.min.js"></script>
 <script src="app/scrollbars.js"></script>

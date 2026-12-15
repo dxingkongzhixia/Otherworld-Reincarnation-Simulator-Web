@@ -50,7 +50,12 @@ function pickEvent(page, predicate) {
 }
 
 function seedRun(page, ev) {
-  return page.evaluate((event) => {
+  return page.evaluate(async (event) => {
+    // 先把 app 侧尚未 flush 的 run checkpoint 落盘，再覆盖 localStorage；
+    // 否则随后的 reload 触发 pagehide flush，会把刚写入的 seed run 又覆盖回旧 run。
+    try {
+      if (window.__isekai && window.__isekai.flushCheckpoint) await window.__isekai.flushCheckpoint();
+    } catch (e) { /* 旧入口/无 checkpoint 时忽略 */ }
     const run = {
       world: 'xiuxian',
       rootId: 2000001,

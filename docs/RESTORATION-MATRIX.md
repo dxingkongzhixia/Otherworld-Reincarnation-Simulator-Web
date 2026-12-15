@@ -87,8 +87,8 @@
 |---|---|---|---|---|
 | 一世结算经验 | 已还原：`PlayingController.finish_life/show_end` **不发经验**；`localAwardNumber` 只由 `debug_trigger_rain` 写 20–29、`collect_award` 递减；正常流程无写入点 | M1 已从 `play.js` 移除自动 `awardLifeExp`，`lifeRecord.expGain=0`；`beginAwardRain` 保留给显式调试/v2 契约测试 | ✅ | M3 再按 `debug_trigger_rain` 精修经验雨正常入口与 UI |
 | 经验雨生成 | 白球/金球公式、间隔 `Random.Range(1,4)`、`which_award_number` 机制已读；`debug_trigger_rain` 写 `localAwardNumber=Random.Range(20,30)` | `buildAwardRain` 仍用总经验按候选权重反推球值；`beginAwardRain` 显式调试入口 | 🟡 | M3 改为原版 `spawn_award` 球值/数量，并保留守恒/幂等测试 |
-| 经验雨交互 | `AwardCurve` 曲线飞行、左右起点/终点、`award_exp_queue` 逐颗入账、吸收/飞行特效 | DOM 球按钮 + CSS 左右动画，点击即入账；无曲线/吸收/飞行队列 | 🟡 | 实现原版曲线轨迹、吸收动画、队列节奏；保留幂等/守恒测试 |
-| 灵魂强化公式 | `exp_for_level=(5L+3)L+100`；`upgrade_once` VA 0xA972A4 吸收 `floor(level_exp/100)`、升级循环；`enter_life` 重置 `level=1/useProgressExp=0`、`unExperience<=0→100` | 公式与 `onEnterLife` 已对齐；`upgradeOnce` 循环成本已核对 | ✅ | 仍缺 LongPress 长按连发与吸收/飞行特效（M3/UI） |
+| 经验雨交互 | `AwardCurve` 曲线飞行、左右起点/终点、`award_exp_queue` 逐颗入账、吸收/飞行特效 | ADR-0076：经验雨球 `AwardExpBezierObj` 1.0s 二次贝塞尔（控制点 ±0.75W / +0.125H）+ `AwardPulse` 0.08/0.7s；单点升级 `play_absorb`（4.0s 三通道）+ `play_fly`（exp_ball 1.0s 贝塞尔 + 3 层拖尾，1.2s 销毁）；仍原子入账（`award_exp_flow` 1s+5 段为既有取舍） | ✅ | 原版球 t>=1 销毁/漏点持续刷球未复刻（网页落点保持可点以完成全收集，ADR-0076）；原始 `Waward`/`Gaward`/`absorb`/`exp_ball` 贴图仍缺，CSS 兜底 |
+| 灵魂强化公式 | `exp_for_level=(5L+3)L+100`；`upgrade_once` VA 0xA972A4 吸收 `floor(level_exp/100)`、升级循环；`enter_life` 重置 `level=1/useProgressExp=0`、`unExperience<=0→100` | 公式与 `onEnterLife` 已对齐；`upgradeOnce` 循环成本已核对；LongPress 600ms+40ms、吸收/飞行/浮动已补（ADR-0073/0076） | ✅ | 原始 `Attribute*`/`ProgressBar*`/`absorb`/`exp_ball` 纹理未接入（M4） |
 | 重置/每日 | `refresh_daily_reset` VA 0xA7C90C：跨日 `resetDate=today,resetUnmber=1`；否则 `<0→0, >=2→1`；`reset_points`（VA 0xA97DBC）写 `unUsedTime=DateTime.Now.ToString()` | `refreshDaily` 精确分支（本地时区，`giftDay` 即 `resetDate`）+ `resetPoints` 写 `unUsedTime` 并落库 `profile_state.un_used_time`（ADR-0071）；`upDateTime`/`getTalentsCount` 经偏移扫描确认原版无读写点，不落库 | ✅ | 后续若发现新证据再补遗留字段 |
 | 灵魂羁绊公式 | `level_cost`、`need_next`、`add_exp`、`bond_tier`、`ssr_unlocked` 已还原 | `meta-core.js` 实现 | ✅ | 用边界等级 0/19/20 与溢出经验补单测 |
 | 羁绊角色/页签 | `SoulBondController`：SR/SSR 双页签、`switch_role`、`current_role`、`lock_text`、`milestone_hearts`、`bonus_text`、`gift_panel` | 已补 SR/SSR 双页签、SSR 锁定提示、双角色独立进度、5/15/20 心形里程碑、`bonus_text`、富文本对话与 `talk_cycle` 轮换（ADR-0070）；ADR-0074 补对话默认隐藏/点聊天 5 秒隐藏、切角色清 cycle、Spine 待机/闲聊/送礼动画映射；ADR-0075 补 `gift_panel` 覆盖层（7×2 网格、原版提示/×/次数、滚动锁） | 🟡 | 行为与 DOM 已对齐；剩余原版贴图、`gift_sprite` 图标、对话面板出现/隐藏动画及触摸拖拽冲突 |
@@ -112,7 +112,7 @@
 | `screen-talents` | `TalentController`：10 抽、3 选、Reroll、Submit、HaveAllTalent、边框/选中态 | M1 已实现 10 卡片多选/重抽/全都要/提交/返回与选中态 | 🟡 | 未用 `Talent_title`、`ContentTalent`、`Talent_btn`、`HaveAllTalent_is` 等原版资源 |
 | `screen-play` | `PlayingController`：行式日志、行内选项、作者展开、点击推进、死亡动画、分享/重生、三角指示、滚动/裁剪 | ADR-0072：行卡（年龄/正文/嵌套 delta/作者开关/行内选项/三角）、`next_advance_time` 0.4s、40 行裁剪、DeathAnimator 覆盖层；旧 `#choices button` 选择器保留 | 🟡 | 行为/结构已对齐；剩余原版纹理 `ContentText`/`TitleBgNoLine`/`Triangle` 等与精确排版、`picture` 配图 |
 | `screen-death` | `PlayingController.end_view` + `DeathAnimator` + `share_button/rebirth_button` + `Lose_death/Win_death/end_btn` | ADR-0072：结果面板 + 分享（Web Share/剪贴板）+ 再次转生；自然结束叠加纯 CSS DeathAnimator（胜 2.8s / 败 4.2s，可跳过） | 🟡 | 原版 `Lose_death`/`Win_death`/`sharelife`/`returnlife` 纹理与构图待 M4；动画改为先切屏后叠加（有意偏差） |
-| `screen-strengthen` | `SoulStrengthenController`：等级/经验条/重置/长按吸收/四属性/粒子与吸收动画 | 文本行 + 奖励球 + 按钮 + 四属性行 | 🟡 | 缺经验条 Slider、长按、吸收/飞行特效、重置提示、原始纹理 `Attribute*`、`ProgressBar*`、`absorb`、`Level5/15/20`、`exp_ball` 等 |
+| `screen-strengthen` | `SoulStrengthenController`：等级/经验条/重置/长按吸收/四属性/粒子与吸收动画 | ADR-0073：进度条 + 600ms+40ms 长按连发 + 重置提示 + 逐颗出现；ADR-0076：4.0s 三通道吸收、exp_ball 1.0s 贝塞尔 + 3 层拖尾、四属性「＋」浮动、经验雨球贝塞尔/脉动 | 🟡 | 行为/结构已对齐；剩余原版纹理 `Attribute*`、`ProgressBar*`、`absorb`、`exp_ball`、`Waward`/`Gaward` 等（CSS 兜底），以及 `SafeArea`/M4 整页规格 |
 | `screen-bond` | `SoulBondController`：SR/SSR 页签、心形里程碑、立绘、礼物面板/拖拽、对话/隐藏、状态/锁定 | 双页签/角色切换、心形里程碑、每角色礼物次数、加成文本；ADR-0074：对话默认隐藏/点击 5s 隐藏、GiftDragItem 拖拽送礼、Spine 待机/闲聊/送礼动画；ADR-0075：GiftButton 文本入口、底部礼物面板（原版提示 `选择礼物拖到白洛竹身上`、`×`、7×2 网格、滚动锁与恢复） | 🟡 | 缺原版贴图/`gift_sprite` 图标/对话面板动画、`ProgressHeart` 等美术资源；按钮暂为文字而非 `TalkBtn`/`GiftBtn` 图标 |
 | `screen-giftcode` | `GiftCodeController`：输入框/提示/结果/发送/延时关闭 | 简单输入 + 按钮 + 结果文本 | 🟡 | 缺原版 `InputTextBg`/按钮/关闭时序与视觉 |
 | 加载/公告/健康游戏提示 | `LoadingPage`、`AdvicePage`、`AdaptiveCanvas`；资源 `PleaseWait_1`、`健康游戏文案`、`UpdateBg`、`Update?`、`Tip_1` 等 | 无 | ❌ | 需确认是否要按原版启动流程恢复加载页/公告/健康游戏页，以及是否影响现有 boot 快速启动 |
@@ -138,7 +138,7 @@
 | 属性页 | `AttributeBg`、`Attribute_title`、`Family/Wisdom/Physique/Power`、`isAttribute`/`unAttribute`、`RandomAttributeBtn`、`Talent_borders?` | 未用或仅静态 | 需按原版重建点数/按钮/标题/预览 |
 | 天赋页 | `Talent_title`、`ContentTalent`、`Talent_btn`、`HaveAllTalent_is`、`Borders`（代码内有 Sprite[] 但资源表未见同名细分待核对） | 未用 | 需还原卡片/稀有度/选中态/按钮 |
 | 游玩/结束 | `fantasy_bg`（已作背景）、`ContentText`、`TitleBg`/`NoLine`、`sharelife`、`returnlife`、`Lose_death`、`Win_death`、`end_btn` | 仅背景 | 需还原日志行/选择行/作者面板/结束页/分享 |
-| 强化/经验雨 | `Attribute*`、`ProgressBar*`、`absorb`、`exp_ball`、`Waward`/`Gaward`、`Level5/15/20`、`ResetAttTxtBg`、`usedAttBg`、`btn_add_gold`/`min` | 未用 | 需还原进度条、球、吸收/飞行特效、属性点视觉 |
+| 强化/经验雨 | `Attribute*`、`ProgressBar*`、`absorb`、`exp_ball`、`Waward`/`Gaward`、`Level5/15/20`、`ResetAttTxtBg`、`usedAttBg`、`btn_add_gold`/`min` | 未接入（主线无这些文件；relay 仅 27 个既有文件，新增贴图 404） | 程序化兜底已覆盖进度条/吸收/经验球/雨球（ADR-0076）；原版贴图接入需先更新 relay/manifest，或外部 APK 恢复链（需评估重建 `web/data`）；不得自动从研究目录复制 |
 | 羁绊 | `BaiLuozhu*`、`bailuozu`（Spine）、`FriendShipGold*`、`TalkBtn`、`GiftBtn`、`ProgressHeart`、`ProgressLine*`、`LockRole`、`GivrGiftTips`、`Level*`、礼物图标 | 头像/徽章/Spine；ADR-0074 后立绘按角色/闲聊/送礼切动画；ADR-0075 礼物面板覆盖层（礼物格图标用首字圆形占位） | 缺原版切换/拖拽视觉、`ProgressHeart`/`TalkBtn`/`GiftBtn` 贴图、`gift_sprite` 礼物图标与面板背景图 |
 | 礼包/通用 | `InputTextBg`、`GiftYesBtn`、`Tip_1`、`WarningSign`、`Tip_*`、117 张小图标 | 未用 | 需分类映射 |
 | 小图标/属性图标 | `mag/lick/wit/magicpower/fam/agi/str/charm/luck/chare/fami/phyi/stre/agim`、`icon_*`、`Att_*` | 未用 | 属性条可用原版图标替换文字 |
@@ -163,7 +163,7 @@
 ### P0/P1：表现层与体验规则
 
 7. `PlayingController`：✅ 行结构/作者面板/行内选项/三角/`next_advance_time`/`death_animator`/`share_button`/`row` 裁剪已按反汇编复原（ADR-0072）；剩余 `picture=1` 配图与原版纹理。
-8. `SoulStrengthenController`：✅ 数值/计时/长按/进度条/重置提示/逐颗出现已还原（ADR-0073：`spawn_award` 公式、20–29 颗、1–3s timer、600ms+0.04s 长按、progress bar、`今日重置次数已用完` 1.5s）；剩余 `absorb`/`fly` 原版动效与纹理。原版 `award_exp_flow` 1s+5 段入账在网页改为原子入账 + UI 浮字（有意偏差）。
+8. `SoulStrengthenController`：✅ 数值/计时/长按/进度条/重置提示/逐颗出现已还原（ADR-0073）；✅ `absorb_anim` 4.0s 三通道、`play_fly` 1.0s 贝塞尔 + `ExpBallTrail` 3 层（1.0s 隐藏/1.2s 销毁）、`start_float` 四属性按钮 ping-pong、`AwardExpBezierObj`/`AwardPulse` 经验雨球（ADR-0076，见 `REVERSE.md §14`）。剩余原版纹理与 `award_exp_flow` 分步入账取舍（原子入账 + UI 浮字，有意偏差）；经验雨「漏点即销毁/持续刷球」未复刻。
 9. `SoulBondController`：✅ 规则与交互已对齐（ADR-0070：双页签/次数/富文本/`bonus_text`；ADR-0074：`talk_root` 隐藏、`refresh_talk` 5s、`switch_role` 清 cycle、GiftDragItem 拖拽、Spine 动画名；ADR-0075：`gift_panel` 覆盖层/7×2 网格/原版提示与关闭）；剩余 `gift_sprite` 礼物图标、`GiftBtn`/`TalkBtn` 贴图与对话面板动画。
 10. `GiftCodeController.send`：`talents` 写回哪个字段，`getTalentsCount/upDateTalentsCount` 如何被消费；兑换成功后的延时关闭/提示。
 11. `AudioSource` 触发：8 段音频在原版 UI 的实际绑定位置和时机（当前为推断）。
@@ -201,14 +201,14 @@
 5. ✅ `unUsedTime` 落库（ADR-0071）；`upDateTime`/`getTalentsCount` 经偏移扫描确认原版无读写点、不落库。⏳ 剩余：礼包码/强化剩余美术表现与礼物图标/贴图。
 6. ✅ 羁绊对话 5s 自动隐藏 / `talk_cycle` 先取后增 / 切角色重置 / `GiftDragItem` 拖拽 / Spine 动画名（ADR-0074）；✅ `gift_panel` 覆盖层 / 7×2 网格 / 原版提示与 `×` / 滚动锁与恢复（ADR-0075）；新增浏览器门禁 `restoration-bond-ui`；剩余 `gift_sprite` 图标与美术贴图。
 
-### M3：元进度/经验雨深挖与功能补齐
-1. 灵魂强化长按连发、吸收/升级循环、每日重置/日期字段完整对齐（✅ 长按 600ms+40ms、进度条、重置提示、每日字段已补，ADR-0073；吸收/飞行视觉仍为 CSS 简化）。
-2. 经验雨曲线/吸收/飞行队列与动画；核对球数/球值来源并补守恒/幂等测试（✅ 球数 20–29、`spawn_award` 公式、1–3s 计时与逐颗出现已补，ADR-0073；原版 `award_exp_flow` 分步入账改为原子 + UI 动效，吸收/飞行曲线仍是 CSS 简化）。
+### M3：元进度/经验雨深挖与功能补齐（基本完成，ADR-0073/0076）
+1. ✅ 灵魂强化长按连发、吸收/升级循环、每日重置/日期字段完整对齐（ADR-0073：长按 600ms+40ms、进度条、重置提示、每日字段）；✅ ADR-0076：`absorb_anim` 4.0s 三通道、`play_fly` 1.0s 贝塞尔 + 3 层 `ExpBallTrail`（1.0s 隐藏/1.2s 销毁）、`start_float` 四属性按钮 ping-pong。剩余原版纹理（CSS 兜底）。
+2. ✅ 经验雨曲线/吸收/飞行队列与动画；核对球数/球值来源并补守恒/幂等测试（ADR-0073：球数 20–29、`spawn_award` 公式、1–3s 计时、逐颗出现）；✅ ADR-0076：经验雨球 `AwardExpBezierObj` 1.0s 贝塞尔 + `AwardPulse` 0.08/0.7s。保留取舍：`award_exp_flow` 1s+5 段 → 原子入账 + UI 浮字；原版球 t>=1 销毁/漏点持续刷球未复刻（网页落点保持可点以完成全收集）。
 3. 礼包码 `talents` 言义与天赋计数、关闭时序。
 4. 加载/健康提示/年龄提示等原版流程按确认结果补齐。
 
 ### M4：界面设计与双轨美化
-1. 从 APK 场景/预制体提取 UI 规格（布局、图片、字体、颜色、状态、动效、音频触发）。
+1. 从 APK 场景/预制体提取 UI 规格（布局、图片、字体、颜色、状态、动效、音频触发）。✅ 强化页已提取：`REVERSE.md §14.5`（CanvasScaler 1080×1920、关键锚点、模板、文案、贴图引用）；其余屏幕待拆。
 2. 建立设计令牌 + 资源提供器：`APK 资源模式` 与 `程序化兜底模式` 共用同一布局/交互层。
 3. 按顺序逐屏重构：主菜单 → 世界选择 → 属性 → 天赋 → 游玩 → 结算 → 强化 → 羁绊 → 礼包码 → 加载/提示。
 4. 未恢复资源时程序化兜底覆盖全部屏幕且不是白板占位；资源恢复后自动切换原版纹理/音频。
@@ -235,9 +235,9 @@ M2 元进度/羁绊部分已完成（2026-12-15，ADR-0070）：世界随机按�
 
 1. ~~**世界选择缺随机按钮**~~ ✅ 已补（ADR-0070）。
 2. **羁绊系统剩余**：✅ 对话 5 秒隐藏、`talk_cycle` 顺序、切角色重置、`GiftDragItem` 等价拖拽、Spine 动画名（ADR-0074）与覆盖层 `gift_panel`（ADR-0075）已补；剩余 `gift_sprite` 图标、原版 `ProgressHeart`/`TalkBtn`/`GiftBtn` 贴图、面板背景图与对话面板动画。
-3. **灵魂强化/每日字段剩余**：长按连发、吸收/飞行特效；`unUsedTime` 已落库，`upDateTime`/`getTalentsCount` 确认原版无读写点不落库；礼包码字段映射和延时关闭已完成。
+3. **灵魂强化/每日字段剩余**：长按连发、吸收/飞行/浮动、经验雨球曲线与脉动已补（ADR-0073/0076）；`unUsedTime` 已落库，`upDateTime`/`getTalentsCount` 确认原版无读写点不落库；礼包码字段映射和延时关闭已完成；剩余原版纹理（`absorb`/`exp_ball`/`Waward`/`Gaward` 等，relay 未提供）。
 4. **游玩界面/表现**：行为与 DOM 结构已补（ADR-0072：行卡/作者/分享/死亡动画/行内选择/三角/裁剪）；剩余 `picture`/`tag` 与大量原版 UI 纹理（属性、天赋、羁绊、强化、结束页、112+ 小图标）未接入。
-5. **界面规格尚未系统提取**：原版 Unity 场景/prefab 层级、坐标、字体、颜色、动效、音频触发和 `AdaptiveCanvas` 分辨率待拆；当前 CSS 是近似重绘。
+5. **界面规格尚未系统提取**：强化页已从 `level0` 提取坐标/模板/文案/贴图引用（`REVERSE.md §14.5`，含 CanvasScaler 1080×1920）；其余屏幕的 Unity 场景/prefab 层级、坐标、字体、颜色、动效、音频触发仍待拆；当前 CSS 仍是近似重绘。
 6. **程序化兜底只是占位**：还不是“缺资源也完整好看的程序化主题”，需要单独做双轨视觉兜底层。
-7. **经验雨精修（M3）**：✅ 已替换为非分摊模型（ADR-0073）：`debug_trigger_rain` 生成 20–29 颗、`spawn_award` 逐指令球值公式/抖动/金球计数、`refresh_award` 1–3s 计时、逐颗出现；保留全收集守恒/重复点击幂等测试。剩余原版球体曲线/吸收/飞行视觉与 `award_exp_flow` 分步入账的取舍。
-8. **数据异常/表现审计**：修仙 101 条孤儿 pid、魔幻 10 条空正文、2 条 picture=1、作者字段丢弃等仍待核对。
+7. **经验雨精修（M3）**：✅ 已替换为非分摊模型（ADR-0073）：`debug_trigger_rain` 生成 20–29 颗、`spawn_award` 逐指令球值公式/抖动/金球计数、`refresh_award` 1–3s 计时、逐颗出现；✅ ADR-0076：经验雨球 1.0s 贝塞尔 + `AwardPulse`，升级吸收 4.0s 三通道 + exp_ball 飞行 1.0s/1.2s，四属性「＋」浮动；保留全收集守恒/重复点击幂等测试。剩余：`award_exp_flow` 分步入账（既有取舍）、原版球体 1s 后销毁/漏点刷球（未复刻）、原版纹理。
+8. **数据异常/表现审计**：修仙 101 条孤儿 pid、魔幻 10 条空正文、2 条 picture=1 等仍待核对；作者字段已在 ADR-0072 接入。`SafeArea` 运行时高度、`piecewise` 未内联调用者、1440×2560 设备像素下 `random_curve` 实际范围仍待确认。

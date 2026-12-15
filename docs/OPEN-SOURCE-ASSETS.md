@@ -166,6 +166,26 @@ ISEKAI_ASSET_RELAY
 
 未配置时 CI 会在 `Require restored resources` 步骤失败，并提示配置。
 
+### 6.1 当前 relay 状态与新增贴图（2026-12-15 核对）
+
+- 当前 relay（`https://relay.strongholdprotocolcsym.top:51695`）只镜像
+  `resource-manifest.json` 的 27 个既有文件，且响应头只有 `GET/HEAD/OPTIONS`，没有上传接口；
+  `web/assets/YanZhi.png`、`web/assets/absorb.png`、`web/assets/exp_ball.png`、
+  `web/assets/item_9.png`、`web/assets/ProgressHeart.png`、`web/assets/Level5.png` 等
+  **不在清单里的新贴图均返回 404**。`web/data/magic.js` 也不在 relay（文字数据直接提交）。
+- 因此当前不能把新贴图（14 个礼物图标、强化页 `absorb`/`exp_ball`/`Waward`/`Gaward` 等）
+  直接加进 `resource-manifest.json`：relay 没有对应文件时 `--verify` 会失败，full-gate 的
+  `Require full browser resources` 会变红；fast-gate 的 `test_resource_guard.py` 容忍缺失，
+  `repo_guard` 不受影响。网页在贴图缺失时保持 CSS/首字徽章兜底（见 ADR-0076）。
+- 若后续要接入新贴图，按以下顺序之一：
+  1. 由维护者把新贴图上传/镜像到 relay，并同步更新 `resource-manifest.json`
+     （`python tools/restore_assets.py --write-manifest`），再 `--verify`；
+  2. 或提供 APK 路径：`restore_assets.py --from-apk --apk <APK 路径>` 支持外部 APK，
+     不要求把 APK 复制进 `source/`；但它会跑完整生成链并重建已提交的 `web/data/*.js`，
+     需要单独评估 diff 后再提交；`--server` 模式不请求 relay，缺资源直接走简易模式。
+- 不要把研究参考目录（`D:\dshWork\isekai-rebirth-simulator`）里的贴图直接复制进主线
+  `web/assets/`；`web/assets/` 在 `.gitignore` 中，只用于本机运行/测试。
+
 ## 7. 校验
 
 ```powershell

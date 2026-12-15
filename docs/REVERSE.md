@@ -1079,3 +1079,249 @@ python tools\a64dis.py D:\dshWork\isekai-rebirth-simulator\unpacked\lib\arm64-v8
 `gift_sprite` 映射成为新的启动依赖。相关 UI 原版贴图（`TalkBtn.png`、`GiftBtn.png`、
 `ProgressHeart.png`、`Level5/15/20.png`、`LockRole.png`、`GivrGiftTips.png`、`absorb.png`、
 `exp_ball.png`）同样只在研究参考目录中，接入前先确认资源策略与 SVG/兜底行为。
+
+---
+
+## 14. 2026-12-15 灵魂强化 M3：吸收 / 飞行 / 浮动 / 经验雨球（ADR-0076）
+
+> 本节是 §13.1 的续作与收尾：`play_absorb` / `absorb_anim` / `piecewise` / `play_fly` /
+> `start_float` / `float_loop` / `float_step` 已全部读完，并顺带把经验雨球链路上的
+> `AwardExpBezierObj` / `AwardPulse` 与 `ExpBallTrail` 一并还原。
+> 输入仍是只读研究目录 `D:\\dshWork\\isekai-rebirth-simulator`：
+> `unpacked\\lib\\arm64-v8a\\libil2cpp.so`、`reverse\\script.json`、`reverse\\dump.cs`、
+> `reverse\\stringliteral.json`、`reverse\\game-types.cs`、`unpacked\\assets\\bin\\Data\\level0`。
+> 工具：`tools/a64dis.py` + `pyelftools`；`.rela.dyn` 的 `R_AARCH64_RELATIVE` addend 用于把
+> metadata usage 槽解析成 `ScriptMetadata`/`ScriptMetadataMethod`/`stringliteral.json`；
+> 场景用 UnityPy 读 `level0`（`globalgamemanagers.assets`/`sharedassets0.assets` 由研究目录的
+> `.split*` 分片在 `_tmp` 重新拼接；不复制素材）。
+> 大量原始反汇编与逐条证据在 `_tmp/m3-reverse/`（临时目录，不提交）；本节保留可复现的
+> VA、常量与结论。
+
+### 14.1 `play_absorb`（0xA96AE0）与 `absorb_anim`（MoveNext 0xA9815C）
+
+- `play_absorb`：`AbsorbPoint`(0xF0) 或 `AbsorbTemplate`(0xF8) 为空直接返回；若
+  `absorb_fx`(0x148) 非空先 `Destroy`；`Instantiate<GameObject>(AbsorbTemplate, AbsorbPoint, false)`
+  —— **父节点是 `AbsorbPoint`，不是 controller**；写回 `absorb_fx`，`SetActive(true)`，
+  `StartCoroutine(absorb_anim(absorb_fx))`。不设置 localPosition/localScale。
+- 触发条件（`upgrade_once` 0xA97310..0xA97328）：`data.unExperience >= 1` 且
+  (`UpgradeButton == null` **或** `UpgradeButton.onPress == 0`)。即**单点才播吸收**；
+  长按连发时 `onPress=true` 不再播。**修正 §10.1 的表述**：原先漏写了 `UpgradeButton == null`
+  分支与「单点才播」的语义。
+- `OnDisable`（0xA96690）：save 后若 `absorb_fx != null` 则 `Destroy` 并置空 0x148。
+  `OnDestroy` 只移除 7 个 UnityEvent 监听，不碰吸收/浮动。
+- `absorb_anim`：
+  - `channels = new Transform[3]`，用 `fx.transform.Find("1")` / `Find("2")` / `Find("3")`
+    取**直接子节点**（不是 `GetComponentsInChildren`）；每帧再 `GetComponent<Image>()`。
+    没有 CanvasGroup。
+  - `elapsed += Time.unscaledDeltaTime`；`t = clamp01(elapsed * 0.25)`；**总时长 4.0s**
+    （`fmov s0,#4.0` @0xA9847C）。`t<0.5` 与 `t>=0.5` 两段。
+  - 每通道：`localScale = Vector3.one * piecewise(t, scale0[i], scale1[i], scale2[i])`；
+    `alpha = piecewise(t, alpha0[i], 1, 0)`，只改 `Image.color.a`（RGB 保持）。
+  - 常量（`<PrivateImplementationDetails>` FieldRVA 数据在 `global-metadata.dat` 的
+    metadata offset；`E871={5,15,20}` 用于交叉验证偏移约定）：
+
+    | idx | 子节点 | scale0（t=0） | scale1（t=.5） | scale2（t=1） | alpha0 | 场景 anchoredPos |
+    |---|---|---|---|---|---|---|
+    | 0 | `"1"` | 8.830709 | 1.192919 | 0.163382 | 0（0x3e40c0c1=48/255 仅 idx1） | (16.5, 0) |
+    | 1 | `"2"` | 3.719849 | 0.466651 | 0.314725 | 0.18823530（48/255） | (13.5, 0) |
+    | 2 | `"3"` | 0.966570 | 0.314725 | 0.107903 | 0.05098039（13/255） | (15, 49.5) |
+
+    时间线：t=0 → 8.83/3.72/0.967；t=.25 → 5.01/2.09/0.641；t=.5 → 1.19/0.467/0.315；
+    t=.75 → 0.678/0.420/0.211；t=1 → 0.163/0.373/0.108；alpha 各通道为
+    `alpha0 → (1+alpha0)/2 → 1 → 0.5 → 0`。
+  - 结束：下一帧 `elapsed >= 4.0` 时若 `absorb_fx == fx` 则置空并 `Destroy(fx)`，
+    协程返回 false。最后渲染帧为 t=1（alpha=0）。
+- `piecewise`（0xA96D00..0xA96D5C，24 条指令）：
+  `t<0.5 ? a+(b-a)*clamp01(2t) : b+(c-b)*clamp01(2t-1)`，即断点 (0,a)(0.5,b)(1,c)
+  的分段线性；NaN 走 else。**没有任何 BL/B 调用点**——公式被内联进 `absorb_anim` 的
+  scale/alpha 计算（0xA984C4..0xA98634 / 0xA986B8..0xA986E0）。
+
+### 14.2 `play_fly`（0xA96D60）、`ExperienceBezierObj`、`ExpBallTrail`
+
+- `play_fly` 入口：`FlyTemplate`(0x100)、`FlyStart`(0x108)、`FlyEnd`(0x110) 任一
+  `Object.op_Equality(x,null)` 即静默返回。
+  `start/end = this.transform.InverseTransformPoint(FlyStart/FlyEnd.position)`；
+  `FlyCurve`(0x118) 用 `op_Inequality` 判断，**可选**：存在取它的局部点，否则取
+  `S + 0.5*(E-S)` 逐轴中点。控制器挂在 `SoulStrengthenPage`（go=67）上，所以克隆体父节点就是
+  页面根。
+- `Instantiate(FlyTemplate, this.transform, false)`；`GetComponent<RectTransform>()` 后
+  `localPosition = start`、`localScale = Vector3.one`；`GetComponent<ExperienceBezierObj>()`
+  写 `starPos=start@0x20`、`curvPos@0x2C`、`enPos=end@0x38`、`time=1.0f@0x44`；
+  `SetActive(true)`；`Destroy(clone, 1.2f)`（`0x376F90 = 0x3F99999A`）。**没有**文字、
+  颜色、旋转、缩放/淡出赋值。
+- 场景确认：`FlyTemplate`（go=225，inactive）就是 `Image(exp_ball, 150×150, 白)` +
+  `ExpBallTrail` + `ExperienceBezierObj`，**没有子节点/没有 Text**；因此
+  `fix_award_visuals` 里的 `FlyTemplate.transform.Find("Text")` 在本构建是 no-op。
+  **「飞行数字」实为经验球图标 + 3 层拖尾**。
+- `ExperienceBezierObj.Start`（0xA82278）：`curvePos = random_curve(curvPos)`；
+  `random_curve`（0xA8229C）：
+  `x = center.x + Random.Range(-0.75*Screen.width, +0.75*Screen.width)`、
+  `y = center.y + Random.Range(0, +0.25*Screen.height)`、`z = center.z`（先 x 后 y）。
+  `Update`（0xA82324）：`startTime += Time.unscaledDeltaTime`；`t=clamp01(startTime/time)`；
+  `localPosition = bezier(starPos, curvePos, enPos, t)`；
+  `t>=1` → `gameObject.SetActive(false)`（0xA823CC..F4）；1.2s 时 Destroy。
+  `bezier`（0xA823FC）：`a*(1-t)^2 + b*2t(1-t) + c*t^2`。
+- `ExpBallTrail`（Start 0xA819A4 / LateUpdate 0xA81ED8 / OnDestroy 0xA82090）：
+  - 在**克隆体的兄弟节点**（`SetParent(this.transform.parent,false)`）新建 `Trail1/2/3`，
+    各带 `Image(exp_ball)`；`sizeDelta = 90/72/54`（球 150）；
+  - 颜色 = `lerp(start_color, end_color, (i+1)/3)`，再把 alpha 覆盖为 `0.55 - 0.16*i`；
+    `start_color=(0.839,0.498,0.976,1)`（0x377C90）、`end_color=(0.098,0.184,0.592,1)`
+    （0x3779F0）。最终：`Trail1(0.592,0.393,0.848,0.55)`、`Trail2(0.345,0.289,0.720,0.39)`、
+    `Trail3(0.098,0.184,0.592,0.23)`；`raycastTarget=false`；
+  - `LateUpdate`：`history.Insert(0, pos)`，上限 25；`Trail i` 贴在
+    `history[min(count-1, 2+5i)]`（即 2/7/12 帧前的位置）；
+  - 球在 t>=1 被 `SetActive(false)` 后 `ExpBallTrail` 随之停更 → 拖尾**冻结在最后位置**，
+    直到 1.2s 克隆体被 Destroy 时 `OnDestroy` 清掉 3 个拖尾。
+- 触发：`upgrade_once` 在 `unExperience >= 1` 门槛之后**每次**都调 `play_fly`
+  （`0xA973B8`）；长按 `Update` 每 0.04s 调一次 `upgrade_once` → 约 25 颗/秒，
+  每颗存活 1.2s，同时存在约 25–30 颗 + 3 层拖尾（原版即如此）。
+
+### 14.3 `start_float`（0xA95F50）/ `float_loop`（0xA98A48）/ `float_step`（0xA98B70）
+
+- `start_float` 只由 `OnEnable`（0xA95E2C）调用：对四个非空属性按钮的 transform 各起一个
+  `float_loop(target, end, duration)`：
+
+  | 按钮（字段） | end（localPosition） | 单程 duration | 静止位（BodyAndAttribute 内） | 上浮量 |
+  |---|---|---|---|---|
+  | `PowerButton` 0x70 | (-390, 210, 0) | 1.4s | (-390, 165, 0) | +45 |
+  | `WisdomButton` 0x78 | (-187.5, 510, 0) | 1.6s | (-187.5, 450, 0) | +60 |
+  | `PhysiqueButton` 0x80 | (187.5, 450, 0) | 1.2s | (187.5, 420, 0) | +30 |
+  | `FamilyButton` 0x88 | (390, 180, 0) | 1.3s | (390, 135, 0) | +45 |
+
+- `float_loop`：state 0 记录 `start = target.localPosition`，之后无限 ping-pong：
+  `float_step(start→end, duration)` / `float_step(end→start, duration)`。
+  `float_step`：`elapsed` 用 `unscaledDeltaTime`，`pos = from + (to-from)*clamp01(elapsed/duration)`，
+  到点 snap 到 `to` 返回；**无缓动**。
+- 只影响四个属性按钮；不碰经验雨/飞行。`OnDisable` 没有 `StopCoroutine`，原版关闭页面时
+  按钮可能停在中间位置，下次 OnEnable 重新记 start（可能向上漂移）——网页用 CSS 动画
+  每次渲染从静止位重播，规避该漂移。
+
+### 14.4 经验雨球：`AwardExpBezierObj`（0xA7DD64）、`AwardPulse`（0xA7DF98）
+
+- `spawn_award`（0xA973E8）：
+  - `side = Random.Range(0,2)`；`roll = Random.Range(0,100)`；`which_award_number > roll`
+    → 重置 1 + `AwardGold`，否则 +1 + `AwardWhite`；任一 Start/End/Curve 为空直接返回；
+  - `Instantiate(template, AwardRoot.transform, false)`；克隆体 `localPosition = 起点
+    RectTransform.localPosition`、`localScale = one`；子节点 `Text` 写入 `exp.ToString()`；
+    `Button.onClick` 加闭包 `collect_award(clone, exp)`；
+  - `GetComponent<AwardExpBezierObj>()`：`starPos=起点.localPosition`、
+    `curvPos=AwardCurve.localPosition`、`enPos=终点.localPosition`、`time=1.0f`；
+    `SetActive(true)`。
+- `AwardExpBezierObj.Start`：`curvePos = random_curve(curvPos)`，其中
+  `x ∈ center ± 0.75*Screen.width`、`y ∈ [center, center + 0.125*Screen.height]`。
+  `Update`：`t=clamp01(elapsed/time)`，`localPosition = bezier(starPos, curvePos, enPos, t)`；
+  `t>=1` → `Destroy(gameObject)`（**不是** SetActive）。
+- `AwardPulse`：`Awake` 记录 `base_scale = localScale`；
+  `scale = base_scale * (1 + scale_amount * (0.5*sin(2π*time/duration) + 0.5))`；
+  场景序列化 `scale_amount=0.08`、`duration=0.7`。即周期 0.7s、在 1.00–1.08 间脉动
+  （t=0 → 1.04，T/4 → 1.08，T/2 → 1.04，3T/4 → 1.00）。
+- `fix_award_visuals`（0xA95E58）：隐藏 `FlyTemplate` 的 `Text`（本场景为 null → no-op），
+  再对 `AwardWhite`/`AwardGold` 调 `fix_award_label`。
+- `fix_award_label`（0xA96744）：`Find("Text")` → `SetAsLastSibling`；`Text.fontSize=42`、
+  `color=(0,0,0,1)`；`RectTransform.sizeDelta=(180,60)`、`anchoredPosition=(0,15)`。
+  场景默认字号 36、200×60；运行时改成 42 / 180×60。
+
+### 14.5 强化页场景取证（`level0`，1080×1920 参考分辨率）
+
+- `CanvasScaler`：`ScaleWithScreenSize`、reference (1080,1920)、match 0.5。页面坐标原点为屏幕中心，
+  x∈[-540,540]、y∈[-960,960]（y 向上）；CSS 换算 `left%=(x+540)/1080`、`top%=(960-y)/1920`。
+- 关键锚点（页内坐标 → CSS 位置）：
+
+  | 名 | 对象 | 页内 | CSS |
+  |---|---|---|---|
+  | FlyStart | `UnusedExperience/FlyStart` | (0, 703.5) | (50%, 13.36%) |
+  | FlyEnd | `ProgressBar/FlyEnd` | (0, -526.5) | (50%, 77.42%) |
+  | FlyCurve | 页面根 | (0, 0) | (50%, 50%) |
+  | AbsorbPoint | `BodyImAndAni/AbsorbPoint` | (12, -361.5) | 861×337.5 |
+  | AwardCurve | `Award/CurvePosition` | (0, 0) | (50%, 50%) |
+  | AwardStartLeft/Right | `StartPositionLift/Right` | (-982.5,-75)/(997.5,-75) | 屏外左右 |
+  | AwardEndLeft/Right | `EndPositionLift/Right` | (-832.5,-420)/(832.5,-420) | 屏外左下/右下 |
+  | FlyTemplate | 页面根 | (0,0) 150×150 | inactive |
+  | UpgradeExpBtn | `UnderButton/UpgradeExpBtn` | (-255,-795) 469.5×147 | 图文 `UndateExpUi_1` |
+  | ResetExperience | `UnderButton/ResetExperience` | (255,-795) 469.5×147 | 图文 `UndateExpUi_2` |
+
+- 模板：`AbsorbTemplate`（inactive，子 `"1"/"2"/"3"` 各为 Image `absorb`、alpha 0）；
+  `FlyTemplate`（inactive，Image `exp_ball` + ExpBallTrail + ExperienceBezierObj）；
+  `AwardWhite`/`AwardGold`（inactive，根 252×252，`AwardExpBezierObj` + `Button` + 透明 Image；
+  子 `JiyuanTextIm`(`JiyuanTextW/G`)、`AwardImage`(`AwardPulse`+`Waward/Gaward`，277.5×276)、
+  `Text` 默认 `"100"`）。
+- 文案（Text，font `pingfang_bold`）：`灵元：0`(42 白)、`可用属性点：0`(42 黑)、
+  `每天回复一点`(36)、`重置次数：1/1`(36)、`0/100`(42)、各属性 `0`(42)、Award 数值运行时写入(42 黑)。
+- 贴图（强化页引用）：`UpdateBg`、`TitleBgNoLine`、`ReturnUpBtn`、`usedAttBg`、`UnderLine`、
+  `ResetAttTxtBg`、`ProgressBarBg`、`ProgressBar`、`BodyIm`、`Garde`、`BodyUnder`、`Power`、
+  `Wisdom`、`Physique`、`Family`、`UndateExpUi_1/2`、`absorb`、`exp_ball`、`JiyuanTextW/G`、
+  `Waward`、`Gaward`。主线 `web/assets/` 只有 15 张旧图，**上述强化页贴图全都不在主线**；
+  relay 也只镜像 `resource-manifest.json` 的 27 个文件（retrieve: 新增贴图 404）。
+
+### 14.6 网页实现与取舍（ADR-0076）
+
+- 新模块 `web/app/strengthen-fx.js`：反汇编数值常量 + 纯函数（`piecewise`/`bezier2`/
+  `bezierPoint`/`absorbFrame`/`randomCurve`/`flyControl`/`awardControl`/`awardPulse`/
+  `floatPhase`/`awardFlightPath`）+ DOM 编排（`playAbsorb`/`playFly`/`startAwardFlight`/
+  `reset`/`debugState`）。`meta-ui.js` 只负责触发与 DOM 差量更新。
+- 贴图策略：`absorb.png`（850×850 纯白径向光芒，alpha≤92）、`exp_ball.png`（120×120
+  紫白星芒球）、`Waward/Gaward`（185×184 黑白/金环球）等均只在研究目录；按
+  `docs/OPEN-SOURCE-ASSETS.md` **不自动复制**，全部用 CSS 渐变/圆锥光线/径向光晕兜底；
+  `gift_sprite` 14 个图标同理保持首字徽章兜底。
+- 吸收：`#st-absorb` 绝对定位在属性区中心，宽 = 屏宽 80%（861/1080）、高按 861:337.5，
+  3 个 `.st-absorb-ray`；按 `absorbFrame(i, elapsed)` 用 rAF 写 `translate(dx,dy) scale(s)`
+  与 `opacity`（通道偏移 16.5/13.5/15,49.5 按 861×337.5 缩放）；4.0s 后移除。
+  单点触发；长按不触发；离开强化页/重新进入时 `reset()`（对应 OnDisable 销毁 absorb_fx）。
+- 飞行：`#st-fly-layer` 内 `.st-fly-orb`（56px 紫色星芒球）+ 3 个 `.st-fly-trail`；
+  start =「灵元」行中心、end = 进度条中心、curve 基准 = 页面中心；控制点随机
+  `x=center±0.75W`、`y=center-0.25H..center`（Screen→页面尺寸；原版 Screen 像素与 canvas
+  单位混用不做逐像素复刻，比例与方向按反汇编）；1.0s 时球 `visibility:hidden`，拖尾冻结在
+  `t-lag` 位置，1.2s 全部移除；拖尾 lag 2/7/12 帧、尺寸 90/72/54（按 56/150 缩放）、颜色/alpha
+  用 §14.2 表。长按每 0.04s 一颗（实测 800ms 长按约 5 颗 + 15 拖尾）。
+- 浮动：`start_float` 映射为四属性 `＋` 字形的 CSS 线性 ping-pong（周期 2×duration =
+  2.8/3.2/2.4/2.6s）；原版 252px 图标按钮的 45/60/30/45px 幅度按 32/252 缩到
+  5.7/7.6/3.8/5.7px 并只动字形（按钮本体不动，保证点击命中）；每次 `renderStrengthen`
+  重建即从静止位重播（规避原版关闭页面时协程残留导致的漂移）。
+- 经验雨球：外层 `button.award-drop` 由 rAF 沿二次贝塞尔逐帧 `transform`；内层
+  `.award-orb` 用 CSS `award-pulse` 复现 0.08/0.7s（1.04→1.08→1.04→1.00→1.04）。
+  - 原版起点/终点在 1080×1920 页面屏外（左右 ±0.9W，y≈54%/72%），且 t>=1 直接 Destroy；
+    网页舞台只有 190px 高且采用「预生成 N 颗、全部收集」模型（ADR-0073），因此起点放在
+    舞台外（左 -0.15W / 右 1.15W，y=0.16H）、落点铺在舞台内（10 列 × 3 行网格 + 确定性
+    抖动，36px 球），控制点仍按 ±0.75W / 0.125H 随机；**到 1.0s 后停在落点保持可点**
+    （有意偏差：原版会销毁，网页要保证全收集可完成）。
+  - `renderAwardRain` 改为按 `ballId` 的 keyed diff：保留已存在球（避免原先每 100ms 整块
+    重建把 CSS 动画/飞行重置）、只增删变化项；收集后 `collected` 类 + 立即重绘移除。
+  - `#btn-strengthen` 改为先 `show('strengthen')` 再 `renderStrengthen()`，否则
+    `getBoundingClientRect()` 为 0，舞台尺寸会落到 320px 兜底（修复过）。
+- 礼物图标：§13.2 的 14 个 `gift_sprite` 映射已确认，但贴图只存在于研究参考目录，
+  主线 relay 只提供 27 个既有文件；按规则不自动复制，保持首字圆形徽章兜底。资源恢复若
+  后续要做，需要先由维护者更新 relay/manifest，再跑 `restore_assets.py --from-apk --apk <研究目录APK>`
+  （会重跑生成链并重建 `web/data/*.js`，需单独评估）或上传新贴图；在 relay 未更新前
+  往 `resource-manifest.json` 加条目会让 `--verify`/full-gate 失败。
+
+### 14.7 测试与命令（ADR-0076）
+
+```powershell
+node tools/test_restoration_m3.mjs            # fast：FX 纯函数/常量/absorb 时间线/贝塞尔/曲线/脉动/浮动/雨球路径
+node tools/test_restoration_strengthen.mjs    # 浏览器：float / absorb 逐帧 / fly 贝塞尔+拖尾+销毁 / 长按无吸收 / 雨球落点
+node tools/e2e_award.mjs                      # 真实 Chrome：两后端雨球贝塞尔+脉动+位移+守恒 + 升级吸收/飞行
+node tools/e2e_meta.mjs                       # 回归：强化加点/重置（属性按钮浮动不得影响点击命中）
+```
+
+- `test_restoration_m3.mjs`：校验 §14.1/14.2/14.4 的常量与公式（absorb 5 个时刻 × 3 通道、
+  piecewise 边界、贝塞尔、AwardPulse 4 个相位、float ping-pong、雨球 1..29 落点/控制点范围）。
+- `test_restoration_strengthen.mjs`：单点 → `#st-absorb` 3 通道与 `absorbFrame` 对齐、
+  1 颗 orb + 3 拖尾、起点/终点/控制点范围、orb 在贝塞尔上（误差 ≤10px）、1.2s 移除、
+  4.0s 吸收移除；长按 800ms → 无 `#st-absorb`、≥1 orb、拖尾=3×orb；雨球 `_fxFlight` 参数、
+  起点在舞台外、落点在舞台内、AwardPulse `award-pulse 0.7s`、落点误差 ≤2px。
+- `e2e_award.mjs`：每个后端（local + sqlite）16 项，含雨球路径/脉动/位移、守恒、升级后
+  absorb 3 通道、fly orb+3 拖尾、起点=灵元行/终点=进度条、贝塞尔位置、1.2s 销毁、4.0s 吸收消失。
+- `e2e_meta.mjs` 回归通过：属性按钮命中不受浮动影响。
+
+### 14.8 仍未闭合 / 保留偏差
+
+- 吸收三通道 scale0/1/2 为什么是 8.83/3.72/0.97 这类非整数绝对倍数（把 861×337.5 放大到
+  约 7600×2980，即全屏白闪再收缩）——数值确定，设计意图只能推断。
+- `random_curve` 把设备像素 `Screen.width/height` 直接加到 canvas 单位 local 坐标上
+  （单位混用）；网页按页面尺寸比例取 ±0.75W / 0.25H / 0.125H，未复刻设备像素差异。
+- `SafeArea` 在运行时是否缩小 pageH 未验证；`piecewise` 是否存在未内联的原始调用者未找到。
+- 原版经验雨球 t>=1 会 Destroy、未点到的球消失且 `localAwardNumber` 不递减（会继续刷球）；
+  网页保留「全收集」模型（落点可点、不消失），这是 ADR-0073 起既有的有意偏差。
+- 原版贴图（gift 图标、absorb、exp_ball、Waward/Gaward、ProgressHeart、TalkBtn 等）仍缺；
+  程序化兜底只覆盖时序/布局/颜色，不追求像素级还原。
+- 原版「飞行」确认是 icon + 拖尾，不是文字数字；§13.1 中「飞行数字」的假设已修正。

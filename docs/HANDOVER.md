@@ -9,7 +9,7 @@
 > 本地完整 APK 研究目录只作为参考，不要从其中复制原始 APK、解包物、素材、存档或生成资源到公开主线。
 >
 > **2026-12-15 换会话补充：** 本工作区主线 clone 是 `D:\dshWork\isekai-rebirth-simulator-web`（带 `.git`）；另一环境的本地副本 `D:\dshWork\isekai-rebirth-simulator-full-20261214` 在本工作区不存在，不要按该路径找目录。
-> GitHub `main` 已推进到 ADR-0075（2026-12-15；含 ADR-0066 存档导入/导出 + 冲突 UI、M1/M2、SimpleBar、ADR-0067～0075）；最新哈希以 `git log -1` 为准。
+> GitHub `main` 已推进到 ADR-0076（2026-12-15；含 ADR-0066 存档导入/导出 + 冲突 UI、M1/M2、SimpleBar、ADR-0067～0076）；最新哈希以 `git log -1` 为准。
 > 详细状态、验证结果和下一步见 `docs/HANDOVER-V2.md` 顶部「2026-12-15 换会话状态」。
 >
 > **2026-12-15 玩法侧全面复原专项：** M0 基线与 M1 开局/主链复原已完成，见 `docs/RESTORATION-MATRIX.md`
@@ -58,11 +58,20 @@
 > 静音问题。`test_restoration_bond_ui.mjs` 追加面板断言，`e2e_meta.mjs` 先开面板再送礼。
 > 未做 `gift_sprite` 礼物图标、`GiftBtn`/`TalkBtn` 贴图与面板背景图。
 >
-> **2026-12-15 晚 换会话交接（只整理文档，未实现功能）：** 下一会话读 `docs/REVERSE.md` §13：
-> 按其中命令继续 `SoulStrengthenController` 的 `play_absorb` / `play_fly` 反汇编（入口字段与
-> 下一段 offset 已记），再实现原版吸收/飞行动效；14 个礼物图标的 `gift_sprite` 映射也已由
-> 槽确认。贴图只在研究参考目录，主线没有 `source/`，不要自动复制，资源恢复路径见
-> `docs/OPEN-SOURCE-ASSETS.md`。功能状态仍以 ADR-0072～0075 为准。
+> **2026-12-15 晚 M3 吸收/飞行/浮动/经验雨球（ADR-0076，已推送）：** 按 `REVERSE.md §13.1`
+> 完成 `play_absorb` / `absorb_anim` / `piecewise` / `play_fly` / `ExperienceBezierObj` /
+> `ExpBallTrail` / `start_float` / `float_loop` / `float_step`，并顺带收尾经验雨球
+> `AwardExpBezierObj` / `AwardPulse`。新增 `web/app/strengthen-fx.js`：4.0s 三通道吸收、
+> exp_ball 1.0s 贝塞尔 + 3 层拖尾（1.2s 销毁）、四属性「＋」浮动、经验雨球 1.0s 贝塞尔 +
+> 0.08/0.7s 脉动；`renderAwardRain` 改 keyed diff；`#btn-strengthen` 先切屏再渲染。
+> 从研究目录 `level0` 提取了强化页场景坐标/模板/文案（`REVERSE.md §14.5`，供 M4）。
+> 原版贴图仍缺（relay 只镜像 27 个既有文件、新增贴图 404），按规则不自动复制，保持
+> CSS 兜底与礼物首字徽章。验证：`test_restoration_m3` / `test_restoration_strengthen` /
+> `e2e_award`（两后端各 16 项）/ `e2e_meta` 全部 PASS；fast gate 31 步 27 pass / 4 skip。
+> 未做：原版纹理接入、M4 整页重构、经验雨「漏点即销毁/持续刷球」复刻（见 ADR-0076）。
+> 本工作区 full gate：`node tools/check.mjs --all --json` **57 步：53 pass / 4 skip**（skip 为缺
+> `source/*.apk`），`ok=true`；顺手修了两处既有测试问题（`restoration-play-ui` 的 seed/pagehide
+> 竞态、`restoration-bond` 的周三日期 bug，见 `docs/TESTING.md`）。
 
 ---
 
