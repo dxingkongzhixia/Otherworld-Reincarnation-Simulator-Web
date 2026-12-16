@@ -8,6 +8,15 @@
 (() => {
   const SFX = window.GameAudio;
 
+  // GameFlow initial flow: AdvicePage.Duration = 3.0f (0x40400000);
+  // LoadingPage: 0.4f lead + Duration 2.0f (0x40000000) + 0.3f completion.
+  const INTRO_TIMINGS = {
+    adviceMs: 3000,
+    loadingDelayMs: 400,
+    loadingDurationMs: 2000,
+    loadingEndMs: 300,
+  };
+
   const $ = (sel) => document.querySelector(sel);
   const allScreens = () => document.querySelectorAll('.screen');
 
@@ -21,9 +30,9 @@
 
     /* ---------------- 音频 ---------------- */
 
-    /** 每个页面配一条 BGM：主菜单/选世界一首，进入某个世界就换成该世界的曲子 */
+    /** GameFlow.apply_state：只有 Playing(5) 用世界 BGM，其余状态都播主菜单 BGM */
     function bgmFor(screenId) {
-      if (state.worldKey && ['attrs', 'talents', 'play', 'death'].indexOf(screenId) !== -1) return state.worldKey;
+      if (state.worldKey && (screenId === 'play' || screenId === 'death')) return state.worldKey;
       return 'home';
     }
 
@@ -47,21 +56,91 @@
       // 第一次交互解锁自动播放（浏览器策略），顺手把 BGM 补上
       document.addEventListener('pointerdown', unlockAudio, { once: true });
       document.addEventListener('keydown', unlockAudio, { once: true });
-      // 统一音效：默认按钮是 ui，data-sfx 可覆盖
+      // 统一音效：只播放显式 data-sfx 的控件（原版 AudioManager 调用点很稀疏，
+      // 不是所有按钮都有声音；GameFlow/MenuController/SoulBond/Loading 见 ADR-0079）。
       document.addEventListener('click', (ev) => {
         const el = ev.target && ev.target.closest ? ev.target.closest('button') : null;
-        if (!el || el.id === 'btn-mute') return;
-        const kind = el.dataset && el.dataset.sfx;
-        if (kind === 'none') return;
+        if (!el) return;
         unlockAudio();
-        SFX.sfx(kind || 'ui');
+        const kind = el.dataset && el.dataset.sfx;
+        if (!kind || kind === 'none') return;
+        SFX.sfx(kind);
       }, true);
     }
 
     /* ---------------- 屏幕切换 ---------------- */
 
+    /** 是否走原版启动流程 Advice→Loading→Start；?intro=0/1 可覆盖，webdriver 测试默认跳过 */
+    function shouldPlayIntro() {
+      try {
+        const mode = new URLSearchParams(location.search).get('intro');
+        if (mode === '0') return false;
+        if (mode === '1') return true;
+      } catch (e) { /* ignore */ }
+      return !(typeof navigator !== 'undefined' && navigator.webdriver);
+    }
+
+    /** 开始原版启动流程：健康游戏提示 3s → 加载页 0.4s + 2s 进度 + 0.3s → Start */
+    function playIntro(done) {
+      const timings = INTRO_TIMINGS;
+      const loading = $('#screen-loading');
+      const fill = $('#loading-fill');
+      const bar = $('#loading-progress');
+      const percent = $('#loading-percent');
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        show('home');
+        if (typeof done === 'function') done();
+      };
+      const renderProgress = (p) => {
+        const value = Math.max(0, Math.min(1, p));
+        if (fill) fill.style.width = (value * 100).toFixed(2) + '%';
+        if (bar) bar.setAttribute('aria-valuenow', String(Math.round(value * 100)));
+        if (percent) percent.textContent = Math.round(value * 100) + '%';
+      };
+      show('advice');
+      const timer = window.setTimeout(() => {
+        if (finished) return;
+        show('loading');
+        if (SFX) SFX.sfx('loading');
+        renderProgress(0);
+        window.setTimeout(() => {
+          if (finished) return;
+          const startedAt = (window.performance && performance.now) ? performance.now() : Date.now();
+          const step = () => {
+            if (finished) return;
+            const elapsed = ((window.performance && performance.now) ? performance.now() : Date.now()) - startedAt;
+            const p = timings.loadingDurationMs > 0 ? elapsed / timings.loadingDurationMs : 1;
+            renderProgress(p);
+            if (p < 1) {
+              window.requestAnimationFrame(step);
+            } else {
+              renderProgress(1);
+              window.setTimeout(finish, timings.loadingEndMs);
+            }
+          };
+          window.requestAnimationFrame(step);
+        }, timings.loadingDelayMs);
+        // 若页面被隐藏/节流导致 rAF 暂停，仍要在总时长后回主菜单（不留下死锁）
+        window.setTimeout(() => {
+          if (!finished) {
+            renderProgress(1);
+            window.setTimeout(finish, timings.loadingEndMs);
+          }
+        }, timings.loadingDelayMs + timings.loadingDurationMs + 50);
+      }, timings.adviceMs);
+      return timer;
+    }
+
     function show(id) {
       allScreens().forEach((s) => s.classList.toggle('active', s.id === 'screen-' + id));
+      const app = document.getElementById('app');
+      if (app) {
+        app.dataset.world = state.worldKey || '';
+        app.classList.toggle('intro-mode', id === 'advice' || id === 'loading');
+      }
       window.scrollTo(0, 0);
       if (SFX) SFX.bgm(bgmFor(id));
     }
@@ -70,7 +149,6 @@
     function bindNavigation() {
       $('#btn-enter').addEventListener('click', () => show('world'));
       document.querySelectorAll('[data-back]').forEach((b) => {
-        b.dataset.sfx = 'back';
         b.addEventListener('click', () => show(b.dataset.back));
       });
     }
@@ -87,6 +165,8 @@
       escapeHtml,
       show,
       bgmFor,
+      shouldPlayIntro,
+      playIntro,
       unlockAudio,
       initAudio,
       bindNavigation,
@@ -94,5 +174,5 @@
     };
   }
 
-  window.AppUI = { create, $, allScreens, escapeHtml };
+  window.AppUI = { create, $, allScreens, escapeHtml, INTRO_TIMINGS };
 })();

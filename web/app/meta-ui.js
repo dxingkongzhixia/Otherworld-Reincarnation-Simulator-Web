@@ -21,6 +21,7 @@
     let bondRole = 0;        // SoulBondController.current_role（UI 状态，不存档）
     let talkCycle = 0;       // SoulBondController.talk_cycle（每次点聊天 +1 天偏移）
     let talkHideTimer = 0;   // SoulBondController.talk_hide（hide_talk 协程）
+    let heartTip = -1;       // SoulBondController.heart_tip（0/1/2 选中，-1 隐藏）
     let giftCloseTimer = null;
     let awardTickTimer = null;
     let resetTipTimer = null;
@@ -37,6 +38,50 @@
     // GiftDragItem.OnEndDrag：eventData.position.y > Screen.height * 0.35f（Unity 坐标自下而上）。
     const BOND_GIFT_DROP_BOTTOM_RATIO = 0.35;
     const BOND_GIFT_DRAG_START_PX = 6;
+    // SoulBondController.update_milestones（0xA92C38）+ toggle_heart_tip（0xA943E4）：
+    // 阈值 FieldRVA [5,15,20]；SR 文案 修为+3/+5/+8，SSR 文案 羁绊天赋/羁绊天赋/羁绊满。
+    const BOND_HEART_LEVELS = [5, 15, 20];
+    const BOND_HEART_TIP_SUFFIX = {
+      sr: [' 修为+3', ' 修为+5', ' 修为+8'],
+      ssr: [' 羁绊天赋', ' 羁绊天赋', ' 羁绊满'],
+    };
+    function bondHeartTipText(roleId, index) {
+      const suffix = (roleId === 1 ? BOND_HEART_TIP_SUFFIX.ssr : BOND_HEART_TIP_SUFFIX.sr)[index] || '';
+      return 'Lv.' + BOND_HEART_LEVELS[index] + suffix;
+    }
+    function applyBondHeartTip() {
+      document.querySelectorAll('#bd-hearts .bond-heart').forEach((btn) => {
+        const idx = Number(btn.dataset.index);
+        const active = idx === heartTip;
+        btn.classList.toggle('is-tip-open', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      document.querySelectorAll('#bd-heart-tips .bond-heart-tip').forEach((el) => {
+        el.hidden = Number(el.dataset.index) !== heartTip;
+      });
+    }
+    /** 原版 toggle_heart_tip：先 click，再在 index 与 -1 间切换，只显示选中的里程碑文案。 */
+    function toggleBondHeartTip(index) {
+      if (window.GameAudio) window.GameAudio.sfx('ui'); // toggle_heart_tip 0xA943E4 +0x44
+      heartTip = heartTip === index ? -1 : index;
+      applyBondHeartTip();
+    }
+    // SoulBondController.gift_sprite (VA 0xA927B4) / docs/REVERSE.md §13.2.
+    // 贴图缺失时保留 .gift-mark 首字圆形徽章兜底。
+    const BOND_GIFT_SPRITES = [
+      'YanZhi', 'YuHu', 'TianChiYuLu', 'ZhuLingDan', 'XiuXianYiWenLu',
+      'GuYuanDan', 'YiQiCao', 'JuLingSan', 'item_9', 'BiWuHan',
+      'item_11', 'item_12', 'item_13', 'item_14',
+    ];
+    function bondGiftSprite(giftId) {
+      const idx = Number(giftId) - 1;
+      if (!Number.isInteger(idx) || idx < 0 || idx >= BOND_GIFT_SPRITES.length) return '';
+      return 'assets/' + BOND_GIFT_SPRITES[idx] + '.png';
+    }
+    function bondGiftIconVar(giftId) {
+      const url = bondGiftSprite(giftId);
+      return url ? 'url("' + url + '")' : 'none';
+    }
 
     /** 先读 localStorage 那份，保证 Meta.data 永远可用；再处理每日重置 */
     function loadMeta() {
@@ -186,10 +231,11 @@
           ? ' style="--st-float-amp:' + fl.cssAmplitude + 'px;--st-float-dur:' + (fl.duration * 2).toFixed(1) + 's"'
           : '';
         const row = document.createElement('div');
-        row.className = 'attr-row';
+        row.className = 'attr-row st-attr-row st-' + f;
+        row.dataset.f = f;
         row.innerHTML = '<span class="name">' + Meta.ATTR_LABEL[f] + '</span><span></span>' +
           '<span class="val">' + d[f] + '</span>' +
-          '<button data-f="' + f + '" data-sfx="attr"' + (d.attribute < 1 ? ' disabled' : '') +
+          '<button data-f="' + f + '"' + (d.attribute < 1 ? ' disabled' : '') +
           '><span class="attr-plus"' + floatStyle + '>＋</span></button>';
         box.appendChild(row);
       }
@@ -252,6 +298,7 @@
       talkCycle += 1;
       showBondTalk();
       stopBondTalkHide();
+      if (window.GameAudio) window.GameAudio.sfx('ui'); // SoulBondController.refresh_talk 0xA93A34 +0x1B0
       talkHideTimer = window.setTimeout(() => {
         talkHideTimer = 0;
         hideBondTalk();
@@ -273,6 +320,8 @@
         card.type = 'button';
         card.className = 'talent-card gift-card' + (soldOut ? ' is-soldout' : '');
         const mark = String(g.name || '').slice(0, 1) || '礼';
+        card.style.setProperty('--gift-icon', bondGiftIconVar(g.id));
+        card.dataset.giftSprite = bondGiftSprite(g.id);
         // 原版 add_gift_cell：Name / 灵元 Price / Exp（+exp，bonus 时追加 +20% 并换色）。
         card.innerHTML =
           '<span class="gift-mark" aria-hidden="true">' + escapeHtml(mark) + '</span>' +
@@ -296,6 +345,7 @@
       if (!panel || !panel.hidden) return;
       const role = Meta.role(bondRole) || Meta.role(0);
       if (!role) return;
+      if (window.GameAudio) window.GameAudio.sfx('ui'); // SoulBondController.open_gift_panel 0xA93D3C
       renderGiftGrid(role, new Date().getDay(), Meta.ssrUnlocked());
       setGiftStatus('');
       giftPanelScrollY = window.scrollY || window.pageYOffset || 0;
@@ -364,17 +414,35 @@
       const lockEl = $('#bd-lock');
       if (lockEl) lockEl.textContent = (bondRole === 1 && !unlocked) ? '白洛竹 SSR 尚未解锁（SR 好感 5 级解锁）' : '';
 
-      // 心形里程碑：5 / 15 / 20 级
+      // 心形里程碑：5 / 15 / 20 级；点击切换对应 milestone_label（toggle_heart_tip）
       const heartsEl = $('#bd-hearts');
       if (heartsEl) {
         heartsEl.innerHTML = '';
-        [5, 15, 20].forEach((lv) => {
-          const heart = document.createElement('span');
+        BOND_HEART_LEVELS.forEach((lv, index) => {
+          const tipText = bondHeartTipText(bondRole, index);
+          const heart = document.createElement('button');
+          heart.type = 'button';
           heart.className = 'bond-heart' + (role.level >= lv ? ' is-on' : '');
           heart.textContent = '♥';
-          heart.title = '好感 ' + lv + ' 级';
           heart.dataset.level = String(lv);
+          heart.dataset.index = String(index);
+          heart.title = tipText;
+          heart.setAttribute('aria-label', tipText);
+          heart.setAttribute('aria-pressed', heartTip === index ? 'true' : 'false');
+          heart.addEventListener('click', () => toggleBondHeartTip(index));
           heartsEl.appendChild(heart);
+        });
+      }
+      const heartTipsEl = $('#bd-heart-tips');
+      if (heartTipsEl) {
+        heartTipsEl.innerHTML = '';
+        BOND_HEART_LEVELS.forEach((lv, index) => {
+          const tip = document.createElement('span');
+          tip.className = 'bond-heart-tip' + (role.level >= lv ? ' is-reached' : '');
+          tip.dataset.index = String(index);
+          tip.textContent = bondHeartTipText(bondRole, index);
+          tip.hidden = heartTip !== index;
+          heartTipsEl.appendChild(tip);
         });
       }
 
@@ -409,8 +477,10 @@
       if (gift) gift.textContent = text;
     }
 
-    /** SoulBondController.send_gift 的成功/失败公共路径（点击与拖拽释放共用）。 */
+    /** SoulBondController.send_gift（0xA93F04）的开始路径：点击与拖拽释放共用。 */
     function giveGift(giftId, roleId) {
+      // 原版 send_gift 在拿到非空 gift 后先播 AudioManager.click，再校验/扣费。
+      if (window.GameAudio) window.GameAudio.sfx('ui');
       const r = Meta.sendGift(Number(giftId), roleId);
       renderBond();  // send_gift 成功后调用 refresh()：礼物次数/心/进度/预填对话都会刷新
       setStatus(r.msg);
@@ -453,6 +523,7 @@
         giftDrag.card.classList.add('is-dragging');
         const ghost = document.createElement('div');
         ghost.className = 'gift-drag-ghost';
+        ghost.style.setProperty('--gift-icon', bondGiftIconVar(giftDrag.giftId));
         ghost.textContent = '赠送 · ' + giftDrag.giftName;
         document.body.appendChild(ghost);
         giftDrag.ghost = ghost;
@@ -476,8 +547,7 @@
         window.setTimeout(() => { giftClickSuppressed = false; }, 0);
       }
       if (dropped) {
-        // GiftDragItem.on_drop 也走 send_gift；原版 send_gift 自己会播 AudioManager.click。
-        if (window.GameAudio) window.GameAudio.sfx('ui');
+        // GiftDragItem.on_drop 也走 send_gift；click 音效由 giveGift 内部统一播放。
         giveGift(d.giftId, d.roleId);
       }
     }
@@ -643,7 +713,9 @@
             setStatus('白洛竹 SSR 尚未解锁（SR 好感 5 级解锁）');
             return;
           }
+          if (window.GameAudio) window.GameAudio.sfx('ui'); // switch_role 0xA937CC +0x80
           bondRole = rid;
+          heartTip = -1; // switch_role 0xA938A8：heart_tip = -1 并隐藏全部 milestone labels
           talkCycle = 0;
           // switch_role（0xA937CC）：停止 hide_talk、隐藏 talk_root、talk_cycle=0。
           stopBondTalkHide();
@@ -690,7 +762,6 @@
       window.addEventListener('pointermove', onGiftPointerMove, { passive: false });
       window.addEventListener('pointerup', onGiftPointerUp);
       window.addEventListener('pointercancel', onGiftPointerCancel);
-      $('#btn-st-back').dataset.sfx = 'back';
       $('#btn-st-back').addEventListener('click', () => {
         if (FX) FX.reset();
         show('home');
@@ -701,7 +772,6 @@
         if (box) box.textContent = '';
         show('giftcode');
       });
-      $('#btn-gift-back').dataset.sfx = 'back';
       $('#btn-gift-back').addEventListener('click', () => {
         if (giftCloseTimer) { window.clearTimeout(giftCloseTimer); giftCloseTimer = null; }
         show('home');
@@ -723,12 +793,10 @@
           }, 2000);
         }
       });
-      $('#btn-bd-back').dataset.sfx = 'back';
       $('#btn-bd-back').addEventListener('click', () => {
         closeGiftPanel({ silent: true, restoreScroll: false });
         show('home');
       });
-      $('#btn-upgrade').dataset.sfx = 'upgrade';
       bindUpgradeLongPress();
       $('#btn-st-reset').addEventListener('click', () => {
         if (!Meta.resetPoints()) showResetTip();

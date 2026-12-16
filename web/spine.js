@@ -94,6 +94,10 @@
     const img = await loadImage(S.image);
     const baseTexture = PIXI.BaseTexture.from(img);
     if (!baseTexture || !baseTexture.valid) throw new Error('贴图不可用');
+    // 立绘画布通常比图集（1190×777）小很多，线性过滤 + mipmap 让缩小采样更干净；
+    // WebGL1 下 NPOT 贴图开 mipmap 可能失败，失败时 pixi 会保留基础贴图，画布仍可用。
+    if (PIXI.SCALE_MODES) baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR;
+    if (PIXI.MIPMAP_MODES && 'mipmap' in baseTexture) baseTexture.mipmap = PIXI.MIPMAP_MODES.ON;
     const atlas = new PIXI.spine.TextureAtlas(S.atlas, (pageName, callback) => {
       callback(baseTexture);
     });
@@ -151,6 +155,14 @@
       this.status = 'loading';
       container.classList.remove('spine-on');
 
+      // file:// 双击打开时 Chrome 会把本地图片视为跨源，WebGL texImage2D 会抛 SecurityError
+      // （画布空白且每帧报错）。直接不走 WebGL，保留静态立绘兜底；http(s) 下正常播放 Spine。
+      if (typeof location !== 'undefined' && location.protocol === 'file:') {
+        this.status = 'failed';
+        this.lastError = 'file:// 下 WebGL 不允许上传本地图片纹理，使用静态立绘';
+        return null;
+      }
+
       let PIXI;
       try {
         PIXI = await ensurePixi();
@@ -181,6 +193,8 @@
       let app;
       let spine;
       try {
+        // 超采样：桌面 DPR=1 也至少按 2× 渲染再交给 CSS 缩小，避免人物边缘发虚/锯齿。
+        const dpr = window.devicePixelRatio || 1;
         app = new PIXI.Application({
           view: canvas,
           width: Math.max(1, container.clientWidth),
@@ -188,7 +202,7 @@
           backgroundAlpha: 0,
           antialias: true,
           autoDensity: true,
-          resolution: Math.min(window.devicePixelRatio || 1, 2),
+          resolution: Math.min(3, Math.max(2, dpr * 1.25)),
           powerPreference: 'low-power',
         });
         spine = new PIXI.spine.Spine(spineData);
@@ -221,12 +235,34 @@
         if (role !== undefined) boundRole = Number(role) === 1 ? 1 : 0;
         playAnimation(name, false);
       };
+      // 只有 animation_1/2 是循环待机；聊天/送礼等一次性动画播完后回到当前角色待机，
+      // 否则 Spine 会把角色停在最后一帧（用户反馈的“动画有问题”）。
+      const idleNames = {};
+      idleNames[ANIM_IDLE_SR] = true;
+      idleNames[ANIM_IDLE_SSR] = true;
+      const resumeIdle = () => {
+        const idle = idleName(boundRole);
+        if (hasAnim(idle)) spine.state.setAnimation(0, idle, true);
+        else if (names.length) spine.state.setAnimation(0, names[0], true);
+      };
+      spine.state.addListener({
+        complete: (entry) => {
+          const name = entry && entry.animation && entry.animation.name;
+          if (!name || idleNames[name]) return;
+          resumeIdle();
+        },
+      });
       // 手动「换动作」按钮用：保留所有 5 段动画的浏览入口。
       let index = Math.max(0, names.indexOf(ANIM_IDLE_SR));
       const cycle = () => {
         if (!names.length) return;
         index = (index + 1) % names.length;
-        spine.state.setAnimation(0, names[index], true);
+        const name = names[index];
+        if (idleNames[name]) {
+          playIdle(name === ANIM_IDLE_SSR ? 1 : 0);
+        } else {
+          spine.state.setAnimation(0, name, false);
+        }
       };
       if (names.length) playIdle(0);
 

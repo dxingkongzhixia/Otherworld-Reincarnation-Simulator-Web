@@ -3,7 +3,8 @@
 
 原始表每条 51 个字段、大量冗余（时间戳/图片ID 等）。这里保留引擎真正用到的字段，
 以及游玩行卡作者面板用到的 author/like/dislike（ADR-0072），并转成定长数组，
-体积约降到原来的 1/4。
+体积约降到原来的 1/4。原始 JSON 的 picture/tag/islike/isdislike 在运行时 event_record
+中没有对应字段（ADR-0079 审计），因此继续不输出。
 
 输出：
     web/data/<world>.json    {"name":..., "roots":[...], "events": {id: [...]}}

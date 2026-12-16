@@ -1,7 +1,7 @@
 {
   "format": "isekai-resource-manifest",
   "version": 1,
-  "generatedAt": "2026-12-14T06:24:27Z",
+  "generatedAt": "2026-12-16T06:36:44Z",
   "relay": {
     "baseUrl": "",
     "note": "Set --relay-base to a mirror that serves the same relative paths with matching SHA-256."
@@ -14,11 +14,81 @@
       "source": "generated:build_web_spine"
     },
     {
+      "path": "web/assets/12+.png",
+      "bytes": 4204,
+      "sha256": "c0f8b9b8c932e10878a9f625a95067c51ca2c3872fb1c3ecbd8d00115dd07ae3",
+      "source": "apk:textures:12+.png",
+      "apkSource": "assets/textures/12+.png"
+    },
+    {
+      "path": "web/assets/absorb.png",
+      "bytes": 134771,
+      "sha256": "b6e3965e334abf08ecc348d3bdb0201e85dd5df0ab9bd86de3ddd1afb8623d47",
+      "source": "apk:textures:absorb.png",
+      "apkSource": "assets/textures/absorb.png"
+    },
+    {
+      "path": "web/assets/ActivationBg.png",
+      "bytes": 68579,
+      "sha256": "dfc9905a95fb1b4088502b7ff403d0d5118bf6a14d0eb1c2455dc4495f02c883",
+      "source": "apk:textures:ActivationBg.png",
+      "apkSource": "assets/textures/ActivationBg.png"
+    },
+    {
+      "path": "web/assets/agi.png",
+      "bytes": 10872,
+      "sha256": "3b9da788d5024e6f93b5cd27a510720376097849480242ac0ba87929ae8dc552",
+      "source": "apk:textures:agi.png",
+      "apkSource": "assets/textures/agi.png"
+    },
+    {
+      "path": "web/assets/agim.png",
+      "bytes": 5379,
+      "sha256": "695784795465bb69c7b81473254128df79da6b4704cecc68dfc81920b4bf3627",
+      "source": "apk:textures:agim.png",
+      "apkSource": "assets/textures/agim.png"
+    },
+    {
+      "path": "web/assets/Att_fam.png",
+      "bytes": 4946,
+      "sha256": "c42e3d5891aebf4268180af8f2762ec212b6a5d0fc1282ad2e5d0dc2f4cf44d7",
+      "source": "apk:textures:Att_fam.png",
+      "apkSource": "assets/textures/Att_fam.png"
+    },
+    {
+      "path": "web/assets/Att_magic.png",
+      "bytes": 4448,
+      "sha256": "67c8f3ab81c8945076ffa19ff4393d7492751ec712a8b111091f9a90ba35a005",
+      "source": "apk:textures:Att_magic.png",
+      "apkSource": "assets/textures/Att_magic.png"
+    },
+    {
+      "path": "web/assets/Att_power.png",
+      "bytes": 3563,
+      "sha256": "a0bb8299947b85ae362970d9612ce91592711a6a0e0bf6e4f22fdc09145184e0",
+      "source": "apk:textures:Att_power.png",
+      "apkSource": "assets/textures/Att_power.png"
+    },
+    {
+      "path": "web/assets/Att_wit.png",
+      "bytes": 4516,
+      "sha256": "22a9db36f7d8c1094cb91d316f6adad1af8bdf36584eebf07f8758fd6c954fac",
+      "source": "apk:textures:Att_wit.png",
+      "apkSource": "assets/textures/Att_wit.png"
+    },
+    {
       "path": "web/assets/Attribute_title.png",
       "bytes": 16363,
       "sha256": "904498a9d619f715c2cb7ff00b36825924bb097399bbaa5358d3a6430cbe7564",
       "source": "apk:textures:Attribute_title.png",
       "apkSource": "assets/textures/Attribute_title.png"
+    },
+    {
+      "path": "web/assets/AttributeBg.png",
+      "bytes": 51763,
+      "sha256": "4f3e446d8e003ab8053ef5b1495bfd18d51b73d3eb610081c26a88707770180e",
+      "source": "apk:textures:AttributeBg.png",
+      "apkSource": "assets/textures/AttributeBg.png"
     },
     {
       "path": "web/assets/audio/BackOrTanle.wav",
@@ -90,11 +160,207 @@
       "apkSource": "assets/textures/BaiLuozhuSSR.png"
     },
     {
+      "path": "web/assets/BaiName.png",
+      "bytes": 6181,
+      "sha256": "48eed574d57ff8d773ca14966c214ffdd1105f29558818915d1ac3763d048b1d",
+      "source": "apk:textures:BaiName.png",
+      "apkSource": "assets/textures/BaiName.png"
+    },
+    {
+      "path": "web/assets/BiWuHan.png",
+      "bytes": 11390,
+      "sha256": "852db17cecaba91bbbb77fe4c828422b21100d3cd55755652e082a81fa1535c3",
+      "source": "apk:textures:BiWuHan.png",
+      "apkSource": "assets/textures/BiWuHan.png"
+    },
+    {
+      "path": "web/assets/BodyIm.png",
+      "bytes": 233781,
+      "sha256": "723209ec4f7f008bd1e538088d483c10b45fdb0ff994516a99eded5e92ed3df7",
+      "source": "apk:textures:BodyIm.png",
+      "apkSource": "assets/textures/BodyIm.png"
+    },
+    {
+      "path": "web/assets/BodyUnder.png",
+      "bytes": 60130,
+      "sha256": "30ae20e135af48f298d5e5f84458ce1bcbed8ddd93c3f627147c8498e008a868",
+      "source": "apk:textures:BodyUnder.png",
+      "apkSource": "assets/textures/BodyUnder.png"
+    },
+    {
+      "path": "web/assets/Border_1.png",
+      "bytes": 3847,
+      "sha256": "b23f03c41870c701307acfef6bd61185609a13297be7ba391e263e585ba42b57",
+      "source": "apk:textures:Border_1.png",
+      "apkSource": "assets/textures/Border_1.png"
+    },
+    {
+      "path": "web/assets/Border_3.png",
+      "bytes": 41683,
+      "sha256": "c9106c46b6490edb4a24420400a1ef7b52fcd9046952d64287a55fd654e12709",
+      "source": "apk:textures:Border_3.png",
+      "apkSource": "assets/textures/Border_3.png"
+    },
+    {
+      "path": "web/assets/Border_selsected.png",
+      "bytes": 1724,
+      "sha256": "93f09a0f50918fbe19f0959b354d56a15f95cfe45290c14c93be5b2c11de61c2",
+      "source": "apk:textures:Border_selsected.png",
+      "apkSource": "assets/textures/Border_selsected.png"
+    },
+    {
+      "path": "web/assets/boxbgnobtn.png",
+      "bytes": 8244,
+      "sha256": "6545459f6d4dc58b8cb81b8595b253048e562dc8f2ae5c699c606e1edb1e9088",
+      "source": "apk:textures:boxbgnobtn.png",
+      "apkSource": "assets/textures/boxbgnobtn.png"
+    },
+    {
+      "path": "web/assets/boxxiuxian.png",
+      "bytes": 45328,
+      "sha256": "1397dd40bb90bc94e11ea461e2d9525e2707e8486c96f951fbffd55ed7f3664a",
+      "source": "apk:textures:boxxiuxian.png",
+      "apkSource": "assets/textures/boxxiuxian.png"
+    },
+    {
+      "path": "web/assets/btn_add_gold.png",
+      "bytes": 1960,
+      "sha256": "93d3a70602ad8d8bdb538d75502a575f22c93520835cf84489eadbede24c4b13",
+      "source": "apk:textures:btn_add_gold.png",
+      "apkSource": "assets/textures/btn_add_gold.png"
+    },
+    {
+      "path": "web/assets/btn_min_gold.png",
+      "bytes": 1736,
+      "sha256": "c77da2a8b3f4432e1488fa61aae419232cec2ee3fbd2007e4da11e35f90ed6a4",
+      "source": "apk:textures:btn_min_gold.png",
+      "apkSource": "assets/textures/btn_min_gold.png"
+    },
+    {
+      "path": "web/assets/c_box.png",
+      "bytes": 1459,
+      "sha256": "07c5df4fd2c74ac1cb288bcd34b3dd2cf847207d9b3eef7f22bbe64d0acaa093",
+      "source": "apk:textures:c_box.png",
+      "apkSource": "assets/textures/c_box.png"
+    },
+    {
+      "path": "web/assets/chare.png",
+      "bytes": 5008,
+      "sha256": "04b8c45bbbfdc6470b93eaedfafedbbafef261a1d3f4c38846fc447407f1ae53",
+      "source": "apk:textures:chare.png",
+      "apkSource": "assets/textures/chare.png"
+    },
+    {
+      "path": "web/assets/charm.png",
+      "bytes": 10171,
+      "sha256": "6b2772bcaed072a53a3ede47506624213bf7496b8e1d2550aca3111c1009e94f",
+      "source": "apk:textures:charm.png",
+      "apkSource": "assets/textures/charm.png"
+    },
+    {
+      "path": "web/assets/choseWorld_Mohuan.png",
+      "bytes": 56567,
+      "sha256": "3f68954b0fa60cdb216e534385564b522ab689ca4951467ce202cf6c3ab78f70",
+      "source": "apk:textures:choseWorld_Mohuan.png",
+      "apkSource": "assets/textures/choseWorld_Mohuan.png"
+    },
+    {
+      "path": "web/assets/choseWorld_Random.png",
+      "bytes": 50692,
+      "sha256": "22c2d8022419c225e2989b93b2ce3f2d40a3c4d9c446dd370a0e0cdd8377957f",
+      "source": "apk:textures:choseWorld_Random.png",
+      "apkSource": "assets/textures/choseWorld_Random.png"
+    },
+    {
+      "path": "web/assets/choseWorld_Xiuxian.png",
+      "bytes": 51597,
+      "sha256": "7f67bd9b91c350fe5cc004f59f2a68299c85ebf836d920d48be54fcf59d57316",
+      "source": "apk:textures:choseWorld_Xiuxian.png",
+      "apkSource": "assets/textures/choseWorld_Xiuxian.png"
+    },
+    {
+      "path": "web/assets/ChoseWorldBg.png",
+      "bytes": 33276,
+      "sha256": "01d81c0ee007b4b13d70de84ea373c92851395834b01ee99cce23711619eccf9",
+      "source": "apk:textures:ChoseWorldBg.png",
+      "apkSource": "assets/textures/ChoseWorldBg.png"
+    },
+    {
       "path": "web/assets/city_bg.png",
       "bytes": 137287,
       "sha256": "59369ad92bdffba57b5fabe53574bbf70557dff1891353c30d3895957fbe17b9",
       "source": "apk:textures:city_bg.png",
       "apkSource": "assets/textures/city_bg.png"
+    },
+    {
+      "path": "web/assets/city_box.png",
+      "bytes": 96955,
+      "sha256": "95471848733b79bf1366034b9f9f909a2d496cc6f0a2ac84814eba92514f6ae2",
+      "source": "apk:textures:city_box.png",
+      "apkSource": "assets/textures/city_box.png"
+    },
+    {
+      "path": "web/assets/city_button.png",
+      "bytes": 6896,
+      "sha256": "e0fbd5e388dd433fbb9aca3e2c170ca5225066174bf6bac38819fc43448ac7cc",
+      "source": "apk:textures:city_button.png",
+      "apkSource": "assets/textures/city_button.png"
+    },
+    {
+      "path": "web/assets/click_btn.png",
+      "bytes": 4114,
+      "sha256": "9d8de31bc3f3dcf9ea347cb3e1ce67d7212f2023a2171d256ef669f8be40b75f",
+      "source": "apk:textures:click_btn.png",
+      "apkSource": "assets/textures/click_btn.png"
+    },
+    {
+      "path": "web/assets/cloud.png",
+      "bytes": 36684,
+      "sha256": "a7a8f983c2036f758cf632961b36f4df4ad4c4afb07297f97d382995531bd9a8",
+      "source": "apk:textures:cloud.png",
+      "apkSource": "assets/textures/cloud.png"
+    },
+    {
+      "path": "web/assets/conmitbg.png",
+      "bytes": 3171,
+      "sha256": "3162f83b21753016848766f234798ae423e082d955c1b7b6aab4c45b485169e7",
+      "source": "apk:textures:conmitbg.png",
+      "apkSource": "assets/textures/conmitbg.png"
+    },
+    {
+      "path": "web/assets/ContentTalent.png",
+      "bytes": 17122,
+      "sha256": "5c72197bf058390c7076c92c696da02f647efabef808540c920dfeef0d559ec3",
+      "source": "apk:textures:ContentTalent.png",
+      "apkSource": "assets/textures/ContentTalent.png"
+    },
+    {
+      "path": "web/assets/d3133177-6c40-4294-8b19-866f163cce4f.png",
+      "bytes": 3198,
+      "sha256": "2c1b4684f193e5a488ed28e305c6535dfd15fdaa8e08152600e526f66e25c879",
+      "source": "apk:textures:d3133177-6c40-4294-8b19-866f163cce4f.png",
+      "apkSource": "assets/textures/d3133177-6c40-4294-8b19-866f163cce4f.png"
+    },
+    {
+      "path": "web/assets/dcd1b1fe-25a7-4547-a5a9-dc16e27e40d1.png",
+      "bytes": 193758,
+      "sha256": "c71a25cc29c5e75d37767f0ed98f2a160e8fe81d66e8ed79be111bd023e7337d",
+      "source": "apk:textures:dcd1b1fe-25a7-4547-a5a9-dc16e27e40d1.png",
+      "apkSource": "assets/textures/dcd1b1fe-25a7-4547-a5a9-dc16e27e40d1.png"
+    },
+    {
+      "path": "web/assets/end_btn.png",
+      "bytes": 5322,
+      "sha256": "eb657c935cdf79fe8023fd71361acd09cb49b46379a22206bee56f6490d2c242",
+      "source": "apk:textures:end_btn.png",
+      "apkSource": "assets/textures/end_btn.png"
+    },
+    {
+      "path": "web/assets/exp_ball.png",
+      "bytes": 8742,
+      "sha256": "9a42b724cabb97902c947fd327e95c09f33d0ab1953961a69bf1500f96f0cef0",
+      "source": "apk:textures:exp_ball.png",
+      "apkSource": "assets/textures/exp_ball.png"
     },
     {
       "path": "web/assets/Experience.png",
@@ -104,11 +370,53 @@
       "apkSource": "assets/textures/Experience.png"
     },
     {
+      "path": "web/assets/fam.png",
+      "bytes": 11168,
+      "sha256": "28da5c2a1201f154085a859324ff014e2f624fb7a78fd3752ab28c2c78cf31be",
+      "source": "apk:textures:fam.png",
+      "apkSource": "assets/textures/fam.png"
+    },
+    {
+      "path": "web/assets/fami.png",
+      "bytes": 5507,
+      "sha256": "8fea72c7c99fdf5b2cf92a28ee7d6e22a09d2d7eddf474cb060da402ea121a6d",
+      "source": "apk:textures:fami.png",
+      "apkSource": "assets/textures/fami.png"
+    },
+    {
+      "path": "web/assets/Family.png",
+      "bytes": 42264,
+      "sha256": "a5ec12f4b6376a24010fb8587019100690b7e272cda4bbb8ed0e216ce823fe97",
+      "source": "apk:textures:Family.png",
+      "apkSource": "assets/textures/Family.png"
+    },
+    {
       "path": "web/assets/fantasy_bg.png",
       "bytes": 252656,
       "sha256": "1c01199f25bfa6415bcbdcbcd4613e6832b5efc20dd1f74dd00984466301171c",
       "source": "apk:textures:fantasy_bg.png",
       "apkSource": "assets/textures/fantasy_bg.png"
+    },
+    {
+      "path": "web/assets/fantasy_content.png",
+      "bytes": 465509,
+      "sha256": "9cf0985be0293fcff8f4cf5c55c749e5cbde43ff251fce90bfbf108210734e57",
+      "source": "apk:textures:fantasy_content.png",
+      "apkSource": "assets/textures/fantasy_content.png"
+    },
+    {
+      "path": "web/assets/fantBg.png",
+      "bytes": 18941,
+      "sha256": "64f2587aeccbcf69b0e8e1ab99b15e5065b3cef6b94d0dd6d0969ed31f5cb236",
+      "source": "apk:textures:fantBg.png",
+      "apkSource": "assets/textures/fantBg.png"
+    },
+    {
+      "path": "web/assets/fonts/pingfang_bold.ttf",
+      "bytes": 10923212,
+      "sha256": "96ec2276d8e77453e0e44f1e9633ee513396f2eeabb3d330f9e9306343b25fd9",
+      "source": "apk:fonts:pingfang_bold.ttf",
+      "apkSource": "assets/fonts/pingfang_bold.ttf"
     },
     {
       "path": "web/assets/FriendShip.png",
@@ -118,6 +426,27 @@
       "apkSource": "assets/textures/FriendShip.png"
     },
     {
+      "path": "web/assets/FriendsShipGold.png",
+      "bytes": 36794,
+      "sha256": "7d5ca99df20ee3e1a4d4eba9bf87ba870481a60c568582fd4d602dfc6327f0e6",
+      "source": "apk:textures:FriendsShipGold.png",
+      "apkSource": "assets/textures/FriendsShipGold.png"
+    },
+    {
+      "path": "web/assets/FriendsShipGoldText.png",
+      "bytes": 10163,
+      "sha256": "c4d8ca7574cf793740d4e92214c9e217ed03885a67ed3de7cf7a7939bd3ebd11",
+      "source": "apk:textures:FriendsShipGoldText.png",
+      "apkSource": "assets/textures/FriendsShipGoldText.png"
+    },
+    {
+      "path": "web/assets/Fu.png",
+      "bytes": 1405,
+      "sha256": "7d65ccf204bd109b0a9122034ee89506b579531d0a895d395614a9edea22fb39",
+      "source": "apk:textures:Fu.png",
+      "apkSource": "assets/textures/Fu.png"
+    },
+    {
       "path": "web/assets/Game_logo.png",
       "bytes": 195831,
       "sha256": "9ace98cb004b99e16094c156bdd1130119d79bfb4b5b076565552a4a822ad1b1",
@@ -125,11 +454,81 @@
       "apkSource": "assets/textures/Game_logo.png"
     },
     {
+      "path": "web/assets/Garde.png",
+      "bytes": 40964,
+      "sha256": "2bcaf137db878c89bd4d6bd03f75f48601d8c173be22c0ef40c27181ecaf03d7",
+      "source": "apk:textures:Garde.png",
+      "apkSource": "assets/textures/Garde.png"
+    },
+    {
+      "path": "web/assets/Gaward.png",
+      "bytes": 37848,
+      "sha256": "42ada62390d56a3fb891afc42df292efeb6cfd49e10c2523821bbc2fed0e68a4",
+      "source": "apk:textures:Gaward.png",
+      "apkSource": "assets/textures/Gaward.png"
+    },
+    {
       "path": "web/assets/GiftBtn.png",
       "bytes": 15679,
       "sha256": "b9906f6938a10f5db5bbc4d49762b7abf39804fd3e152b42050fd01811722397",
       "source": "apk:textures:GiftBtn.png",
       "apkSource": "assets/textures/GiftBtn.png"
+    },
+    {
+      "path": "web/assets/GiftYesBtn.png",
+      "bytes": 16594,
+      "sha256": "f68dd1b325b43ed2e53f9c0cbab7d31fd3665e09d529040b8acbf3c930de3592",
+      "source": "apk:textures:GiftYesBtn.png",
+      "apkSource": "assets/textures/GiftYesBtn.png"
+    },
+    {
+      "path": "web/assets/GivrGiftTips.png",
+      "bytes": 12576,
+      "sha256": "8768fe0f9cef3b43e906e111774892159642a141a99013d6887cd82404cc6e7d",
+      "source": "apk:textures:GivrGiftTips.png",
+      "apkSource": "assets/textures/GivrGiftTips.png"
+    },
+    {
+      "path": "web/assets/GuYuanDan.png",
+      "bytes": 7169,
+      "sha256": "fb5b4c3e8648e785f4ed96bd001672acebc9b95ac210b4a5145954efa9e10350",
+      "source": "apk:textures:GuYuanDan.png",
+      "apkSource": "assets/textures/GuYuanDan.png"
+    },
+    {
+      "path": "web/assets/HaveAllTalent_is.png",
+      "bytes": 18622,
+      "sha256": "996a0d7f4a20c0c7bc6a3216902f486194dc776e964f5b649423c0c18558533b",
+      "source": "apk:textures:HaveAllTalent_is.png",
+      "apkSource": "assets/textures/HaveAllTalent_is.png"
+    },
+    {
+      "path": "web/assets/icon_fam.png",
+      "bytes": 3096,
+      "sha256": "a543aa0883004fe3fe24f8c95fd23d40837aa38c0ec2f0064a1f1696cbd73a9a",
+      "source": "apk:textures:icon_fam.png",
+      "apkSource": "assets/textures/icon_fam.png"
+    },
+    {
+      "path": "web/assets/icon_phy.png",
+      "bytes": 2758,
+      "sha256": "d9e48d8611c8b0db99c4874e0655df76c265279caf2d04e930e5f3bae3bb9126",
+      "source": "apk:textures:icon_phy.png",
+      "apkSource": "assets/textures/icon_phy.png"
+    },
+    {
+      "path": "web/assets/icon_wit.png",
+      "bytes": 3283,
+      "sha256": "a66de328f05fe0a8e6595400961a294f49a1e1e14bdcced20b21e24a7721fdca",
+      "source": "apk:textures:icon_wit.png",
+      "apkSource": "assets/textures/icon_wit.png"
+    },
+    {
+      "path": "web/assets/InputTextBg.png",
+      "bytes": 521,
+      "sha256": "1528d9c4b9f7da4788c5a9157e60dd1457a17b835fd22f47de4cb06219b7442e",
+      "source": "apk:textures:InputTextBg.png",
+      "apkSource": "assets/textures/InputTextBg.png"
     },
     {
       "path": "web/assets/InterGame.png",
@@ -146,6 +545,167 @@
       "apkSource": "assets/textures/IntoLife.png"
     },
     {
+      "path": "web/assets/iocn_str.png",
+      "bytes": 2489,
+      "sha256": "807cf1ed2cd3ad8792d6f621d46a0527ad35fe318de7ae287949cba94171001f",
+      "source": "apk:textures:iocn_str.png",
+      "apkSource": "assets/textures/iocn_str.png"
+    },
+    {
+      "path": "web/assets/isAttribute.png",
+      "bytes": 13218,
+      "sha256": "01854d3b85bba8b2675f7cf02b07b7de64f4e0ca6effb6b9a778fe6df5d81b68",
+      "source": "apk:textures:isAttribute.png",
+      "apkSource": "assets/textures/isAttribute.png"
+    },
+    {
+      "path": "web/assets/item_11.png",
+      "bytes": 8245,
+      "sha256": "f2832c7ddd5061912d9ff19b789991b409aa396f4ab11d3ede221ef38a5ab59d",
+      "source": "apk:textures:item_11.png",
+      "apkSource": "assets/textures/item_11.png"
+    },
+    {
+      "path": "web/assets/item_12.png",
+      "bytes": 6135,
+      "sha256": "4a44822efbd523a59271f28a59434077def9204eb921e7e46eb62ee11221860e",
+      "source": "apk:textures:item_12.png",
+      "apkSource": "assets/textures/item_12.png"
+    },
+    {
+      "path": "web/assets/item_13.png",
+      "bytes": 8024,
+      "sha256": "8195aba8f61a56db8e464727d7b6c4ba8148126630775a7deda462c22c378c26",
+      "source": "apk:textures:item_13.png",
+      "apkSource": "assets/textures/item_13.png"
+    },
+    {
+      "path": "web/assets/item_14.png",
+      "bytes": 12619,
+      "sha256": "6af1a4c985145712de296f1c68e1255b66aa3a4581a08b167e4cfa5cf3fd05ba",
+      "source": "apk:textures:item_14.png",
+      "apkSource": "assets/textures/item_14.png"
+    },
+    {
+      "path": "web/assets/item_9.png",
+      "bytes": 6495,
+      "sha256": "71da8186f2d3d1d73e3fb9e754d73c7a752d359cdc3558ba824fb215f8b8edd2",
+      "source": "apk:textures:item_9.png",
+      "apkSource": "assets/textures/item_9.png"
+    },
+    {
+      "path": "web/assets/JiyuanTextG.png",
+      "bytes": 2560,
+      "sha256": "0f6c29dedc3e42a0bcd674a53e3dbcda7e4eb5cc58fbbf79b55c1033a49b461e",
+      "source": "apk:textures:JiyuanTextG.png",
+      "apkSource": "assets/textures/JiyuanTextG.png"
+    },
+    {
+      "path": "web/assets/JiyuanTextW.png",
+      "bytes": 2469,
+      "sha256": "1a8b5b2263fd2b82f5e0478648345667c123450b215204c84541f18a77b1b7a0",
+      "source": "apk:textures:JiyuanTextW.png",
+      "apkSource": "assets/textures/JiyuanTextW.png"
+    },
+    {
+      "path": "web/assets/JuLingSan.png",
+      "bytes": 7144,
+      "sha256": "35986e2b3896f8fc4a18d4331feeb1258dd0b771c692ae0daafcf0a1efe0979a",
+      "source": "apk:textures:JuLingSan.png",
+      "apkSource": "assets/textures/JuLingSan.png"
+    },
+    {
+      "path": "web/assets/Level15.png",
+      "bytes": 5086,
+      "sha256": "9d08aec048a7207cb283d76063443de491b1194c975cc19345b07ce33077840b",
+      "source": "apk:textures:Level15.png",
+      "apkSource": "assets/textures/Level15.png"
+    },
+    {
+      "path": "web/assets/Level20.png",
+      "bytes": 5164,
+      "sha256": "c956f93469cf700155f7a37dfc7abe85e68ae946f872c413317aa473c5929c52",
+      "source": "apk:textures:Level20.png",
+      "apkSource": "assets/textures/Level20.png"
+    },
+    {
+      "path": "web/assets/Level5.png",
+      "bytes": 12741,
+      "sha256": "8645d98042aa82965eb1c9dcaa4dd2ad92d8de92f6153c6cf412cde345646386",
+      "source": "apk:textures:Level5.png",
+      "apkSource": "assets/textures/Level5.png"
+    },
+    {
+      "path": "web/assets/lick.png",
+      "bytes": 10481,
+      "sha256": "4d451007764fdcba4ff31962b73836248d050e33dba24f8c6fe90b2e3f8f3cba",
+      "source": "apk:textures:lick.png",
+      "apkSource": "assets/textures/lick.png"
+    },
+    {
+      "path": "web/assets/lizi1.png",
+      "bytes": 8744,
+      "sha256": "14db20bb64f23fe30523a85d90a4654a9c9daa5a4872bd831e7f80d7eb3b78fa",
+      "source": "apk:textures:lizi1.png",
+      "apkSource": "assets/textures/lizi1.png"
+    },
+    {
+      "path": "web/assets/lizi3.png",
+      "bytes": 8729,
+      "sha256": "02b1b6273f5bacd884fbfbb7fc12a7f6f265d711c0f4ece407fd8b62cd1aa3d4",
+      "source": "apk:textures:lizi3.png",
+      "apkSource": "assets/textures/lizi3.png"
+    },
+    {
+      "path": "web/assets/lizi4.png",
+      "bytes": 9670,
+      "sha256": "adb0056224775e452680ce597c32b25bda7de360c1f75b274bbabd1a5ca38deb",
+      "source": "apk:textures:lizi4.png",
+      "apkSource": "assets/textures/lizi4.png"
+    },
+    {
+      "path": "web/assets/LockRole.png",
+      "bytes": 16400,
+      "sha256": "704dd382cce275f71308cda9c466b832b9a2b4c1dfdd59c375baee7052110c7a",
+      "source": "apk:textures:LockRole.png",
+      "apkSource": "assets/textures/LockRole.png"
+    },
+    {
+      "path": "web/assets/Lose_death.png",
+      "bytes": 32309,
+      "sha256": "6791ddf9a68daf263f17c080efd0785ce6d0c2ed3d8dc4b987b1a725cc3e050d",
+      "source": "apk:textures:Lose_death.png",
+      "apkSource": "assets/textures/Lose_death.png"
+    },
+    {
+      "path": "web/assets/luck.png",
+      "bytes": 4684,
+      "sha256": "0c76863ea3f6aec00aa73f2f9b743b4baf430f79d276f659c235692a079594b8",
+      "source": "apk:textures:luck.png",
+      "apkSource": "assets/textures/luck.png"
+    },
+    {
+      "path": "web/assets/mag.png",
+      "bytes": 10899,
+      "sha256": "09d08c09eedfdc6a1298b783d793bc622ea8f11d9635dbcccadb95b17f8d30ee",
+      "source": "apk:textures:mag.png",
+      "apkSource": "assets/textures/mag.png"
+    },
+    {
+      "path": "web/assets/magicpower.png",
+      "bytes": 10922,
+      "sha256": "acc86b8599048339a588294b261a18580461449cee5cb222fad4fdb16bc53ea6",
+      "source": "apk:textures:magicpower.png",
+      "apkSource": "assets/textures/magicpower.png"
+    },
+    {
+      "path": "web/assets/mofazhen.png",
+      "bytes": 164598,
+      "sha256": "3496d22a2c0a8c344dd16dc16d14e708354e0d8546232b848de08f443a8998b9",
+      "source": "apk:textures:mofazhen.png",
+      "apkSource": "assets/textures/mofazhen.png"
+    },
+    {
       "path": "web/assets/MohuBg.png",
       "bytes": 286093,
       "sha256": "9d2bb064484a9d331d30bef4793718579743b87dde04ddd9ddd74777db500f7d",
@@ -153,11 +713,144 @@
       "apkSource": "assets/textures/MohuBg.png"
     },
     {
+      "path": "web/assets/noleizhi.png",
+      "bytes": 5764,
+      "sha256": "6aafc97b702dac4215ac94aae7c9764d57872e62ba62d960bd023cf9be06798e",
+      "source": "apk:textures:noleizhi.png",
+      "apkSource": "assets/textures/noleizhi.png"
+    },
+    {
+      "path": "web/assets/phyi.png",
+      "bytes": 5265,
+      "sha256": "525be99920b80645744085b5b45e738422293ee17bd125860af0ccd6b8ba8047",
+      "source": "apk:textures:phyi.png",
+      "apkSource": "assets/textures/phyi.png"
+    },
+    {
+      "path": "web/assets/Physique.png",
+      "bytes": 41934,
+      "sha256": "9aa1c7d2a67fa91026c12ece39982e258c3790ddf1418e312b590e695748c63b",
+      "source": "apk:textures:Physique.png",
+      "apkSource": "assets/textures/Physique.png"
+    },
+    {
+      "path": "web/assets/PleaseWait_1.png",
+      "bytes": 89893,
+      "sha256": "572f4eb0f7ffe39ce368c66c7188accad347dce88cd72f93d78dabe335b7d46e",
+      "source": "apk:textures:PleaseWait_1.png",
+      "apkSource": "assets/textures/PleaseWait_1.png"
+    },
+    {
+      "path": "web/assets/Power.png",
+      "bytes": 41464,
+      "sha256": "514b06840a01d6f0c94e0c24bda62c7df9b03685639b0f51611f495078350647",
+      "source": "apk:textures:Power.png",
+      "apkSource": "assets/textures/Power.png"
+    },
+    {
+      "path": "web/assets/ProgressBar.png",
+      "bytes": 706,
+      "sha256": "ef570f999e82c3e974bd1b1bd9725522ad553c42fe3120884cd92370215acfec",
+      "source": "apk:textures:ProgressBar.png",
+      "apkSource": "assets/textures/ProgressBar.png"
+    },
+    {
+      "path": "web/assets/ProgressBarBg.png",
+      "bytes": 458,
+      "sha256": "a18c39abaff04e70da0a4aa1ac1d080ca1c252871427fecb964ae62895cebe6a",
+      "source": "apk:textures:ProgressBarBg.png",
+      "apkSource": "assets/textures/ProgressBarBg.png"
+    },
+    {
+      "path": "web/assets/ProgressHeart.png",
+      "bytes": 4034,
+      "sha256": "ebb1ecc897eb5c7b1eeaf04a0706fad6d77205e9c3ff941e71ff1bbfc0c012a1",
+      "source": "apk:textures:ProgressHeart.png",
+      "apkSource": "assets/textures/ProgressHeart.png"
+    },
+    {
+      "path": "web/assets/ProgressLine_Hor.png",
+      "bytes": 1960,
+      "sha256": "724fd57ac0118742587ba182e7e59e1a82d4275cd6f35d79131fc6fad928cef5",
+      "source": "apk:textures:ProgressLine_Hor.png",
+      "apkSource": "assets/textures/ProgressLine_Hor.png"
+    },
+    {
+      "path": "web/assets/ProgressLineBg_Hor.png",
+      "bytes": 330,
+      "sha256": "433682ac2eb5b111f2255e03a73cc5028358bf5e999964201c772dbe17d1ace6",
+      "source": "apk:textures:ProgressLineBg_Hor.png",
+      "apkSource": "assets/textures/ProgressLineBg_Hor.png"
+    },
+    {
+      "path": "web/assets/ProgressPoint_Hor.png",
+      "bytes": 1220,
+      "sha256": "685da176b7c4e66e1ac9f70116bd1f56301831e86bb1bf91a01f97935cbe4ecb",
+      "source": "apk:textures:ProgressPoint_Hor.png",
+      "apkSource": "assets/textures/ProgressPoint_Hor.png"
+    },
+    {
+      "path": "web/assets/quality.png",
+      "bytes": 3843,
+      "sha256": "b99f63814ad5296d6f1d350ae3145ed8dd1e8f8311ef44123c863ce82ac940af",
+      "source": "apk:textures:quality.png",
+      "apkSource": "assets/textures/quality.png"
+    },
+    {
+      "path": "web/assets/RandomAttributeBtn.png",
+      "bytes": 8519,
+      "sha256": "991d0e8ccddd6678d4b07a2caf2bac931cdbf382398a5c13b8bac94ffc123ddb",
+      "source": "apk:textures:RandomAttributeBtn.png",
+      "apkSource": "assets/textures/RandomAttributeBtn.png"
+    },
+    {
+      "path": "web/assets/ResetAttTxtBg.png",
+      "bytes": 601,
+      "sha256": "a1415c5ee979b5c93a812fa9fa047694b65f4a826e53d324eb9e52dcb19cdbbb",
+      "source": "apk:textures:ResetAttTxtBg.png",
+      "apkSource": "assets/textures/ResetAttTxtBg.png"
+    },
+    {
+      "path": "web/assets/returnlife.png",
+      "bytes": 14311,
+      "sha256": "49576b4d676e1b762866d5dc35a089e10d79562e6ef936f649721bce0bf3fba3",
+      "source": "apk:textures:returnlife.png",
+      "apkSource": "assets/textures/returnlife.png"
+    },
+    {
+      "path": "web/assets/ReturnUpBtn.png",
+      "bytes": 1832,
+      "sha256": "08488028410f0fd66951ed4d429987b82a6e2f983835a21caf02bf2718245f39",
+      "source": "apk:textures:ReturnUpBtn.png",
+      "apkSource": "assets/textures/ReturnUpBtn.png"
+    },
+    {
+      "path": "web/assets/RoleContentBg.png",
+      "bytes": 7615,
+      "sha256": "1dc51deeaa39c05493604e60204ba4af05ba87073ba4ed751864739f486e11ee",
+      "source": "apk:textures:RoleContentBg.png",
+      "apkSource": "assets/textures/RoleContentBg.png"
+    },
+    {
       "path": "web/assets/RoleShadow.png",
       "bytes": 326927,
       "sha256": "7c7518b096d83b15c3b47ceb2c24501ed81ab7cb55fb09b22d4ba73653640e92",
       "source": "apk:textures:RoleShadow.png",
       "apkSource": "assets/textures/RoleShadow.png"
+    },
+    {
+      "path": "web/assets/sharelife.png",
+      "bytes": 14231,
+      "sha256": "907e7e9b731e80fb0e44f3a244335fccba06c5856dcc0f5ed1b205a483097097",
+      "source": "apk:textures:sharelife.png",
+      "apkSource": "assets/textures/sharelife.png"
+    },
+    {
+      "path": "web/assets/Shua.png",
+      "bytes": 981,
+      "sha256": "f06aa76659114d56de7330941846a8474cb80e5334bc15c65ea03c93443c9596",
+      "source": "apk:textures:Shua.png",
+      "apkSource": "assets/textures/Shua.png"
     },
     {
       "path": "web/assets/spine/bailuozhu.atlas",
@@ -178,11 +871,305 @@
       "source": "generated:build_web_spine"
     },
     {
+      "path": "web/assets/Stele.png",
+      "bytes": 22514,
+      "sha256": "1d8da36e521269711925592afda3dbd0f97fd41b0f94f30a1c1fab2a47abeb80",
+      "source": "apk:textures:Stele.png",
+      "apkSource": "assets/textures/Stele.png"
+    },
+    {
+      "path": "web/assets/str.png",
+      "bytes": 10256,
+      "sha256": "35e548a2f8da4642387c9e216c91e40a17dd95ef7a52c30a568225bf8edb2c57",
+      "source": "apk:textures:str.png",
+      "apkSource": "assets/textures/str.png"
+    },
+    {
+      "path": "web/assets/stre.png",
+      "bytes": 4900,
+      "sha256": "3e3e99d29e4bc8291b5514d76f5b74f098c2d7c6eabe3215a0989d1f78826581",
+      "source": "apk:textures:stre.png",
+      "apkSource": "assets/textures/stre.png"
+    },
+    {
+      "path": "web/assets/Talent_btn.png",
+      "bytes": 12727,
+      "sha256": "57ce02ab37d672205a57f69157a4ef2363423e664a0de3b3ae9a468bbc9ee9f5",
+      "source": "apk:textures:Talent_btn.png",
+      "apkSource": "assets/textures/Talent_btn.png"
+    },
+    {
+      "path": "web/assets/Talent_title.png",
+      "bytes": 51636,
+      "sha256": "68a473ed7b3c428aa73928dccf8203f78be1753b32b1273e913a1ecb3dd806c8",
+      "source": "apk:textures:Talent_title.png",
+      "apkSource": "assets/textures/Talent_title.png"
+    },
+    {
+      "path": "web/assets/TalkBtn.png",
+      "bytes": 15340,
+      "sha256": "99d2e7f00d4a88bcdd17b9619e0c16e952694b4417dcba97d2962c84cc386c78",
+      "source": "apk:textures:TalkBtn.png",
+      "apkSource": "assets/textures/TalkBtn.png"
+    },
+    {
+      "path": "web/assets/Tian.png",
+      "bytes": 1234,
+      "sha256": "12cad572d4101424dcf443921b8639212a2687446f41b6eab796e658c438e71f",
+      "source": "apk:textures:Tian.png",
+      "apkSource": "assets/textures/Tian.png"
+    },
+    {
+      "path": "web/assets/TianChiYuLu.png",
+      "bytes": 7736,
+      "sha256": "8d53101e8b423237149392868d546d738d3bb673c337450f5f8c391ec55cab92",
+      "source": "apk:textures:TianChiYuLu.png",
+      "apkSource": "assets/textures/TianChiYuLu.png"
+    },
+    {
+      "path": "web/assets/Tip_1.png",
+      "bytes": 50149,
+      "sha256": "2aaba42f67ab6a1c2e30b10566a4acbf3e4b5e7d843816a47b11020834758997",
+      "source": "apk:textures:Tip_1.png",
+      "apkSource": "assets/textures/Tip_1.png"
+    },
+    {
+      "path": "web/assets/titlebg.png",
+      "bytes": 21909,
+      "sha256": "5cb25497058385705f4566d6fdfac79bb5075a3747652b76288a635afd0bd90d",
+      "source": "apk:textures:titlebg.png",
+      "apkSource": "assets/textures/titlebg.png"
+    },
+    {
+      "path": "web/assets/TitleBgNoLine.png",
+      "bytes": 1264,
+      "sha256": "ff7876d7deba6944b1c20bc3aa3260c45e413b982749bd371e6c0541804eb95f",
+      "source": "apk:textures:TitleBgNoLine.png",
+      "apkSource": "assets/textures/TitleBgNoLine.png"
+    },
+    {
+      "path": "web/assets/unAttribute.png",
+      "bytes": 11955,
+      "sha256": "e958ae59009604a8a31cc640a4d8d07750d9f85ee259161581a0ff6ffa4d51fe",
+      "source": "apk:textures:unAttribute.png",
+      "apkSource": "assets/textures/unAttribute.png"
+    },
+    {
+      "path": "web/assets/UndateExpUi_1.png",
+      "bytes": 19472,
+      "sha256": "7e75657e5f0ce8c0e13fdbb408331b1dcbf25eb30d4b5fc9c536ee40984c380f",
+      "source": "apk:textures:UndateExpUi_1.png",
+      "apkSource": "assets/textures/UndateExpUi_1.png"
+    },
+    {
+      "path": "web/assets/UndateExpUi_2.png",
+      "bytes": 19689,
+      "sha256": "c5d6fbba137f1019730170bea00c6faf9e5ac280fe17a96fdca4499cedf4853b",
+      "source": "apk:textures:UndateExpUi_2.png",
+      "apkSource": "assets/textures/UndateExpUi_2.png"
+    },
+    {
+      "path": "web/assets/UnderLine.png",
+      "bytes": 858,
+      "sha256": "e1aaf579c6ce536235d48840070aa7d5c01aaf85f6a1b8af252c0104d5567631",
+      "source": "apk:textures:UnderLine.png",
+      "apkSource": "assets/textures/UnderLine.png"
+    },
+    {
+      "path": "web/assets/UpdateBg.png",
+      "bytes": 239241,
+      "sha256": "c77c7b1f3259b078aa0335499b0b44a5c883e7a3df03f8140e14255042313d83",
+      "source": "apk:textures:UpdateBg.png",
+      "apkSource": "assets/textures/UpdateBg.png"
+    },
+    {
+      "path": "web/assets/usedAttBg.png",
+      "bytes": 941,
+      "sha256": "495708c4a79278647b0fa99987c4c2a4caedc49fdced8f7a32a37adfc28d1b36",
+      "source": "apk:textures:usedAttBg.png",
+      "apkSource": "assets/textures/usedAttBg.png"
+    },
+    {
+      "path": "web/assets/WarningSign.png",
+      "bytes": 1573,
+      "sha256": "658bf656e60ae2b5f33fa3deaeb874073fce8bdd669346e7fac11c331b77b7f9",
+      "source": "apk:textures:WarningSign.png",
+      "apkSource": "assets/textures/WarningSign.png"
+    },
+    {
+      "path": "web/assets/Waward.png",
+      "bytes": 34740,
+      "sha256": "085d0847e30f2fcd571591e70c7d2039699a453b31c9fc5160d94e51e51dfc01",
+      "source": "apk:textures:Waward.png",
+      "apkSource": "assets/textures/Waward.png"
+    },
+    {
+      "path": "web/assets/Win_death.png",
+      "bytes": 43580,
+      "sha256": "05e1db64abbf5725589aa9ece9785a44e0c7659914ab4798fe04fa0ad8d0e095",
+      "source": "apk:textures:Win_death.png",
+      "apkSource": "assets/textures/Win_death.png"
+    },
+    {
+      "path": "web/assets/Wisdom.png",
+      "bytes": 41973,
+      "sha256": "9cc2c2cad8c3011296ba97556ef3b1089f627801a5e136da6d8ec1ef2b2a9625",
+      "source": "apk:textures:Wisdom.png",
+      "apkSource": "assets/textures/Wisdom.png"
+    },
+    {
+      "path": "web/assets/wit.png",
+      "bytes": 10933,
+      "sha256": "4e24678d582409fddedb5a685f401a9887b19e183a83f1403e51738b1d985bdd",
+      "source": "apk:textures:wit.png",
+      "apkSource": "assets/textures/wit.png"
+    },
+    {
+      "path": "web/assets/Xin.png",
+      "bytes": 1369,
+      "sha256": "8999d82fad96d53d48bd2ed0e04e5008d00ca987b56835181790ba10dc4c9b79",
+      "source": "apk:textures:Xin.png",
+      "apkSource": "assets/textures/Xin.png"
+    },
+    {
+      "path": "web/assets/xiu_agi.png",
+      "bytes": 3869,
+      "sha256": "0f84a361e0fe31a1fffaec7ef5b9acb30f44cd8de2afb1f665847b7716e87ed8",
+      "source": "apk:textures:xiu_agi.png",
+      "apkSource": "assets/textures/xiu_agi.png"
+    },
+    {
+      "path": "web/assets/xiu_charm.png",
+      "bytes": 3535,
+      "sha256": "4202df0dc6183df2db4d739807fc3c5d49f22c0a907dc7ee517e7426b34799ac",
+      "source": "apk:textures:xiu_charm.png",
+      "apkSource": "assets/textures/xiu_charm.png"
+    },
+    {
+      "path": "web/assets/xiu_fam.png",
+      "bytes": 4144,
+      "sha256": "9d49e059110d0f228088c7a14fba36ec1df575af1ddb7d36e387e0b9153a9813",
+      "source": "apk:textures:xiu_fam.png",
+      "apkSource": "assets/textures/xiu_fam.png"
+    },
+    {
+      "path": "web/assets/xiu_lick.png",
+      "bytes": 3434,
+      "sha256": "66aeda5c5ba18cc88997390574aec6cb8c20206874885463cbc74996a09ae0ae",
+      "source": "apk:textures:xiu_lick.png",
+      "apkSource": "assets/textures/xiu_lick.png"
+    },
+    {
+      "path": "web/assets/xiu_mag.png",
+      "bytes": 3870,
+      "sha256": "8556d9ce0aa23a1d006fed7547732ed770da96f3547d54796c9f77369d3d8437",
+      "source": "apk:textures:xiu_mag.png",
+      "apkSource": "assets/textures/xiu_mag.png"
+    },
+    {
+      "path": "web/assets/xiu_quality.png",
+      "bytes": 3587,
+      "sha256": "9560bbf939a72ef10451044a1fdeaa1602df21f84ec5234f435dad0ca3ae5e14",
+      "source": "apk:textures:xiu_quality.png",
+      "apkSource": "assets/textures/xiu_quality.png"
+    },
+    {
+      "path": "web/assets/xiu_str.png",
+      "bytes": 3168,
+      "sha256": "8b6639712cc6c2a2554aa5da4037373b188bd5a0025f567fff3cefd2f32f52d9",
+      "source": "apk:textures:xiu_str.png",
+      "apkSource": "assets/textures/xiu_str.png"
+    },
+    {
+      "path": "web/assets/xiu_wit.png",
+      "bytes": 3964,
+      "sha256": "6e3e8ca5960faff69a491241477e2d2756593ae90e524f495f073a3ca96e11ef",
+      "source": "apk:textures:xiu_wit.png",
+      "apkSource": "assets/textures/xiu_wit.png"
+    },
+    {
+      "path": "web/assets/xiuxian_button.png",
+      "bytes": 1322,
+      "sha256": "4289e70c8d48ce769e39b1db13cd483970a8ed7b807f27c7c0842216140638e4",
+      "source": "apk:textures:xiuxian_button.png",
+      "apkSource": "assets/textures/xiuxian_button.png"
+    },
+    {
+      "path": "web/assets/xiuxian_content.png",
+      "bytes": 271715,
+      "sha256": "a3be2c0951ad8d1be39d454cd2f9914c32024bf9378cfc2dc2d09f37ac04e6b9",
+      "source": "apk:textures:xiuxian_content.png",
+      "apkSource": "assets/textures/xiuxian_content.png"
+    },
+    {
       "path": "web/assets/XiuxianBg.png",
       "bytes": 201113,
       "sha256": "aef9284ddfcd5ac2a8861cb8c9b65a138533c5dbeaf9aa029c216fd23442439e",
       "source": "apk:textures:XiuxianBg.png",
       "apkSource": "assets/textures/XiuxianBg.png"
+    },
+    {
+      "path": "web/assets/XiuXianYiWenLu.png",
+      "bytes": 5694,
+      "sha256": "a2ccec711cfb5a87ba375f547107cb5231eee5f4210ee8b813a4d98b21b411d5",
+      "source": "apk:textures:XiuXianYiWenLu.png",
+      "apkSource": "assets/textures/XiuXianYiWenLu.png"
+    },
+    {
+      "path": "web/assets/xuixian1.png",
+      "bytes": 55454,
+      "sha256": "a70044835ac09596999387c177f54ddceefb3c892e593a2c7d149d727b047f52",
+      "source": "apk:textures:xuixian1.png",
+      "apkSource": "assets/textures/xuixian1.png"
+    },
+    {
+      "path": "web/assets/xuixian2.png",
+      "bytes": 55454,
+      "sha256": "a70044835ac09596999387c177f54ddceefb3c892e593a2c7d149d727b047f52",
+      "source": "apk:textures:xuixian2.png",
+      "apkSource": "assets/textures/xuixian2.png"
+    },
+    {
+      "path": "web/assets/XXX.png",
+      "bytes": 538,
+      "sha256": "14dd42202885053fa0fdbd86c6153abfce2ac57c45557e6e94781dd4899b595c",
+      "source": "apk:textures:XXX.png",
+      "apkSource": "assets/textures/XXX.png"
+    },
+    {
+      "path": "web/assets/YanZhi.png",
+      "bytes": 6448,
+      "sha256": "c4a6b23e42751636767316dde20d6e943786e52729e3d625b6d8b376e83cfd68",
+      "source": "apk:textures:YanZhi.png",
+      "apkSource": "assets/textures/YanZhi.png"
+    },
+    {
+      "path": "web/assets/YiQiCao.png",
+      "bytes": 6152,
+      "sha256": "59da196d3164ade8c8c53692dc189feb43e58c38b6011d3e15fb272fe779a274",
+      "source": "apk:textures:YiQiCao.png",
+      "apkSource": "assets/textures/YiQiCao.png"
+    },
+    {
+      "path": "web/assets/YuHu.png",
+      "bytes": 5952,
+      "sha256": "dce205b49b1280eb651974333465a613ec03fec8cb47dcb7479f771778e10c06",
+      "source": "apk:textures:YuHu.png",
+      "apkSource": "assets/textures/YuHu.png"
+    },
+    {
+      "path": "web/assets/ZhuLingDan.png",
+      "bytes": 6212,
+      "sha256": "5b031a52d9653f5d37004ca06843bfdafa68b79eb9bba054082a0789be25d15e",
+      "source": "apk:textures:ZhuLingDan.png",
+      "apkSource": "assets/textures/ZhuLingDan.png"
+    },
+    {
+      "path": "web/assets/健康游戏文案.png",
+      "bytes": 19932,
+      "sha256": "06c6fc62112f94aaf069715bdd98aafc020fed9fecdbb7cbe3b9a5eeeff2cc05",
+      "source": "apk:textures:健康游戏文案.png",
+      "apkSource": "assets/textures/健康游戏文案.png"
     }
   ]
 }

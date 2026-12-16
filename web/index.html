@@ -2,7 +2,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0a1a">
 <meta name="isekai-asset-relay" content="">
 <meta name="isekai-asset-server" content="">
 <title>异世界转生模拟器 · 网页复刻版</title>
@@ -68,55 +69,83 @@
   </form>
 </div>
 <div id="app">
-  <button class="btn-mute" id="btn-mute" type="button" aria-label="静音">🔊</button>
+  <button class="btn-mute" id="btn-mute" type="button" aria-label="静音" data-sfx="ui">🔊</button>
 
-  <!-- 主菜单 -->
-  <section class="screen active" id="screen-home">
+  <!-- 健康游戏提示（GameStates.Advice = 0，3.0s） -->
+  <section class="screen" id="screen-advice">
     <div class="stars"></div>
-    <img class="logo-img" src="assets/Game_logo.png" alt="异世界转生模拟器">
-    <p class="subtitle">网页复刻版 · 数据取自 APK 逆向</p>
-    <div class="panel">
-      <p class="intro">你下班走在路上<br>突然感觉背后一凉<br>……<br>陷入了无尽的漆暗中</p>
+    <img class="advice-art" id="advice-art" src="assets/健康游戏文案.png" alt="健康游戏提示">
+  </section>
+
+  <!-- 加载页（GameStates.Loading = 1，0.4s + 2.0s + 0.3s） -->
+  <section class="screen" id="screen-loading">
+    <div class="stars"></div>
+    <img class="loading-logo" src="assets/Game_logo.png" alt="异世界转生模拟器">
+    <p class="loading-status" id="loading-status">事件库更新中<br>（请勿频繁更新，如有异常请退出后重新更新）</p>
+    <div class="loading-bar" id="loading-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="loading-fill" id="loading-fill"></div>
     </div>
-    <div class="menu">
-      <button class="btn img-btn img-enter" id="btn-enter" aria-label="进入转生"></button>
-      <button class="btn img-btn img-strengthen" id="btn-strengthen" aria-label="灵魂强化"></button>
-      <button class="btn img-btn img-bond" id="btn-bond" aria-label="灵魂羁绊"></button>
-      <button class="btn img-btn img-gift" id="btn-giftcode" aria-label="礼包兑换"></button>
-    </div>
-    <button class="btn resume" id="btn-resume" type="button" hidden></button>
-    <div class="version">网页复刻 v0.1 · 原版 v1.6.0</div>
-  <div class="storage" id="storage-badge"></div>
-  <button class="btn small ghost store-mode-btn" id="btn-save-transfer" type="button">存档导入 / 导出</button>
-  <button class="btn small ghost store-mode-btn" id="btn-store-mode" type="button" hidden></button>
-  <div class="remote-account" id="remote-account" hidden>
-    <span class="remote-account-label">云端</span>
-    <span class="remote-account-name" id="remote-account-name"></span>
-    <button class="btn small ghost" type="button" id="remote-account-logout">退出云端</button>
-  </div>
-    <div class="life-history" id="life-history" hidden>
-      <div class="history-title">过往人生</div>
-      <div id="life-history-list"></div>
+    <span class="loading-percent" id="loading-percent">0%</span>
+  </section>
+
+  <!-- 主菜单（桌面端 .home-layout 展开为左右两栏；手机上 display:contents 保持单列） -->
+  <section class="screen" id="screen-home">
+    <div class="stars"></div>
+    <div class="home-layout">
+      <div class="home-hero">
+        <img class="logo-img" src="assets/Game_logo.png" alt="异世界转生模拟器">
+        <p class="subtitle">网页复刻版 · 数据取自 APK 逆向</p>
+        <div class="panel">
+          <p class="intro">你下班走在路上<br>突然感觉背后一凉<br>……<br>陷入了无尽的漆暗中</p>
+        </div>
+      </div>
+      <div class="home-side">
+        <div class="menu">
+          <button class="btn img-btn img-enter" id="btn-enter" aria-label="进入转生" data-sfx="ui"></button>
+          <button class="btn img-btn img-strengthen" id="btn-strengthen" aria-label="灵魂强化" data-sfx="ui"></button>
+          <button class="btn img-btn img-bond" id="btn-bond" aria-label="灵魂羁绊" data-sfx="ui"></button>
+          <button class="btn img-btn img-gift" id="btn-giftcode" aria-label="礼包兑换" data-sfx="ui"></button>
+        </div>
+        <button class="btn resume" id="btn-resume" type="button" hidden></button>
+        <div class="version">网页复刻 v0.1 · 原版 v1.6.0</div>
+        <div class="storage" id="storage-badge"></div>
+        <div class="home-tools">
+          <button class="btn small ghost store-mode-btn" id="btn-save-transfer" type="button">存档导入 / 导出</button>
+          <button class="btn small ghost store-mode-btn" id="btn-store-mode" type="button" hidden></button>
+          <div class="remote-account" id="remote-account" hidden>
+            <span class="remote-account-label">云端</span>
+            <span class="remote-account-name" id="remote-account-name"></span>
+            <button class="btn small ghost" type="button" id="remote-account-logout">退出云端</button>
+          </div>
+        </div>
+        <div class="life-history" id="life-history" hidden>
+          <div class="history-title">过往人生</div>
+          <div id="life-history-list"></div>
+        </div>
+      </div>
     </div>
   </section>
 
-  <!-- 世界选择 -->
+  <!-- 世界选择（原版 WorldSelectPanel：MohuBg 模糊背景 + ChoseWorldBg 面板 + 2×2 卡片 + 左上返回） -->
   <section class="screen" id="screen-world">
     <div class="stars"></div>
-    <h2 class="title-bar">选择你的世界</h2>
-    <div class="world-list">
-      <button class="world-card w-magic" data-world="magic">
-        <b>魔幻世界</b><small>events_magic · 6188 条事件</small>
-      </button>
-      <button class="world-card w-xiuxian" data-world="xiuxian">
-        <b>修仙世界</b><small>events_xiuxian · 4554 条事件</small>
-      </button>
-      <button class="world-card w-city disabled" disabled>
-        <b>都市世界</b><small>原版「游玩页面待接入」</small>
-      </button>
+    <div class="world-panel">
+      <button class="world-back" id="btn-world-back" type="button" data-back="home" aria-label="返回"></button>
+      <div class="world-list" role="group" aria-label="选择你要转生的世界">
+        <button class="world-card w-xiuxian" data-world="xiuxian" type="button" aria-label="修仙世界">
+          <span class="world-card-label"><b>修仙世界</b><small>events_xiuxian · 4554 条事件</small></span>
+        </button>
+        <button class="world-card w-magic" data-world="magic" type="button" aria-label="魔法世界">
+          <span class="world-card-label"><b>魔幻世界</b><small>events_magic · 6188 条事件</small></span>
+        </button>
+        <button class="world-card w-city disabled" disabled type="button" aria-label="都市世界：敬请期待">
+          <span class="world-card-label"><b>都市世界</b><small>原版「游玩页面待接入」</small></span>
+        </button>
+        <button class="world-card w-random" id="btn-world-random" type="button" aria-label="随机进入">
+          <span class="world-card-label"><b>随机世界</b><small>随机进入魔幻 / 修仙</small></span>
+        </button>
+      </div>
     </div>
-    <button class="btn ghost" id="btn-world-random" type="button">随机世界</button>
-    <button class="btn back" data-back="home">返回</button>
   </section>
 
   <!-- 属性分配 -->
@@ -210,6 +239,7 @@
       <div class="meta-row"><span>SSR 解锁</span><b id="bd-ssr">未解锁</b></div>
       <div class="meta-row"><span>羁绊天赋</span><b id="bd-talents">无</b></div>
       <div class="bond-hearts" id="bd-hearts" aria-label="好感里程碑"></div>
+      <div class="bond-heart-tips" id="bd-heart-tips" aria-live="polite"></div>
     </div>
     <p class="bond-lock" id="bd-lock"></p>
     <p class="bond-bonus" id="bd-bonus"></p>
@@ -221,7 +251,7 @@
       </div>
     </div>
     <p class="bond-status" id="bd-status" aria-live="polite"></p>
-    <button class="btn ghost" id="btn-bd-back">返回</button>
+    <button class="btn ghost" id="btn-bd-back" type="button" data-sfx="back">返回</button>
     <div class="bond-gift-panel" id="bd-gift-panel" role="dialog" aria-modal="true" aria-labelledby="bd-gift-title" hidden>
       <button class="bond-gift-backdrop" id="bd-gift-backdrop" type="button" tabindex="-1" data-sfx="none" aria-label="关闭礼物面板"></button>
       <div class="bond-gift-sheet">
@@ -270,6 +300,10 @@
 <script src="data/talents.js"></script>
 <script src="data/meta-data.js"></script>
 <script src="data/spine.js"></script>
+<!-- Preact 10.29.8（MIT）+ htm 3.1.1（Apache-2.0），本地 vendor UMD 经典脚本；无构建、无网络依赖，双击 file:// 可用 -->
+<script src="vendor/preact/preact.min.umd.js"></script>
+<script src="vendor/preact/hooks.umd.js"></script>
+<script src="vendor/htm/htm.umd.js"></script>
 <script src="resource-loader.js"></script>
 <script src="fallback.js"></script>
 <script src="core/engine/engine-core.js"></script>
@@ -310,6 +344,9 @@
 <script src="app/run-state.js"></script>
 <script src="app/boot.js"></script>
 <script src="app/checkpoint-coordinator.js"></script>
+<script src="app/ui/html.js"></script>
+<script src="app/ui/talent-screen.js"></script>
+<script src="app/ui/attrs-screen.js"></script>
 <script src="app/ui.js"></script>
 <script src="app/play.js"></script>
 <script src="app/strengthen-fx.js"></script>

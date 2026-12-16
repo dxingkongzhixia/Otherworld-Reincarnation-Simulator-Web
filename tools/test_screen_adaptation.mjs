@@ -1,0 +1,427 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { CHROME, E2E_DEPS } from './paths.mjs';
+
+/**
+ * M6/M7 屏幕适配专项（ADR-0084 / ADR-0085）：
+ *   - 电脑（≥760px 且 ≥540px 高）：全屏铺满 + 桌面多栏布局（主页左右两栏、世界三列、
+ *     天赋两列、属性两列、游玩 8 列 HUD、强化两栏、羁绊左立绘右信息）；
+ *   - 手机（390×844）：保持原竖屏单列布局、无横向溢出；
+ *   - 异型屏（393×852，安全区 top 47 / bottom 34）：内容避开刘海与底部指示条；
+ *   - 羁绊 Spine 立绘：超采样画布清晰度 + 待机/聊天/换动作后动画不冻结；
+ *   - 适龄提示（12+）入口已移除。
+ *
+ * 用法：node tools/test_screen_adaptation.mjs
+ */
+const require = createRequire(path.join(E2E_DEPS, 'package.json'));
+const puppeteer = require('puppeteer-core');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PROJECT = path.dirname(HERE);
+const WEB_DIR = path.join(PROJECT, 'web');
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
+  '.ttf': 'font/ttf', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg',
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 用临时静态 HTTP 服务（file:// 下 Chrome 禁止 WebGL 上传本地图片纹理，Spine 会走静态降级）
+const server = await new Promise((resolve) => {
+  const s = http.createServer((req, res) => {
+    let rel = decodeURIComponent(new globalThis.URL(req.url, 'http://127.0.0.1').pathname);
+    if (rel === '/api/health') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: true, backend: 'local' }));
+      return;
+    }
+    if (rel === '/') rel = '/index.html';
+    const file = path.normalize(path.join(WEB_DIR, rel));
+    if (!file.startsWith(WEB_DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      res.writeHead(404); res.end(); return;
+    }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(res);
+  });
+  s.listen(0, '127.0.0.1', () => resolve(s));
+});
+const PAGE_URL = `http://127.0.0.1:${server.address().port}/index.html?store=v1&intro=0&fast=1`;
+
+const results = [];
+function check(name, ok, detail = '') {
+  results.push({ name, ok: !!ok, detail });
+  console.log(`  ${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' — ' + detail : ''}`);
+  if (!ok) process.exitCode = 1;
+}
+function near(a, b, tol = 1.5) { return Math.abs(a - b) <= tol; }
+
+async function openPage(browser, cfg) {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(String(err)));
+  page.on('console', (msg) => { if (msg.type() === 'error') errors.push('console: ' + msg.text()); });
+  await page.setViewport({ width: cfg.width, height: cfg.height, deviceScaleFactor: 1 });
+  await page.goto(PAGE_URL, { waitUntil: 'load' });
+  await page.waitForFunction(() => document.documentElement.classList.contains('ui-art-ready'), { timeout: 20000 });
+  if (cfg.safe) {
+    await page.evaluate((safe) => {
+      for (const [k, v] of Object.entries(safe)) document.documentElement.style.setProperty('--safe-' + k, v);
+    }, cfg.safe);
+  }
+  await sleep(160);
+  return { page, errors };
+}
+
+function rects(page) {
+  return page.evaluate(() => {
+    const rect = (sel) => {
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+    };
+    const safe = {};
+    const cs = getComputedStyle(document.documentElement);
+    for (const k of ['top', 'right', 'bottom', 'left']) safe[k] = parseFloat(cs.getPropertyValue('--safe-' + k)) || 0;
+    const firstCell = document.querySelector('#screen-play .hud .cell');
+    return {
+      vw: innerWidth, vh: innerHeight,
+      sw: document.documentElement.scrollWidth,
+      cw: document.documentElement.clientWidth,
+      sh: document.documentElement.scrollHeight,
+      safe,
+      art: document.documentElement.classList.contains('ui-art-ready'),
+      app: rect('#app'),
+      home: rect('#screen-home'),
+      hero: rect('.home-hero'),
+      side: rect('.home-side'),
+      enter: rect('#btn-enter'),
+      tools: rect('.home-tools'),
+      saveTransfer: rect('#btn-save-transfer'),
+      storeMode: rect('#btn-store-mode'),
+      gift: rect('#btn-giftcode'),
+      resume: rect('#btn-resume'),
+      ageTipsBtn: !!document.querySelector('#btn-age-tips'),
+      ageTipsPanel: !!document.querySelector('#age-tips-panel'),
+      hud: rect('#screen-play .hud'),
+      firstCell: firstCell ? firstCell.getBoundingClientRect().toJSON() : null,
+      log: rect('#log'),
+      proceed: rect('#btn-proceed'),
+      mute: rect('#btn-mute'),
+      plugin: rect('#isekai-plugin-toggle'),
+      giveupDisplay: getComputedStyle(document.querySelector('#btn-giveup')).display,
+    };
+  });
+}
+
+async function selectTalentsAndEnter(page) {
+  await page.click('#btn-enter');
+  await sleep(120);
+  await page.click('.world-card[data-world="xiuxian"]');
+  await sleep(180);
+  for (let i = 0; i < 3; i++) {
+    const card = await page.$('#talent-list .talent-card:not(.selected)');
+    if (card) await card.click();
+    await sleep(25);
+  }
+  await page.click('#btn-talent-submit');
+  await sleep(130);
+  await page.click('#btn-attrs-ok');
+  await sleep(500);
+}
+
+async function stageShot(page, sel) {
+  const clip = await page.evaluate((selector) => {
+    const r = document.querySelector(selector).getBoundingClientRect();
+    return { x: Math.max(0, r.x), y: Math.max(0, r.y), width: Math.min(innerWidth, r.width), height: Math.min(innerHeight, r.height) };
+  }, sel);
+  return page.screenshot({ clip });
+}
+
+const browser = await puppeteer.launch({
+  executablePath: CHROME,
+  headless: 'new',
+  args: ['--no-sandbox', '--disable-gpu'],
+});
+
+try {
+  const cases = [
+    { name: 'desktop 1366×768', width: 1366, height: 768, safe: null, desktop: true, checkAnim: true },
+    { name: 'desktop 1024×768', width: 1024, height: 768, safe: null, desktop: true, checkAnim: false },
+    { name: 'desktop 1920×1080', width: 1920, height: 1080, safe: null, desktop: true, checkAnim: false },
+    {
+      name: 'mobile 390×844', width: 390, height: 844, safe: null, desktop: false, checkAnim: false, checkMobileBond: true,
+    },
+    {
+      name: 'notch 393×852 (safe 47/34)', width: 393, height: 852,
+      safe: { top: '47px', bottom: '34px', left: '0px', right: '0px' },
+      desktop: false, checkAnim: false,
+    },
+  ];
+
+  for (const cfg of cases) {
+    console.log(`\n--- ${cfg.name} ---`);
+    const { page, errors } = await openPage(browser, cfg);
+    const home = await rects(page);
+
+    check('原版主题已加载', home.art);
+    check('无横向溢出', home.sw <= home.cw + 1, `sw=${home.sw} cw=${home.cw}`);
+    check('适龄提示入口/弹层已移除', !home.ageTipsBtn && !home.ageTipsPanel);
+    check('主页一屏内（不超出视口高度）', home.home.height <= cfg.height + 1, `homeH=${home.home.height.toFixed(1)} vh=${cfg.height}`);
+    check('主页附加按钮在视口内', home.saveTransfer.bottom <= cfg.height + 1,
+      `bottom=${home.saveTransfer.bottom.toFixed(1)}`);
+
+    if (cfg.desktop) {
+      check('桌面舞台铺满视口宽（不再居中窄条）', near(home.app.width, cfg.width, 1.5), `appW=${home.app.width.toFixed(1)} vw=${cfg.width}`);
+      check('主页为左右两栏（左 logo/剧情，右菜单）',
+        home.hero.width > 220 && home.side.width > 200 && home.hero.right <= home.side.left + 1 &&
+        home.hero.left >= 0 && home.side.right <= home.cw + 1,
+        `hero=${home.hero.left.toFixed(1)}..${home.hero.right.toFixed(1)} side=${home.side.left.toFixed(1)}..${home.side.right.toFixed(1)}`);
+      check('桌面菜单按钮在首屏内且足够宽', home.enter.bottom <= cfg.height + 1 && home.enter.width >= 260,
+        `bottom=${home.enter.bottom.toFixed(1)} width=${home.enter.width.toFixed(1)}`);
+      check('存档导入/启用放在菜单上方且与菜单左右对齐',
+        home.tools.top + home.tools.height <= home.enter.top + 1 &&
+        near(home.tools.left, home.enter.left, 1.5) && near(home.tools.right, home.enter.right, 1.5) &&
+        home.saveTransfer && home.storeMode && near(home.saveTransfer.left, home.tools.left, 1.5) &&
+        near(home.storeMode.right, home.tools.right, 1.5) && near(home.saveTransfer.width, home.storeMode.width, 1.5),
+        `tools=${home.tools.left.toFixed(0)}..${home.tools.right.toFixed(0)} y=${home.tools.top.toFixed(0)} enterY=${home.enter.top.toFixed(0)}`);
+      const menuLook = await page.evaluate(() => {
+        const cs = (sel) => getComputedStyle(document.querySelector(sel));
+        return {
+          enterBg: cs('#btn-enter').backgroundSize,
+          enterAspect: cs('#btn-enter').aspectRatio,
+          strengthBg: cs('#btn-strengthen').backgroundSize,
+          giftBg: cs('#btn-giftcode').backgroundSize,
+        };
+      });
+      check('主菜单飘带铺满右栏宽（与顶部工具/继续按钮左右齐平）',
+        menuLook.enterBg === '100% 100%' && menuLook.strengthBg === '100% 100%' &&
+        near(home.enter.width, home.tools.width, 1.5) &&
+        (home.resume.height === 0 || (near(home.resume.left, home.enter.left, 1.5) && near(home.resume.right, home.enter.right, 1.5))),
+        `enterAspect=${menuLook.enterAspect} enterW=${home.enter.width.toFixed(0)} toolsW=${home.tools.width.toFixed(0)}`);
+      check('礼包图标 1:1 完整显示（不被按钮盒裁切）',
+        home.gift.width >= 60 && near(home.gift.width, home.gift.height, 1.5) && menuLook.giftBg === '100% 100%',
+        `${home.gift.width.toFixed(0)}×${home.gift.height.toFixed(0)} bg=${menuLook.giftBg}`);
+
+      // 世界选择：原版 WorldSelectPanel（MohuBg 全屏模糊背景 + ChoseWorldBg 居中面板 + 2×2 原版卡片）
+      await page.click('#btn-enter');
+      await sleep(160);
+      const world = await page.evaluate(() => {
+        const panelEl = document.querySelector('#screen-world .world-panel');
+        const pr = panelEl.getBoundingClientRect();
+        const cards = [...document.querySelectorAll('#screen-world .world-card')].map((el) => {
+          const r = el.getBoundingClientRect();
+          const cs = getComputedStyle(el);
+          const before = getComputedStyle(el, '::before');
+          return {
+            cls: el.className, left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height,
+            bgImage: cs.backgroundImage, bgColor: cs.backgroundColor, beforeContent: before.content,
+          };
+        });
+        return {
+          panel: { left: pr.left, right: pr.right, top: pr.top, bottom: pr.bottom, width: pr.width, height: pr.height },
+          cards, sh: document.documentElement.scrollHeight, sw: document.documentElement.scrollWidth,
+          worldBg: getComputedStyle(document.querySelector('#screen-world')).backgroundImage,
+        };
+      });
+      const byCls = (name) => world.cards.find((c) => c.cls.includes(name)) || {
+        left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0, bgImage: '', bgColor: '', beforeContent: '',
+      };
+      const wx = byCls('w-xiuxian'), wm = byCls('w-magic'), wc = byCls('w-city'), wr = byCls('w-random');
+      check('世界选择使用原版 4 卡片（2×2：修仙/魔法/都市/随机）', world.cards.length === 4 &&
+        near(wx.top, wm.top, 2) && near(wc.top, wr.top, 2) && near(wc.left, wx.left, 2) && near(wr.left, wm.left, 2) &&
+        wm.left > wx.right + 8 && wc.top > wx.bottom + 8,
+        world.cards.map((c) => `${c.cls.split(' ')[1]}:${c.left.toFixed(0)},${c.top.toFixed(0)}`).join(' | '));
+      check('世界面板居中且比例贴合 ChoseWorldBg', near((world.panel.left + world.panel.right) / 2, cfg.width / 2, 2) &&
+        world.panel.width >= 400 && world.panel.width <= 560 && near(world.panel.height / world.panel.width, 836 / 582, 0.02) &&
+        world.panel.top >= 0 && world.panel.bottom <= cfg.height + 1,
+        `panel=${world.panel.width.toFixed(0)}×${world.panel.height.toFixed(0)} center=${((world.panel.left + world.panel.right) / 2).toFixed(0)}`);
+      check('世界卡片使用原版贴图且无网页暗色遮罩/角标', [wx, wm, wc, wr].every((c) =>
+        (c.bgImage.includes('choseWorld_') || c.bgImage.includes('PleaseWait_1')) &&
+        c.bgColor === 'rgba(0, 0, 0, 0)' && c.beforeContent === 'none'),
+        JSON.stringify(world.cards.map((c) => ({ bg: c.bgImage.slice(0, 66), color: c.bgColor, before: c.beforeContent }))));
+      check('MohuBg 模糊背景 + 面板内卡片不超出面板', world.worldBg.includes('MohuBg') &&
+        world.cards.every((c) => c.left >= world.panel.left && c.right <= world.panel.right && c.top >= world.panel.top && c.bottom <= world.panel.bottom));
+      check('世界选择无横向溢出且一屏内', world.sw <= home.cw + 1 && world.sh <= cfg.height + 1, `sh=${world.sh} vh=${cfg.height}`);
+
+      // 天赋：两列网格
+      await page.click('.world-card[data-world="xiuxian"]');
+      await sleep(220);
+      const talents = await page.evaluate(() => {
+        const cards = [...document.querySelectorAll('#talent-list .talent-card')].slice(0, 4).map((el) => {
+          const r = el.getBoundingClientRect();
+          return { left: r.left, right: r.right, top: r.top, width: r.width };
+        });
+        const title = document.querySelector('#screen-talents .title-bar').getBoundingClientRect();
+        const btn = (sel) => {
+          const el = document.querySelector(sel);
+          const r = el.getBoundingClientRect();
+          const cs = getComputedStyle(el);
+          return { width: r.width, height: r.height, left: r.left, top: r.top, bgImage: cs.backgroundImage, bgSize: cs.backgroundSize };
+        };
+        return {
+          cards, title: { width: title.width, height: title.height },
+          reroll: btn('#btn-talent-reroll'), all: btn('#btn-talent-all'),
+          submit: btn('#btn-talent-submit'), back: btn('#btn-talent-back'),
+        };
+      });
+      check('天赋列表两列网格', talents.cards.length >= 2 &&
+        near(talents.cards[0].top, talents.cards[1].top, 2) && talents.cards[0].right <= talents.cards[1].left + 1 &&
+        talents.cards[0].width >= 300,
+        `c0=${talents.cards[0].width.toFixed(0)} c1Left=${talents.cards[1].left.toFixed(0)}`);
+      check('天赋标题贴图保持等比且不收缩', talents.title.width >= 480 && near(talents.title.width / talents.title.height, 641 / 216, 0.03),
+        `${talents.title.width.toFixed(0)}×${talents.title.height.toFixed(0)}`);
+      const tbtns = [talents.reroll, talents.all, talents.submit, talents.back];
+      check('天赋底部四按钮等宽等高、保持 Talent_btn 比例且返回同风格',
+        tbtns.every((b) => near(b.width, tbtns[0].width, 1.5) && near(b.height, tbtns[0].height, 1.5)) &&
+        near(talents.back.width / talents.back.height, 330 / 68, 0.08) &&
+        near(talents.back.top, talents.submit.top, 1.5) &&
+        [talents.reroll, talents.all, talents.submit, talents.back].every((b) => b.bgImage.includes('Talent_btn') || b.bgImage.includes('HaveAllTalent_is')) &&
+        talents.back.bgImage.includes('Talent_btn') && talents.reroll.bgImage.includes('Shua.png'),
+        tbtns.map((b) => `${b.width.toFixed(0)}×${b.height.toFixed(0)}`).join(' | '));
+
+      for (let i = 0; i < 3; i++) {
+        const card = await page.$('#talent-list .talent-card:not(.selected)');
+        if (card) await card.click();
+        await sleep(25);
+      }
+      await page.click('#btn-talent-submit');
+      await sleep(150);
+      const attrs = await page.evaluate(() => {
+        const rows = [...document.querySelectorAll('#attr-list .attr-row')].slice(0, 4).map((el) => {
+          const r = el.getBoundingClientRect();
+          return { left: r.left, right: r.right, top: r.top, width: r.width };
+        });
+        const chips = [...document.querySelectorAll('#talent-preview .talent-chip')].map((el) => el.getBoundingClientRect().top);
+        return { rows, chips };
+      });
+      check('属性分配两列网格', attrs.rows.length >= 4 &&
+        near(attrs.rows[0].top, attrs.rows[1].top, 2) && attrs.rows[0].right <= attrs.rows[1].left + 1,
+        attrs.rows.map((r) => `${r.left.toFixed(0)}..${r.right.toFixed(0)}`).join(' | '));
+
+      await page.click('#btn-attrs-ok');
+      await sleep(520);
+    } else {
+      await selectTalentsAndEnter(page);
+    }
+
+    const play = await rects(page);
+    if (cfg.desktop) {
+      check('桌面 HUD 宽度使用桌面布局（≥ 860px）', play.hud.width >= 860, `hudW=${play.hud.width.toFixed(1)}`);
+      if (cfg.width >= 1040) {
+        const hudCols = await page.evaluate(() => {
+          const cells = [...document.querySelectorAll('#screen-play .hud .cell')].map((el) => el.getBoundingClientRect());
+          return { n: cells.length, sameRow: cells.every((r) => Math.abs(r.top - cells[0].top) <= 2), cols: getComputedStyle(document.querySelector('#screen-play .hud')).gridTemplateColumns.split(' ').length };
+        });
+        check('宽屏 HUD 单行 8 列', hudCols.n === 8 && hudCols.sameRow && hudCols.cols === 8, JSON.stringify(hudCols));
+      }
+      check('桌面卷轴居中且够宽（≥ 780px）', play.log.width >= 780 && near((play.log.left + play.log.right) / 2, cfg.width / 2, 2),
+        `w=${play.log.width.toFixed(1)} center=${((play.log.left + play.log.right) / 2).toFixed(1)}`);
+    } else {
+      check('游玩页 HUD 铺满舞台宽', near(play.hud.left, play.app.left, 1.5) && near(play.hud.right, play.app.right, 1.5),
+        `hud=${play.hud.left.toFixed(1)}..${play.hud.right.toFixed(1)} app=${play.app.left.toFixed(1)}..${play.app.right.toFixed(1)}`);
+      check('内容卷轴在舞台内', play.log.left >= play.app.left - 1 && play.log.right <= play.app.right + 1,
+        `log=${play.log.left.toFixed(1)}..${play.log.right.toFixed(1)}`);
+      check('游玩页静音/插件对齐舞台右侧', play.mute.right <= play.app.right + 1 && play.mute.right >= play.app.right - 24,
+        `muteRight=${play.mute.right.toFixed(1)} appRight=${play.app.right.toFixed(1)}`);
+    }
+    check('游玩页避开顶部安全区', play.firstCell.top >= play.safe.top,
+      `cellTop=${play.firstCell.top.toFixed(1)} safeTop=${play.safe.top}`);
+    check('继续按钮在视口及底部安全区内', play.proceed.left >= 0 && play.proceed.right <= cfg.width &&
+      play.proceed.bottom <= cfg.height - play.safe.bottom + 1,
+      `btnBottom=${play.proceed.bottom.toFixed(1)} limit=${(cfg.height - play.safe.bottom).toFixed(1)}`);
+    check('原版主题下隐藏重开按钮', play.giveupDisplay === 'none', play.giveupDisplay);
+    check('游玩页静音/插件在底部安全区内',
+      play.mute.bottom <= cfg.height - play.safe.bottom + 1 && play.plugin.bottom <= cfg.height - play.safe.bottom + 1,
+      `muteBottom=${play.mute.bottom.toFixed(1)} pluginBottom=${play.plugin.bottom.toFixed(1)}`);
+    check('无 JS 运行时报错', errors.length === 0, errors.join(' | '));
+    await page.close();
+
+    // ---------- 灵魂羁绊：立绘清晰度 + 动画 ----------
+    if (cfg.desktop || cfg.checkMobileBond) {
+      console.log('  [bond]');
+      const bp = await openPage(browser, cfg);
+      await bp.page.click('#btn-bond');
+      const ready = await bp.page.waitForFunction(() => window.SpineView && window.SpineView.status === 'ready', { timeout: 20000 }).then(() => true).catch(() => false);
+      check('Spine 立绘就绪', ready, await bp.page.evaluate(() => (window.SpineView ? window.SpineView.status + ' / ' + window.SpineView.lastError : 'no SpineView')));
+      if (ready) {
+        const spine = await bp.page.evaluate(() => {
+          const c = document.querySelector('#bd-stage canvas.spine-canvas');
+          const st = document.querySelector('#bd-stage').getBoundingClientRect();
+          const panel = document.querySelector('#screen-bond .meta-panel').getBoundingClientRect();
+          return {
+            cw: c.width, ch: c.height, cssW: st.width, cssH: st.height,
+            stage: { left: st.left, right: st.right, top: st.top, bottom: st.bottom, width: st.width, height: st.height },
+            panel: { left: panel.left, right: panel.right, width: panel.width },
+            sh: document.documentElement.scrollHeight,
+            on: document.querySelector('#bd-stage').classList.contains('spine-on'),
+          };
+        });
+        check('立绘画布启用超采样（backing ≥ 1.9× CSS 像素）', spine.cw >= spine.cssW * 1.9 - 1 && spine.ch >= spine.cssH * 1.9 - 1,
+          `backing=${spine.cw}×${spine.ch} css=${spine.cssW.toFixed(1)}×${spine.cssH.toFixed(1)}`);
+        if (cfg.desktop) {
+          check('桌面羁绊左立绘右信息两栏', spine.stage.width >= 380 && spine.stage.height >= 320 &&
+            spine.stage.right <= spine.panel.right && spine.panel.width >= 900,
+            `stage=${spine.stage.width.toFixed(0)}×${spine.stage.height.toFixed(0)} panelW=${spine.panel.width.toFixed(0)}`);
+          check('桌面羁绊页一屏内', spine.sh <= cfg.height + 1, `sh=${spine.sh} vh=${cfg.height}`);
+        } else {
+          check('手机羁绊立绘区域加高', spine.stage.height >= 280, `stageH=${spine.stage.height.toFixed(0)}`);
+        }
+        if (cfg.checkAnim) {
+          const a = await stageShot(bp.page, '#bd-stage');
+          await sleep(500);
+          const b = await stageShot(bp.page, '#bd-stage');
+          check('待机动画持续播放', !a.equals(b), `png=${a.length}/${b.length}`);
+          await bp.page.click('#bd-talk-btn');
+          await sleep(400);
+          const t1 = await stageShot(bp.page, '#bd-stage');
+          await sleep(400);
+          const t2 = await stageShot(bp.page, '#bd-stage');
+          check('聊天动画播放中', !t1.equals(t2));
+          await sleep(5600); // animation_3 时长 5.333s，等待播完回到待机
+          const r1 = await stageShot(bp.page, '#bd-stage');
+          await sleep(450);
+          const r2 = await stageShot(bp.page, '#bd-stage');
+          check('聊天动画结束后恢复待机循环（不冻结）', !r1.equals(r2), `png=${r1.length}/${r2.length}`);
+          await bp.page.click('#bd-anim');
+          await sleep(450);
+          const c1 = await stageShot(bp.page, '#bd-stage');
+          await sleep(450);
+          const c2 = await stageShot(bp.page, '#bd-stage');
+          check('换动作后动画继续播放', !c1.equals(c2));
+        }
+      }
+      check('羁绊页无横向溢出', await bp.page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+      await bp.page.close();
+    }
+  }
+
+  // 异型屏横屏左右安全区（844×390，低于桌面布局的 540px 高度阈值 → 竖屏舞台居中 + 侧边安全区）
+  console.log('\n--- notch 横屏左右安全区 (844×390, safe 0/0/21/21) ---');
+  {
+    const { page } = await openPage(browser, {
+      width: 844, height: 390,
+      safe: { top: '0px', bottom: '0px', left: '21px', right: '21px' },
+    });
+    await selectTalentsAndEnter(page);
+    const pl = await rects(page);
+    const wantLogLeft = pl.app.left + pl.app.width * 0.06 + 21;
+    const wantLogRight = pl.app.right - pl.app.width * 0.06 - 21;
+    check('横屏安全区保持 9:16 居中舞台', pl.app.width < 260 && near((pl.app.left + pl.app.right) / 2, 422, 2),
+      `appW=${pl.app.width.toFixed(1)} center=${((pl.app.left + pl.app.right) / 2).toFixed(1)}`);
+    check('侧边安全区收窄卷轴', near(pl.log.left, wantLogLeft, 2) && near(pl.log.right, wantLogRight, 2),
+      `log=${pl.log.left.toFixed(1)}..${pl.log.right.toFixed(1)} want=${wantLogLeft.toFixed(1)}..${wantLogRight.toFixed(1)}`);
+    check('无横向溢出', pl.sw <= pl.cw + 1, `sw=${pl.sw} cw=${pl.cw}`);
+    await page.close();
+  }
+
+  const passed = results.filter((r) => r.ok).length;
+  console.log(`\n屏幕适配：${passed}/${results.length} PASS`);
+  if (passed !== results.length) process.exitCode = 1;
+} finally {
+  await browser.close();
+  await new Promise((resolve) => server.close(resolve));
+}

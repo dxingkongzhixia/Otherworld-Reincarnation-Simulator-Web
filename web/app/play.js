@@ -14,6 +14,10 @@
  */
 (() => {
   const { ATTRS, World, Session, rollTalents } = window.Isekai;
+  // Preact 10.29.8 + htm 3.1.1（本地 vendor 经典脚本，ADR-0090/0091/0092）。
+  // 天赋页/属性页分别由 app/ui/talent-screen.js、attrs-screen.js 组件渲染；缺失时保留手写 DOM 回退。
+  const TalentScreenFactory = (window.IsekaiUI && window.IsekaiUI.createTalentScreen) || null;
+  const AttrsScreenFactory = (window.IsekaiUI && window.IsekaiUI.createAttrsScreen) || null;
 
   const PROPERTY_START_POINT = 20;   // PropertyController.START_POINT (const)
   const PROPERTY_HOLD_MS = 600;      // ButtonLongPress.holdTime ctor = 0.6f
@@ -27,6 +31,11 @@
   // PlayingController.trim_rows_soon: active rows >= 40, scroll near bottom, remove up to 20.
   const ROW_TRIM_THRESHOLD = 40;
   const ROW_TRIM_COUNT = 20;
+  // WorldCutTo.<run>d__9.MoveNext（0xA9BB88）：hold=0.12s，total=world==0?1.0:1.15s；
+  // 平滑步进 smoothstep(3t^2-2t^3)，CanvasGroup alpha=1-t 线性淡出，magic 旋转 Disk -360°，
+  // xiuxian 左右云层向外滑出。?fast=1 仅测试钩子，跳过过渡层避免拖慢浏览器测试。
+  const WORLD_CUT_HOLD_MS = 120;
+  const WORLD_CUT_TOTAL_MS = { magic: 1000, xiuxian: 1150 };
   const PROPERTY_ATTRS = [
     { key: 'powerAtt', label: '力量' },
     { key: 'wisdomAtt', label: '智慧' },
@@ -54,6 +63,8 @@
     const escapeHtml = ui.escapeHtml;
     const show = ui.show;
     let choicesEl = null;
+    let talentView = null;
+    let attrsView = null;
 
     function nowMs() {
       return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -347,28 +358,53 @@
       show('home');
     }
 
+    function talentStatusText() {
+      const chosen = state.chosenTalents.length;
+      const shown = (state.shownTalents || []).length;
+      return state.allMode
+        ? `全都要：已选 ${chosen} 个`
+        : `已选 ${chosen} / ${TALENT_MAX_CHOICE}（可选 ${shown} 个天赋；重抽不消耗资源）`;
+    }
+
     function renderTalents() {
+      const shown = state.shownTalents || [];
+      const statusText = talentStatusText();
+      const canSubmit = canSubmitTalents();
+      if (talentView) {
+        // Preact 组件渲染整屏（app/ui/talent-screen.js）：保持 DOM 契约不变。
+        const offsets = {};
+        const shownTalents = shown.map((t) => {
+          offsets[String(t.id)] = String(Math.random());
+          return { id: t.id, name: t.name || '', content: t.content || '' };
+        });
+        talentView.update({
+          shownTalents,
+          chosenIds: state.chosenTalents.map((t) => Number(t.id)),
+          statusText,
+          canSubmit,
+          offsets,
+        });
+        return;
+      }
+      // 非 Preact 环境回退：手写 DOM（VM/裁剪环境仍可运行）。
       const box = $('#talent-list');
       if (!box) return;
       box.innerHTML = '';
-      for (const t of state.shownTalents) {
+      for (const t of shown) {
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'talent-card' + (isTalentChosen(t) ? ' selected' : '');
         card.dataset.talentId = String(t.id);
+        // TalentShine.Start：每张卡 offset = Random.value，驱动 2.6s 周期扫光。
+        card.style.setProperty('--shine-offset', String(Math.random()));
         card.innerHTML = `<b>${escapeHtml(t.name || '')}</b><p>${escapeHtml(t.content || '')}</p>`;
         card.addEventListener('click', () => toggleTalent(t));
         box.appendChild(card);
       }
       const status = $('#talent-status');
-      if (status) {
-        const chosen = state.chosenTalents.length;
-        status.textContent = state.allMode
-          ? `全都要：已选 ${chosen} 个`
-          : `已选 ${chosen} / ${TALENT_MAX_CHOICE}（可选 ${state.shownTalents.length} 个天赋；重抽不消耗资源）`;
-      }
+      if (status) status.textContent = statusText;
       const submit = $('#btn-talent-submit');
-      if (submit) submit.disabled = !canSubmitTalents();
+      if (submit) submit.disabled = !canSubmit;
     }
 
     /* ---------------- 属性分配（PropertyController） ---------------- */
@@ -388,14 +424,27 @@
       show('attrs');
     }
 
+    function propertyRows(base, add) {
+      const b = base || {};
+      const a = add || {};
+      return PROPERTY_ATTRS.map((attr) => ({
+        key: attr.key,
+        label: attr.label,
+        value: (Number(b[attr.key]) || 0) + (Number(a[attr.key]) || 0),
+        minusDisabled: (Number(a[attr.key]) || 0) < 1,
+        plusDisabled: (Number(state.available) || 0) < 1,
+      }));
+    }
+
     function ensurePropertyRows() {
+      if (attrsView) return; // Preact 组件负责渲染属性行
       const list = $('#attr-list');
       if (!list || list.dataset.built === '1') return;
       list.dataset.built = '1';
       list.innerHTML = '';
       for (const a of PROPERTY_ATTRS) {
         const row = document.createElement('div');
-        row.className = 'attr-row';
+        row.className = 'attr-row attr-' + a.key;
         row.dataset.k = a.key;
         row.innerHTML = `
           <span class="name">${a.label}</span>
@@ -477,6 +526,18 @@
     function renderProperty() {
       const base = state.propBase || {};
       const add = state.propAdd || {};
+      if (attrsView) {
+        // Preact 组件渲染整屏（app/ui/attrs-screen.js）：保持 DOM 契约不变。
+        attrsView.update({
+          points: state.available,
+          rows: propertyRows(base, add),
+          chosenTalents: (state.chosenTalents || []).map((t) => ({
+            id: t.id, name: t.name || '', content: t.content || '',
+          })),
+        });
+        return;
+      }
+      // 非 Preact 环境回退：手写 DOM 更新（VM/裁剪环境仍可运行）。
       for (const a of PROPERTY_ATTRS) {
         const val = document.querySelector(`[data-val="${a.key}"]`);
         if (val) val.textContent = String((Number(base[a.key]) || 0) + (Number(add[a.key]) || 0));
@@ -505,6 +566,35 @@
       state.needsRoll = true;
       show('talents');
       rollShownTalents();
+    }
+
+    /**
+     * WorldCutTo.play(world, callback)（VA 0xA8C258）的网页等价物：
+     * 原版在进入 Playing 前立即调用 callback（切到游玩页），同时创建全屏黑底过渡层，
+     * hold 0.12s 后按 world 播放 1.0s 旋转 Disk（魔幻）/1.15s 左右云层滑出（修仙）并线性淡出。
+     * 原版过渡期间 blocksRaycasts=true；网页用 pointer-events:none 避免阻塞自动化与快速点击。
+     */
+    function playWorldCutTo(worldKey) {
+      if (PLAY_FAST || typeof document === 'undefined' || !document.body) return;
+      const old = document.getElementById('world-cut-to');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      const isXiuxian = worldKey === 'xiuxian';
+      const totalMs = isXiuxian ? WORLD_CUT_TOTAL_MS.xiuxian : WORLD_CUT_TOTAL_MS.magic;
+      const el = document.createElement('div');
+      el.id = 'world-cut-to';
+      el.className = 'world-cut-to ' + (isXiuxian ? 'is-xiuxian' : 'is-magic');
+      el.setAttribute('aria-hidden', 'true');
+      el.style.setProperty('--wct-total', totalMs + 'ms');
+      el.innerHTML = isXiuxian
+        ? '<div class="wct-black"></div><div class="wct-cloud wct-left"></div><div class="wct-cloud wct-right"></div>'
+        : '<div class="wct-black"></div><div class="wct-disk"></div>';
+      document.body.appendChild(el);
+      window.setTimeout(() => {
+        if (el.parentNode) el.classList.add('wct-run');
+      }, WORLD_CUT_HOLD_MS);
+      window.setTimeout(() => {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, WORLD_CUT_HOLD_MS + totalMs + 80);
     }
 
     function enterLifeFromProperty() {
@@ -536,6 +626,9 @@
       renderCurrent(true, 0);
       show('play');
       scrollLogToBottom();
+      // PropertyController.enter_life 在 PlayerMod/PlayerDataStore 初始化后调用
+      // WorldCutTo.play(world, () => GameFlow.SetState(5))；网页 show('play') 等价 State=5。
+      playWorldCutTo(state.worldKey);
     }
 
     /* ---------------- 游玩 ---------------- */
@@ -551,7 +644,7 @@
       const existing = document.querySelector('.age-line');
       if (existing) existing.replaceWith(ageLine);
       else hud.before(ageLine);
-      hud.innerHTML = ATTRS.map((a) => `<div class="cell">${a.label}<b>${session.attrs[a.key]}</b></div>`).join('');
+      hud.innerHTML = ATTRS.map((a) => `<div class="cell attr-${a.key}">${a.label}<b>${session.attrs[a.key]}</b></div>`).join('');
     }
 
     function renderHistory(from) {
@@ -777,6 +870,8 @@
         <p>经历事件 <b>${s.eventsPlayed}</b> 条 · 种子 ${s.seed}</p>`;
       const shareStatus = $('#death-share-status');
       if (shareStatus) shareStatus.textContent = '';
+      // PlayingController.show_end（0xA887EC +0x3C）先播 AudioManager.back 再显示 EndView。
+      if (window.GameAudio) window.GameAudio.sfx('back');
       show('death');
       removeDeathAnim();
       if (opts.animate) playDeathAnimation(s);
@@ -808,19 +903,48 @@
     function init() {
       bindWorldCards();
 
-      $('#btn-roll').addEventListener('click', randomPropertyPoints);
-      $('#btn-attrs-ok').addEventListener('click', enterLifeFromProperty);
-      const attrsBack = $('#btn-attrs-back');
-      if (attrsBack) attrsBack.addEventListener('click', backToTalent);
+      // 属性分配页：优先挂载 Preact 组件（app/ui/attrs-screen.js）；无 Preact/hooks 时走静态 DOM 回退绑定。
+      const attrsSection = $('#screen-attrs');
+      if (attrsSection && AttrsScreenFactory) {
+        attrsView = AttrsScreenFactory(attrsSection, {
+          onStep: changeProperty,
+          onRoll: randomPropertyPoints,
+          onOk: enterLifeFromProperty,
+          onBack: backToTalent,
+        }, {
+          points: 0,
+          rows: propertyRows(state.propBase || {}, state.propAdd || {}),
+          chosenTalents: [],
+        });
+      }
+      if (!attrsView) {
+        $('#btn-roll').addEventListener('click', randomPropertyPoints);
+        $('#btn-attrs-ok').addEventListener('click', enterLifeFromProperty);
+        const attrsBack = $('#btn-attrs-back');
+        if (attrsBack) attrsBack.addEventListener('click', backToTalent);
+      }
 
-      const reroll = $('#btn-talent-reroll');
-      if (reroll) reroll.addEventListener('click', rollShownTalents);
-      const allBtn = $('#btn-talent-all');
-      if (allBtn) allBtn.addEventListener('click', selectAllTalents);
-      const submit = $('#btn-talent-submit');
-      if (submit) submit.addEventListener('click', submitTalents);
-      const talentBack = $('#btn-talent-back');
-      if (talentBack) talentBack.addEventListener('click', talentBackToStart);
+      // 天赋页：优先挂载 Preact 组件（app/ui/talent-screen.js）；无 Preact 时走静态 DOM 回退绑定。
+      const talentSection = $('#screen-talents');
+      if (talentSection && TalentScreenFactory) {
+        talentView = TalentScreenFactory(talentSection, {
+          onToggle: toggleTalent,
+          onReroll: rollShownTalents,
+          onAll: selectAllTalents,
+          onSubmit: submitTalents,
+          onBack: talentBackToStart,
+        });
+      }
+      if (!talentView) {
+        const reroll = $('#btn-talent-reroll');
+        if (reroll) reroll.addEventListener('click', rollShownTalents);
+        const allBtn = $('#btn-talent-all');
+        if (allBtn) allBtn.addEventListener('click', selectAllTalents);
+        const submit = $('#btn-talent-submit');
+        if (submit) submit.addEventListener('click', submitTalents);
+        const talentBack = $('#btn-talent-back');
+        if (talentBack) talentBack.addEventListener('click', talentBackToStart);
+      }
 
       $('#btn-proceed').addEventListener('click', () => {
         const session = state.session;

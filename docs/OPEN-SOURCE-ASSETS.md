@@ -21,7 +21,7 @@ docs/shots/
 
 - 源代码、测试、文档、schema、部署模板；
 - **事件/天赋/礼物/对话等文字数据**：`data/`、`web/data/*.js`（`spine.js` 除外）；
-- `web/vendor/`（pixi/sql.js，MIT）；
+- `web/vendor/`（pixi/sql.js/SimpleBar/Preact 10.29.8 及 hooks 为 MIT；htm 3.1.1 为 Apache-2.0，含 `web/vendor/htm/LICENSE` 与 `web/vendor/NOTICE.txt` 声明；Preact/htm 以经典 UMD 脚本引入，无构建/无网络依赖，见 ADR-0090/0091）；
 - `resource-manifest.json`（只有路径/hash，无素材字节）；
 - `tools/`、`reverse-kit/`。
 
@@ -68,12 +68,14 @@ python tools/repo_guard.py
 path / bytes / sha256 / source
 ```
 
-当前 27 个文件：
+当前 168 个文件（2026-12-16 PlayingPage 明亮主题修正后由 `--write-manifest` 生成）：
 
-- `web/data/spine.js`
-- `web/assets/*.png`
-- `web/assets/audio/*.wav`
-- `web/assets/spine/*`
+- `web/data/spine.js`（1）
+- `web/assets/*.png`（155：原 15 张 + M4 场景/礼物/动态新贴图 129 张 + WorldCutTo 3 张 + 原版
+  Xiuxian HUD 同名重复变体 8 张 `xiu_*`；由 `tools/extract_ui_variants.py` 提取）
+- `web/assets/fonts/pingfang_bold.ttf`（1，原版 Font 137，Family `PingFang SC`）
+- `web/assets/audio/*.wav`（8）
+- `web/assets/spine/*`（3）
 
 `web/data/magic.js`、`xiuxian.js`、`talents.js`、`meta-data.js` 等文字数据可以直接提交。
 
@@ -97,11 +99,14 @@ python tools/restore_assets.py --from-apk
 unpack-apk
 extract_json
 unity_export texture/audio/text
+extract_font（Font m_FontData → assets/fonts/pingfang_bold.ttf）
 build_web_data / meta / spine / audio
 copy web/assets/*.png from assets/textures
+copy web/assets/fonts/*.ttf from assets/fonts
 ```
 
-可用 `--dry-run` 只打印命令。
+`--from-apk` 是完全自包含的离线恢复路径，不依赖 relay；`--dry-run` 只打印命令。
+APK 路径与 relay 路径恢复的文件集合一致（manifest 160 文件：spine.js + 147 贴图 + 字体 + 8 音频 + 3 Spine）。
 
 ## 5.1 自动加载链
 
@@ -166,25 +171,51 @@ ISEKAI_ASSET_RELAY
 
 未配置时 CI 会在 `Require restored resources` 步骤失败，并提示配置。
 
-### 6.1 当前 relay 状态与新增贴图（2026-12-15 核对）
+### 6.1 relay 状态与资源恢复双通道（2026-12-16 更新）
 
-- 当前 relay（`https://relay.strongholdprotocolcsym.top:51695`）只镜像
-  `resource-manifest.json` 的 27 个既有文件，且响应头只有 `GET/HEAD/OPTIONS`，没有上传接口；
-  `web/assets/YanZhi.png`、`web/assets/absorb.png`、`web/assets/exp_ball.png`、
-  `web/assets/item_9.png`、`web/assets/ProgressHeart.png`、`web/assets/Level5.png` 等
-  **不在清单里的新贴图均返回 404**。`web/data/magic.js` 也不在 relay（文字数据直接提交）。
-- 因此当前不能把新贴图（14 个礼物图标、强化页 `absorb`/`exp_ball`/`Waward`/`Gaward` 等）
-  直接加进 `resource-manifest.json`：relay 没有对应文件时 `--verify` 会失败，full-gate 的
-  `Require full browser resources` 会变红；fast-gate 的 `test_resource_guard.py` 容忍缺失，
-  `repo_guard` 不受影响。网页在贴图缺失时保持 CSS/首字徽章兜底（见 ADR-0076）。
-- 若后续要接入新贴图，按以下顺序之一：
-  1. 由维护者把新贴图上传/镜像到 relay，并同步更新 `resource-manifest.json`
-     （`python tools/restore_assets.py --write-manifest`），再 `--verify`；
-  2. 或提供 APK 路径：`restore_assets.py --from-apk --apk <APK 路径>` 支持外部 APK，
-     不要求把 APK 复制进 `source/`；但它会跑完整生成链并重建已提交的 `web/data/*.js`，
-     需要单独评估 diff 后再提交；`--server` 模式不请求 relay，缺资源直接走简易模式。
+- 当前 relay（`https://relay.strongholdprotocolcsym.top:51695`，对外映射到服务器 nginx
+  `/srv/sp/public/isekai`）由**项目开发者 d星空之下**长期提供，用于方便玩家部署与干净 checkout 自动恢复；
+  已镜像**全部 168 个资源文件**：155 张 UI/WorldCutTo/xiu_hud 贴图、8 段音频、3 个 Spine 文件、
+  `web/data/spine.js` 与 `web/assets/fonts/pingfang_bold.ttf`；`resource-manifest.json` 与 relay 内容同步。
+- 项目同时保留完整的 **APK 解析恢复路径**（`python tools/restore_assets.py --from-apk --apk <APK>`）：
+  本地已有 `source/*.apk` 或外部 APK 时无需 relay，`apk_restore` 会执行 `extract_font.py` 提取
+  `pingfang_bold.ttf`，并按 manifest 的 `apkSource` 复制 147 张 PNG 与字体，产物与 relay 路径一致。
+- 2026-12-16 已将 M4/WorldCutTo/字体/xiu_hud 资源上传到 relay 并重新运行
+  `python tools/restore_assets.py --write-manifest`（27 → 156 → 160 → 168 条）；`web/assets/YanZhi.png`、
+  `absorb.png`、`exp_ball.png`、`ProgressHeart.png`、`Level5.png`、`健康游戏文案.png`、
+  `mofazhen.png`、`xuixian1.png`、`xuixian2.png`、`xiu_str.png` 等 8 张、
+  `web/assets/fonts/pingfang_bold.ttf` 等现在均为 200。
+- `tools/restore_assets.py` 的 relay 下载会对 manifest 路径做 URL 百分号编码（`urllib.parse.quote`），
+  以支持非 ASCII 文件名（如 `健康游戏文案.png`）；`tools/test_resource_guard.py` 已补该路径回归。
+- 验证：`python tools/restore_assets.py --root <临时目录> --manifest resource-manifest.json
+  --relay-base https://relay.strongholdprotocolcsym.top:51695 --json` 下载 168 文件并逐项 SHA-256 通过（含字体/xiu_hud）。
+- `web/data/magic.js` 等文字数据仍直接提交，不放 relay。后续新增贴图的顺序：先上传/镜像到 relay，
+  再 `python tools/restore_assets.py --write-manifest` + `--verify`；不要清单先于镜像导致 full-gate 失败。
+- `--from-apk --apk <APK>` 仍支持外部 APK（会重跑生成链并重建 `web/data/*.js`，需单独评估 diff），
+  且已接入 `tools/extract_font.py` 提取原版字体；relay 与 APK 解析两条路都可恢复完整 160 文件。
+  `--server` 模式不请求 relay，缺资源直接走简易模式。
 - 不要把研究参考目录（`D:\dshWork\isekai-rebirth-simulator`）里的贴图直接复制进主线
   `web/assets/`；`web/assets/` 在 `.gitignore` 中，只用于本机运行/测试。
+
+### 6.2 M4 本地 UI 贴图同步（2026-12-16）
+
+- `tools/ui_textures.py` 维护按屏幕分组的 155 个唯一 UI/WorldCutTo/xiu_hud 贴图映射（105 个 `level0`
+  场景 sprite + 14 个 `gift_sprite` 礼物图标 + 强化/羁绊/礼包/加载动态贴图 + `worldcut` 3 张 +
+  `xiu_hud` 8 张同名重复变体）：
+  - `python tools/ui_textures.py --sync`：从本工程 `assets/textures/*.png` 复制映射贴图到本地
+    `web/assets/`（只在本机；`web/assets` 继续由 `.gitignore` 排除，不入公开仓库）；
+  - `python tools/ui_textures.py --check` / `--list --json`：校验/输出映射；
+  - `python tools/ui_spec.py --scene-json _tmp/scene-full.json --out docs/UI-SPEC.md`：生成 `docs/UI-SPEC.md`。
+- CSS 中的全部新贴图都叠在渐变/深色底上，且隐藏文字/图片文字规则只在 `html.ui-art-ready`
+  （`resource-loader.js` 探测 21 张关键贴图成功）时启用；资源缺失/简易模式下按钮文字仍可读可点。
+- `resource-manifest.json` 现列 **168 个文件**（1 个 `spine.js` + 155 PNG + 1 字体 + 8 audio + 3 spine），
+  relay 已镜像全部文件；本地 `web/assets/` 仍只是本机副本，继续由 `.gitignore` 排除、不入库。
+  `tools/test_m4_ui.py` 校验 155 个映射贴图全部在 manifest 中、字体 CSS/WorldCutTo/xiu_hud 接线并通过 `--verify`；
+  `tools/extract_ui_variants.py` 从 `sharedassets0.assets` 按 path_id 提取 8 张 150×58 修仙 HUD 同名重复贴图
+  （ADR-0083）；relay 恢复回归见 §6.1。
+- 原版字体 `pingfang_bold`（10,923,212 字节，`assets/fonts/pingfang_bold.ttf` / `web/assets/fonts/`）
+  由 `tools/extract_font.py --sync-web` 从 `sharedassets0.assets` Font 137 提取；字体加载成功才启用
+  `html.ui-art-ready` 的原版 `Isekai PingFang` 字体（ADR-0081）。
 
 ## 7. 校验
 

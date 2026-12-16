@@ -7,3 +7,12 @@ See the license notices embedded in the distributed JavaScript files. The origin
 
 SimpleBar (MIT): https://github.com/grsmto/simplebar
 Bundled as web/vendor/simplebar/simplebar.min.js + simplebar.min.css; used as a progressive enhancement for the life log.
+
+Preact 10.29.8 + Preact Hooks (MIT): https://github.com/preactjs/preact
+Bundled as web/vendor/preact/preact.min.umd.js + hooks.umd.js (classic UMD scripts, no build step / no network).
+Vendored from npm tarball preact-10.29.8.tgz (sha1 fc85b82dc2474e245b1430b51781d417361f5fc3; sourceMappingURL comments stripped).
+Used incrementally: talent selection screen is rendered by web/app/ui/talent-screen.js with a non-Preact fallback.
+
+htm 3.1.1 (Apache-2.0): https://github.com/developit/htm
+Bundled as web/vendor/htm/htm.umd.js (classic UMD script, JSX-like template literals without a build step).
+Vendored from npm tarball htm-3.1.1.tgz; License text in web/vendor/htm/LICENSE; sourceMappingURL comments stripped.

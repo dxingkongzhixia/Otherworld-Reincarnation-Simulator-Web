@@ -261,7 +261,7 @@
   }
 
   const CSS_ASSETS = {
-    '--asset-enter': 'assets/IntoLife.png',
+    '--asset-enter': 'assets/InterGame.png',
     '--asset-strengthen': 'assets/Experience.png',
     '--asset-bond': 'assets/FriendShip.png',
     '--asset-gift': 'assets/GiftBtn.png',
@@ -299,6 +299,38 @@
     });
   }
 
+  // M4: only hide fallback text under art buttons/titles when the local/browser
+  // texture set is actually present. In procedural fallback mode (no assets)
+  // the text labels remain visible and clickable.
+  const UI_ART_ASSETS = [
+    'assets/UpdateBg.png',
+    'assets/Attribute_title.png', 'assets/AttributeBg.png',
+    'assets/RandomAttributeBtn.png', 'assets/btn_add_gold.png', 'assets/btn_min_gold.png',
+    'assets/Talent_title.png', 'assets/Talent_btn.png', 'assets/HaveAllTalent_is.png',
+    'assets/IntoLife.png', 'assets/InterGame.png',
+    'assets/UndateExpUi_1.png', 'assets/UndateExpUi_2.png',
+    'assets/FriendsShipGold.png', 'assets/TalkBtn.png', 'assets/GiftBtn.png',
+    'assets/GiftYesBtn.png', 'assets/XXX.png', 'assets/sharelife.png', 'assets/returnlife.png',
+    'assets/d3133177-6c40-4294-8b19-866f163cce4f.png',
+  ];
+  function probeUiFont() {
+    if (!document.fonts || typeof document.fonts.load !== 'function') return Promise.resolve(false);
+    return document.fonts.load('16px "Isekai PingFang"')
+      .then((faces) => !!(faces && faces.length))
+      .catch(() => false);
+  }
+
+  function installUiArtFlag() {
+    if (typeof Image === 'undefined' || !document.documentElement) return;
+    Promise.all(UI_ART_ASSETS.map((path) => probeOne(path))).then((results) => {
+      // 贴图未齐时绝不主动请求字体，保证程序化兜底模式零额外网络请求。
+      if (!results.every(Boolean)) return false;
+      return probeUiFont();
+    }).then((ready) => {
+      if (ready) document.documentElement.classList.add('ui-art-ready');
+    }).catch(() => {});
+  }
+
   window.IsekaiResources = {
     relayBase,
     serverBase,
@@ -320,9 +352,10 @@
   };
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { scanImages(); installCssAssets(); });
+    document.addEventListener('DOMContentLoaded', () => { scanImages(); installCssAssets(); installUiArtFlag(); });
   } else {
     scanImages();
     installCssAssets();
+    installUiArtFlag();
   }
 })();

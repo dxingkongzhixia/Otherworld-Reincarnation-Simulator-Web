@@ -73,7 +73,8 @@ const metaUi = window.AppMetaUI.create({
 play.init();
 metaUi.init();
 ui.init();
-ui.show('home');
+if (ui.shouldPlayIntro()) ui.playIntro();
+else ui.show('home');
 
 /* e2e 测试钩子：只读/驱动用，不参与业务逻辑（tools/e2e_run.mjs 依赖） */
 window.__isekai = {

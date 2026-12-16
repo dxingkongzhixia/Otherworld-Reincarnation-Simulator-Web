@@ -5,12 +5,89 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
+> **2026-12-16 最新交接（ADR-0077～0092 已提交 GitHub main，下一会话先看这里）：**
+> - **工作区与仓库**
+>   - 本地完整研究工作区（含 APK/解包/素材，无 `.git`）：`D:\dshWork\isekai-rebirth-simulator-full-20261214`；
+>     `source/`、`unpacked/`、`reverse/`、`assets/`、`web/assets/`、`web/data/spine.js`、`docs/shots/`、
+>     `docs/_scan/`、`_tmp/` 等为研究/生成资源，**不入库**；不要修改 `source/` 与手改 `web/data/*.js`。
+>   - 远端仓库：`dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web`；上一基线 `6d1c152`（ADR-0076），
+>     本轮 ADR-0077～0092 已提交到 `main`（最新提交以 GitHub `main` / `git log -1` 为准）。
+>   - 本机直接 `git fetch/push` 到 github.com 网络不可用；可用 `gh api`（`gh auth token` 已登录
+>     `dxingkongzhixia`）基于远端 `main` 树做 base_tree + blob + commit + PATCH ref，或使用临时 clean clone +
+>     白名单同步；提交前用 `python tools/repo_guard.py --staged` 检查，禁止提交任何游戏资源。
+> - **本轮已完成（ADR-0077～0092）**
+>   - **M4 原版 UI 主题与资源**：`tools/ui_textures.py` 映射 155 张贴图（144 M4 + `worldcut` 3 + 修仙 HUD 变体
+>     `xiu_*` 8），`tools/extract_ui_variants.py` 提取 8 张 150×58 修仙 HUD；原版字体
+>     `pingfang_bold.ttf`（`tools/extract_font.py`）；`resource-manifest.json` 现 **168 文件**
+>     （1 spine.js + 155 PNG + 1 字体 + 8 音频 + 3 spine），已由项目开发者 **d星空之下** 的长期 relay
+>     `https://relay.strongholdprotocolcsym.top:51695` 全量镜像，并保留 `restore_assets.py --from-apk`
+>     离线双通道；`docs/UI-SPEC.md` 由 `tools/ui_spec.py` 重建。
+>   - **启动流程/音频/适龄提示**：真实浏览器 Advice 3.0s → Loading 0.4+2.0+0.3s（`LaadingAuido`）→ Start
+>     （`?intro=0` 跳过、`?intro=1` 强制、webdriver 默认跳过）；音频触发点按 AudioManager BL 调用点对齐；
+>     心形里程碑文案与切页签重置；**12+ 适龄提示入口/弹层已按用户要求移除**（健康游戏忠告启动页保留）。
+>   - **游玩页明亮主题**：去掉深色遮罩，`XiuxianBg`/`fantasy_bg` 全屏；`titlebg`/`fantBg` + cloud；
+>     HUD 双套同名贴图（魔幻绿 155×66 / 修仙米色 `xiu_*` 150×58）；羊皮纸卷轴/行卡/选项；
+>     隐藏 `.age-line` 与原生粗滚动条；原版主题模式隐藏网页「重开」按钮。
+>   - **三档屏幕适配**（ADR-0084/0085/0087/0089）：`viewport-fit=cover` + `env(safe-area-inset-*)`
+>     （左右支持非对称）、`--stage-h` 100vh/100dvh；电脑全屏铺满 + 内容上限 1120px + 多栏布局
+>     （主页左右两栏、世界原版 2×2 面板、天赋/属性两列、强化两栏、游玩宽屏单行 8 列 HUD + 880px 卷轴、
+>     羁绊左大立绘右信息一屏内）；手机竖屏单列；异型屏安全区；主页存档导入/启用按钮置右栏顶部与主菜单
+>     飘带齐平；礼包图标 1:1 完整显示不被裁切。
+>   - **世界选择页原版复刻**（ADR-0086）：按 `WorldSelectPanel` 场景改为 `MohuBg` 模糊背景 +
+>     `ChoseWorldBg` 居中面板 + 2×2 原版卡片（修仙左上/魔法右上/都市左下/随机右下，卡片贴图自带文字）+
+>     左上 `ReturnUpBtn`；移除旧 `::before` 暗色渐变、`::after` 角标与多余覆盖文案。
+>   - **天赋选择页**（ADR-0088）：`Talent_title` 按 641:216 等比放大；底部四按钮统一 `Talent_btn`
+>     紫金风格与 330:68 比例（「返回」同款；「刷新天赋」按原版比例居中显示 4 个书法图标；
+>     「获取所有天赋」整图等比）；1366×768 紧凑档一屏内。
+>   - **羁绊 Spine 立绘**（ADR-0085）：画布 `min(3, max(2, dpr×1.25))` 超采样 + LINEAR/mipmap；
+>     一次性动画（聊天/送礼/换动作）播完经 `state.addListener({complete})` 恢复当前角色待机循环；
+>     `file://` 下 WebGL 本地图片跨源限制降级静态头像（`status='failed'`，http 下正常 Spine）；
+>     手机立绘区域加高到 `clamp(280px, 36vh, 340px)`。
+>   - **Preact 渐进式升级**（ADR-0090/0091/0092）：vendor **Preact 10.29.8 + hooks**（MIT）+
+>     **htm 3.1.1**（Apache-2.0，含 `LICENSE`/`NOTICE`）到 `web/vendor/`，经典 UMD 脚本、无构建、无网络、
+>     `file://` 可用；`web/app/ui/html.js` 暴露 `IsekaiUI = { Preact, hooks, h, html, render }`；
+>     **天赋选择页**（`app/ui/talent-screen.js`）与**属性分配页**（`app/ui/attrs-screen.js`，用
+>     `useRef`/`useEffect` 复现 600ms 长按 + 70ms 连发）已整屏组件化；`play.js` 保留 TalentController/
+>     PropertyController 业务逻辑与无 Preact 手写 DOM 回退。
+> - **验证基线（2026-12-16）**
+>   - fast gate：`node tools/check.mjs --json` **33/33 PASS**（含 `m4-ui`）。
+>   - 全量门禁计划 63 步（fast 33 + 浏览器/API 等；新增 `screen-adaptation`；本机未完整跑 63 步）。
+>   - 关键浏览器测试：`tools/test_screen_adaptation.mjs` **135/135 PASS**（桌面 1366×768 / 1024×768 /
+>     1920×1080、手机 390×844、异型屏 393×852、横屏 844×390；覆盖桌面多栏、原版世界面板、天赋按钮、
+>     主页齐平/礼包、立绘 2× 超采样与聊天后恢复待机/换动作帧比对）。
+>   - 最近实测 PASS：`e2e_local.mjs`、`e2e_run.mjs`、`e2e_media.mjs`、`test_fallback_mode.mjs`、
+>     `test_restoration_intro_ui.mjs`、`test_restoration_audio_triggers.mjs`、
+>     `test_restoration_worldcut.mjs`、`test_restoration_play_ui.mjs`、`test_restoration_bond_ui.mjs`、
+>     `test_restoration_strengthen.mjs`、`test_plugin_entry.mjs`、`test_m4_ui.py`、
+>     `test_resource_guard.py`。
+> - **如何本地预览 / 恢复资源**
+>   - 预览：`python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai.db --v4-db _tmp/preview-isekai-v4.db`
+>     → `http://127.0.0.1:8899/?store=v1&intro=0`（Ctrl+F5 强刷；真实浏览器不加 `intro=0` 会走约 5.7s
+>     启动流程；`?fast=1` 为测试跳过钩子）。
+>   - 资源恢复：`python tools/restore_assets.py --auto`（本地→relay→APK→fallback）或 `--verify`；
+>     本地 `web/assets/` 已同步 155 PNG + 字体 + 8 音频 + 3 spine。
+> - **下一步（Preact 升级继续）**
+>   - **Phase P3**：灵魂强化页 / 灵魂羁绊页组件化（建议 `web/app/ui/strengthen-screen.js`、
+>     `bond-screen.js`）：强化页注意 `strengthen-fx.js` 飞行层/经验雨与属性行；羁绊页 Spine canvas 用
+>     ref/useEffect 桥接 `SpineView.mount/destroy`，保留礼物网格/心形里程碑/对话自动隐藏/礼物拖拽的
+>     id/class 与 `data-sfx`；不要用 Preact diff 直接托管 PIXI canvas。
+>   - **Phase P4**：游玩页（HUD/日志行/选项/继续/结算）组件化，最后迁移，需与 SimpleBar 滚动和
+>     行内事件委托协同；之后收敛主页/世界/弹窗到 AppShell。
+>   - 每步门禁：fast gate 33/33 + 受影响浏览器测试 + `test_screen_adaptation` 135/135，并验证
+>     `file://` 与 `http://` 双模式。
+> - **已知遗留**：`update_milestones` 逐帧补间（当前 CSS 0.2s 过渡近似）、WorldCutTo 逐像素坐标（CSS 近似）、
+>   字体描边细节、`award_exp_flow` 分步入账（当前 `collectAward` 原子入账）、RNG `mulberry32` vs Unity
+>   `System.Random`、数据异常（修仙 101 孤儿 pid、魔幻 10 空正文、`type=2` 边界）、真实 iOS/Android
+>   安全区显隐待真机验证；详细证据见 `docs/REVERSE.md §15～§24`、`docs/TESTING.md`、
+>   `docs/RESTORATION-MATRIX.md`、`docs/decisions/ADR-0077～0092`。
+
 > **v2 主线说明（2026-12-14）：** 后续开发以 GitHub 仓库当前 `main` 为准；请优先阅读 `docs/HANDOVER-V2.md`。
 > 本地完整 APK 研究目录只作为参考，不要从其中复制原始 APK、解包物、素材、存档或生成资源到公开主线。
 >
-> **2026-12-15 换会话补充：** 本工作区主线 clone 是 `D:\dshWork\isekai-rebirth-simulator-web`（带 `.git`）；另一环境的本地副本 `D:\dshWork\isekai-rebirth-simulator-full-20261214` 在本工作区不存在，不要按该路径找目录。
-> GitHub `main` 已推进到 ADR-0076（2026-12-15；含 ADR-0066 存档导入/导出 + 冲突 UI、M1/M2、SimpleBar、ADR-0067～0076）；最新哈希以 `git log -1` 为准。
-> 详细状态、验证结果和下一步见 `docs/HANDOVER-V2.md` 顶部「2026-12-15 换会话状态」。
+> **2026-12-15 换会话补充（历史，已被上方 2026-12-16 最新交接取代）：** 当时主线 clone 是
+> `D:\dshWork\isekai-rebirth-simulator-web`（带 `.git`）；当前实际完整研究工作区为
+> `D:\dshWork\isekai-rebirth-simulator-full-20261214`（无 `.git`），远端 `main` 已推进到 ADR-0092。
+> 详细状态、验证结果和下一步以上方「2026-12-16 最新交接」与 `docs/HANDOVER-V2.md` 顶部为准。
 >
 > **2026-12-15 玩法侧全面复原专项：** M0 基线与 M1 开局/主链复原已完成，见 `docs/RESTORATION-MATRIX.md`
 > 与 `docs/decisions/ADR-0067-gameplay-restoration-m1.md`。M1 已恢复 世界→天赋(10抽/3选/重抽/全都要)→属性(20点/长按/随机)
@@ -77,6 +154,228 @@
 > 本工作区 full gate：`node tools/check.mjs --all --json` **58 步：53 pass / 5 skip**（skip 为缺
 > `source/*.apk`），`ok=true`；顺手修了两处既有测试问题（`restoration-play-ui` 的 seed/pagehide
 > 竞态、`restoration-bond` 的周三日期 bug，见 `docs/TESTING.md`）。
+>
+> **2026-12-16 M4 界面规格 + 原版贴图接入（ADR-0077，本地改动未推送）：**
+> - `tools/ui_spec.py` 从 `level0` 生成 `docs/UI-SPEC.md`（1080×1920、355 节点、105 个静态 sprite、
+>   MsgRow/MsgChoice/EndView 模板、全部非空文案、贴图尺寸/引用页、实现映射）。
+> - `tools/ui_textures.py` 维护 144 个唯一 UI 贴图（105 场景 sprite + 14 礼物图标 + 动态贴图）分组映射；
+>   `--sync` 已把 144 张从 `assets/textures/` 复制到本地 `web/assets/`（仍被 `.gitignore` 排除），
+>   `--check` 通过；`resource-manifest.json` 保持 relay 已镜像的 27 个文件不变。
+> - `web/style.css` 末尾新增 M4 原版主题层：主菜单/世界/属性/天赋/游玩/结算/强化/羁绊/礼包码全部接入对应原版贴图；
+>   羁绊 14 个 `gift_sprite` 图标（缺图回退首字徽章）；修仙/都市 HUD 图标与背景变体。
+> - `web/resource-loader.js` 新增 `ui-art-ready` 探测（21 张关键图全部加载后才启用隐藏文字/图片文字规则），
+>   程序化兜底模式保持文字按钮可读可点；`--asset-enter` 改为 `InterGame.png`。
+> - 新增 `tools/test_m4_ui.py` 并加入 fast gate `m4-ui`；fast gate 现为 **33 步**（本地全绿）。
+> - 未做：relay 上传新贴图/更新 manifest、原版字体与预置体动画/音频触发逐项对齐、完整程序化兜底视觉主题。
+>
+> **2026-12-16 启动流程 + 适龄提示（ADR-0078，本地改动未推送）：**
+> - 反汇编确认 `GameStates`：Advice=0 / Loading=1 / Start=2；`AdvicePage.Duration=3.0s`，
+>   `LoadingPage.Duration=2.0s`（0.4s 起始等待 + 0.3s 100% 收尾，SFX `LaadingAuido`，`%` / `100%` 文案）。
+> - `web/app/ui.js` 新增 `INTRO_TIMINGS` / `playIntro()` / `shouldPlayIntro()`；`index.html` 新增
+>   `#screen-advice`（健康游戏文案）与 `#screen-loading`（UpdateBg/Game_logo/ProgressBarBg/ProgressBar + 进度/百分比）；
+>   `app.js` 首屏按 intro 开关走 Advice→Loading→Start。真实浏览器默认走原版启动；`?intro=0` 跳过，
+>   `?intro=1` 强制，`navigator.webdriver` 下默认跳过（保持既有 e2e 快速直达主菜单）。
+> - `AgeTipsPanel`：`#btn-age-tips`（12+ 图标按钮，位置同场景）+ `#age-tips-panel`（黑 75% 遮罩 +
+>   `适龄提示\n功能待补` + 右上关闭；关闭按钮/遮罩/Escape/切屏自动关闭）；`MenuController.Run` AgeTips=6
+>   与 `apply_friendship_lock` 仅隐藏独立 `FriendshipPanel` 的行为记录在 `REVERSE.md §15`。
+> - 新增 `tools/test_restoration_intro_ui.mjs`，登记全量门禁 `restoration-intro-ui`；`m4-ui`/fast gate 仍绿。
+> - 更新 `docs/REVERSE.md §15`、`docs/RESTORATION-MATRIX.md`、`docs/TESTING.md`、`docs/UI-SPEC.md`。
+>
+> **2026-12-16 音频触发点对齐 + picture/tag 审计（ADR-0079，本地改动未推送）：**
+> - 扫描 `libil2cpp.so` 全部可执行段的 `AudioManager` BL/B 调用点：`click` 只来自 `MenuController.Run`
+>   与 `SoulBondController` 的 switch_role/refresh_talk/open_gift_panel/send_gift/toggle_heart_tip；
+>   `back` 只来自 `PlayingController.show_end` 与 `SoulBondController.close_page/close_gift_panel`；
+>   `level_up` 仅 `SoulBondController.send_gift` 升级；`play_sfx` 仅 LoadingPage `LaadingAuido`+别名；
+>   `property_up`/`stop_bgm` 无调用者；`GameFlow.apply_state` 仅 State==5(Playing) 播世界 BGM，其余播主菜单。
+> - `web/app/ui.js` 全局 click 改为只播显式 `data-sfx`；主菜单 6 入口（enter/strengthen/bond/giftcode/mute/age-tips）
+>   加 `data-sfx="ui"`；`bgmFor()` 仅 `play`/`death` 返回世界 BGM，其余（含 advice/loading/talents/attrs/
+>   strengthen/bond/giftcode）返回 `home`；羁绊页合法页签/聊天/开礼物面板/送礼 click、关面板/返回 back、
+>   升级 `UpAudio`；`finishLife` 在 `show('death')` 前播 `back`；强化/礼包码/世界/属性/天赋/ClosePanel 恢复静音；
+>   移除全局默认 ui、`data-sfx="attr"`、强化 upgrade/back、礼包码 back 等多余音效。
+> - `picture`/`tag` 审计：原始 52 字段中 `picture/tag/islike/isdislike/create_time/update_time` 在运行时
+>   `event_record`（46 字段）中不存在；统计魔幻 `picture!=0` 0 条、`tag` 76 条（全 type=1），修仙 `picture=1`
+>   2 条（2851000、2500400）、`tag` 221 条，`islike/isdislike` 全空 → 原版不消费，生成器继续不输出，无需配图 UI。
+> - 心形里程碑（`toggle_heart_tip`/`update_milestones`）：心形改为可点击按钮（`aria-pressed`），点击先 `click`
+>   再在选中项与 -1 间切换并显示 `#bd-heart-tips` 对应文案；SR `Lv.5/15/20 修为+3/+5/+8`，SSR
+>   `Lv.5/15 羁绊天赋、Lv.20 羁绊满`；`switch_role` 合法切页签时重置 `heart_tip=-1` 并隐藏全部标签。
+> - 新增 `tools/test_restoration_audio_triggers.mjs`，登记全量门禁 `restoration-audio-triggers`（`--all` 现 61 步）；
+>   `tools/e2e_media.mjs` 改为选世界/天赋/属性保持 `home`、进入游玩才切 `magic` 并缓冲。
+> - 验证：fast gate **33/33 PASS**、`test_restoration_audio_triggers`、`e2e_media`、`e2e_meta`、
+>   `test_restoration_bond_ui`、`test_restoration_intro_ui`、`test_fallback_mode`、`e2e_local` 均 PASS。
+> - 更新 `docs/REVERSE.md §16`、`docs/RESTORATION-MATRIX.md`、`docs/TESTING.md`、`ADR-0079`。
+> - **2026-12-16 relay 补齐（ADR-0080，本地改动未推送）：**
+>   - 将 144 张 M4 `web/assets/*.png` 上传到 relay（`/srv/sp/public/isekai/web/assets/`，逐文件 SHA-256
+>     核对一致）；`python tools/restore_assets.py --write-manifest` 把 `resource-manifest.json`
+>     从 27 条扩展到 **156 条**（1 spine.js + 144 PNG + 8 audio + 3 spine；旧 27 条哈希不变，新增 129 条），
+>     并上传到 relay，外部 `resource-manifest.json` 返回 41120 字节。
+>   - 修复 `tools/restore_assets.py` relay 下载未对路径做 URL 编码的问题（`健康游戏文案.png` 曾触发
+>     `'ascii' codec can't encode`）；`tools/test_resource_guard.py` 增加非 ASCII 路径回归。
+>   - `tools/test_m4_ui.py` 增加 144 个映射贴图全部在 manifest 中的校验；实测从外部 relay 恢复到
+>     临时目录下载 156/156 文件且哈希全部通过；`restore_assets.py --verify`、`test_resource_guard.py` 通过。
+>   - 更新 `docs/OPEN-SOURCE-ASSETS.md §4/§6.1/§6.2`、新增 `ADR-0080`；至此 ADR-0077 的 relay 待办关闭。
+> - 遗留：原版字体/预置体动画、完整兜底主题、`update_milestones` 过渡动画仍待做（随后 ADR-0081 已补齐）。
+>
+> **2026-12-16 字体 + 预置体动画 + 兜底主题（ADR-0081，本地改动未推送）：**
+> - **原版字体**：从 `sharedassets0.assets` Font 137（`pingfang_bold`，Family `PingFang SC`，
+>   10,923,212 字节，SHA-256 `96ec2276…`）提取；新增 `tools/extract_font.py`（`--sync-web`/`--check`），
+>   字体上传 relay + 写入 manifest；CSS `@font-face "Isekai PingFang"`，`resource-loader.js` 在 21 贴图探测
+>   全通过后 `document.fonts.load` 成功才加 `ui-art-ready`；兜底模式不请求字体。
+> - **update_milestones**：按 0xA92C38 对齐颜色——爱心未达 `Color(.35,.35,.4,.8)` / 达标白色，
+>   标签未达 `Color(.5,.5,.5,1)` / 达标 `Color(1,.84,.55,1)`；CSS `.is-reached` 金色、心形暗色近似 +
+>   0.2s 颜色/透明度/滤镜/缩放过渡。
+> - **TalentShine**（0xA9A92C/0xA9ADC8）：`renderTalents` 设置随机 `--shine-offset`；CSS `::after`
+>   110/900 宽、110/320 比例、22° 三角 alpha 0.22 扫光，2.6s linear infinite，random negative delay。
+> - **WorldCutTo**（0xA8C258/0xA9AFE8/0xA9BB88）：`play.js playWorldCutTo()` 在进入 play 后覆盖黑底过渡层；
+>   hold 0.12s，magic 1.0s Disk 旋转 -360°（`mofazhen.png`），xiuxian 1.15s 左右云层外移
+>   （`xuixian1/2.png`），整体线性淡出；`pointer-events:none`；`?fast=1` 跳过；新增全量门禁
+>   `restoration-worldcut`（`tools/test_restoration_worldcut.mjs`）。
+> - **程序化兜底主题**：`html:not(.ui-art-ready)` 下纯 CSS 主题——主页 CSS 标题 + 按钮 `attr(aria-label)`
+>   标签、世界圆徽「魔/仙/都」、天赋高亮/扫光、属性/游玩/羁绊「白」剪影/礼包/结算/启动页/提示条全部美化；
+>   修复此前兜底模式主页空图标按钮不可读问题；`test_fallback_mode.mjs` 增加断言。
+> - **资源**：`tools/ui_textures.py` 新增 `worldcut` 组，映射 144 → **147**；三张贴图 + 字体已上传 relay；
+>   manifest 156 → **160**；`tools/ui_spec.py` 改为动态读取分组数量并重新生成 `docs/UI-SPEC.md`。
+> - 验证：`node tools/check.mjs --json` **33/33 PASS**；`test_restoration_worldcut`、`test_restoration_audio_triggers`、
+>   `test_restoration_bond_ui`、`test_restoration_play_ui`、`e2e_media`、`e2e_meta`、`e2e_local`、
+>   `test_fallback_mode`、`test_m4_ui.py`、`test_resource_guard.py` 均 PASS；`extract_font.py --check` PASS。
+> - 更新 `docs/REVERSE.md §17`、`docs/OPEN-SOURCE-ASSETS.md`、`docs/RESTORATION-MATRIX.md`、`docs/TESTING.md`、`ADR-0081`。
+> - 遗留：`update_milestones` 逐帧补间与 `WorldCutTo` 逐像素坐标适配（当前 CSS 过渡/vw 适配）、字体描边细节。
+>
+> **2026-12-16 relay 长期定位 + APK 恢复补齐（ADR-0082）：**
+> - relay（`https://relay.strongholdprotocolcsym.top:51695`）由项目开发者 **d星空之下** 长期提供，
+>   160 文件长期可用；同时 APK 解析路径（`restore_assets.py --from-apk`）保持完整离线恢复能力。
+> - 修复 `restore_assets.py --from-apk` 字体恢复：命令链加入 `tools/extract_font.py`，字体 manifest
+>   `apkSource` 改为真实产物路径 `assets/fonts/pingfang_bold.ttf`；重新生成并上传 relay manifest（仍 160 条）。
+> - `test_resource_guard.py` 断言 APK dry-run 含 `extract_font.py`；`test_m4_ui.py` 校验字体 apkSource/接线；
+>   fast gate **33/33 PASS**，`extract_font.py --check`、`restore_assets.py --verify` 均 PASS。
+>
+> **2026-12-16 PlayingPage 原版明亮主题修正（ADR-0083）：**
+> - 对照 `docs/shots/x1.png` 修正游玩页：去掉深色遮罩，铺满 `XiuxianBg`/`fantasy_bg`；顶部
+>   `titlebg`/`fantBg` + 修仙 `cloud`；HUD 按世界使用两套同名贴图（魔幻绿色 155×66；
+>   新增 `tools/extract_ui_variants.py` 按 Texture2D path_id 提取修仙 150×58 米色 `xiu_*` 8 张）；
+>   `.log` 用 `xiuxian_content`/`fantasy_content` 羊皮纸原图，行卡 `boxbgnobtn`/`boxxiuxian`/`conmitbg`，
+>   选项 `xiuxian_button`/`click_btn`；隐藏 `.age-line`；插件/静音在游玩页移到底部避免遮挡 HUD；
+>   SimpleBar 后隐藏原生滚动条；原版 APK 游玩页无「重开」按钮，原版主题模式下隐藏 `#btn-giveup`
+   （`e2e_run.mjs` 的重开场景改用 JS 调试入口），仅保留居中的「继续」`click_btn`。
+> - `ui_textures` 映射 147 → **155**，8 张 `xiu_*` 上传 relay，manifest 160 → **168**；`docs/UI-SPEC.md`
+>   重新生成（动态 155 张）；`test_m4_ui.py` 同步到 155/168 并校验 `extract_ui_variants.py`。
+> - 验证：fast gate 33/33 PASS；`test_m4_ui`、`test_resource_guard`、`test_restoration_play_ui`、
+>   `test_restoration_worldcut`、`test_restoration_audio_triggers`、`test_fallback_mode` 均 PASS；
+>   480×900 浏览器截图核对修仙/魔幻游玩页与原版风格一致。
+> - 远端 `main` 上一同步基线为 `6d1c152`（ADR-0076）；ADR-0077～0083 提交尚未推送（推送需用 GitHub API/`gh`）。
+>
+> **2026-12-16 三档屏幕适配（ADR-0084）：**
+> - `web/index.html` viewport 增加 `viewport-fit=cover` + `theme-color`；`web/style.css` 末尾新增 M6 屏幕适配层：
+>   - `--safe-*: env(safe-area-inset-*)`；`--stage-h` 100vh/100dvh 动态视口；`--stage-w = min(100vw, 9/16 高, 600px)`；
+>   - 电脑：居中 9:16 舞台 + 星空黑边（1366×768 → 432 宽，1920×1080 → 600 宽）；手机铺满无横向溢出；
+>     异型屏所有页面/游玩 HUD/卷轴/底部按钮/固定控件/弹层叠加安全区，支持左右非对称安全区；
+>   - 主页按 `max-height: 1200/920/680px` 三档压缩（`vh`+`clamp`），1366×768、1920×1080、390×844、
+>     393×852（安全区 47/34）、360×640 均一屏内且 `12+` 不被手势条遮挡；
+>   - 游玩页 `min-height: var(--stage-h)`（修正被 `html.ui-art-ready #screen-play { min-height:100vh }`
+>     覆盖的问题），`.log` 高度改 `var(--stage-h) - 300px - 安全区`，插件面板 `max-height` 同步用 `--stage-h`；
+>   - 固定按钮 `#btn-mute`/`#isekai-plugin-toggle`/插件面板对齐到舞台边缘 + 安全区。
+> - 新增 `tools/test_screen_adaptation.mjs` 并登记全量门禁 `screen-adaptation`（`--all` 62 → **63 步**，fast 仍 33 步）：
+>   1366×768 / 1920×1080 / 390×844 / 393×852（safe top 47 bottom 34）/ 844×390（safe left/right 21）共 62 项断言 PASS。
+> - 文档：新增 `ADR-0084`，更新 `TESTING.md`、`HANDOVER.md`、`HANDOVER-V2.md`、`RESTORATION-MATRIX.md`、`REVERSE.md §19`。
+> - 遗留：真实 iOS/Android 浏览器上系统 UI 显隐时的安全区变化待真机验证；横屏/超宽仅居中 9:16 舞台；强化/羁绊长列表在 768 高桌面仍可纵向滚动。
+>
+> **2026-12-16 桌面全屏多栏布局 + 移除适龄提示 + Spine 立绘修复（ADR-0085）：**
+> - 用户反馈：桌面仍是居中 9:16 窄条、两侧大片空黑边；12+ 适龄提示可以不要；羁绊人物发虚、动画卡住。
+> - `web/index.html`：主页加 `.home-layout > .home-hero + .home-side` 包装（手机 `display:contents` 保持单列），
+>   移除 `#btn-age-tips` 与 `#age-tips-panel`；`web/app/ui.js` 删除 `bindAgeTips`/`closeAgeTips`。
+> - `web/style.css` 末尾新增 M7 桌面层（`@media (min-width:760px) and (min-height:540px)`）：
+>   `--stage-w:100vw` 全屏铺满 + 内容 1120px 居中；主页左右两栏；世界三列、天赋/属性两列、强化两栏；
+>   游玩 ≥1040px 宽时 HUD 单行 8 列 + 880px 居中卷轴；羁绊面板 CSS Grid 左大立绘（340–520px 高）
+>   右信息且桌面一屏内；健康游戏忠告/加载页桌面居中收窄；启动阶段隐藏插件按钮；
+>   窄高不足（如 844×390）继续走 ADR-0084 的居中 9:16 舞台 + 侧边安全区。
+> - `web/spine.js`：画布分辨率 `min(3, max(2, dpr*1.25))` 超采样 + 贴图 LINEAR/mipmap；
+>   `state.addListener({complete})` 在聊天/送礼/换动作一次性动画结束后恢复当前角色待机循环；
+>   `#bd-anim` 仅待机循环、其余一次性播完回待机；`file://` 下 WebGL 本地图片纹理跨源限制改为静态头像降级
+>   （`status='failed'`，不创建画布，避免 `SecurityError` 每帧报错与空白画布）。
+> - 测试：`test_screen_adaptation.mjs` 重写为临时静态 HTTP 服务 + 114 项断言 PASS（含两栏/三列/两列布局、
+>   立绘 2× 超采样、待机/聊天后恢复待机/换动作动画帧比对）；`test_restoration_intro_ui.mjs` /
+>   `test_restoration_audio_triggers.mjs` / `e2e_media.mjs` 同步断言 12+ 移除与 file:// 静态降级；
+>   全量门禁仍 63 步，fast 33 步。
+> - 验证：fast gate **33/33 PASS**；`test_screen_adaptation` 114/114 PASS；`test_restoration_intro_ui`、
+>   `test_restoration_audio_triggers`、`test_restoration_bond_ui`、`test_restoration_play_ui`、`e2e_media`、
+>   `e2e_local`、`e2e_run`、`test_fallback_mode`、`test_m4_ui.py`、`test_resource_guard.py` 均 PASS。
+> - 文档：新增 `ADR-0085`，更新 `ADR-0084` 状态、`TESTING.md`、`HANDOVER-V2.md`、`RESTORATION-MATRIX.md`、`REVERSE.md §20`。
+>
+> **2026-12-16 世界选择页原版美术复刻（ADR-0086）：**
+> - 用户反馈世界选择美术不像 APK。对照 `level0` `WorldSelectPanel` 重做：
+>   - `web/index.html` 世界页改为 `.world-panel > .world-back + .world-list`，4 张原版卡片 2×2：
+>     修仙左上 / 魔法右上 / 都市（启用禁用）左下 / 随机（保留 `id="btn-world-random"`）右下；
+>     卡片内原文字改 `.world-card-label`（原版模式隐藏，文字由卡片贴图自带；兜底模式仍显示）；
+>   - `web/style.css` 原版模式：`MohuBg` 全屏模糊背景 + 居中 `ChoseWorldBg` 面板（半透明黑底金边 +
+>     标题）+ 按 873×1254 百分比定位的卡片 + 左上 `ReturnUpBtn`；禁用旧 `::before` 暗色渐变与 `::after`
+>     角标；面板尺寸 `min(92vw, (stage-h-安全区)*582/836, 520px)` 使桌面卡片接近 177px 源图、手机缩小采样；
+>   - 兜底模式保留文字卡片 + 圆徽，新增「随」字徽/面板标题/返回文字兜底；
+>   - `test_screen_adaptation.mjs` 世界断言改为原版 2×2 面板/贴图/无遮罩，现共 **123 项断言 PASS**。
+> - 验证：fast gate 33/33 PASS；`test_screen_adaptation` 123/123 PASS；`test_fallback_mode`、
+>   `test_restoration_audio_triggers`、`test_plugin_entry`、`e2e_local` 均 PASS；桌面 1300×870 / 1920×1080
+>   与手机 390×844 截图核对与原版一致。
+>
+> **2026-12-16 桌面主页存档工具上移对齐（ADR-0087）：**
+> - 桌面层 `.home-side` 中 `.home-tools { order:-1; width:100%; margin:0 0 14px }` 把
+>   「存档导入 / 导出」「启用 v4 存档」移到主菜单上方，两按钮 `flex:1 1 0` 等宽，与主菜单左右边缘对齐；
+>   `.remote-account` 整行居中；手机布局不变。
+> - `test_screen_adaptation.mjs` 新增对齐断言，现 **126/126 PASS**；fast gate 33/33 PASS。
+>
+> **2026-12-16 天赋选择页按钮统一与比例修正（ADR-0088）：**
+> - 用户反馈返回按钮风格不一致、文字和按钮变形。`web/style.css`：
+>   - 顶部 `Talent_title.png` 改为 `width:min(88vw,520px); aspect-ratio:641/216; background-size:100% 100%`
+>     （桌面 `min(540px,100%)`），说明文字等比放大不再发虚；
+>   - 底部四按钮统一 `Talent_btn.png` 紫金风格与 `aspect-ratio:330/68`：桌面 4 列等宽网格（261×54）、
+>     手机 2×2 网格（170×35）；「返回」改同款 `Talent_btn` 白字；「刷新天赋」隐藏 DOM 文字、按原版比例
+>     居中显示 4 个书法图标（9.25% 宽，位置 33.1/42.7/55.6/66.9%）；「获取所有天赋」保留整图等比；
+>   - 桌面矮屏（≤820px 高）压缩标题/卡片间距，1366×768 下 10 张卡 + 底栏一屏内；兜底模式不变。
+> - `test_screen_adaptation.mjs` 新增标题等比与四按钮等宽等高/同风格断言，现 **129/129 PASS**；
+>   `test_fallback_mode`、`test_restoration_audio_triggers` PASS。
+>
+> **2026-12-16 桌面主页右栏齐平与礼包图标修复（ADR-0089）：**
+> - 桌面 `.menu .img-btn` 改为按原图比例铺满右栏宽（`aspect-ratio:405/75`，进入转生 `431/81`，
+>   `background-size:100% 100%`），顶部存档工具、三条飘带、继续上一世左右边缘严格齐平；
+> - 礼包图标 `.menu .img-gift` 改为 1:1（`clamp(64px,9vh,80px)`，去掉负 margin 与裁切），六边形与
+>   「礼包」文字完整显示并与飘带左缘对齐；手机/短屏同步改 `background-size:contain` + `left center`
+>   去掉负 margin，避免按钮盒裁切；
+> - `test_screen_adaptation.mjs` 新增齐平/礼包完整显示断言，现 **135/135 PASS**；`test_fallback_mode`、
+>   `e2e_local` PASS。
+>
+> **2026-12-16 引入 Preact 10.29.8（ADR-0090，渐进式）：**
+> - 按用户建议评估并引入 **Preact 10.29.8**（锁定 10.29 线最新补丁，不跨到 11.x）：vendor 到
+>   `web/vendor/preact/`（`preact.min.umd.js` 11.3KB + `hooks.umd.js` 3.7KB + `LICENSE`，MIT 可随仓库分发，
+>   `NOTICE.txt` 记录来源/校验，去掉 sourceMappingURL）；`index.html` 在 `app/*.js` 前以普通 `<script>`
+>   同步加载，`file://` 双击与离线均可用、无构建/无网络依赖。
+> - 试点：`play.js` 的 `renderTalents()` 改用 `Preact.h` + `Preact.render` 渲染天赋卡，保持完全相同的 DOM
+>   契约（`.talent-card`/`.selected`/`data-talent-id`/`b`/`p`/`--shine-offset`），并保留 `window.preact`
+>   缺失时的手写 DOM 回退；不引入 JSX/preact-compat/htm。
+> - 测试：`tools/test_m4_ui.py` 增加 vendor/UMD、加载顺序、renderTalents 接线断言；`e2e_local`、
+>   `test_restoration_worldcut`、`test_screen_adaptation`（135/135）均 PASS；浏览器核对 preact/preactHooks
+>   就绪、10 张卡渲染与点击选中正常、无控制台错误。
+> - 后续按 ADR-0090 路线逐屏迁移属性行 → 羁绊/强化列表 → 日志（保持 DOM 契约与旧 E2E 全绿）。
+>
+> **2026-12-16 Preact 升级 Phase P1：htm + 天赋页整屏组件化（ADR-0091）：**
+> - 新增 vendor `web/vendor/htm/htm.umd.js`（1.36KB，Apache-2.0，附 `LICENSE` 并更新 `NOTICE.txt`），
+>   `index.html` 按 Preact → hooks → htm → `app/ui/*` → `app/play.js` 顺序加载；
+> - 新增 `web/app/ui/html.js`（`IsekaiUI = { Preact, hooks, h, html, render, HAS_PREACT }`，`html = htm.bind(h)`）
+>   与 `web/app/ui/talent-screen.js`（`TalentCard`/`TalentScreen`/`createTalentScreen`）：整屏渲染星星、标题、
+>   `#talent-status`、`#talent-list` 与底部四按钮，保留全部 id/class/`data-talent-id`/`--shine-offset` 契约；
+> - `play.js` 保留 TalentController 状态逻辑与无 Preact 时的手写 DOM 回退，`renderTalents()` 改为
+>   `talentView.update(...)`，`init()` 优先挂载组件；删除 play.js 中临时试点分支；
+> - `test_m4_ui.py` 更新为校验 Preact/hooks/htm vendor、Apache-2.0 LICENSE/NOTICE、加载顺序与组件接线；
+>   fast gate **33/33 PASS**；`e2e_local`、`e2e_run`、`e2e_media`、`test_fallback_mode`、
+>   `test_restoration_audio_triggers`、`test_restoration_worldcut`、`test_plugin_entry`、
+>   `test_screen_adaptation`（135/135）均 PASS；浏览器核对天赋页渲染/选中/重抽/提交/返回正常。
+>
+> **2026-12-16 Preact 升级 Phase P2：属性分配页组件化（ADR-0092）：**
+> - 新增 `web/app/ui/attrs-screen.js`：`AttrButton`（useRef/useEffect 实现原版 600ms 长按 + 70ms 连发，
+>   长按后不重复触发 click）、`AttrRow`、`AttrsScreen`、`createAttrsScreen`，整屏渲染标题/可用属性点数/
+>   随机分配/四维行/已选天赋预览/进入转生/返回天赋，保持全部 DOM 契约与文本转义；
+> - `play.js` 保留 PropertyController 逻辑与无 Preact 回退：新增 `propertyRows()`，`renderProperty` 改走
+>   `attrsView.update`，`ensurePropertyRows` 组件模式跳过，`init` 优先挂载组件；
+> - `index.html` 在 talent-screen.js 后加载 attrs-screen.js；`test_m4_ui.py` 增加加载顺序与组件接线断言；
+> - 验证：fast gate 33/33 PASS；`e2e_local`、`e2e_run`、`e2e_media`、`test_fallback_mode`、
+>   `test_restoration_audio_triggers`、`test_restoration_worldcut`、`test_plugin_entry`、
+>   `test_screen_adaptation`（135/135）均 PASS；浏览器核对点击加点/禁用态/随机分配/长按连发/返回天赋。
 
 ---
 

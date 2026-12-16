@@ -51,6 +51,21 @@ try {
   assert.ok(fallback.hasMagic && fallback.hasXiuxian && fallback.hasTalents && fallback.hasMeta);
   assert.equal(fallback.banner, true);
   assert.equal(fallback.logoFallback, true);
+  const fallbackTheme = await page.evaluate(() => {
+    const html = document.documentElement;
+    const btn = document.querySelector('#btn-enter');
+    return {
+      artReady: html.classList.contains('ui-art-ready'),
+      homeTitle: getComputedStyle(document.querySelector('#screen-home'), '::before').content,
+      enterLabel: getComputedStyle(btn, '::before').content,
+      enterBox: (() => { const r = btn.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })(),
+    };
+  });
+  assert.equal(fallbackTheme.artReady, false, 'fallback mode must not set ui-art-ready (no font/texture requests)');
+  assert.ok(fallbackTheme.homeTitle.includes('异世界转生模拟器'), JSON.stringify(fallbackTheme));
+  assert.ok(fallbackTheme.enterLabel.includes('进入转生'), JSON.stringify(fallbackTheme));
+  assert.ok(fallbackTheme.enterBox.w >= 200 && fallbackTheme.enterBox.h >= 46,
+    'fallback menu button must be visible/clickable: ' + JSON.stringify(fallbackTheme.enterBox));
 
   const active = async () => page.$eval('.screen.active', (el) => el.id).catch(() => 'none');
   assert.equal(await active(), 'screen-home');

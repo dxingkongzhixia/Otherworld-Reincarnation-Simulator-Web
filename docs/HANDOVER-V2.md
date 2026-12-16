@@ -3,7 +3,9 @@
 > 给下一次会话/接手开发者的入口。
 >
 > 当前项目已经完成 APK 复刻阶段和 v2 架构设计阶段；v2 主体 + P5/P8 收尾 + hosted 持久化加固 + reverse-kit/运维脚本已完成，P11 AI 目前只保留扩展接口（第二部分按用户决定暂缓），见 §0 与文末 §8。
-> 当前已记录至 **ADR-0076**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
+> 当前已记录至 **ADR-0092**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
+> 最新交接状态（2026-12-16，ADR-0077～0092 已提交）见下方「2026-12-16 M4/M5 状态」与
+> `docs/HANDOVER.md` 顶部「2026-12-16 最新交接」；更早的 2026-12-15 换会话状态为历史。
 > **阅读提示**：§4 按时间记录每个阶段，各节末尾的「未做/下一步」是当时状态；以 §0、文末最新章节（本轮 P5 收尾 / P8 插件正式入口 / Hosted 补齐 / P9-P10 补齐）与 §8 为准，历史口径已被后续 ADR 取代处已在行内标注。
 >
 > **建议新会话第一句话：**
@@ -16,7 +18,7 @@
 > 想直接指定下一步，就在后面补一句，例如
 > 「把 `?store=local` 提为 http 默认」或「做 P11 AI Provider 的第一部分」。
 
-> **2026-12-15 换会话状态（重要）：**
+> **2026-12-15 换会话状态（历史，已被下方 2026-12-16 最新状态取代）：**
 > - 本工作区主线 clone：`D:\dshWork\isekai-rebirth-simulator-web`（带 `.git`；ADR-0076 提交后 `main == origin/main`，最新哈希以 `git log -1` 为准；ADR-0072 玩法 UI 复原提交为 `f6d5a68`，ADR-0076 动效提交见 `git log`）；`D:\dshWork\isekai-rebirth-simulator` 仅作本地研究参考。另一环境的本地副本 `D:\dshWork\isekai-rebirth-simulator-full-20261214` 在本工作区不存在，不要按该路径找目录。
 > - GitHub 远端 `main` 已推进到 ADR-0076（在 ADR-0066～0075 基础上加入 M3 吸收/飞行/浮动/经验雨球原版动效与强化页场景取证）；旧的 `web/engine.js` / `web/meta.js` 已删除。
 > - ADR-0066～0076 均已推送；本工作区无未推送改动。
@@ -52,6 +54,89 @@
 >   `docs/RESTORATION-MATRIX.md`，接着做 M4 或先核对剩余未闭合项；不要动研究目录。」
 > - 资源中转维持直连 `https://relay.strongholdprotocolcsym.top:51695`；GitHub Runner 不访问 relay，不再使用任何隧道。
 > - 正式存档 hash 仍为 `0FF548AC75AE52F8946B5ED38AEB6623A3A551838335184D4708944612129D0F`。
+
+> **2026-12-16 M4/M5 最新状态（本工作区 `isekai-rebirth-simulator-full-20261214`，ADR-0077～0092，已提交 GitHub main；基线 `6d1c152`）：**
+> - 工作区/仓库：本地完整研究工作区无 `.git`；远端 `dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web`
+>   最新提交以 GitHub `main` 为准；本机 `git fetch/push` 到 github.com 不通，使用 `gh api`（已登录
+>   `dxingkongzhixia`）或临时 clean clone + 白名单同步；资源（`web/assets`、`web/data/spine.js`、`source`、
+>   `assets`、`_scan` 等）不入库。
+> - 验证基线：fast gate `node tools/check.mjs --json` **33/33 PASS**；`test_screen_adaptation.mjs`
+>   **135/135 PASS**；全量门禁计划 63 步（本机未完整跑 63 步）；`e2e_local`、`e2e_run`、`e2e_media`、
+>   `test_fallback_mode`、`test_restoration_intro_ui`、`test_restoration_audio_triggers`、
+>   `test_restoration_worldcut`、`test_restoration_play_ui`、`test_restoration_bond_ui`、
+>   `test_restoration_strengthen`、`test_plugin_entry`、`test_m4_ui.py`、`test_resource_guard.py` 均 PASS。
+> - 下一步：Preact Phase P3（强化页/羁绊页组件化，Spine/SimpleBar 用 ref/useEffect 桥接）→ Phase P4
+>   （游玩页）→ AppShell 收敛；其余已完成项见下方 ADR-0077～0092 摘要与 `docs/HANDOVER.md` 顶部交接。
+> - 主菜单/世界/属性/天赋/游玩/结算/强化/羁绊/礼包码已接入原版贴图主题层（`web/style.css` 末尾 M4 层；
+>   资源探测 `html.ui-art-ready` 才隐藏文字/图片文字按钮，缺图仍走程序化兜底）；`docs/UI-SPEC.md` 由
+>   `tools/ui_spec.py` 从 `level0` 生成；`tools/ui_textures.py` 映射 155 个贴图并已同步到本地 `web/assets/`。
+> - 启动流程（`ADR-0078`）：真实浏览器默认 `AdvicePage`（健康游戏文案 3.0s）→ `LoadingPage`（0.4s 等待 +
+>   2.0s 进度 + 0.3s 收尾 + `LaadingAuido`）→ `StartPage`；`?intro=0` 跳过、`?intro=1` 强制、webdriver 默认跳过；
+>   `AgeTipsPanel`（`#btn-age-tips` 12+ 按钮 + 占位弹层）已接入。
+> - 音频触发点对齐（`ADR-0079`）：`AudioManager` 全量 BL 调用点还原（`property_up`/`stop_bgm` 无调用者）；
+>   主菜单 6 入口 click、羁绊页 switch/talk/open_gift/send_gift click + close/back + 升级 level_up、
+>   Loading `LaadingAuido`、`show_end` back；`bgmFor` 仅 play/death 播世界 BGM（其余主菜单）；网页不再给所有按钮默认播 ui；
+>   心形里程碑可点并切换 SR/SSR 提示文案（`toggle_heart_tip`/`update_milestones`），切页签重置隐藏；
+>   新增全量门禁 `restoration-audio-triggers`；`picture`/`tag` 审计确认原版运行时丢弃、无需配图 UI。
+> - 修复 `tools/restore_assets.py` 的 relay 下载对路径做 URL 百分号编码，兼容 `健康游戏文案.png`；
+>   `tools/test_resource_guard.py` 新增非 ASCII 路径回归；`tools/test_m4_ui.py` 校验 155 贴图全部在 manifest；
+>   `resource-manifest.json` 现 **168 条**（1 spine.js + 155 PNG + 1 font + 8 audio + 3 spine），relay 已镜像全部文件；
+>   `--verify`、`test_resource_guard.py`、`test_m4_ui.py`、外部 relay 160+ 文件恢复校验均 PASS。
+> - 原版字体/动画/兜底（`ADR-0081`）：提取 `pingfang_bold.ttf`（10.9MB，Font 137）上传 relay + 接入
+>   `@font-face "Isekai PingFang"`（贴图+字体均就绪才 `ui-art-ready`）；`update_milestones` 颜色/过渡对齐；
+>   TalentShine 卡片扫光（2.6s/随机相位/22°）；WorldCutTo 世界切换过渡（hold 0.12s + 1.0/1.15s，`?fast=1` 跳过）；
+>   完整 `html:not(.ui-art-ready)` 程序化兜底主题（主页 CSS 标题/菜单标签、世界圆徽等）；
+>   `ui_textures` **155**、manifest **168**（含字体、3 张 WorldCutTo 贴图与 8 张修仙 HUD `xiu_*` 变体），
+>   新增全量门禁 `restoration-worldcut`；游玩页明亮主题已按 `docs/shots` 修正（ADR-0083）。
+> - 三档屏幕适配（`ADR-0084`）：`viewport-fit=cover` + `--safe-* = env(safe-area-inset-*)` + `--stage-h` 100vh/100dvh；
+>   电脑居中 9:16 舞台（1366×768→432 宽、1920×1080→600 宽）、手机铺满、异型屏全页面/游玩/固定控件/弹层
+>   叠加安全区并支持左右非对称安全区；主页按 `max-height: 1200/920/680px` 三档压缩保证一屏内且 `12+`
+>   不被遮；游玩页 `min-height/卷轴高度/插件面板` 改用 `var(--stage-h)`；新增全量门禁 `screen-adaptation`
+>   （`tools/test_screen_adaptation.mjs`，62 项断言 PASS；已由 ADR-0085 改为桌面全屏多栏 + 114 项断言）。
+> - 桌面全屏多栏布局 + 移除适龄提示 + Spine 立绘修复（`ADR-0085`）：
+>   - 桌面 `@media (min-width:760px) and (min-height:540px)`：`--stage-w:100vw` 全屏铺满、内容 1120px 居中；
+>     主页左右两栏（`.home-layout > .home-hero + .home-side`，手机 `display:contents` 不变）、世界三列、
+>     天赋/属性两列、强化两栏、游玩 ≥1040px 单行 8 列 HUD + 880px 卷轴、羁绊面板左大立绘右信息一屏内、
+>     健康游戏忠告/加载页居中收窄；844×390 等矮屏继续走居中 9:16 + 侧边安全区；
+>   - 删除 12+ 适龄提示按钮与 `#age-tips-panel` / `bindAgeTips`（`index.html`、`ui.js`），相关测试改为断言不存在；
+>   - `spine.js`：画布 `min(3,max(2,dpr*1.25))` 超采样 + LINEAR/mipmap；一次性动画（聊天/送礼/换动作）
+>     播完经 `state.addListener({complete})` 回到当前角色待机循环（修复卡在最后一帧）；手机立绘舞台
+>     `clamp(280px,36vh,340px)`；`file://` 下 WebGL 本地图片纹理跨源限制改为静态头像降级（`status='failed'`）；
+>   - `test_screen_adaptation.mjs` 改用临时静态 HTTP 服务（避开 file:// WebGL 限制），断言桌面两栏/
+>     两列/8 列 HUD/羁绊一屏内/2× 超采样/待机+聊天 5.33s 后恢复待机+换动作动画帧比对，114/114 PASS；
+>     `e2e_media.mjs` 同步 file:// 降级断言；全量门禁仍 63 步，fast 33 步。
+> - 世界选择页原版美术复刻（`ADR-0086`）：按 `WorldSelectPanel` 场景改为 `MohuBg` 全屏模糊背景 +
+>   `ChoseWorldBg` 居中面板 + 2×2 原版卡片（修仙左上/魔法右上/都市左下/随机右下，卡片贴图自带文字）+
+>   面板左上 `ReturnUpBtn`；禁用旧 `::before` 暗色渐变与 `::after` 角标；保留 `#btn-world-random` id 与
+>   兜底模式文字卡片；`test_screen_adaptation.mjs` 更新为原版面板断言，现 **129/129 PASS**。
+> - 天赋选择页按钮统一与比例修正（`ADR-0088`）：`Talent_title.png` 等比放大（641:216，不再压成小条导致
+>   文字发虚）；底部四按钮统一 `Talent_btn.png` 紫金风格与 330:68 比例（桌面 4 列 261×54、手机 2×2
+>   170×35），「返回」同风格，「刷新天赋」按原版比例居中显示四个书法图标，「获取所有天赋」保留整图等比。
+> - 桌面主页右栏齐平与礼包图标修复（`ADR-0089`）：主菜单飘带按原图比例铺满右栏宽
+>   （`aspect-ratio:405/75`、`background-size:100% 100%`），与顶部存档工具/继续上一世左右齐平；
+>   礼包图标 1:1 完整显示（去掉负 margin 与按钮盒裁切），手机/短屏同步改 `contain`；测试现 **135/135 PASS**。
+> - 引入 Preact 10.29.8 渐进式迁移（`ADR-0090`）：vendor `web/vendor/preact/preact.min.umd.js`（11.3KB）
+>   + `hooks.umd.js`（3.7KB）+ LICENSE（MIT），经典 UMD 无构建/无网络，`index.html` 在 app 脚本前同步加载；
+>   试点 `renderTalents()` 用 `Preact.h`/`Preact.render` 渲染天赋卡（DOM 契约不变，保留无 Preact 回退）；
+>   `test_m4_ui.py` 增加 vendor/加载顺序/接线断言；后续按 ADR 路线逐屏迁移。
+> - Preact 升级 P1（`ADR-0091`）：新增 vendor htm 3.1.1（Apache-2.0）与 `web/app/ui/html.js`
+>   （`IsekaiUI.html = htm.bind(h)`）+ `web/app/ui/talent-screen.js`（TalentScreen 整屏组件：标题/状态/10 张卡/
+>   底部四按钮，保留全部 DOM 契约与 `--shine-offset`）；`play.js` 保留状态逻辑与原生回退，`renderTalents`
+>   改为 `talentView.update`；`index.html` 加载顺序 Preact→hooks→htm→app/ui→play；旧 E2E 与适配测试全绿。
+> - Preact 升级 P2（`ADR-0092`）：新增 `web/app/ui/attrs-screen.js`（AttrButton/AttrRow/AttrsScreen，
+>   useRef/useEffect 复现 600ms 长按 + 70ms 连发），整屏渲染属性分配页；`play.js` 保留 PropertyController
+>   逻辑与原生回退，`renderProperty` 改走 `attrsView.update`；加载顺序更新为 talent-screen → attrs-screen → play。
+> - 桌面主页存档工具上移对齐（`ADR-0087`）：`.home-side` 中 `.home-tools { order:-1; width:100%; margin:0 0 14px }`
+>   把「存档导入 / 导出」「启用 v4 存档」移到主菜单上方，两按钮 `flex:1 1 0` 等宽，与主菜单左右边缘对齐；
+>   `.remote-account` 整行居中；手机布局不变。
+> - 本地验证：`node tools/check.mjs --json` **33/33 PASS**（fast；`--all` 63 步）；`test_restoration_intro_ui.mjs`、
+>   `test_restoration_audio_triggers.mjs`、`test_restoration_worldcut.mjs`、`e2e_media.mjs`、`e2e_meta.mjs`、
+>   `test_restoration_bond_ui.mjs`、`test_restoration_play_ui.mjs`、`test_fallback_mode.mjs`、
+>   `test_screen_adaptation.mjs`、`test_m4_ui.py`、`test_resource_guard.py`、`extract_font.py --check` 均 PASS。
+> - 未做：`update_milestones` 逐帧补间、WorldCutTo 逐像素坐标/字体描边细节；`AgeTipsPanel` 文案按原版场景占位。
+> - 资源恢复双通道（`ADR-0082`）：relay 由项目开发者 d星空之下 长期提供（160 文件）；APK 解析路径已补
+>   `extract_font.py` 与字体 `apkSource=assets/fonts/pingfang_bold.ttf`，两条路均可恢复完整 160 文件。
+> - 远端 `main` 上一同步基线为 `6d1c152`（ADR-0076）；ADR-0077～0092 提交尚未推送（推送需用 GitHub API/`gh`）。
 
 ---
 
@@ -92,7 +177,7 @@ P11 AI 后续（路由/真实适配器/审计/UI/成本告警）、`remote` 默�
 13. `docs/human/V2-MIGRATION-OPS-UX.md` —— 代码迁移、运维、导入导出 UX
 14. `docs/human/V2-CONTRACT-CHECK.md` —— 契约门禁
 15. `docs/human/V2-TEST-GATES.md` —— 总测试门禁
-16. `docs/decisions/` —— ADR-0001 至 ADR-0076
+16. `docs/decisions/` —— ADR-0001 至 ADR-0083
 17. `docs/ai/V2-CONTEXT.md` —— AI 工作规则
 
 ---

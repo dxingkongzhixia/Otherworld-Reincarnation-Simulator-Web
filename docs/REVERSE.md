@@ -1366,3 +1366,295 @@ python tools\rev_m3_evidence.py --research D:\dshWork\isekai-rebirth-simulator -
 `start_float`；`float_loop`/`float_step` MoveNext；`AwardExpBezierObj` + Update tail；
 `AwardPulse` Awake/Update；`fix_award_visuals`/`fix_award_label`；`upgrade_once`；`OnEnable`。
 `game-types.cs` 可用 `dump.cs` 代替（两者都含 `/*Metadata offset 0x...*/`；后者 8.5 MB，略慢）。
+
+---
+
+## 15. 2026-12-16 启动流程与适龄提示（ADR-0078）
+
+- `GameStates`（TypeDefIndex 3725）：Advice=0、Loading=1、Start=2、Talent=3、Property=4、Playing=5。
+- `AdvicePage`（TypeDefIndex 3716）：
+  - `.ctor`（VA 0xA7DBA8）：`Duration = 3.0f`（0x40400000）。
+  - `Start`（VA 0xA7DB14）→ `<Start>d__1.MoveNext`（VA 0xA7DBBC）：`WaitForSecondsRealtime(Duration)` →
+    `GameFlow.SetState(1)`（Loading）。
+- `LoadingPage`（TypeDefIndex 3734）：
+  - `.ctor`（VA 0xA842D4）：`Progress/StatusText/PercentText/Duration`，`Duration = 2.0f`（0x40000000）。
+  - `Start`（VA 0xA84240）→ `<Start>d__4.MoveNext`（VA 0xA842E8）：
+    1. 状态 0：`AudioManager.play_sfx("LaadingAuido")`（槽 0x15fbc48），
+       `WaitForSecondsRealtime(0.4f)`（常量 VA 0x3770A0）；
+    2. 状态 1/2 循环：`elapsed += Time.unscaledDeltaTime`，`Progress.value = clamp01(elapsed/Duration)`，
+       `PercentText.text = Mathf.RoundToInt(clamp01(elapsed/Duration)*100) + "%"`（槽 0x15fbc50 `%`）；
+    3. 完成分支：`Progress.value = 1`、`PercentText.text = "100%"`（槽 0x15fbc58），
+       `WaitForSecondsRealtime(0.3f)`（常量 VA 0x377128）；
+    4. 状态 3：`GameFlow.SetState(2)`（Start）。
+- `MenuAction`（TypeDefIndex 3735，反汇编 0xA84B18 的 6 路 switch）：
+  EnterGame=1、Strengthen=2、Friendship=3、Gift=4、Sound=5、AgeTips=6；
+  AgeTips 调用 `toggle_panel(MenuController.AgeTipsPanel)`（字段 0x38）。
+- `MenuController.Awake`（VA 0xA84CC4）：读取 `AudioManager.muted`，把 `SoundIcon.sprite` 设为 `SoundOn`（muted=0）
+  或 `SoundOff`；`toggle_sound`（VA 0xA85120）取反后重设 sprite；`apply_friendship_lock`（VA 0xA84DB4）固定隐藏
+  `FriendshipPanel`（字段 0x28）但 Friendship 仍由菜单按钮打开（`friendship_locked=True` 仅隐藏独立 Panel）。
+- 场景 `StartPage/AgeTipsPanel`：全屏黑 75% Image + `Text("适龄提示\n功能待补",42)` + 右上 Close 按钮（160×80）；
+  `StartPage/AgeTips` 是 12+ 图标按钮；`AdvicePage/AdviceImage` 为 `健康游戏文案` 竖图；
+  `LoadingPage` 含 `UpdateBg/Game_logo/ProgressBarBg/ProgressBar` Slider 与状态文案。
+- 实现：`web/app/ui.js` 的 `INTRO_TIMINGS/playIntro/shouldPlayIntro`、`#screen-advice/#screen-loading`、
+  `#age-tips-panel`；测试 `tools/test_restoration_intro_ui.mjs`（ADR-0078）。
+
+---
+
+## 16. 2026-12-16 音频触发点与 picture/tag 审计（ADR-0079）
+
+### 16.1 AudioManager 与调用点
+
+`AudioManager`（TypeDefIndex 3694）字段：`Instance`、`bgm_source`/`sfx_source`（0x20/0x28）、
+`current_bgm`（0x30）、`muted`（0x38）。`bootstrap`（0xA76504）→ `ensure`（0xA76508）创建
+`DontDestroyOnLoad` 对象并挂 `AudioManager`，`Awake` 添加两个 `AudioSource`（循环 BGM + SFX）。
+`Start`（0xA7692C）→ `play_menu`。
+
+`play_sfx`（0xA76C58）从 `Resources.Load<AudioClip>("Audio/SFX/" + clip_name)`（前缀槽 0x15fb388）
+加载并播放；`play_bgm`（0xA76978）从 `Resources.Load<AudioClip>(clip_name)` 加载，同名且正在播放时直接返回。
+映射：
+
+| 方法 | VA | 资源（metadata 槽） |
+|---|---|---|
+| `play_menu` | 0xA76930 | `MianAuido`（0x15fb348） |
+| `play_world(world)` | 0xA76B30 | `world==0` → `MofaAudio`（0x15fb378）；否则 `XiuXianAudio`（0x15fb370） |
+| `click` | 0xA76D98 | `MianBtnAudio`（0x15fb398） |
+| `back` | 0xA76DE0 | `BackOrTanle`（0x15fb3A0） |
+| `level_up` | 0xA76E28 | `UpAudio`（0x15fb3A8） |
+| `property_up` | 0xA76E70 | `UpProperty`（0x15fb3B0，**无调用者**） |
+| `stop_bgm` | 0xA76BA0 | **无调用者** |
+
+对可执行段全部 `BL/B` 目标扫描，`AudioManager` 方法仅以下调用者（其余无显式调用）：
+
+| 调用者 | 调用点 VA | 行为 |
+|---|---|---|
+| `GameFlow.apply_state` 0xA824EC | 0xA82554 / 0xA82560 | `State == 5 (Playing)` → `play_world(world)`；其余状态 → `play_menu` |
+| `PlayingController.OnEnable` 0xA852DC | 0xA8545C | 启用游玩页时 `play_world` |
+| `LoadingPage.<Start>d__4.MoveNext` 0xA842E8 | 0xA843A4 | 开头 `play_sfx("LaadingAuido")`（0x15fbc48） |
+| `MenuController.Run` 0xA84B18 | 0xA84B74 | 入口无条件 `click`，再按 action=1..6 分发（含 Sound / AgeTips） |
+| `PlayingController.show_end` 0xA887EC | 0xA88828 | 显示 EndView 前 `back` |
+| `SoulBondController.close_page` 0xA91AA4 | 0xA91ABC | `back` |
+| `SoulBondController.switch_role` 0xA937CC | 0xA9384C | role==1 且未解锁 SSR 时提前返回；否则 `click` |
+| `SoulBondController.refresh_talk` 0xA93A34 | 0xA93BE4 | `click` |
+| `SoulBondController.open_gift_panel` 0xA93D3C | 0xA93DB4 | `click` |
+| `SoulBondController.close_gift_panel` 0xA93E68 | 0xA93EAC | `back` |
+| `SoulBondController.send_gift` 0xA93F04 | 0xA93FE8 / 0xA94334 | `gift != null` 后先 `click`（校验前）；成功后 `add_exp` 返回值 >= 1 时 `level_up` |
+| `SoulBondController.toggle_heart_tip` 0xA943E4 | 0xA94428 | `click` |
+
+- `LoadingPage` SFX 名来自槽 0x15fbc48 `LaadingAuido`；进度条 `%` / `100%` 字面量见 §15。
+- 网页实现：`ui.js` 只播放显式 `data-sfx`；主菜单 6 入口 `data-sfx="ui"`；`bgmFor` 仅
+  `play`/`death` 返回世界 BGM，其余（含 advice/loading/talents/attrs/strengthen/bond/giftcode）返回 `home`；
+  羁绊页按上表在 `switch_role`/`refresh_talk`/`openGiftPanel`/`giveGift` 调 `ui`，
+  `close_page`/`closeGiftPanel` 调 `back`，升级调 `upgrade`（`UpAudio.wav`）；
+  `finishLife` 在 `show('death')` 前调 `back`；加载页保留 `loading`。
+- 心形里程碑（`toggle_heart_tip` 0xA943E4）：`heart_tip` 字段 0xF0；点击先 `click`，在前一次 index 与 `-1`
+  间切换并只显示对应 `milestone_labels[i]`（0xE0 数组 `SetActive(i == heart_tip)`）。
+  `update_milestones` 0xA92C38 的阈值数组来自 FieldRVA 槽 0x15fc5B8 `[5,15,20]`；标签文案：
+  SR `Lv.5 修为+3` / `Lv.15 修为+5` / `Lv.20 修为+8`（槽 0x15fc5c0/5e0/5d8），
+  SSR `Lv.5 羁绊天赋` / `Lv.15 羁绊天赋` / `Lv.20 羁绊满`（槽 0x15fc5d0/5c8）。
+  `switch_role` 0xA938A8 把 `heart_tip` 置 `-1` 并隐藏全部标签。网页实现为按钮 `.bond-heart` +
+  标签 `.bond-heart-tip`，切页签重置。
+- 原版无调用点的按钮（世界选择/返回、属性加减/随机、天赋选择/重抽/提交/返回、强化升级/重置/返回、
+  礼包码兑换/返回、ClosePanelButton 等）网页不再播放默认 ui/back/attr/upgrade。
+- 测试：`tools/test_restoration_audio_triggers.mjs`（全量门禁 `restoration-audio-triggers`）；
+  `e2e_media.mjs` 改为验证天赋/属性阶段 `home`、进入游玩才切 `magic`。
+
+### 16.2 picture / tag 数据审计
+
+- 原始事件表 52 字段，其中 `picture`、`tag`、`islike`、`isdislike`、`create_time`、`update_time`
+  在运行时 `event_record`（TypeDefIndex 3696，字段 0x10..0x178，共 46 个）中**不存在**；
+  `PlayingController` 也没有配图或标签字段/方法。JSON 反序列化时这些字段被丢弃。
+- 数据分布：魔幻 6188 条（`picture != 0` 0 条；`tag` 非空 76 条且全部 `type=1` 死亡事件）；
+  修仙 4554 条（`picture == 1` 2 条：`2851000`、`2500400`；`tag` 非空 221 条：`type=1` 219、
+  `type=2` 2、`type=0` 1）；`islike`/`isdislike` 全空。
+- 结论：`picture`/`tag` 不在原版运行时/UI 消费，生成器继续不输出；无需新增配图 UI。
+- 心形提示 UI 已补齐；剩余为 `update_milestones` 的缩放/颜色过渡逐帧复刻与否。
+
+---
+
+## 17. 2026-12-16 字体、TalentShine、WorldCutTo 与 update_milestones（ADR-0081）
+
+### 17.1 原版字体 pingfang_bold
+
+- `sharedassets0.assets`（split 拼合）中 Font path_id 137：`m_Name=pingfang_bold`、
+  `m_FontSize=16`、`m_LineSpacing=22.4`、`m_Ascent=16.96`、`m_Descent=-5.44`、
+  `m_FontNames=['PingFang SC']`；`m_FontData` 为 10,923,212 字节内嵌 sfnt（0x00010000），
+  SHA-256 `96ec2276d8e77453e0e44f1e9633ee513396f2eeabb3d330f9e9306343b25fd9`。
+- 另有两个空字形 Font：`number(Fant)`、`number(XiuXian)`（`m_FontData=[]`）。
+- `tools/extract_font.py`：物化 `sharedassets0.assets.split*` → UnityPy 读取 Font → 写
+  `assets/fonts/pingfang_bold.ttf` + `--sync-web` 到 `web/assets/fonts/`；字体进入 relay 与
+  `resource-manifest.json`（`source=apk:fonts:pingfang_bold.ttf`、`apkSource=assets/fonts/pingfang_bold.ttf`；
+  `restore_assets.py --from-apk` 先调用 `extract_font.py` 生成该文件再复制）。
+- 网页：`@font-face` `Isekai PingFang` + `html.ui-art-ready` 应用；`resource-loader.js`
+  在 21 张贴图探测全通过后 `document.fonts.load('16px "Isekai PingFang"')`，成功才加 `ui-art-ready`。
+
+### 17.2 `update_milestones`（0xA92C38）
+
+- 阈值数组 FieldRVA 槽 0x15fc5b8 = `[5, 15, 20]`。
+- `milestone_hearts[i].color`（Image）：达标 `Color(1,1,1,1)`；未达标
+  `Color(0.35, 0.35, 0.4, 0.8)`（常量 0x376ee0=0.35、0x3770a0=0.4、0x376f44=0.8）。
+- `milestone_labels[i].color`（Text）：达标 `Color(1, 0.84, 0.55, 1)`（0x377004=0.84、
+  0x37711c=0.55）；未达标 `Color(0.5, 0.5, 0.5, 1)`。
+- 标签文案（`Lv.` 槽 0x15fc448 + 阈值 + 后缀）：
+  SR：` 修为+3`(0x15fc5c0) / ` 修为+5`(0x15fc5e0) / ` 修为+8`(0x15fc5d8)；
+  SSR：` 羁绊天赋`(0x15fc5d0，i=0/1) / ` 羁绊满`(0x15fc5c8，i=2)。
+- 网页：`.bond-heart-tip` 未达 `#808080`、`.is-reached` `#ffd68c`；心形未达 `opacity:.8 +
+  grayscale(1) brightness(.42)` 近似原色乘色，达标恢复；过渡 0.2s（网页增强，原版直接写色）。
+
+### 17.3 `TalentShine`（0xA9A92C / 0xA9ADC8）
+
+- 场景 `TalentItem/Border` 序列化值 = ctor 默认：`duration=2.6`、`width=110`、`alpha=0.22`
+  （`0x3e6147ae`）。`offset = Random.value`。
+- `Start`：32×32 Texture2D（Clamp/Bilinear），每行 alpha =
+  `alpha * clamp01(min(x,31-x)/15.5)`（水平三角渐变）；创建 RawImage 子物体
+  `SetAsFirstSibling`，anchor/pivot=0.5，sizeDelta=(110,320)，Z 旋转 22°（0.383972 rad，常量
+  0x377104），赋纹理并关闭 raycast。
+- `Update`：`t = frac(unscaledTime/duration + offset)`；
+  `anchoredPosition.x = width * (-0.7 + 1.4*t)`（0x377038=-0.7、0x376f8c=+0.7），每 2.6s 从左
+  -0.7×卡宽扫到右 +0.7×卡宽。
+- 网页：`renderTalents` 设置 `--shine-offset=Math.random()`；CSS `#screen-talents .talent-card::after`
+  110/900 宽、110/320 比例、22° 旋转、alpha 0.22 三角渐变、`left:-20%→120%` 2.6s linear infinite，
+  `animation-delay: calc(var(--shine-offset) * -2.6s)`；`overflow:hidden` 对应原版 RectMask2D。
+
+### 17.4 `WorldCutTo`（0xA8C258 / 0xA9AFE8 / 0xA9BB88）
+
+- 调用：`PropertyController.enter_life` 0xA8BF00 内 0xA8C238 `WorldCutTo.play(world, callback)`。
+- `play`：静态 `playing` 为 true 时仅调用 callback；否则置 true，创建 DontDestroyOnLoad Canvas
+  （sortingOrder=500、CanvasScaler 1080×1920、GraphicRaycaster）+ WorldCutTo 并 build。
+- `build`：CanvasGroup blocksRaycasts=true；全屏黑色 Image；world==0（魔幻）加载 `mofazhen`
+  生成 `Disk`；否则加载 `xuixian1`/`xuixian2` 生成 `Left`/`Right` 云层。
+- `run`：先调用 callback（立即切 Playing），hold `0.12s`（0x376ef0=0.12）；总时长 magic=1.0s /
+  xiuxian=1.15s（0x377120=1.15）；`t=clamp01(elapsed/total)`，`smooth = 3t² - 2t³`：
+  - 魔幻：`Disk.localRotation.z = -360° * smooth`（-360 常量 0xC3B40000）；
+  - 修仙：`Left.anchoredPosition.x = -1368 - 1938*smooth`（-1368=0xC4AB0000、-1938=0x37710c）；
+    `Right.x = 1125 + 2187*smooth`（1125=0x376f98、2187=0x377090）；
+  - `CanvasGroup.alpha = 1 - t`；完成后 playing=false、销毁。
+- 网页：`play.js playWorldCutTo()` 在 `show('play')` 后插入 `#world-cut-to`，hold 120ms 后
+  `.wct-run`；magic Disk 旋转 -360°（`cubic-bezier(.33,0,.67,1)` 近似 smoothstep），xiuxian
+  左右云层外移；整体 linear 淡出；hold+total+80ms 移除；`pointer-events:none`（不阻塞交互，原版
+  blocksRaycasts=true）；`?fast=1` 跳过。三张 PNG 加入 `ui_textures` `worldcut` 组，映射总数 147，
+  manifest 160 文件。
+
+- `PlayingPage` 明亮主题按 `level0` 场景与 `docs/shots/x1.png` 修正（ADR-0083）：
+  - Fantasy：`fantasy_bg`/`fantBg`/`fantasy_content`/`conmitbg`/`click_btn`，HUD 用 155×66 绿色飘带套；
+  - Xiuxian：`XiuxianBg`/`titlebg`/`cloud`/`xiuxian_content`/`boxbgnobtn`/`boxxiuxian`/`xiuxian_button`，
+    HUD 用同名重复的 150×58 米色蓝边套（`tools/extract_ui_variants.py` 按 Texture2D path_id
+    55/61/9/107/23/25/104/98 提取为 `xiu_str/wit/mag/fam/quality/lick/agi/charm.png`）；
+  - 行文本色：Fantasy `(0.45,0.32,0.17)` #73522B，Xiuxian `(0.58,0.44,0.28)` #947047；
+  - 去掉 CSS 深色遮罩；隐藏 `.age-line` 与 SimpleBar 原生滚动条；游玩页插件/静音移到底部避免遮挡 HUD。
+
+## 18. 2026-12-16 验证与测试
+
+- `tools/test_restoration_worldcut.mjs`（全量门禁 `restoration-worldcut`）：验证 magic/xiuxian 过渡层
+  DOM、class、总时长变量、Disk/云层动画名、hold 后 `wct-run`、结束后移除、callback 即时切 screen-play、
+  `?fast=1` 跳过。
+- `tools/test_restoration_audio_triggers.mjs` 增字体加载断言（`ui-art-ready` + `document.fonts.check`）。
+- `tools/test_fallback_mode.mjs` 增加兜底主题断言；`tools/test_m4_ui.py` 校验 147 映射/160 manifest/
+  字体 CSS/WorldCutTo 接线。
+
+## 19. ????? SafeArea?ADR-0084?
+
+- `level0` ???`CanvasScaler` ????? **1080?1920**?9:16?????? `1080?1920`?
+  `Canvas/SafeArea` ? `SafeArea` ???????????
+- `SafeArea.Update`?RVA `0xA8C894`???? `bl -> UnityEngine.Screen$$get_safeArea`??
+  `LastSafeArea`?`[x19, #0x20]` ? Rect??????????? `Rect` ????/???
+  ?? Android ???/??/??????????
+- ?????`web/style.css` M6 ???
+  - `viewport-fit=cover` + `theme-color`?`web/index.html`??
+  - `--safe-top/right/bottom/left: env(safe-area-inset-*, 0px)`?
+  - `--stage-h: 100vh`?`@supports (height: 100dvh)` ? `100dvh`?
+    `--stage-w: min(100vw, calc(var(--stage-h) * 9 / 16), 600px)`?`--stage-left: calc((100vw - var(--stage-w)) / 2)`?
+  - ????? 9:16 ?? + ?????1366?768?432 ??1920?1080?600 ???
+  - ????????????`.screen` ?????? HUD??/?/???`.log`/`.play-footer`
+    ??????? `--safe-left/right` ????????????????/????/?????????
+  - ???? `#btn-mute`/`#isekai-plugin-toggle`/`#isekai-plugin-panel` ????? + ??????
+  - ?????????`max-height: 1200px / 920px / 680px`?logo `max-height: clamp(...)`?????
+    `clamp(42px, 6vh, 48px)` ???????????
+  - ????? `html.ui-art-ready #screen-play { min-height: var(--stage-h) }`?`.log` ??
+    `calc(var(--stage-h) - 300px - var(--safe-top) - var(--safe-bottom))`????? `max-height` ?? `--stage-h`?
+- `tools/test_screen_adaptation.mjs`????? `screen-adaptation`??1366?768 / 1920?1080 / 390?844 /
+  393?852?safe top 47 bottom 34?/ 844?390?safe left/right 21?? 62 ????
+
+## 20. 2026-12-16 ?????????????? Spine ??/????ADR-0085?
+
+- ???????`web/style.css` `@media (min-width:760px) and (min-height:540px)`??`--stage-w:100vw`?
+  `--stage-left:0px`?????????? `padding: calc(max(32px,(100vw - 1120px)/2) + safe)` ???? 1120px?
+  - ?? `.home-layout > .home-hero + .home-side`??? `display:contents`??????
+  - ?? `.world-list` ?? grid??? `.talent-list` ?? grid??? `.attr-list` ?? grid?
+    ?? `#screen-strengthen` ?? grid????/???? `#st-attrs`???? HUD ???? 8 ???1040px??
+    ?? 880px ????? `.meta-panel` ?? grid?? `.bond-stage` ? 9 ? 340?520px????????
+  - ??????/??????????intro-mode ????????
+- ???????????? `#btn-age-tips`/`#age-tips-panel` ? `bindAgeTips`/`closeAgeTips`?
+  `test_restoration_intro_ui.mjs`?`test_restoration_audio_triggers.mjs` ???????
+- ?????`web/spine.js`??
+  - ????? `min(3, max(2, dpr*1.25))`??? DPR=1 ? 2? ?????`BaseTexture.scaleMode=LINEAR` +
+    `mipmap=ON`??? `.bond-stage` ? `clamp(280px, 36vh, 340px)`?
+  - `spine.state.addListener({ complete })`?`animation_3/4/5` ?????????? `boundRole` ???
+    `animation_2`?SR?/`animation_1`?SSR????`#bd-anim` ?????????????????
+    ??? `play_anim` ? `AddAnimation`???????????????????????????????
+  - `location.protocol === 'file:'` ????? `status='failed'` ???????Chrome ? file:// ???
+    WebGL `texImage2D` ???????`SecurityError: image element contains cross-origin data`??
+    ??? status ?? ready ???????????????http(s) ??? Spine?
+- `tools/test_screen_adaptation.mjs` ?????? HTTP ???? 114 ?????????/??/??/
+  ??/8 ? HUD/???????/?? ?2? ???/??+?? 5.33s ?????+?????????/???/???
+
+## 21. 2026-12-16 ????? WorldSelectPanel ???????ADR-0086?
+
+- `level0` ?? `Canvas/SafeArea/Pages/StartPage/WorldSelectPanel`?1080?1920??
+  - `Dim` ?? `MohuBg`?720?1280?????????
+  - `Panel` ?? 873?1254?`ChoseWorldBg`?582?836?????? ?153 + ?? + ???????????????
+  - 2?2 ?????????????? DOM ????
+    - `Xiuxian` ?? left75/top244.5 330?387 `choseWorld_Xiuxian`?178?208?????????
+    - `Magic` ?? right-75/top244.5 330?387 `choseWorld_Mohuan`?177?208?????????
+    - `City` ?? left75/top699.09 324?382.5 `PleaseWait_1`?216?255???????????
+    - `Random` ?? right-75/top699.09 330?387 `choseWorld_Random`?177?208???????????
+  - `Back` ?? centre(65,-65) 73.5?69 `ReturnUpBtn`?49?46??
+- `WorldSelectController`?pick_magic?select(0)?pick_xiuxian?select(1)?pick_city?select(2)?
+  pick_random?Random.Range(0,2)?show/hide ???????
+- ???`web/index.html` `.world-panel > .world-back + .world-list`?`web/style.css` art-ready ?????
+  - ??? Panel 873?1254 ?????????? 8.59%/19.50%??? 53.61%/19.50%???
+    8.59%/55.75%?37.11% ????? 53.61%/55.75%?? 37.81%?aspect-ratio 177/208?
+    background-size 100% 100% ??????? `id="btn-world-random"`?
+  - ??? `min(92vw, calc((var(--stage-h) - 24px - ???) * 582 / 836), 520px)`?????? 195px ??
+    ?? 177px???? 136px ??????`#screen-world` ?? MohuBg ?? cover?
+  - ??? `.world-card::before` ?????`.world-card::after` ???boxbgnobtn ???
+    `#btn-world-random::after`??????? `.world-card-label`??????????????
+    `.w-random::before`????`.world-panel::before` ???`.world-back::before`?????
+- `tools/test_screen_adaptation.mjs` ??????? 4 ?? 2?2 ??/???? 836:582/????????
+  `::before`/MohuBg ??/??????? 123 ????
+
+## 22. 2026-12-16 ?????????????ADR-0087?
+
+- M7 ??? `.home-side`?flex column??`.home-tools { order: -1; width: 100%; margin: 0 0 14px; gap: 10px; }`
+  ?????? / ??????? v4 ?????? `.menu` ???????? `.store-mode-btn`
+  `flex: 1 1 0; min-height: 38px; text-align: center` ????????????????????
+  `.remote-account` ??????????`display: contents`????
+- `tools/test_screen_adaptation.mjs` ?????????????????/??????? 126 ????
+
+## 23. 2026-12-16 ???????????????ADR-0088?
+
+- `TalentPage`?1080?1920??????`Title` 900?324 `Talent_title`?641?216???????????
+  `Reroll` 470?102 `Talent_btn` + `Shua/Xin/Tian/Fu` ?? 43.5?43.5 ??????? -72/-31/+24/+72?
+  ??????????`HaveAllTalent` 470?102 `HaveAllTalent_is`?????? ?????????
+  `Submit` 393?102 `isAttribute`?`Back` ?? 73.5?69 `ReturnUpBtn`???????????????
+- ?? `web/style.css`?
+  - `html.ui-art-ready #screen-talents .title-bar`?`width:min(88vw,520px); aspect-ratio:641/216;
+    height:auto; background-size:100% 100%`??? `min(540px,100%)`??
+  - ?? `html.ui-art-ready #screen-talents .play-footer`??? 2 ?????? 4 ??????
+    ????? `aspect-ratio:330/68` + `Talent_btn.png` 100% 100% ?????????
+    `#btn-talent-reroll` ?????`Shua/Xin/Tian/Fu` ? 9.25% ??33.1/42.7/55.6/66.9% ?????
+    `#btn-talent-all` ?? `HaveAllTalent_is.png` ????? DOM ????
+  - ???? `@media (min-width:760px) and (min-height:540px) and (max-height:820px)` ????/?????
+- `tools/test_screen_adaptation.mjs` ??????????????/??????? 129 ????
+
+## 24. 2026-12-16 ??????????????????ADR-0089?
+
+- ?? StartPage ?????`IntoLife.png` 431?81?5.32:1??`InterGame/Experience/FriendShip.png`
+  405?75?5.4:1??`GiftBtn.png` 128?128 ?????? + ??????????
+- ???M7 ?????
+  - `#screen-home .menu .img-btn { width:100%; height:auto; aspect-ratio:405/75; background-size:100% 100% }`
+    ?`.img-enter` ? 431/81???????????????? `.home-tools`?`.resume` ???????
+  - `#screen-home .menu .img-gift { width:clamp(64px,9vh,80px); aspect-ratio:1; margin-top:0;
+    background-size:100% 100% }`?????????????????????
+  - ??/?????? `.img-gift` ? `background-size:contain; background-position:left center;
+    margin-top:0`?????????? 74px ???????????? border-box ??????
+- `tools/test_screen_adaptation.mjs` ??????? 1:1 ???????? 135 ????

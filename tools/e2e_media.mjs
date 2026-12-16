@@ -80,11 +80,27 @@ async function runFileMode(browser) {
   const unlocked = await page.evaluate(() => window.GameAudio.status.unlocked);
   check('首次点击后音频解锁', unlocked === true);
 
-  // 进魔幻世界 → 该世界的 BGM 应该真的开始加载（readyState > 0）
+  // 原版 GameFlow.apply_state：只有 GameStates.Playing(5) 才 play_world，
+  // 选世界(State=3 Talent)、属性(State=4 Property) 仍播主菜单 BGM。
   await page.click('.world-card[data-world="magic"]');
+  await sleep(250);
+  const menuBgm = await page.evaluate(() => window.GameAudio.status.current);
+  check('天赋/属性阶段保持主菜单 BGM', menuBgm === 'home',
+    JSON.stringify(await page.evaluate(() => window.GameAudio.status)));
+
+  // 天赋 → 属性 → 进入游玩（Playing=5）才切到魔幻世界 BGM 并开始缓冲
+  for (let i = 0; i < 3; i++) {
+    const card = await page.$('#talent-list .talent-card:not(.selected)');
+    if (!card) break;
+    await card.click();
+    await sleep(20);
+  }
+  await page.click('#btn-talent-submit');
+  await sleep(200);
+  await page.click('#btn-attrs-ok');
   const bgmSwitched = await waitFor(
     () => page.evaluate(() => window.GameAudio.status.current === 'magic'), 8000);
-  check('进入魔幻世界切到对应 BGM', bgmSwitched === true,
+  check('进入游玩切到魔幻世界 BGM', bgmSwitched === true,
     JSON.stringify(await page.evaluate(() => window.GameAudio.status)));
   const bgmBuffered = await waitFor(
     () => page.evaluate(() => window.GameAudio.status.bgmReady.includes('magic')), 10000);
@@ -101,22 +117,25 @@ async function runFileMode(browser) {
   check('静音开关生效并持久化', muted.muted === true && muted.stored === true, JSON.stringify(muted));
   await page.click('#btn-mute');
 
-  // 进羁绊页看 Spine（先回主菜单：重载最省事，属性页没有返回键）
+  // 进羁绊页看立绘（先回主菜单：重载最省事，属性页没有返回键）
   await page.reload({ waitUntil: 'load' });
   await sleep(500);
   await page.click('#btn-bond');
-  const spineOk = await waitFor(() => page.evaluate(() => window.SpineView.status === 'ready'), 20000);
-  check('Spine 立绘就绪', spineOk === true,
+  const spineFallback = await waitFor(() => page.evaluate(() => window.SpineView && window.SpineView.status === 'failed'), 8000);
+  check('file:// 下 Spine 降级为静态立绘（本地图片 WebGL 纹理跨源限制）', spineFallback === true,
     await page.evaluate(() => window.SpineView.status + ' / ' + window.SpineView.lastError));
-  const canvasOk = await page.evaluate(() => {
+  const fallbackOk = await page.evaluate(() => {
     const c = document.querySelector('#bd-stage canvas.spine-canvas');
-    if (!c) return null;
-    return { w: c.width, h: c.height, on: document.querySelector('#bd-stage').classList.contains('spine-on') };
+    const stage = document.querySelector('#bd-stage');
+    const avatar = document.querySelector('#bd-avatar');
+    return {
+      noCanvas: !c,
+      noSpineOn: !stage.classList.contains('spine-on'),
+      avatarVisible: getComputedStyle(avatar).display !== 'none' && avatar.complete && avatar.naturalWidth > 0,
+    };
   });
-  check('立绘画布有尺寸且静态头像已隐藏', !!canvasOk && canvasOk.w > 0 && canvasOk.h > 0 && canvasOk.on,
-    JSON.stringify(canvasOk));
-  const anims = await page.evaluate(() => window.SpineView.animations.length);
-  check('读到 5 段动画', anims === 5, String(anims));
+  check('file:// 下静态头像可见且无空白画布', fallbackOk.noCanvas && fallbackOk.noSpineOn && fallbackOk.avatarVisible,
+    JSON.stringify(fallbackOk));
 
   await page.close();
   return errors;
@@ -175,6 +194,15 @@ async function runHttpMode(browser) {
   const spineOk = await waitFor(() => page.evaluate(() => window.SpineView.status === 'ready'), 20000);
   check('http 下 Spine 立绘就绪', spineOk === true,
     await page.evaluate(() => window.SpineView.status + ' / ' + window.SpineView.lastError));
+  const anims = await page.evaluate(() => window.SpineView.animations.length);
+  check('读到 5 段动画', anims === 5, String(anims));
+  const canvasOk = await page.evaluate(() => {
+    const c = document.querySelector('#bd-stage canvas.spine-canvas');
+    if (!c) return null;
+    return { w: c.width, h: c.height, on: document.querySelector('#bd-stage').classList.contains('spine-on') };
+  });
+  check('立绘画布有尺寸且静态头像已隐藏', !!canvasOk && canvasOk.w > 0 && canvasOk.h > 0 && canvasOk.on,
+    JSON.stringify(canvasOk));
 
   // 人生流水
   const lifeOk = await page.evaluate(async () => {

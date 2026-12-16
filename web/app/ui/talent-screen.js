@@ -1,0 +1,100 @@
+/**
+ * 天赋选择页（TalentPage）Preact 组件（ADR-0091 / Phase P1）。
+ *
+ * 状态仍由 web/app/play.js 的 TalentController 逻辑管理，本组件只负责声明式渲染：
+ *   - 保持既有 DOM 契约：#talent-status / #talent-list .talent-card /
+ *     #btn-talent-reroll / #btn-talent-all / #btn-talent-submit / #btn-talent-back；
+ *   - 卡片扫光变量 --shine-offset 由 ref 回调写入（TalentShine）；
+ *   - 文本由 Preact 自动转义；不依赖 JSX/构建链（htm 模板字面量）。
+ */
+(() => {
+  const UI = window.IsekaiUI || {};
+  const { Preact, html } = UI;
+  if (!Preact || !html) {
+    window.IsekaiUI = Object.assign(UI, { createTalentScreen: null, TalentScreen: null, TalentCard: null });
+    return;
+  }
+
+  function TalentCard(props) {
+    const { talent, selected, offset, onToggle } = props;
+    return html`<button
+      type="button"
+      class=${'talent-card' + (selected ? ' selected' : '')}
+      data-talent-id=${String(talent.id)}
+      ref=${(el) => { if (el) el.style.setProperty('--shine-offset', String(offset == null ? 0 : offset)); }}
+      onClick=${() => { if (onToggle) onToggle(talent); }}
+    >
+      <b>${talent.name || ''}</b>
+      <p>${talent.content || ''}</p>
+    </button>`;
+  }
+
+  function TalentScreen(props) {
+    const shownTalents = props.shownTalents || [];
+    const chosenIds = props.chosenIds || [];
+    const offsets = props.offsets || {};
+    const chosen = new Set(chosenIds.map((id) => Number(id)));
+    return html`<${Preact.Fragment}>
+      <div class="stars"></div>
+      <h2 class="title-bar">选择天赋</h2>
+      <p class="talent-status" id="talent-status">${props.statusText || ''}</p>
+      <div class="talent-list" id="talent-list">
+        ${shownTalents.map((t) => html`<${TalentCard}
+          key=${String(t.id)}
+          talent=${t}
+          selected=${chosen.has(Number(t.id))}
+          offset=${offsets[String(t.id)]}
+          onToggle=${props.onToggle}
+        />`)}
+      </div>
+      <div class="play-footer">
+        <button class="btn small" id="btn-talent-reroll" type="button" aria-label="刷新天赋"
+          onClick=${() => { if (props.onReroll) props.onReroll(); }}>重抽</button>
+        <button class="btn small" id="btn-talent-all" type="button"
+          onClick=${() => { if (props.onAll) props.onAll(); }}>全都要</button>
+        <button class="btn primary" id="btn-talent-submit" type="button" disabled=${!props.canSubmit}
+          onClick=${() => { if (props.onSubmit) props.onSubmit(); }}>确认选择</button>
+        <button class="btn small ghost" id="btn-talent-back" type="button"
+          onClick=${() => { if (props.onBack) props.onBack(); }}>返回</button>
+      </div>
+    </${Preact.Fragment}>`;
+  }
+
+  /**
+   * 挂载天赋页组件并返回 { update(props), unmount() }。
+   * 事件回调在创建时固定注入，后续 update 只更新数据（shownTalents/chosenIds/statusText/canSubmit/offsets）。
+   */
+  function createTalentScreen(root, handlers) {
+    if (!root || !Preact) return null;
+    const callbacks = handlers || {};
+    let stateProps = {
+      shownTalents: [],
+      chosenIds: [],
+      statusText: '',
+      canSubmit: false,
+      offsets: {},
+    };
+    const bound = {
+      onToggle: callbacks.onToggle,
+      onReroll: callbacks.onReroll,
+      onAll: callbacks.onAll,
+      onSubmit: callbacks.onSubmit,
+      onBack: callbacks.onBack,
+    };
+    function paint() {
+      Preact.render(html`<${TalentScreen} ...${stateProps} ...${bound} />`, root);
+    }
+    function update(next) {
+      stateProps = Object.assign({}, stateProps, next || {});
+      paint();
+    }
+    paint();
+    return {
+      root,
+      update,
+      unmount() { Preact.render(null, root); },
+    };
+  }
+
+  window.IsekaiUI = Object.assign(UI, { TalentScreen, TalentCard, createTalentScreen });
+})();

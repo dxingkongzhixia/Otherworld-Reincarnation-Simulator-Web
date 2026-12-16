@@ -80,10 +80,17 @@ def main():
     source_file.parent.mkdir(parents=True)
     source_file.write_bytes(b'isekai-demo')
     file_hash = sha(source_file)
+    unicode_name = '健康游戏文案.png'
+    unicode_file = relay_root / 'web' / 'assets' / unicode_name
+    unicode_file.write_bytes(b'isekai-zh')
+    unicode_hash = sha(unicode_file)
     manifest = {
         'format': 'isekai-resource-manifest',
         'version': 1,
-        'files': [{'path': 'web/assets/demo.png', 'bytes': 11, 'sha256': file_hash, 'source': 'apk:textures:demo.png'}],
+        'files': [
+            {'path': 'web/assets/demo.png', 'bytes': 11, 'sha256': file_hash, 'source': 'apk:textures:demo.png'},
+            {'path': 'web/assets/' + unicode_name, 'bytes': 9, 'sha256': unicode_hash, 'source': 'apk:textures:' + unicode_name},
+        ],
     }
     manifest_path = relay_root / 'manifest.json'
     manifest_path.write_text(json.dumps(manifest), encoding='utf-8')
@@ -106,6 +113,9 @@ def main():
         restored = target_root / 'web/assets/demo.png'
         assert restored.is_file() and restored.read_bytes() == b'isekai-demo'
         assert sha(restored) == file_hash
+        restored_unicode = target_root / 'web/assets' / unicode_name
+        assert restored_unicode.is_file() and restored_unicode.read_bytes() == b'isekai-zh'
+        assert sha(restored_unicode) == unicode_hash
 
         auto_root = TMP / 'auto-root'
         auto_root.mkdir()
@@ -118,10 +128,12 @@ def main():
         assert code == 0, (out, err)
         assert result['mode'] == 'relay', result
         assert (auto_root / 'web/assets/demo.png').read_bytes() == b'isekai-demo'
+        assert (auto_root / 'web/assets' / unicode_name).read_bytes() == b'isekai-zh'
 
         local_root = TMP / 'local-root'
         (local_root / 'web/assets').mkdir(parents=True)
         (local_root / 'web/assets/demo.png').write_bytes(b'isekai-demo')
+        (local_root / 'web/assets' / unicode_name).write_bytes(b'isekai-zh')
         local_manifest = local_root / 'manifest.json'
         local_manifest.write_text(json.dumps(manifest), encoding='utf-8')
         code, result, out, err = run([
@@ -163,6 +175,7 @@ def main():
         code, result, out, err = run(['tools/restore_assets.py', '--from-apk', '--dry-run', '--json'])
         assert code == 0, (out, err)
         assert result['ok'] is True and result['mode'] == 'apk'
+        assert 'tools/extract_font.py' in out, 'APK dry-run must extract embedded Font assets'
 
     print('RESOURCE GUARD TEST PASS')
 

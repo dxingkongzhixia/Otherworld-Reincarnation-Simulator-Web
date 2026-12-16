@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -51,6 +52,8 @@ def infer_source(rel):
         return 'generated:build_web_audio'
     if rel.startswith('web/assets/spine/'):
         return 'generated:build_web_spine'
+    if rel.startswith('web/assets/fonts/'):
+        return 'apk:fonts:' + Path(rel).name
     if rel.startswith('web/assets/'):
         return 'apk:textures:' + Path(rel).name
     return 'generated:unknown'
@@ -77,6 +80,9 @@ def build_manifest(root):
             }
             if item['source'].startswith('apk:textures:'):
                 item['apkSource'] = 'assets/textures/' + Path(rel).name
+            elif item['source'].startswith('apk:fonts:'):
+                # extract_font.py 将 Font 内嵌数据写到 assets/fonts/<name>.ttf，再复制到 web/assets/fonts/。
+                item['apkSource'] = 'assets/fonts/' + Path(rel).name
             files.append(item)
     return {
         'format': 'isekai-resource-manifest',
@@ -134,7 +140,9 @@ def relay_restore(root, manifest, base, force):
             if not item.get('sha256') or sha256_file(target) == item['sha256']:
                 continue
             raise RuntimeError('hash mismatch (use --force): ' + item['path'])
-        url = base.rstrip('/') + '/' + item['path']
+        # Resource paths include UTF-8 names such as 健康游戏文案.png; URLLib needs a
+        # percent-encoded path or it raises UnicodeEncodeError before the request.
+        url = base.rstrip('/') + '/' + urllib.parse.quote(item['path'], safe='/')
         tmp = download(url, target)
         actual = sha256_file(tmp)
         if item.get('sha256') and actual != item['sha256']:
@@ -164,6 +172,7 @@ def apk_restore(root, manifest, apk, dry_run, skip_unpack):
         [py, 'tools/unity_export.py', 'unpacked/assets/bin/Data', 'assets/textures', '.', 'texture'],
         [py, 'tools/unity_export.py', 'unpacked/assets/bin/Data', 'assets/audio', '.', 'audio'],
         [py, 'tools/unity_export.py', 'unpacked/assets/bin/Data', 'assets/textassets', '.', 'text'],
+        [py, 'tools/extract_font.py', '--data-dir', 'unpacked/assets/bin/Data', '--cache-dir', '_tmp/reverse-kit/font-cache', '--out-dir', 'assets/fonts'],
         [py, 'tools/build_web_data.py', 'data', 'web/data'],
         [py, 'tools/build_web_meta.py', 'assets/textassets', 'web/data'],
         [py, 'tools/build_web_spine.py', 'assets/textassets', 'assets/textures', 'web'],
@@ -178,7 +187,7 @@ def apk_restore(root, manifest, apk, dry_run, skip_unpack):
             src = root / item['apkSource']
             target = safe_target(root, item['path'])
             if not src.is_file():
-                raise RuntimeError('missing APK texture: ' + item['apkSource'])
+                raise RuntimeError('missing APK resource: ' + item['apkSource'])
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(str(src), str(target))
     return {'ok': True, 'mode': 'apk', 'apk': str(apk)}

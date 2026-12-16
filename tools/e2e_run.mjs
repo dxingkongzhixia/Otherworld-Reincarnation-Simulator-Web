@@ -257,7 +257,8 @@ async function fileMode(browser) {
     JSON.stringify({ before: resumed && resumed.eventsPlayed, after: after && after.eventsPlayed }));
 
   /* ---- 7. 结束一世后存档作废 ---- */
-  await page.click('#btn-giveup');
+  // 「重开」是网页附加调试控件；原版主题模式会隐藏（#btn-giveup display:none），这里用 JS click。
+  await page.evaluate(() => document.querySelector('#btn-giveup').click());
   await sleep(400);
   const cleared = await page.evaluate(() => localStorage.getItem('isekai.run.v1'));
   check('主动重开后本地存档被删', cleared === null, String(cleared));
@@ -356,8 +357,8 @@ async function httpMode(browser) {
     resumed && Number(resumed.eventId) === Number(mid.eventId),
     JSON.stringify({ got: resumed && resumed.eventId, want: mid.eventId }));
 
-  // 结束一世 → 库里的记录也要没
-  await page.click('#btn-giveup');
+  // 结束一世 → 库里的记录也要没（art mode 下 #btn-giveup 隐藏，用 JS click 调试入口）
+  await page.evaluate(() => document.querySelector('#btn-giveup').click());
   await sleep(800);
   const afterGiveUp = await page.evaluate(async () => (await (await fetch('/api/run')).json()).run);
   check('一世结束后 run_save 被清掉', afterGiveUp === null, JSON.stringify(afterGiveUp));

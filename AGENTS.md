@@ -31,7 +31,7 @@
 | `saves/` | 运行期 SQLite 存档库（`isekai.db`） | ✅ 删掉自动重建，**别提交、别备份** |
 | `vendor/pylibs/` | 项目私有 Pillow 10.4（系统是 7.2，太旧） | ✅ pip 重装 |
 | `web/` | **网页复刻版成品** | 人工维护 |
-| `web/vendor/` | pixi 7.4.2 + pixi-spine 4.0.6 + sql.js 1.13.0（均 MIT，可随项目分发） | ✅ 从 `arknights-faction-battle` / npm 复制 |
+| `web/vendor/` | pixi 7.4.2 + pixi-spine 4.0.6 + sql.js 1.13.0 + Preact 10.29.8 / hooks（MIT）+ htm 3.1.1（Apache-2.0）；Preact/htm 为经典 UMD 脚本，无构建 | ✅ 从 `arknights-faction-battle` / npm 复制 |
 | `tools/` | 全部脚本 | 人工维护 |
 | `server/` | hosted API v1 原型（P6；不接正式存档） | 人工维护 |
 | `deploy/` | Linux/Caddy/systemd 与备份恢复模板 | 人工维护 |
