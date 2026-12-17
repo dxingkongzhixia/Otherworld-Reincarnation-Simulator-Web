@@ -1,0 +1,182 @@
+/**
+ * AppShell 静态壳组件（ADR-0097 / Phase P5）：
+ *   - 主页 HomeScreen（含主页两栏、主菜单、继续上一世、存档工具、人生流水占位）；
+ *   - 世界选择 WorldScreen（原版 2×2 面板）；
+ *   - 启动健康提示 AdviceScreen / 加载页 LoadingScreen；
+ *   - 四个外部脚本驱动的弹窗（store-migrate / save-transfer / store-conflict / remote-auth）外壳。
+ *
+ * 说明：这些壳只负责首次声明式渲染，保留与 index.html 静态标记完全一致的 id/class/aria/data-* 契约。
+ * 外部模块（play.js / meta-ui.js / ui.js / save-transfer.js / store-mode.js / store-conflict.js /
+ * remote-auth.js）仍在同一批 DOM 节点上做事件绑定与命令式状态更新（resume 文案、storage badge、
+ * 云端账号条、流水列表、弹窗文本等），因此壳组件挂载后不会被再次重渲染，避免覆盖外部状态。
+ * 无 Preact/htm 时保留 index.html 的静态标记与手写逻辑回退。
+ */
+(() => {
+  const UI = window.IsekaiUI || {};
+  const { Preact, html } = UI;
+  if (!Preact || !html) {
+    window.IsekaiUI = Object.assign(UI, {
+      HomeScreen: null, WorldScreen: null, AdviceScreen: null, LoadingScreen: null, mountAppShell: null,
+    });
+    return;
+  }
+
+  function StoreMigrateModal() {
+    return html`<div class="store-modal-card">
+      <h2 id="store-migrate-title">迁移到 v4</h2>
+      <pre class="store-migrate-body" id="store-migrate-body" data-scrollbar-enhance="migrate-preview" aria-label="????"></pre>
+      <p class="store-migrate-note" id="store-migrate-note"></p>
+      <div class="store-modal-actions">
+        <button class="btn primary" type="button" id="store-migrate-confirm">确认迁移</button>
+        <button class="btn small" type="button" id="store-migrate-download">下载 v1 备份</button>
+        <button class="btn small ghost" type="button" id="store-migrate-cancel">取消</button>
+        <button class="btn small" type="button" id="store-migrate-report">下载迁移报告</button>
+        <button class="btn small ghost" type="button" id="store-migrate-close">关闭</button>
+        <button class="btn small" type="button" id="store-migrate-rollback">回到 v1</button>
+      </div>
+    </div>`;
+  }
+
+  function SaveTransferModal() {
+    return html`<div class="store-modal-card">
+      <h2 id="save-transfer-title">存档导入 / 导出</h2>
+      <pre class="store-migrate-body" id="save-transfer-body" data-scrollbar-enhance="transfer-preview" aria-label="????????"></pre>
+      <p class="store-migrate-note" id="save-transfer-note"></p>
+      <p class="save-transfer-status" id="save-transfer-status"></p>
+      <input type="file" id="save-import-file" accept=".sqlite,.db,application/vnd.isekai.save+sqlite" hidden=${true} />
+      <div class="store-modal-actions">
+        <button class="btn primary" type="button" id="save-export">导出存档</button>
+        <button class="btn small" type="button" id="save-import-pick">选择文件导入</button>
+        <button class="btn small" type="button" id="save-import-confirm" hidden=${true}>确认导入</button>
+        <button class="btn small ghost" type="button" id="save-transfer-close">关闭</button>
+      </div>
+    </div>`;
+  }
+
+  function StoreConflictModal() {
+    return html`<div class="store-modal-card">
+      <h2>存档冲突</h2>
+      <pre class="store-migrate-body" id="store-conflict-body" data-scrollbar-enhance="conflict-preview" aria-label="??????"></pre>
+      <p class="store-migrate-note" id="store-conflict-note"></p>
+      <div class="store-modal-actions">
+        <button class="btn primary" type="button" id="store-conflict-reload">重新载入最新存档</button>
+        <button class="btn small" type="button" id="store-conflict-download">下载本地快照</button>
+        <button class="btn small ghost" type="button" id="store-conflict-close">关闭</button>
+      </div>
+    </div>`;
+  }
+
+  function RemoteAuthModal() {
+    return html`<form class="remote-auth-card" id="remote-auth-form">
+      <h2>云端存档</h2>
+      <p class="remote-auth-status" id="remote-auth-status">需要登录或绑定账号</p>
+      <label>显示名<input id="remote-display" maxlength="32" autocomplete="username" placeholder="2–32 个字符" /></label>
+      <label>密码<input id="remote-password" type="password" autocomplete="current-password" placeholder="至少 12 位" /></label>
+      <div class="remote-auth-actions">
+        <button class="btn primary" type="submit" id="remote-login">登录</button>
+        <button class="btn small" type="button" id="remote-bind">绑定新账号</button>
+        <button class="btn small ghost" type="button" id="remote-local">先用本地</button>
+        <button class="btn small ghost" type="button" id="remote-logout" hidden=${true}>退出云端</button>
+      </div>
+    </form>`;
+  }
+
+  function AdviceScreen() {
+    return html`<div class="stars"></div>
+      <img class="advice-art" id="advice-art" src="assets/健康游戏文案.png" alt="健康游戏提示" />`;
+  }
+
+  function LoadingScreen() {
+    return html`<div class="stars"></div>
+      <img class="loading-logo" src="assets/Game_logo.png" alt="异世界转生模拟器" />
+      <p class="loading-status" id="loading-status">事件库更新中<br />（请勿频繁更新，如有异常请退出后重新更新）</p>
+      <div class="loading-bar" id="loading-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="loading-fill" id="loading-fill"></div>
+      </div>
+      <span class="loading-percent" id="loading-percent">0%</span>`;
+  }
+
+  function HomeScreen() {
+    return html`<div class="stars"></div>
+      <div class="home-layout">
+        <div class="home-hero">
+          <img class="logo-img" src="assets/Game_logo.png" alt="异世界转生模拟器" />
+          <p class="subtitle">网页复刻版 · 数据取自 APK 逆向</p>
+          <div class="panel">
+            <p class="intro">你下班走在路上<br />突然感觉背后一凉<br />……<br />陷入了无尽的漆暗中</p>
+          </div>
+        </div>
+        <div class="home-side">
+          <div class="menu">
+            <button class="btn img-btn img-enter" id="btn-enter" aria-label="进入转生" data-sfx="ui"></button>
+            <button class="btn img-btn img-strengthen" id="btn-strengthen" aria-label="灵魂强化" data-sfx="ui"></button>
+            <button class="btn img-btn img-bond" id="btn-bond" aria-label="灵魂羁绊" data-sfx="ui"></button>
+            <button class="btn img-btn img-gift" id="btn-giftcode" aria-label="礼包兑换" data-sfx="ui"></button>
+          </div>
+          <button class="btn resume" id="btn-resume" type="button" hidden=${true}></button>
+          <div class="version">网页复刻 v0.1 · 原版 v1.6.0</div>
+          <div class="storage" id="storage-badge"></div>
+          <div class="home-tools">
+            <button class="btn small ghost store-mode-btn" id="btn-save-transfer" type="button">存档导入 / 导出</button>
+            <button class="btn small ghost store-mode-btn" id="btn-store-mode" type="button" hidden=${true}></button>
+            <div class="remote-account" id="remote-account" hidden=${true}>
+              <span class="remote-account-label">云端</span>
+              <span class="remote-account-name" id="remote-account-name"></span>
+              <button class="btn small ghost" type="button" id="remote-account-logout">退出云端</button>
+            </div>
+          </div>
+          <div class="life-history" id="life-history" hidden=${true}>
+            <div class="history-title">过往人生</div>
+            <div id="life-history-list"></div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function WorldScreen() {
+    return html`<div class="stars"></div>
+      <div class="world-panel">
+        <button class="world-back" id="btn-world-back" type="button" data-back="home" aria-label="返回"></button>
+        <div class="world-list" role="group" aria-label="选择你要转生的世界">
+          <button class="world-card w-xiuxian" data-world="xiuxian" type="button" aria-label="修仙世界">
+            <span class="world-card-label"><b>修仙世界</b><small>events_xiuxian · 4554 条事件</small></span>
+          </button>
+          <button class="world-card w-magic" data-world="magic" type="button" aria-label="魔法世界">
+            <span class="world-card-label"><b>魔幻世界</b><small>events_magic · 6188 条事件</small></span>
+          </button>
+          <button class="world-card w-city disabled" disabled=${true} type="button" aria-label="都市世界：敬请期待">
+            <span class="world-card-label"><b>都市世界</b><small>原版「游玩页面待接入」</small></span>
+          </button>
+          <button class="world-card w-random" id="btn-world-random" type="button" aria-label="随机进入">
+            <span class="world-card-label"><b>随机世界</b><small>随机进入魔幻 / 修仙</small></span>
+          </button>
+        </div>
+      </div>`;
+  }
+
+  function mountInto(selector, vnode) {
+    const el = document.querySelector(selector);
+    if (!el) return false;
+    Preact.render(vnode, el);
+    return true;
+  }
+
+  function mountAppShell() {
+    if (!Preact || !html) return false;
+    mountInto('#store-migrate', html`<${StoreMigrateModal} />`);
+    mountInto('#save-transfer', html`<${SaveTransferModal} />`);
+    mountInto('#store-conflict', html`<${StoreConflictModal} />`);
+    mountInto('#remote-auth', html`<${RemoteAuthModal} />`);
+    mountInto('#screen-advice', html`<${AdviceScreen} />`);
+    mountInto('#screen-loading', html`<${LoadingScreen} />`);
+    mountInto('#screen-home', html`<${HomeScreen} />`);
+    mountInto('#screen-world', html`<${WorldScreen} />`);
+    return true;
+  }
+
+  window.IsekaiUI = Object.assign(UI, {
+    HomeScreen, WorldScreen, AdviceScreen, LoadingScreen,
+    StoreMigrateModal, SaveTransferModal, StoreConflictModal, RemoteAuthModal,
+    mountAppShell,
+  });
+})();

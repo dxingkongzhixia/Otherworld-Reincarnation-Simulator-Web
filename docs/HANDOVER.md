@@ -5,6 +5,17 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
+> **2026-12-17 最新交接（ADR-0093～0103 已提交并推送 GitHub main；relay 202 文件）：**
+> - `web/assets/ai-hq/` 新增 34 个游玩/结算 AI 超分变体（33 PNG + `xiuxian_paper.webp`），原图与 `source/`
+>   未改；`resource-manifest.json` 168 → **202**（`generated:ai-hq-upscale`，无 `apkSource`，CSS 双层背景回退原图）。
+> - `web/style.css`：AI 超分贴图优先 + 原图兜底；修仙卷轴改用裁切宣纸暗纹 + 单层 CSS 细边（去掉双重外框）；
+>   修复 SimpleBar inline `overflow:hidden` 导致日志无法上下滚轮/触摸滚动；按 APK `probe-2.png` /
+>   `PlayingController` 场景 LayoutGroup 修正行卡内边距与年龄列（左 2.8%、年龄列 17%、正文 18.7%、年龄垂直居中）。
+> - relay 已同步全部 202 文件（SHA-256 逐一核对通过）；外部 relay 恢复 202/202 通过；本地 `--verify` 通过。
+> - 门禁：fast gate `ok=true`、`test_screen_adaptation` 137/137、`test_m4_ui`、游玩页/音频/启动页/fallback/
+>   resource_guard 均 PASS。证据与取舍见 `docs/decisions/ADR-0103-ai-upscaled-playing-art-and-row-layout.md`。
+> **美术优化交接（历史入口）：** 先读 **`docs/HANDOVER-ART.md`**（美术分层、资源工具链、各屏现状/门禁）。
+
 > **2026-12-16 最新交接（ADR-0077～0092 已提交 GitHub main，下一会话先看这里）：**
 > - **工作区与仓库**
 >   - 本地完整研究工作区（含 APK/解包/素材，无 `.git`）：`D:\dshWork\isekai-rebirth-simulator-full-20261214`；
@@ -48,13 +59,26 @@
 >     `file://` 可用；`web/app/ui/html.js` 暴露 `IsekaiUI = { Preact, hooks, h, html, render }`；
 >     **天赋选择页**（`app/ui/talent-screen.js`）与**属性分配页**（`app/ui/attrs-screen.js`，用
 >     `useRef`/`useEffect` 复现 600ms 长按 + 70ms 连发）已整屏组件化；`play.js` 保留 TalentController/
->     PropertyController 业务逻辑与无 Preact 手写 DOM 回退。
+>     PropertyController 逻辑与无 Preact 手写 DOM 回退。
+>   - **Phase P3a（ADR-0093，本地改动）**：新增 `web/app/ui/strengthen-screen.js`
+>     ——灵魂强化页整屏组件化（`UpgradeButton` 600ms 长按 + 40ms 连发；`StrengthenScreen` 渲染属性行
+>     `.attr-row.st-attr-row.st-*`、float CSS 变量、`#award-panel`/`#award-stage`、`#st-fly-layer`、重置/返回）；
+>     `meta-ui.js` 新增 `awardSnapshot`/`applyAwardSnapshot`/`mountStrengthenView`，保留 `renderStrengthen`/
+>     `renderAwardRain`/`bindUpgradeLongPress` 无 Preact 回退；`#award-stage`/`#st-fly-layer` 作为非托管容器
+>     保留 Preact 之外的球/飞行层子节点。已通过 `test_restoration_strengthen`、`e2e_meta`、`e2e_award`
+>     （两后端）验证。
+>   - **Phase P3b（ADR-0094，本地改动）**：新增 `web/app/ui/bond-screen.js` ——灵魂羁绊页整屏组件化：
+>     页签/信息面板/心形里程碑与提示/对话（`dangerouslySetInnerHTML` 渲染颜色 span）/状态/返回/礼物面板
+>     `hidden` 受控；`#bd-stage` 的 Spine canvas 为非托管子节点，`bondSpineOn` 在 `SpineView.mount` 成功后
+>     同步给组件避免重渲染丢 `spine-on`；`#bd-gifts` 仍由 `renderGiftGrid` 命令式重建（礼物拖拽/点击不变）；
+>     `meta-ui.js` 保留 `renderBond`/`applyBondHeartTip`/`bind` 等无 Preact 回退。已通过
+>     `test_restoration_bond_ui`、`e2e_media`、`test_screen_adaptation` 等验证。
 > - **验证基线（2026-12-16）**
 >   - fast gate：`node tools/check.mjs --json` **33/33 PASS**（含 `m4-ui`）。
 >   - 全量门禁计划 63 步（fast 33 + 浏览器/API 等；新增 `screen-adaptation`；本机未完整跑 63 步）。
->   - 关键浏览器测试：`tools/test_screen_adaptation.mjs` **135/135 PASS**（桌面 1366×768 / 1024×768 /
+>   - 关键浏览器测试：`tools/test_screen_adaptation.mjs` **137/137 PASS**（桌面 1366×768 / 1024×768 /
 >     1920×1080、手机 390×844、异型屏 393×852、横屏 844×390；覆盖桌面多栏、原版世界面板、天赋按钮、
->     主页齐平/礼包、立绘 2× 超采样与聊天后恢复待机/换动作帧比对）。
+>     主页齐平/礼包、立绘 2× 超采样与聊天后恢复待机/换动作帧比对；安全区改用 CDP 覆盖真实 `env()` 管线）。
 >   - 最近实测 PASS：`e2e_local.mjs`、`e2e_run.mjs`、`e2e_media.mjs`、`test_fallback_mode.mjs`、
 >     `test_restoration_intro_ui.mjs`、`test_restoration_audio_triggers.mjs`、
 >     `test_restoration_worldcut.mjs`、`test_restoration_play_ui.mjs`、`test_restoration_bond_ui.mjs`、
@@ -67,19 +91,41 @@
 >   - 资源恢复：`python tools/restore_assets.py --auto`（本地→relay→APK→fallback）或 `--verify`；
 >     本地 `web/assets/` 已同步 155 PNG + 字体 + 8 音频 + 3 spine。
 > - **下一步（Preact 升级继续）**
->   - **Phase P3**：灵魂强化页 / 灵魂羁绊页组件化（建议 `web/app/ui/strengthen-screen.js`、
->     `bond-screen.js`）：强化页注意 `strengthen-fx.js` 飞行层/经验雨与属性行；羁绊页 Spine canvas 用
->     ref/useEffect 桥接 `SpineView.mount/destroy`，保留礼物网格/心形里程碑/对话自动隐藏/礼物拖拽的
->     id/class 与 `data-sfx`；不要用 Preact diff 直接托管 PIXI canvas。
->   - **Phase P4**：游玩页（HUD/日志行/选项/继续/结算）组件化，最后迁移，需与 SimpleBar 滚动和
->     行内事件委托协同；之后收敛主页/世界/弹窗到 AppShell。
->   - 每步门禁：fast gate 33/33 + 受影响浏览器测试 + `test_screen_adaptation` 135/135，并验证
+>   - **Phase P4a（ADR-0095，本地改动）**：新增 `web/app/ui/play-screen.js` ——游玩页外壳/年龄条/
+>     HUD 8 格/继续与重开按钮组件化（`PlayScreen`），结算页摘要/分享状态/分享与再次转生按钮组件化
+>     （`DeathScreen`）；`#log` 保持非托管容器（SimpleBar 包裹层/行卡/行内选项仍由 `play.js` 命令式管理），
+>     `#choices` 由 `choicesBox()` 按需创建并插入当前行 `.row-choice-slot`；`play.js` 保留 `renderHud`/
+>     `endLife`/`handleProceedClick`/`playAgain`/`setDeathShareStatus` 无 Preact 回退。
+>   - **Phase P4b（ADR-0096，本地改动）**：新增 `web/app/ui/log-view.js` ——事件行卡与行内选项组件化：
+>     Preact root 直接挂在 SimpleBar 内容元素 `.simplebar-content`（无 SimpleBar 时 `#log`）下，保持
+>     `.log .simplebar-content` flex/gap 语义；`LogRow/AuthorBar/LogView` 保留 `.event-row/.fresh/.is-current`、
+>     `data-event-id`、`.row-age/.row-content/.row-author-bar/.row-author-panel/.entry.delta/.row-choice-slot/
+>     #choices.choices.in-row/.row-chosen/.row-triangle` 全部契约，作者面板用 `useState` 局部开关；
+>     `play.js` 新增 `logView/logRows/logCurrentKey/logChoices`、`makeLogRow/ensureLogView/renderLog/
+>     handleLogChoice`，`markCurrentRow/trimRowsSoon/clearLog/detachChoices/renderCurrent` 组件模式与旧 DOM
+>     回退并行；`#log` 仍由 SimpleBar 管理滚动，无 Preact 保留原手写 DOM 回退。至此 **Phase P4 完成**。
+>   - **Phase P5 / AppShell 收敛（ADR-0097，本地改动）**：新增 `web/app/ui/app-shell.js`，将主页、
+>     世界选择、健康游戏忠告、加载页与四个外部脚本驱动弹窗（迁移/存档导入导出/存档冲突/云端账号）
+>     的静态壳交由 Preact 首次渲染（保留全部 id/class/data-*/aria 契约，根节点仍为原 section/div）；
+>     `web/app.js` 在 `play.init()` 等绑定前调用 `mountAppShell()`；外部模块（resume/storage/云端账号/
+>     流水/弹窗文本/loading 进度等）继续在原 DOM 节点上命令式更新，壳组件不再重渲染；无 Preact 时保留
+>     `index.html` 静态标记回退。
+>   - **剩余（收尾已完成，ADR-0098～0102，本地改动）**：
+>     - ADR-0098：引擎 RNG 改为 Unity Mono `System.Random(seed)` 等价实现（`systemRandom`，含 int32 回绕/MinValue 特判，测试向量对照 C#）；`EXPECTED_ENGINE_DIGEST` 更新为 `61a4dd4cd39bad93f83c1b728c7770d3216fa6fba159d66305b44c9f1aa8588f`。
+>     - ADR-0099：`WorldCutTo` 改为 rAF 逐帧：CanvasScaler Expand 1080×1920、scale=min(w/1080,h/1920)、Disk 1044×1021.5 旋转 -360°*smooth、Left/Right 云层 5476.5×1920 且 x=-1368-1938*smooth / 1125+2187*smooth、alpha=1-t；移除 CSS keyframes（`pointer-events:none` 保留）。
+>     - ADR-0100：反汇编确认 `update_milestones` 无逐帧补间（直接写 Color）；删除心形/提示的 0.2s 颜色过渡；按 level0 场景 7 个 uGUI Outline 组件为属性可用点、行内选项（魔幻/修仙分色）、结算按钮补齐四向 CSS `text-shadow` 描边。
+>     - ADR-0101：`collectAward` 改为入队 + `tickAwardFlow` 状态机：wait 1.0s → step=total/5 ×5（每 0.1s）→ 第 6 次 rem + save；`meta-ui` 100ms 计时器（`?fast=1` 压缩 100×），credit 期间新入队自动续跑；e2e_award 等待 flow 完成再校验账本。
+>     - ADR-0102：`event_database.load_from_text` 反汇编确认不过滤异常记录；`test_restoration_m2` 新增真实数据回归（修仙 101 孤儿 pid、魔幻 10 空正文、2 条 type=2）；`test_screen_adaptation` 改用 CDP `Emulation.setSafeAreaInsetsOverride` 验证真实 `env(safe-area-inset-*)` 管线，现 **137/137 PASS**。
+>     - 更新后门禁：fast gate 33/33 PASS；`test_restoration_m2/m3`、`test_core_equivalence`、`test_restoration_worldcut`、`test_restoration_strengthen`、`test_restoration_audio_triggers`、`test_restoration_bond_ui`、`test_restoration_play_ui`、`e2e_award`、`test_fallback_mode`、`test_screen_adaptation` 137/137 均 PASS。
+>   - **剩余**：仅剩真实 iOS/Android 真机安全区显隐的最终烟测（环境相关，CDP `env()` 管线已验证）；
+>     Preact 已覆盖全部动态界面与 AppShell 静态壳。
+>   - 每步门禁：fast gate 33/33 + 受影响浏览器测试 + `test_screen_adaptation` 137/137，并验证
 >     `file://` 与 `http://` 双模式。
-> - **已知遗留**：`update_milestones` 逐帧补间（当前 CSS 0.2s 过渡近似）、WorldCutTo 逐像素坐标（CSS 近似）、
->   字体描边细节、`award_exp_flow` 分步入账（当前 `collectAward` 原子入账）、RNG `mulberry32` vs Unity
->   `System.Random`、数据异常（修仙 101 孤儿 pid、魔幻 10 空正文、`type=2` 边界）、真实 iOS/Android
->   安全区显隐待真机验证；详细证据见 `docs/REVERSE.md §15～§24`、`docs/TESTING.md`、
->   `docs/RESTORATION-MATRIX.md`、`docs/decisions/ADR-0077～0092`。
+> - **已知遗留**：真实 iOS/Android 安全区显隐待真机烟测（`env()` → CSS 变量已由 CDP 覆盖验证）；
+>   `AgeTipsPanel` 文案按原版场景占位；其余原遗留项（`update_milestones` 过渡、WorldCutTo 像素坐标、
+>   字体描边、`award_exp_flow` 分步入账、RNG、数据异常边界）已在 ADR-0098～0102 处理完毕。
+>   详细证据见 `docs/REVERSE.md §15～§25`、`docs/TESTING.md`、`docs/RESTORATION-MATRIX.md`、
+>   `docs/decisions/ADR-0077～0102`。
 
 > **v2 主线说明（2026-12-14）：** 后续开发以 GitHub 仓库当前 `main` 为准；请优先阅读 `docs/HANDOVER-V2.md`。
 > 本地完整 APK 研究目录只作为参考，不要从其中复制原始 APK、解包物、素材、存档或生成资源到公开主线。

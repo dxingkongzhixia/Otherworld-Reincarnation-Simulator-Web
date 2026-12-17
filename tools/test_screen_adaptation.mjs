@@ -64,13 +64,20 @@ async function openPage(browser, cfg) {
   page.on('pageerror', (err) => errors.push(String(err)));
   page.on('console', (msg) => { if (msg.type() === 'error') errors.push('console: ' + msg.text()); });
   await page.setViewport({ width: cfg.width, height: cfg.height, deviceScaleFactor: 1 });
+  if (cfg.safe) {
+    // ADR-0102：用 CDP 覆盖浏览器 safe-area，验证真实 env(safe-area-inset-*) 管线（而非直接改 CSS 变量）。
+    const cdp = await page.createCDPSession();
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', {
+      insets: {
+        top: parseFloat(cfg.safe.top) || 0,
+        right: parseFloat(cfg.safe.right) || 0,
+        bottom: parseFloat(cfg.safe.bottom) || 0,
+        left: parseFloat(cfg.safe.left) || 0,
+      },
+    });
+  }
   await page.goto(PAGE_URL, { waitUntil: 'load' });
   await page.waitForFunction(() => document.documentElement.classList.contains('ui-art-ready'), { timeout: 20000 });
-  if (cfg.safe) {
-    await page.evaluate((safe) => {
-      for (const [k, v] of Object.entries(safe)) document.documentElement.style.setProperty('--safe-' + k, v);
-    }, cfg.safe);
-  }
   await sleep(160);
   return { page, errors };
 }
@@ -167,6 +174,14 @@ try {
     const { page, errors } = await openPage(browser, cfg);
     const home = await rects(page);
 
+    if (cfg.safe) {
+      check('env(safe-area-inset-*) 经 CDP 覆盖真实生效',
+        near(home.safe.top, parseFloat(cfg.safe.top) || 0, 0.1) &&
+        near(home.safe.right, parseFloat(cfg.safe.right) || 0, 0.1) &&
+        near(home.safe.bottom, parseFloat(cfg.safe.bottom) || 0, 0.1) &&
+        near(home.safe.left, parseFloat(cfg.safe.left) || 0, 0.1),
+        JSON.stringify(home.safe));
+    }
     check('原版主题已加载', home.art);
     check('无横向溢出', home.sw <= home.cw + 1, `sw=${home.sw} cw=${home.cw}`);
     check('适龄提示入口/弹层已移除', !home.ageTipsBtn && !home.ageTipsPanel);
@@ -408,6 +423,8 @@ try {
     });
     await selectTalentsAndEnter(page);
     const pl = await rects(page);
+    check('env(safe-area-inset-left/right) 经 CDP 覆盖真实生效',
+      near(pl.safe.left, 21, 0.1) && near(pl.safe.right, 21, 0.1), JSON.stringify(pl.safe));
     const wantLogLeft = pl.app.left + pl.app.width * 0.06 + 21;
     const wantLogRight = pl.app.right - pl.app.width * 0.06 - 21;
     check('横屏安全区保持 9:16 居中舞台', pl.app.width < 260 && near((pl.app.left + pl.app.right) / 2, 422, 2),

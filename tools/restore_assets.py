@@ -54,6 +54,9 @@ def infer_source(rel):
         return 'generated:build_web_spine'
     if rel.startswith('web/assets/fonts/'):
         return 'apk:fonts:' + Path(rel).name
+    if rel.startswith('web/assets/ai-hq/'):
+        # Local AI-upscaled variants (relay-only; optional, CSS falls back to apk textures).
+        return 'generated:ai-hq-upscale'
     if rel.startswith('web/assets/'):
         return 'apk:textures:' + Path(rel).name
     return 'generated:unknown'

@@ -72,6 +72,57 @@ function mulberry32(seed) {
   };
 }
 
+/**
+ * Unity/Mono `System.Random(seed)` 的等价实现（ADR-0098）。
+ * 反汇编依据：System.Random..ctor(int) 0x11D23E8、InternalSample 0x11D25C8、
+ * Sample/Next 0x11D25A8/0x11D2678（Mono BCL Knuth 减法生成器，MBIG=0x7FFFFFFF、
+ * MSEED=161803398，Seed==int.MinValue 特判）。`game_session.start` 0xA7A86C 使用
+ * `new System.Random(seed)`，因此引擎 RNG 改为与该序列逐位一致。
+ * 返回 [0, 1) 的 Sample()，`Math.floor(rng() * n)` 等价于 `Next(0, n)`。
+ */
+function systemRandom(seed) {
+  const MBIG = 0x7fffffff;
+  const MSEED = 161803398;
+  const s = toInt(seed, 0) | 0;
+  const subtraction = (s === -2147483648) ? 2147483647 : Math.abs(s);
+  let mj = (MSEED - subtraction) | 0;
+  const seedArray = new Array(56).fill(0);
+  seedArray[55] = mj;
+  let mk = 1;
+  for (let i = 1; i < 55; i++) {
+    const ii = (21 * i) % 55;
+    seedArray[ii] = mk;
+    mk = (mj - mk) | 0;
+    if (mk < 0) mk += MBIG;
+    mj = seedArray[ii];
+  }
+  for (let k = 1; k < 5; k++) {
+    for (let i = 1; i < 56; i++) {
+      // 与 ARM64 `sub w17,w0,w17` 的 32 位有符号回绕一致（MinValue 分支会越过 MBIG）。
+      seedArray[i] = (seedArray[i] - seedArray[1 + (i + 30) % 55]) | 0;
+      if (seedArray[i] < 0) seedArray[i] += MBIG;
+    }
+  }
+  let inext = 0;
+  let inextp = 21;
+  return function () {
+    if (++inext >= 56) inext = 1;
+    if (++inextp >= 56) inextp = 1;
+    let retVal = (seedArray[inext] - seedArray[inextp]) | 0;
+    if (retVal === MBIG) retVal--;
+    if (retVal < 0) retVal += MBIG;
+    seedArray[inext] = retVal;
+    return retVal * (1.0 / MBIG);
+  };
+}
+
+/** seed == 0 时原版用 Guid.NewGuid().GetHashCode()（任意 int32）；网页用时间/随机生成非零 int32。 */
+function generateSeed() {
+  let s = ((Date.now() ^ Math.floor(Math.random() * 0x100000000)) | 0);
+  if (s === 0) s = 1;
+  return s;
+}
+
 function toInt(v, def = 0) {
   if (v === null || v === undefined || v === '') return def;
   const n = parseInt(v, 10);
@@ -212,8 +263,9 @@ class World {
 class Session {
   constructor(world, skills = null, seed = 0) {
     this.world = world;
-    this.rng = mulberry32(seed >>> 0 || (Date.now() & 0x7fffffff));
-    this.seed = seed >>> 0;
+    const rawSeed = toInt(seed, 0) | 0;
+    this.seed = rawSeed !== 0 ? rawSeed : generateSeed();
+    this.rng = systemRandom(this.seed);
     this.skills = skills || {};
     this.year = 0;
     this.attrs = Object.fromEntries(ATTR_KEYS.map((k) => [k, 0]));
@@ -600,8 +652,9 @@ class Session {
     if (!this.current) { this.finish('存档事件已不存在'); return false; }
     // restore 里 life_year = state.year + 1，下一条事件按这个年龄推进
     this.year = toInt(save.year, 0) + 1;
-    this.seed = toInt(extras.seed, this.seed);
-    this.rng = mulberry32(this.seed >>> 0 || (Date.now() & 0x7fffffff));
+    const restoredSeed = toInt(extras.seed, this.seed) | 0;
+    this.seed = restoredSeed !== 0 ? restoredSeed : (this.seed !== 0 ? this.seed : generateSeed());
+    this.rng = systemRandom(this.seed);
     this.talentIds = new Set();
     this.talents = [];
     for (const id of extras.talentIds || []) this.addTalentId(toInt(id, 0));
@@ -613,7 +666,7 @@ class Session {
 
 /* 经典脚本形式挂到独立全局，供 P5 等价性测试使用。 */
 window.IsekaiCore = {
-  ATTRS, ATTR_KEYS, F, mulberry32, toInt, rollTalents, Rec, World, Session,
+  ATTRS, ATTR_KEYS, F, mulberry32, systemRandom, generateSeed, toInt, rollTalents, Rec, World, Session,
   DELTA_PREFIX, DELTA_SEP,
 };
 })();

@@ -1658,3 +1658,73 @@ python tools\rev_m3_evidence.py --research D:\dshWork\isekai-rebirth-simulator -
   - ??/?????? `.img-gift` ? `background-size:contain; background-position:left center;
     margin-top:0`?????????? 74px ???????????? border-box ??????
 - `tools/test_screen_adaptation.mjs` ??????? 1:1 ???????? 135 ????
+
+
+## 25. 2026-12-17 剩余项收尾：RNG / WorldCutTo / Outline / award_exp_flow / 数据异常 / safe-area（ADR-0098～0102）
+
+### 25.1 引擎 RNG = Unity Mono `System.Random(seed)`（ADR-0098）
+
+- `game_session.start`（0xA7A86C）：`seed == 0` 用 `Guid.NewGuid().GetHashCode()`，否则 `new System.Random(seed)`。
+- `System.Random..ctor(int)` 0x11D23E8：`int[56] SeedArray`，`MSEED=161803398`、`MBIG=0x7FFFFFFF`；
+  `Seed == int.MinValue` 特判 `subtraction = 0x7FFFFFFF`，否则 `Math.Abs(seed)`；`mj = MSEED - subtraction`；
+  两轮 Knuth 初始化（第二轮做 32 位有符号回绕后 `<0 += MBIG`）；对象 0x10/0x14 存 `inext=0/inextp=21`。
+- `InternalSample` 0x11D25C8：`++inext/++inextp` 到 56 归 1；`ret = SeedArray[inext] - SeedArray[inextp]`
+  （32 位回绕）；`ret == MBIG → ret--`；`ret < 0 → ret += MBIG`；写回 `SeedArray[inext]`。
+- `Sample`/`Next(max)` 0x11D2678/0x11D27E0：`InternalSample * (1.0/MBIG)`，`(int)(Sample()*max)`。
+- 网页 `engine-core.js` 导出 `systemRandom` 并以 `this.seed = signed int32` 初始化 Session；C# 对照向量：
+  seed 42 `Next()` 前 4 项 `1434747710, 302596119, 269548474, 1122627734`；seed 0 `1559595546, 1755192844,
+  1649316166, 1198642031`；seed int.MinValue 第 3 项 `1649316172`（回绕特判）；`Next(0,100)` seed 42
+  `66,14,12,52,16,26,72,51`。`EXPECTED_ENGINE_DIGEST = 61a4dd4c…`。
+
+### 25.2 WorldCutTo 逐帧 rAF 精确实现（ADR-0099）
+
+- `WorldCutTo.play` 0xA8C258：Canvas `sortingOrder=500`；CanvasScaler `m_UiScaleMode=1`（ScaleWithScreenSize）、
+  `referenceResolution=(1080,1920)`、`m_ScreenMatchMode=1`（Expand），即 `scale=min(vw/1080, vh/1920)`。
+- `build` 0xA9AFE8：`mofazhen` → Disk，anchor/pivot 0.5，sizeDelta `(1044, 1021.5)`
+  （0x37704c/0x377108），anchoredPosition `(0,0)`；`xuixian1/2` → Left/Right，sizeDelta `(5476.5, 1920)`
+  （0x3770c0/0x44f00000），anchoredPosition `(-1368,0)` / `(1125,0)`（0x376f98）；Image 白色 Simple 拉伸。
+- `run MoveNext` 0xA9BB88：状态 0 立即 callback + `WaitForSecondsRealtime(0.12f)`；total 魔幻 1.0s / 修仙 1.15s；
+  `t=clamp01(elapsed/total)`、`smooth=3t²-2t³`；魔幻 `localRotation.z=-360°*smooth`
+  （0xC3B40000/-360、0x376f88=Deg2Rad）；修仙 `Left.x=-1368-1938*smooth`（0x37710c）、
+  `Right.x=1125+2187*smooth`（0x377090）；每帧 `CanvasGroup.alpha=1-t`；结束 alpha=0/Destroy。
+- 网页 `play.js` 重写 `playWorldCutTo/cancelWorldCutTo` 用 rAF 写入 inline transform/width/height/opacity；
+  `style.css` 删除 `world-cut-fade`/`world-cut-disk-spin`/`world-cut-left-out`/`world-cut-right-out`。
+  `?fast=1` 跳过；`pointer-events:none` 保留（原版 blocksRaycasts=true 的已知网页取舍）。
+
+### 25.3 `update_milestones` 无逐帧补间 + 场景 Text Outline（ADR-0100）
+
+- 重新反汇编 `SoulBondController.update_milestones` 0xA92C38：只有 Graphic.color 直接 setter（心形/标签）
+  与 label.text 赋值，无协程/Update/曲线；原版就是立即写色。网页删除 `.bond-heart` 颜色/透明度/滤镜过渡
+  与 `.bond-heart-tip` 颜色过渡。
+- level0 场景 7 个 `Outline` MonoBehavior 原始字段（offset 32 起 Color 4f、offset 48 起 Vector2 distance、
+  offset 56 useGraphicAlpha）：
+  - PropertyPage/CanAttT：color `(0,0,0,0.9)` dist `(2.5,-2.5)` fontSize 44；
+  - Fantasy MsgChoice Yes/No：color `(0.251,0.243,0.243,1)` dist `(1.545,-1.65)` fontSize 42；
+  - Xiuxian MsgChoice Yes/No：color `(0.545,0.443,0.31,1)` dist `(3,3)` fontSize 39；
+  - Fantasy EndView Btn_1/Btn_2：color `(0,0,0,0.8)` dist `(2,-2)` fontSize 48。
+- 网页按字号换算四向 `text-shadow`：属性可用点 `.057em rgba(0,0,0,.9)`；行内选项魔幻
+  `.037em/.039em rgba(64,62,62,1)`、修仙 `.077em rgba(139,113,79,1)` 且文字 `#fff`；兜底结算按钮
+  `.042em rgba(0,0,0,.8)`（美术模式文字烘焙在 sharelife/returnlife 图中）。
+
+### 25.4 `award_exp_flow` 分步入账（ADR-0101）
+
+- `collect_award` 0xA97980：`localAwardNumber--`（若 >0）→ `award_exp_queue.Enqueue(exp)` →
+  若 `!award_exp_flowing` 启动 `award_exp_flow` → `PlayerDataStore.save` → Destroy → render；
+  **不直接加 unExperience**。
+- `award_exp_flow` MoveNext 0xA98808：状态 0 `flowing=true` + wait 1.0s；状态 1 清空队列求和
+  `step=total/5`、`rem=total%5`，立即 `+=step`+render+wait 0.1s；状态 2 每 0.1s 再加 step（共 5 次），
+  计数到 5 后第 6 次 `+=rem` + save + render + `flowing=false`。
+- 网页 `meta-core.js` 新增 `awardFlow/enqueueAwardFlow/tickAwardFlow/awardFlowState`；`meta-ui.js`
+  100ms 计时器（`?fast=1` 压缩 100×）；credit 期间新入队自动下一轮（防卡队列安全增强）；运行时队列不落盘。
+  `test_restoration_m3` 增加 1.0s 等待/5 段/rem/跨轮测试；`e2e_award` 等 flow 完成后校验账本。
+
+### 25.5 数据异常与 safe-area 真实 `env()` 管线（ADR-0102）
+
+- `event_database.load_from_text` 0xA77084：逐条 `parse_int(id)`，`id>=1` 即加入 all/dict，
+  **不过滤** pid 是否存在于事件 id、content 是否为空、type 值；`id<1` 跳过，重复 id 仅计数。
+  真实数据：修仙 101 条孤儿 pid（不属于任何根池、可按 id 取到）、魔幻 10 条空 content、
+  修仙 `2500417/2500468` 两条 type=2（`proceed()` → `finished=true, reason='寿终'`；UI `finishLife` win=type===2）。
+  `tools/test_restoration_m2.mjs` §9 直接加载 `web/data/{magic,xiuxian}.js` 回归。
+- `tools/test_screen_adaptation.mjs` 用 CDP `Emulation.setSafeAreaInsetsOverride` 注入 safe-area
+  （393×852 top47/bottom34、844×390 left/right21），断言 `--safe-top` 等 computed 值来自真实
+  `env(safe-area-inset-*)`，测试 **137/137 PASS**。真实 iOS/Android 系统 UI 显隐仍待真机烟测。

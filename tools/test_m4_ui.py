@@ -71,6 +71,12 @@ def main():
     check('manifest font apkSource points to extract_font output',
           font_item.get('source') == 'apk:fonts:pingfang_bold.ttf' and
           font_item.get('apkSource') == 'assets/fonts/pingfang_bold.ttf', str(font_item))
+    aihq_items = [item for item in (manifest.get('files') or [])
+                  if str(item.get('path') or '').startswith('web/assets/ai-hq/')]
+    check('manifest lists relay-only AI-HQ variants without apkSource',
+          len(aihq_items) >= 34 and
+          all(item.get('source') == 'generated:ai-hq-upscale' and 'apkSource' not in item for item in aihq_items),
+          'count=%d' % len(aihq_items))
     check('restore_assets APK path runs extract_font.py',
           'extract_font.py' in read('tools/restore_assets.py'))
     check('xiu HUD duplicate texture extractor present',
@@ -122,9 +128,26 @@ def main():
         check('art rule scoped: ' + sel, prefixed)
 
     play_js = read('web/app/play.js')
-    check('WorldCutTo transition wired',
+    check('WorldCutTo transition wired (rAF exact geometry / smoothstep)',
           'playWorldCutTo' in play_js and 'WORLD_CUT_HOLD_MS' in play_js and
-          'world-cut-to' in css and 'world-cut-disk-spin' in css and 'world-cut-left-out' in css)
+          'WORLD_CUT_GEOM' in play_js and 'diskH: 1021.5' in play_js and
+          'cloudLeftDelta: -1938' in play_js and 'cloudRightDelta: 2187' in play_js and
+          'requestAnimationFrame' in play_js and 'world-cut-to' in css and
+          'world-cut-disk-spin' not in css and 'world-cut-left-out' not in css)
+    check('original uGUI Text Outline components mapped to 4-way CSS text-shadow',
+          'ADR-0100' in css and 'rgba(139, 113, 79, 1)' in css and 'rgba(64, 62, 62, 1)' in css and
+          '.057em' in css and 'rgba(0, 0, 0, .9)' in css and 'rgba(0, 0, 0, .8)' in css and
+          '.bond-heart-tip' in css and 'transition: color .2s ease' not in css)
+    check('award_exp_flow segmented credit wired (wait 1s / 5 steps / remainder)',
+          'tickAwardFlow' in read('web/core/meta/meta-core.js') and
+          'awardFlowState' in read('web/core/meta/meta-core.js') and
+          'enqueueAwardFlow' in read('web/core/meta/meta-core.js') and
+          'syncAwardFlowTick' in read('web/app/meta-ui.js') and
+          'ensureAwardFlowTick' in read('web/app/meta-ui.js'))
+    check('engine RNG uses Unity Mono System.Random(seed) sequence',
+          'systemRandom' in read('web/core/engine/engine-core.js') and
+          'InternalSample' in read('web/core/engine/engine-core.js') and
+          '161803398' in read('web/core/engine/engine-core.js'))
     # Preact 10.29.8 + htm 3.1.1 incremental adoption (ADR-0090/0091): classic UMD vendors,
     # loaded before app modules; TalentScreen component renders the talent page with DOM fallback.
     preact_js = read('web/vendor/preact/preact.min.umd.js')
@@ -133,6 +156,13 @@ def main():
     ui_html_js = read('web/app/ui/html.js')
     talent_ui_js = read('web/app/ui/talent-screen.js')
     attrs_ui_js = read('web/app/ui/attrs-screen.js')
+    strengthen_ui_js = read('web/app/ui/strengthen-screen.js')
+    bond_ui_js = read('web/app/ui/bond-screen.js')
+    play_ui_js = read('web/app/ui/play-screen.js')
+    log_ui_js = read('web/app/ui/log-view.js')
+    shell_ui_js = read('web/app/ui/app-shell.js')
+    app_js = read('web/app.js')
+    meta_ui_js = read('web/app/meta-ui.js')
     notice_txt = read('web/vendor/NOTICE.txt')
     index_html = read('web/index.html')
     check('Preact 10.29 vendored as MIT classic UMD scripts (no build / no network)',
@@ -146,8 +176,16 @@ def main():
           index_html.find('vendor/htm/htm.umd.js') != -1 and
           index_html.find('app/ui/talent-screen.js') != -1 and
           index_html.find('app/ui/attrs-screen.js') != -1 and
+          index_html.find('app/ui/strengthen-screen.js') != -1 and
+          index_html.find('app/ui/bond-screen.js') != -1 and
+          index_html.find('app/ui/play-screen.js') != -1 and
+          index_html.find('app/ui/log-view.js') != -1 and
+          index_html.find('app/ui/app-shell.js') != -1 and
           index_html.find('vendor/preact/preact.min.umd.js') < index_html.find('app/ui/talent-screen.js') <
-          index_html.find('app/ui/attrs-screen.js') < index_html.find('app/play.js'))
+          index_html.find('app/ui/attrs-screen.js') < index_html.find('app/ui/strengthen-screen.js') <
+          index_html.find('app/ui/bond-screen.js') < index_html.find('app/ui/play-screen.js') <
+          index_html.find('app/ui/log-view.js') < index_html.find('app/ui/app-shell.js') <
+          index_html.find('app/ui.js') < index_html.find('app/play.js'))
     check('TalentScreen component uses Preact.render/htm with play.js DOM fallback',
           'Preact.render(' in talent_ui_js and 'createTalentScreen' in talent_ui_js and
           'htm.bind(h)' in ui_html_js and 'talentView' in play_js and
@@ -156,6 +194,32 @@ def main():
           'Preact.render(' in attrs_ui_js and 'createAttrsScreen' in attrs_ui_js and
           'useRef' in attrs_ui_js and 'attrsView' in play_js and 'propertyRows' in play_js and
           'attachLongPress' in play_js)
+    check('StrengthenScreen component uses Preact hooks/htm with meta-ui.js DOM fallback',
+          'Preact.render(' in strengthen_ui_js and 'createStrengthenScreen' in strengthen_ui_js and
+          'useRef' in strengthen_ui_js and 'strengthenView' in meta_ui_js and
+          'awardSnapshot' in meta_ui_js and 'bindUpgradeLongPress' in meta_ui_js and
+          'st-fly-layer' in strengthen_ui_js and 'award-stage' in strengthen_ui_js)
+    check('BondScreen component uses Preact/htm with meta-ui.js fallback and Spine bridge',
+          'Preact.render(' in bond_ui_js and 'createBondScreen' in bond_ui_js and
+          'bondView' in meta_ui_js and 'mountBondView' in meta_ui_js and
+          'giftPanelOpen' in meta_ui_js and 'bondSpineOn' in meta_ui_js and
+          'spine-on' in bond_ui_js and 'bd-gifts' in bond_ui_js and 'bd-heart-tips' in bond_ui_js)
+    check('PlayScreen/DeathScreen components use Preact/htm with play.js fallback and unmanaged #log',
+          'Preact.render(' in play_ui_js and 'createPlayScreen' in play_ui_js and
+          'createDeathScreen' in play_ui_js and 'playView' in play_js and 'deathView' in play_js and
+          'handleProceedClick' in play_js and 'setProceedDisabled' in play_js and
+          'data-scrollbar-enhance="life-log"' in play_ui_js and 'id="log"' in play_ui_js and
+          'death-summary' in play_ui_js)
+    check('LogView component uses Preact hooks/htm with play.js fallback in SimpleBar content',
+          'Preact.render(' in log_ui_js and 'createLogView' in log_ui_js and 'useState' in log_ui_js and
+          'logView' in play_js and 'ensureLogView' in play_js and 'makeLogRow' in play_js and
+          'handleLogChoice' in play_js and 'row-choice-slot' in log_ui_js and 'choices in-row' in log_ui_js)
+    check('AppShell components cover home/world/advice/loading/modals and mount before app init',
+          'mountInto(' in shell_ui_js and 'HomeScreen' in shell_ui_js and 'WorldScreen' in shell_ui_js and
+          'AdviceScreen' in shell_ui_js and 'LoadingScreen' in shell_ui_js and
+          'StoreMigrateModal' in shell_ui_js and 'SaveTransferModal' in shell_ui_js and
+          'StoreConflictModal' in shell_ui_js and 'RemoteAuthModal' in shell_ui_js and
+          'mountAppShell()' in app_js and app_js.find('mountAppShell()') < app_js.find('play.init()'))
 
     # 4. Gift sprite mapping in meta-ui.js matches REVERSE §13.2
     meta_ui = read('web/app/meta-ui.js')

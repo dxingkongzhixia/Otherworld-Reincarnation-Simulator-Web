@@ -135,6 +135,11 @@ async function runPage(browser, url, backend) {
     if (!clicked) { await wait(30); continue; }
     await wait(10);
   }
+  // ADR-0101：award_exp_flow 先 wait 1.0s，再分 5 段 step + rem（?fast=1 下页面计时器压缩 100 倍）。
+  await waitFor(() => page.evaluate(() => {
+    const st = window.Meta.awardFlowState ? window.Meta.awardFlowState() : null;
+    return !!(st && !st.flowing);
+  }), 8000);
   const result = await page.evaluate(() => ({
     after: window.Meta.data.unExperience,
     state: window.__isekai.awardRain,
@@ -147,10 +152,11 @@ async function runPage(browser, url, backend) {
   check(`${backend} 重复收集不重复入账`, result.duplicate && result.duplicate.ok === false,
     JSON.stringify(result.duplicate));
   if (backend === 'sqlite') {
+    // ADR-0101：award_exp_flow 最后一帧 save 才写入完整经验；等待账本追平。
     const saved = await waitFor(async () => page.evaluate(async () => {
       const save = (await (await fetch('/api/save')).json()).save;
-      return save && save.player ? save : null;
-    }), 6000);
+      return save && save.player && save.player.unExperience > 0 ? save : null;
+    }), 8000);
     check('sqlite 账本经验已同步', saved && saved.player && saved.player.unExperience === expected,
       JSON.stringify(saved && saved.player));
   } else {

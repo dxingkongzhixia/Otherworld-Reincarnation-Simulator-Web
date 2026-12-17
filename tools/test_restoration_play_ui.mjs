@@ -133,6 +133,44 @@ try {
   assert.equal(rowState.choicesInRow, true, 'choices should render inside the current row');
   assert.ok(rowState.choiceCount >= 1);
 
+  /* The SimpleBar content wrapper must retain native wheel/touch scrolling in art mode. */
+  const scrollSetup = await page.evaluate(() => {
+    const log = document.getElementById('log');
+    const row = log && log.querySelector('.event-row');
+    const wrapper = log && log.querySelector('.simplebar-content-wrapper');
+    if (!log || !row || !wrapper) return null;
+    row.style.minHeight = '1200px';
+    window.AppScrollbars.refresh(log);
+    wrapper.scrollTop = 0;
+    const rect = log.getBoundingClientRect();
+    return {
+      overflowY: getComputedStyle(wrapper).overflowY,
+      touchAction: getComputedStyle(wrapper).touchAction,
+      canOverflow: wrapper.scrollHeight > wrapper.clientHeight,
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+    };
+  });
+  assert.ok(scrollSetup, 'log scroll wrapper should exist');
+  assert.equal(scrollSetup.overflowY, 'auto', 'log should allow native vertical scrolling');
+  assert.equal(scrollSetup.touchAction, 'pan-y', 'log should accept vertical touch gestures');
+  assert.equal(scrollSetup.canOverflow, true, 'test row should overflow the log viewport');
+  await page.mouse.move(scrollSetup.x, scrollSetup.y);
+  await page.mouse.wheel({ deltaY: 400 });
+  await sleep(120);
+  const scrolledDown = await page.$eval('#log .simplebar-content-wrapper', (el) => el.scrollTop);
+  assert.ok(scrolledDown > 0, 'wheel down should scroll the life log');
+  await page.mouse.wheel({ deltaY: -400 });
+  await sleep(120);
+  const scrolledBack = await page.$eval('#log .simplebar-content-wrapper', (el) => el.scrollTop);
+  assert.equal(scrolledBack, 0, 'wheel up should scroll the life log back');
+  await page.evaluate(() => {
+    const log = document.getElementById('log');
+    const row = log && log.querySelector('.event-row');
+    if (row) row.style.removeProperty('min-height');
+    if (log) window.AppScrollbars.refresh(log);
+  });
+
   const panelBefore = await page.$eval('.row-author-panel', (el) => el.hidden);
   assert.equal(panelBefore, true);
   await page.click('.author-toggle');

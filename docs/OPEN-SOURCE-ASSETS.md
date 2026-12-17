@@ -68,11 +68,13 @@ python tools/repo_guard.py
 path / bytes / sha256 / source
 ```
 
-当前 168 个文件（2026-12-16 PlayingPage 明亮主题修正后由 `--write-manifest` 生成）：
+当前 202 个文件（2026-12-17 AI 超分游玩贴图接入后由 `--write-manifest` 生成）：
 
 - `web/data/spine.js`（1）
 - `web/assets/*.png`（155：原 15 张 + M4 场景/礼物/动态新贴图 129 张 + WorldCutTo 3 张 + 原版
   Xiuxian HUD 同名重复变体 8 张 `xiu_*`；由 `tools/extract_ui_variants.py` 提取）
+- `web/assets/ai-hq/`（34：33 张 4× AI 超分 PNG + `xiuxian_paper.webp`；`source=generated:ai-hq-upscale`，
+  **无 `apkSource`、仅从 relay 恢复**；CSS 双层背景在原图兜底，缺失时自动回退原始贴图）
 - `web/assets/fonts/pingfang_bold.ttf`（1，原版 Font 137，Family `PingFang SC`）
 - `web/assets/audio/*.wav`（8）
 - `web/assets/spine/*`（3）
@@ -175,8 +177,10 @@ ISEKAI_ASSET_RELAY
 
 - 当前 relay（`https://relay.strongholdprotocolcsym.top:51695`，对外映射到服务器 nginx
   `/srv/sp/public/isekai`）由**项目开发者 d星空之下**长期提供，用于方便玩家部署与干净 checkout 自动恢复；
-  已镜像**全部 168 个资源文件**：155 张 UI/WorldCutTo/xiu_hud 贴图、8 段音频、3 个 Spine 文件、
-  `web/data/spine.js` 与 `web/assets/fonts/pingfang_bold.ttf`；`resource-manifest.json` 与 relay 内容同步。
+  已镜像**全部 202 个资源文件**：155 张 UI/WorldCutTo/xiu_hud 贴图、34 个 `web/assets/ai-hq/` 游玩/结算
+  AI 超分变体、8 段音频、3 个 Spine 文件、`web/data/spine.js` 与 `web/assets/fonts/pingfang_bold.ttf`；
+  `resource-manifest.json` 与 relay 内容同步。`ai-hq` 条目标记为 `generated:ai-hq-upscale` 且不带
+  `apkSource`：它只能由 relay 恢复，离线 `--from-apk` 只恢复原 168 文件，缺失 ai-hq 时页面按 CSS 回退原图。
 - 项目同时保留完整的 **APK 解析恢复路径**（`python tools/restore_assets.py --from-apk --apk <APK>`）：
   本地已有 `source/*.apk` 或外部 APK 时无需 relay，`apk_restore` 会执行 `extract_font.py` 提取
   `pingfang_bold.ttf`，并按 manifest 的 `apkSource` 复制 147 张 PNG 与字体，产物与 relay 路径一致。
@@ -208,7 +212,7 @@ ISEKAI_ASSET_RELAY
   - `python tools/ui_spec.py --scene-json _tmp/scene-full.json --out docs/UI-SPEC.md`：生成 `docs/UI-SPEC.md`。
 - CSS 中的全部新贴图都叠在渐变/深色底上，且隐藏文字/图片文字规则只在 `html.ui-art-ready`
   （`resource-loader.js` 探测 21 张关键贴图成功）时启用；资源缺失/简易模式下按钮文字仍可读可点。
-- `resource-manifest.json` 现列 **168 个文件**（1 个 `spine.js` + 155 PNG + 1 字体 + 8 audio + 3 spine），
+- `resource-manifest.json` 现列 **202 个文件**（1 个 `spine.js` + 155 PNG + 34 个 `ai-hq` 超分变体 + 1 字体 + 8 audio + 3 spine），
   relay 已镜像全部文件；本地 `web/assets/` 仍只是本机副本，继续由 `.gitignore` 排除、不入库。
   `tools/test_m4_ui.py` 校验 155 个映射贴图全部在 manifest 中、字体 CSS/WorldCutTo/xiu_hud 接线并通过 `--verify`；
   `tools/extract_ui_variants.py` 从 `sharedassets0.assets` 按 path_id 提取 8 张 150×58 修仙 HUD 同名重复贴图

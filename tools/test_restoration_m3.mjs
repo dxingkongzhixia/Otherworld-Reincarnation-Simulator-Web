@@ -106,20 +106,56 @@ assert.equal(Meta.tickAwardRain(rain.balls[1].delay), true);
 assert.deepEqual(j(rain.balls.filter((b) => b.spawned).map((b) => b.id)), [1, 2, 3]);
 assert.equal(Meta.tickAwardRain(99), false, 'no infinite spawning after the precomputed balls');
 
-// 4. collect_award：逐颗入账、合计守恒、重复点击幂等。
+// 4. collect_award + award_exp_flow：收集只入队；wait 1.0s → step=total/5 ×5（每 0.1s）→ 第 6 次 rem。
 Meta.data.unExperience = 0;
 const total = rain.total;
 for (const ball of rain.balls) {
   const result = Meta.collectAward(ball.id);
   assert.equal(result.ok, true);
 }
-assert.equal(Meta.data.unExperience, total, 'all collected exp must equal rain.total');
+assert.equal(Meta.data.unExperience, 0, 'collect_award only enqueues; award_exp_flow credits later');
+const flow0 = Meta.awardFlowState();
+assert.equal(flow0.flowing, true);
+assert.equal(flow0.stage, 'wait');
+assert.equal(flow0.queuedSum, total);
 assert.equal(rain.collected, total);
 assert.equal(rain.balls.every((b) => b.collected), true);
 assert.equal(rain.active, false);
 assert.equal(rain.status, 'completed');
+const step = Math.trunc(total / 5);
+const rem = total - step * 5;
+assert.equal(Meta.tickAwardFlow(0.5).changed, false, '1.0s wait not elapsed yet');
+assert.equal(Meta.tickAwardFlow(0.4).changed, false, 'still 0.1s before flow starts');
+assert.equal(Meta.data.unExperience, 0);
+assert.equal(Meta.tickAwardFlow(0.1).changed, true, 'first step lands at t=1.0s');
+assert.equal(Meta.data.unExperience, step);
+assert.equal(Meta.awardFlowState().count, 1);
+for (let i = 2; i <= 5; i++) {
+  assert.equal(Meta.tickAwardFlow(0.1).changed, true, 'step #' + i + ' at +0.1s');
+  assert.equal(Meta.data.unExperience, step * i);
+}
+assert.equal(Meta.tickAwardFlow(0.1).changed, true, '6th tick adds remainder');
+assert.equal(Meta.data.unExperience, total, 'all collected exp must equal rain.total after flow');
+assert.equal(Meta.awardFlowState().flowing, false);
 assert.equal(Meta.collectAward(1).ok, false, 'collecting the same ball again must be a no-op');
 assert.equal(Meta.data.unExperience, total);
+// 队列分批：第一颗收集后立即推进，第二颗在 credit 期间入队 → 自动开始下一轮 flow，不丢失。
+Meta.data.unExperience = 0;
+const rain2 = Meta.beginAwardRain(0, { seed: 42, count: 2, level: 0 });
+Meta.startAwardRain();
+const b1 = rain2.balls[0].id;
+const b2 = rain2.balls[1].id;
+Meta.collectAward(b1);
+Meta.tickAwardFlow(1.0 + 0.5); // 完成第一轮（1.0s 等待 + 0.5s 六段）
+assert.equal(Meta.awardFlowState().flowing, false);
+const beforeSecond = Meta.data.unExperience;
+assert.equal(beforeSecond, rain2.balls[0].value);
+Meta.collectAward(b2);
+Meta.tickAwardFlow(0.5); // credit 期间
+assert.equal(Meta.awardFlowState().flowing, true);
+Meta.tickAwardFlow(1.5);
+assert.equal(Meta.data.unExperience, rain2.balls[0].value + rain2.balls[1].value);
+assert.equal(Meta.awardFlowState().flowing, false);
 
 // 5. upgrade_once：gain 仍为 level_exp/100（0xA97344 是 shift 37 的除法）。
 Meta.data.level = 5;

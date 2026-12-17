@@ -206,6 +206,8 @@
 
   const Meta = {
     data: null,
+    /** 原版 SoulStrengthenController.award_exp_queue / award_exp_flowing（不落盘） */
+    awardFlow: null,
 
     load() {
       try {
@@ -214,6 +216,7 @@
       } catch (e) {
         this.data = blank();
       }
+      this.awardFlow = null;
       this.normalize();
       return this.data;
     },
@@ -599,6 +602,13 @@
       return changed;
     },
 
+    /**
+     * SoulStrengthenController.collect_award（0xA97980）+ award_exp_flow（0xA98808）：
+     *   collect_award 只把球值入队并启动 flow（不立即加 unExperience），随后保存已收集状态；
+     *   flow 先 wait 1.0s，再一次性取出队列求和：step=total/5、rem=total%5，
+     *   每 0.1s 加一次 step（共 5 次），第 6 次加 rem 后 save/render，flowing=false。
+     * 队列/flowing 是运行时状态（与原版一致，不落盘）。
+     */
     collectAward(id) {
       const rain = this.awardRain;
       if (!rain || !rain.active) return { ok: false, value: 0 };
@@ -606,13 +616,115 @@
       if (!ball || ball.collected) return { ok: false, value: 0 };
       ball.collected = true;
       rain.collected += ball.value;
-      this.data.unExperience += ball.value;
+      this.enqueueAwardFlow(ball.value);
       if (rain.balls.every((b) => b.collected)) {
         rain.active = false;
         rain.status = 'completed';
       }
       this.save();
       return { ok: true, value: ball.value, done: !rain.active };
+    },
+
+    ensureAwardFlow() {
+      if (!this.awardFlow || typeof this.awardFlow !== 'object') {
+        this.awardFlow = { flowing: false, stage: 'idle', queue: [], wait: 0, step: 0, rem: 0, count: 0 };
+      }
+      return this.awardFlow;
+    },
+
+    enqueueAwardFlow(exp) {
+      const flow = this.ensureAwardFlow();
+      flow.queue.push(Math.max(0, Math.trunc(Number(exp) || 0)));
+      if (!flow.flowing) {
+        flow.flowing = true;
+        flow.stage = 'wait';
+        flow.wait = 1.0; // WaitForSecondsRealtime(1.0f)
+        flow.step = 0;
+        flow.rem = 0;
+        flow.count = 0;
+      }
+      return flow;
+    },
+
+    awardFlowState() {
+      const flow = this.ensureAwardFlow();
+      return {
+        flowing: !!flow.flowing,
+        stage: flow.stage,
+        waiting: Number(flow.wait) || 0,
+        step: flow.step,
+        rem: flow.rem,
+        count: flow.count,
+        queued: flow.queue.length,
+        queuedSum: flow.queue.reduce((s, v) => s + v, 0),
+      };
+    },
+
+    /** 推进 award_exp_flow 状态机（单位秒）；由页面计时器调用，测试可直接传时间。 */
+    tickAwardFlow(dt) {
+      const flow = this.ensureAwardFlow();
+      if (!flow.flowing) return { changed: false, credited: 0, saved: false, flowing: false, done: true };
+      let left = Math.max(0, Number(dt) || 0);
+      let credited = 0;
+      let saved = false;
+      let guard = 0;
+      const INTERVAL = 0.1; // 0x376f78 = 0.1f
+      while (guard++ < 512) {
+        if (flow.stage === 'wait') {
+          if (left < flow.wait) { flow.wait -= left; left = 0; break; }
+          left -= flow.wait;
+          flow.wait = 0;
+          // 一次性清空队列求和（Dequeue 循环）：step = total/5，rem = total%5
+          let total = 0;
+          while (flow.queue.length) total += flow.queue.shift();
+          flow.step = Math.trunc(total / 5);
+          flow.rem = total - flow.step * 5;
+          flow.count = 0;
+          flow.stage = 'credit';
+          // 等待结束的同一帧先入账第一段 step + render
+          this.data.unExperience += flow.step;
+          credited += flow.step;
+          flow.count = 1;
+          flow.wait = INTERVAL;
+          if (left <= 0) break;
+          continue;
+        }
+        if (flow.stage === 'credit') {
+          if (left < flow.wait) { flow.wait -= left; left = 0; break; }
+          left -= flow.wait;
+          flow.wait = 0;
+          if (flow.count < 5) {
+            this.data.unExperience += flow.step;
+            credited += flow.step;
+            flow.count += 1;
+            flow.wait = INTERVAL;
+            if (left <= 0) break;
+            continue;
+          }
+          // 第 6 次：加 rem → save → render → flowing=false
+          this.data.unExperience += flow.rem;
+          credited += flow.rem;
+          this.save();
+          saved = true;
+          flow.flowing = false;
+          flow.stage = 'idle';
+          flow.step = 0;
+          flow.rem = 0;
+          flow.count = 0;
+          flow.wait = 0;
+          // 原版此时直接返回；网页在 credit 期间仍可能有新球入队，自动重启下一轮避免经验卡在队列里。
+          if (flow.queue.length) {
+            flow.flowing = true;
+            flow.stage = 'wait';
+            flow.wait = 1.0;
+            if (left <= 0) break;
+            continue;
+          }
+          break;
+        }
+        break;
+      }
+      return { changed: credited !== 0 || saved, credited, saved, flowing: !!flow.flowing, done: !flow.flowing };
     },
 
     awardRainState() {

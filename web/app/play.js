@@ -18,6 +18,11 @@
   // 天赋页/属性页分别由 app/ui/talent-screen.js、attrs-screen.js 组件渲染；缺失时保留手写 DOM 回退。
   const TalentScreenFactory = (window.IsekaiUI && window.IsekaiUI.createTalentScreen) || null;
   const AttrsScreenFactory = (window.IsekaiUI && window.IsekaiUI.createAttrsScreen) || null;
+  // ADR-0095 / Phase P4a：游玩页外壳/HUD/底部按钮与结算页组件；缺失时保留手写 DOM 回退。
+  const PlayScreenFactory = (window.IsekaiUI && window.IsekaiUI.createPlayScreen) || null;
+  const DeathScreenFactory = (window.IsekaiUI && window.IsekaiUI.createDeathScreen) || null;
+  // ADR-0096 / Phase P4b：事件日志行卡与行内选项组件；缺失时保留手写 DOM 回退。
+  const LogViewFactory = (window.IsekaiUI && window.IsekaiUI.createLogView) || null;
 
   const PROPERTY_START_POINT = 20;   // PropertyController.START_POINT (const)
   const PROPERTY_HOLD_MS = 600;      // ButtonLongPress.holdTime ctor = 0.6f
@@ -32,10 +37,23 @@
   const ROW_TRIM_THRESHOLD = 40;
   const ROW_TRIM_COUNT = 20;
   // WorldCutTo.<run>d__9.MoveNext（0xA9BB88）：hold=0.12s，total=world==0?1.0:1.15s；
-  // 平滑步进 smoothstep(3t^2-2t^3)，CanvasGroup alpha=1-t 线性淡出，magic 旋转 Disk -360°，
-  // xiuxian 左右云层向外滑出。?fast=1 仅测试钩子，跳过过渡层避免拖慢浏览器测试。
+  // smoothstep(3t^2-2t^3)，CanvasGroup alpha=1-t 线性淡出，magic 旋转 Disk -360°，
+  // xiuxian 左右云层向外滑出（参考分辨率 1080×1920，CanvasScaler Expand）。
+  // ADR-0099：改为 rAF 逐帧复现原版坐标/曲线；?fast=1 仅测试钩子跳过过渡层。
   const WORLD_CUT_HOLD_MS = 120;
   const WORLD_CUT_TOTAL_MS = { magic: 1000, xiuxian: 1150 };
+  const WORLD_CUT_GEOM = {
+    refW: 1080,
+    refH: 1920,
+    diskW: 1044,          // add_image sizeDelta (0x37704c=1044, 0x377108=1021.5)
+    diskH: 1021.5,
+    cloudW: 5476.5,       // 0x3770c0
+    cloudH: 1920,
+    cloudLeftX: -1368,    // Left.anchoredPosition.x 初值
+    cloudLeftDelta: -1938, // 0x37710c
+    cloudRightX: 1125,    // 0x376f98
+    cloudRightDelta: 2187, // 0x377090
+  };
   const PROPERTY_ATTRS = [
     { key: 'powerAtt', label: '力量' },
     { key: 'wisdomAtt', label: '智慧' },
@@ -65,6 +83,16 @@
     let choicesEl = null;
     let talentView = null;
     let attrsView = null;
+    let playView = null;
+    let deathView = null;
+    let playProceedDisabled = false;
+    let deathShareStatus = '';
+    let logView = null;
+    let logRows = [];
+    let logRowSeq = 0;
+    let logCurrentKey = null;
+    let logChoices = null;
+    let worldCutState = null;
 
     function nowMs() {
       return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -109,8 +137,72 @@
       else log.appendChild(node);
     }
 
+    function ensureLogView() {
+      if (!LogViewFactory) return null;
+      const log = $('#log');
+      if (!log) return null;
+      const content = (window.AppScrollbars && window.AppScrollbars.contentElement)
+        ? window.AppScrollbars.contentElement(log) : log;
+      if (!content) return null;
+      if (logView && logView.root === content && content.isConnected) return logView;
+      if (logView) {
+        try { logView.unmount(); } catch (e) { /* root replaced */ }
+        logView = null;
+      }
+      logView = LogViewFactory(content, { onChoose: handleLogChoice });
+      return logView;
+    }
+
+    function renderLog() {
+      if (!LogViewFactory) return false;
+      const view = ensureLogView();
+      if (!view) return false;
+      view.update({ rows: logRows, currentKey: logCurrentKey, choices: logChoices });
+      if (window.AppScrollbars) {
+        const log = $('#log');
+        if (log) window.AppScrollbars.refresh(log);
+      }
+      return true;
+    }
+
+    function makeLogRow(h) {
+      const rec = state.world && state.world.get ? state.world.get(String(h.id)) : null;
+      const session = state.session;
+      const delta = h.delta || ((session && session.current &&
+        String(session.current.id) === String(h.id) && session.lastDeltaText) ? session.lastDeltaText : '');
+      return {
+        key: 'r' + (++logRowSeq),
+        eventId: String(h.id),
+        year: h.year !== undefined && h.year !== null ? h.year : null,
+        content: h.content == null ? '' : String(h.content),
+        author: rec && rec.author ? authorPanelText(rec) : '',
+        delta: delta || '',
+        chosen: '',
+      };
+    }
+
+    function handleLogChoice(rowKey, yes, text) {
+      const session = state.session;
+      if (!session || session.finished) return;
+      const row = logRows.find((r) => r.key === rowKey) || null;
+      if (row) row.chosen = text;
+      logChoices = null;
+      const historyFrom = session.history.length;
+      session.choose(yes);
+      armAdvanceDelay();
+      renderCurrent(false, historyFrom);
+    }
+
     function clearLog() {
       detachChoices();
+      if (LogViewFactory) {
+        logRows = [];
+        logCurrentKey = null;
+        logChoices = null;
+        state.lastRow = null;
+        renderLog();
+        return;
+      }
       const log = $('#log');
       if (!log) return;
       if (window.AppScrollbars) window.AppScrollbars.clear(log);
@@ -128,6 +220,17 @@
     }
 
     function detachChoices() {
+      if (LogViewFactory) {
+        logChoices = null;
+        if (logView) {
+          logView.update({ choices: null });
+          if (window.AppScrollbars) {
+            const log = $('#log');
+            if (log) window.AppScrollbars.refresh(log);
+          }
+        }
+        return null;
+      }
       const el = choicesBox();
       if (el.parentNode) el.parentNode.removeChild(el);
       el.innerHTML = '';
@@ -141,6 +244,19 @@
     function markCurrentRow() {
       const session = state.session;
       const cur = session && session.current;
+      if (LogViewFactory) {
+        let row = null;
+        if (cur) {
+          for (let i = logRows.length - 1; i >= 0; i--) {
+            if (logRows[i].eventId === String(cur.id)) { row = logRows[i]; break; }
+          }
+        }
+        if (!row) row = logRows[logRows.length - 1] || null;
+        logCurrentKey = row ? row.key : null;
+        state.lastRow = row;
+        renderLog();
+        return row;
+      }
       const rows = eventRows();
       rows.forEach((row) => row.classList.remove('is-current'));
       let row = null;
@@ -156,6 +272,20 @@
     }
 
     function trimRowsSoon() {
+      if (LogViewFactory) {
+        if (logRows.length < ROW_TRIM_THRESHOLD) return;
+        if (!logNearBottom()) return;
+        const cur = state.session && state.session.current;
+        const currentId = cur ? String(cur.id) : null;
+        let trimmed = 0;
+        while (logRows.length > 1 && trimmed < ROW_TRIM_COUNT) {
+          if (currentId !== null && logRows[0].eventId === currentId) break;
+          logRows.shift();
+          trimmed += 1;
+        }
+        if (trimmed) renderLog();
+        return;
+      }
       const rows = eventRows();
       if (rows.length < ROW_TRIM_THRESHOLD) return;
       if (!logNearBottom()) return;
@@ -177,6 +307,14 @@
     }
 
     function appendEventRow(h) {
+      if (LogViewFactory) {
+        const row = makeLogRow(h);
+        logRows.push(row);
+        state.lastRow = row;
+        renderLog();
+        scrollLogToBottom();
+        return row;
+      }
       const card = document.createElement('article');
       card.className = 'entry event-row fresh';
       card.dataset.eventId = String(h.id);
@@ -569,17 +707,31 @@
     }
 
     /**
-     * WorldCutTo.play(world, callback)（VA 0xA8C258）的网页等价物：
+     * WorldCutTo.play(world, callback)（VA 0xA8C258）的网页等价物（ADR-0099）：
      * 原版在进入 Playing 前立即调用 callback（切到游玩页），同时创建全屏黑底过渡层，
-     * hold 0.12s 后按 world 播放 1.0s 旋转 Disk（魔幻）/1.15s 左右云层滑出（修仙）并线性淡出。
-     * 原版过渡期间 blocksRaycasts=true；网页用 pointer-events:none 避免阻塞自动化与快速点击。
+     * hold 0.12s 后按 world 播放 1.0s 旋转 Disk（魔幻，-360°*smooth）/1.15s 左右云层滑出（修仙），
+     * 整层 CanvasGroup.alpha = 1-t 线性淡出并销毁。CanvasScaler 为 1080×1920 Expand
+     * （scale=min(vw/1080,vh/1920)），坐标/尺寸已按参考单位换算为视口像素。
+     * 原版过渡期间 blocksRaycasts=true；网页保留 pointer-events:none 以免阻塞自动化/快速点击。
      */
+    function cancelWorldCutTo() {
+      const st = worldCutState;
+      worldCutState = null;
+      if (!st) return;
+      if (st.holdTimer) { window.clearTimeout(st.holdTimer); st.holdTimer = 0; }
+      if (st.raf && st.cancelRaf) st.cancelRaf(st.raf);
+      st.raf = 0;
+      if (st.el && st.el.parentNode) st.el.parentNode.removeChild(st.el);
+    }
+
     function playWorldCutTo(worldKey) {
       if (PLAY_FAST || typeof document === 'undefined' || !document.body) return;
+      cancelWorldCutTo();
       const old = document.getElementById('world-cut-to');
       if (old && old.parentNode) old.parentNode.removeChild(old);
       const isXiuxian = worldKey === 'xiuxian';
       const totalMs = isXiuxian ? WORLD_CUT_TOTAL_MS.xiuxian : WORLD_CUT_TOTAL_MS.magic;
+      const geom = WORLD_CUT_GEOM;
       const el = document.createElement('div');
       el.id = 'world-cut-to';
       el.className = 'world-cut-to ' + (isXiuxian ? 'is-xiuxian' : 'is-magic');
@@ -589,12 +741,77 @@
         ? '<div class="wct-black"></div><div class="wct-cloud wct-left"></div><div class="wct-cloud wct-right"></div>'
         : '<div class="wct-black"></div><div class="wct-disk"></div>';
       document.body.appendChild(el);
-      window.setTimeout(() => {
-        if (el.parentNode) el.classList.add('wct-run');
+      const state = {
+        el, isXiuxian, totalMs, total: totalMs / 1000, holdTimer: 0, raf: 0, startedAt: 0,
+        lastT: 0, lastSmooth: 0, done: false, scale: 0,
+        cancelRaf: window.cancelAnimationFrame
+          ? (id) => window.cancelAnimationFrame(id)
+          : (id) => window.clearTimeout(id),
+        requestFrame: window.requestAnimationFrame
+          ? (cb) => window.requestAnimationFrame(cb)
+          : (cb) => window.setTimeout(cb, 16),
+      };
+      const apply = (progress) => {
+        const t = Math.max(0, Math.min(1, Number(progress) || 0));
+        const smooth = 3 * t * t - 2 * t * t * t;
+        const vw = window.innerWidth || document.documentElement.clientWidth || geom.refW;
+        const vh = window.innerHeight || document.documentElement.clientHeight || geom.refH;
+        // CanvasScaler: ScaleWithScreenSize + ScreenMatchMode.Expand → min(w/1080, h/1920)
+        const scale = Math.min(vw / geom.refW, vh / geom.refH);
+        state.scale = scale;
+        state.lastT = t;
+        state.lastSmooth = smooth;
+        el.style.opacity = String(1 - t);
+        if (!isXiuxian) {
+          const disk = el.querySelector('.wct-disk');
+          if (disk) {
+            disk.style.width = (geom.diskW * scale) + 'px';
+            disk.style.height = (geom.diskH * scale) + 'px';
+            disk.style.transform = 'translate(-50%, -50%) rotate(' + (-360 * smooth) + 'deg)';
+          }
+        } else {
+          const left = el.querySelector('.wct-cloud.wct-left');
+          const right = el.querySelector('.wct-cloud.wct-right');
+          if (left) {
+            left.style.width = (geom.cloudW * scale) + 'px';
+            left.style.height = (geom.cloudH * scale) + 'px';
+            const lx = geom.cloudLeftX + geom.cloudLeftDelta * smooth;
+            left.style.transform = 'translate(-50%, -50%) translateX(' + (lx * scale) + 'px)';
+          }
+          if (right) {
+            right.style.width = (geom.cloudW * scale) + 'px';
+            right.style.height = (geom.cloudH * scale) + 'px';
+            const rx = geom.cloudRightX + geom.cloudRightDelta * smooth;
+            right.style.transform = 'translate(-50%, -50%) translateX(' + (rx * scale) + 'px)';
+          }
+        }
+      };
+      state.apply = apply;
+      apply(0);
+      el._wctState = state;
+      worldCutState = state;
+      state.holdTimer = window.setTimeout(() => {
+        state.holdTimer = 0;
+        if (worldCutState !== state) return;
+        el.classList.add('wct-run');
+        state.startedAt = nowMs();
+        const step = () => {
+          if (worldCutState !== state) return;
+          const elapsed = Math.max(0, (nowMs() - state.startedAt) / 1000);
+          const t = Math.min(1, elapsed / state.total);
+          apply(t);
+          if (t >= 1) {
+            el.style.opacity = '0';
+            state.done = true;
+            state.raf = 0;
+            if (el.parentNode) el.parentNode.removeChild(el);
+            if (worldCutState === state) worldCutState = null;
+            return;
+          }
+          state.raf = state.requestFrame(step);
+        };
+        state.raf = state.requestFrame(step);
       }, WORLD_CUT_HOLD_MS);
-      window.setTimeout(() => {
-        if (el.parentNode) el.parentNode.removeChild(el);
-      }, WORLD_CUT_HOLD_MS + totalMs + 80);
     }
 
     function enterLifeFromProperty() {
@@ -635,6 +852,17 @@
 
     function renderHud() {
       const session = state.session;
+      if (playView) {
+        // 组件模式：HUD/年龄条整屏更新（app/ui/play-screen.js）；#log 保持非托管容器。
+        playView.update({
+          year: session.year,
+          eventsPlayed: session.eventsPlayed,
+          worldName: state.world ? state.world.name : '',
+          attrs: ATTRS.map((a) => ({ key: a.key, label: a.label, value: session.attrs[a.key] })),
+          proceedDisabled: playProceedDisabled,
+        });
+        return;
+      }
       const ageLine = document.createElement('div');
       ageLine.className = 'age-line';
       ageLine.innerHTML = `<span>年龄 <b>${session.year}</b> 岁</span><span class="spacer"></span>` +
@@ -647,9 +875,30 @@
       hud.innerHTML = ATTRS.map((a) => `<div class="cell attr-${a.key}">${a.label}<b>${session.attrs[a.key]}</b></div>`).join('');
     }
 
+    function setProceedDisabled(disabled) {
+      playProceedDisabled = !!disabled;
+      if (playView) {
+        playView.update({ proceedDisabled: playProceedDisabled });
+        return;
+      }
+      const btn = $('#btn-proceed');
+      if (btn) btn.disabled = playProceedDisabled;
+    }
+
     function renderHistory(from) {
       const session = state.session;
       const entries = session.history.slice(Math.max(0, from));
+      if (LogViewFactory) {
+        if (!entries.length) return;
+        for (const h of entries) {
+          const row = makeLogRow(h);
+          logRows.push(row);
+          state.lastRow = row;
+        }
+        renderLog();
+        scrollLogToBottom();
+        return;
+      }
       entries.forEach((h) => {
         appendEventRow(h);
       });
@@ -663,7 +912,8 @@
       if (!cur) { endLife({ animate: false }); return; }
       if (historyFrom === undefined) {
         const last = state.lastRow;
-        if (!last || last.dataset.eventId !== String(cur.id)) {
+        const lastEventId = last && (last.dataset ? last.dataset.eventId : String(last.eventId));
+        if (!last || lastEventId !== String(cur.id)) {
           const h = session.history[session.history.length - 1];
           if (h) appendEventRow(h);
         }
@@ -672,47 +922,57 @@
       }
       const row = markCurrentRow();
 
-      const choices = choicesBox();
       if (session.finished) {
-        $('#btn-proceed').disabled = true;
+        setProceedDisabled(true);
         setTimeout(() => endLife({ animate: true }), 500);
         return;
       }
       if (cur.hasChoice) {
-        $('#btn-proceed').disabled = true;
-        const mk = (raw, yes) => {
-          const b = document.createElement('button');
-          b.className = 'btn';
-          b.textContent = cur.optionText(raw) || (yes ? '是' : '否');
-          b.addEventListener('click', (ev) => {
-            ev.stopPropagation();
-            if (!state.session || state.session !== session) return;
-            const chosenText = b.textContent;
-            const answeredRow = row || state.lastRow;
-            if (answeredRow) {
-              const chosen = answeredRow.querySelector('.row-chosen');
-              if (chosen) {
-                chosen.textContent = chosenText;
-                chosen.hidden = false;
+        setProceedDisabled(true);
+        if (LogViewFactory) {
+          const options = [];
+          if (cur.yes) options.push({ yes: true, text: cur.optionText(cur.yes) || '是' });
+          if (cur.no) options.push({ yes: false, text: cur.optionText(cur.no) || '否' });
+          logChoices = { rowKey: row ? row.key : null, options };
+          renderLog();
+          scrollLogToBottom();
+        } else {
+          const choices = choicesBox();
+          const mk = (raw, yes) => {
+            const b = document.createElement('button');
+            b.className = 'btn';
+            b.textContent = cur.optionText(raw) || (yes ? '是' : '否');
+            b.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              if (!state.session || state.session !== session) return;
+              const chosenText = b.textContent;
+              const answeredRow = row || state.lastRow;
+              if (answeredRow) {
+                const chosen = answeredRow.querySelector('.row-chosen');
+                if (chosen) {
+                  chosen.textContent = chosenText;
+                  chosen.hidden = false;
+                }
+                answeredRow.classList.remove('is-current');
               }
-              answeredRow.classList.remove('is-current');
-            }
-            detachChoices();
-            const historyFrom = session.history.length;
-            session.choose(yes);
-            armAdvanceDelay();
-            renderCurrent(false, historyFrom);
-          });
-          return b;
-        };
-        if (cur.yes) choices.appendChild(mk(cur.yes, true));
-        if (cur.no) choices.appendChild(mk(cur.no, false));
-        choices.className = 'choices in-row';
-        const slot = row && row.querySelector('.row-choice-slot');
-        if (slot) slot.appendChild(choices);
-        else $('#screen-play').appendChild(choices);
+              detachChoices();
+              const historyFrom = session.history.length;
+              session.choose(yes);
+              armAdvanceDelay();
+              renderCurrent(false, historyFrom);
+            });
+            return b;
+          };
+          if (cur.yes) choices.appendChild(mk(cur.yes, true));
+          if (cur.no) choices.appendChild(mk(cur.no, false));
+          choices.className = 'choices in-row';
+          const slot = row && row.querySelector('.row-choice-slot');
+          if (slot) slot.appendChild(choices);
+          else $('#screen-play').appendChild(choices);
+        }
       } else {
-        $('#btn-proceed').disabled = false;
+        logChoices = null;
+        setProceedDisabled(false);
       }
       persistRun();
       trimRowsSoon();
@@ -862,14 +1122,30 @@
       const attrText = ATTRS.map((a) => `${a.label} ${s.attrs[a.key]}`).join('　');
       const summaryText = deathSummaryText(s, talents, attrText);
       state.lastSummary = summaryText;
-      $('#death-summary').innerHTML = `
-        <p>${escapeHtml(s.history.length ? s.history[s.history.length - 1].content : '')}</p>
-        <p>享年 <b>${s.year}</b> 岁（${escapeHtml(s.reason || '终')}）</p>
-        <p>${attrText}</p>
-        <p>天赋：<b>${escapeHtml(talents)}</b></p>
-        <p>经历事件 <b>${s.eventsPlayed}</b> 条 · 种子 ${s.seed}</p>`;
-      const shareStatus = $('#death-share-status');
-      if (shareStatus) shareStatus.textContent = '';
+      const lastContent = s.history.length ? s.history[s.history.length - 1].content : '';
+      deathShareStatus = '';
+      if (deathView) {
+        // 组件模式：结算页整屏更新（app/ui/play-screen.js DeathScreen）。
+        deathView.update({
+          lastContent,
+          year: s.year,
+          reason: s.reason || '终',
+          attrText,
+          talents,
+          eventsPlayed: s.eventsPlayed,
+          seed: s.seed,
+          shareStatus: '',
+        });
+      } else {
+        $('#death-summary').innerHTML = `
+          <p>${escapeHtml(lastContent)}</p>
+          <p>享年 <b>${s.year}</b> 岁（${escapeHtml(s.reason || '终')}）</p>
+          <p>${attrText}</p>
+          <p>天赋：<b>${escapeHtml(talents)}</b></p>
+          <p>经历事件 <b>${s.eventsPlayed}</b> 条 · 种子 ${s.seed}</p>`;
+        const shareStatus = $('#death-share-status');
+        if (shareStatus) shareStatus.textContent = '';
+      }
       // PlayingController.show_end（0xA887EC +0x3C）先播 AudioManager.back 再显示 EndView。
       if (window.GameAudio) window.GameAudio.sfx('back');
       show('death');
@@ -877,31 +1153,93 @@
       if (opts.animate) playDeathAnimation(s);
     }
 
-    async function shareLife() {
+    function setDeathShareStatus(text) {
+      deathShareStatus = text || '';
+      if (deathView) {
+        deathView.update({ shareStatus: deathShareStatus });
+        return;
+      }
       const status = $('#death-share-status');
+      if (status) status.textContent = deathShareStatus;
+    }
+
+    async function shareLife() {
       const text = state.lastSummary || '';
       if (!text) return;
       try {
         if (navigator.share) {
           await navigator.share({ title: '异世界转生模拟器', text });
-          if (status) status.textContent = '已分享';
+          setDeathShareStatus('已分享');
           return;
         }
         if (navigator.clipboard && navigator.clipboard.writeText) {
           await navigator.clipboard.writeText(text);
-          if (status) status.textContent = '已复制到剪贴板';
+          setDeathShareStatus('已复制到剪贴板');
           return;
         }
-        if (status) status.textContent = '当前环境不支持分享';
+        setDeathShareStatus('当前环境不支持分享');
       } catch (error) {
-        if (status) status.textContent = '分享失败';
+        setDeathShareStatus('分享失败');
       }
+    }
+
+    function handleProceedClick() {
+      const session = state.session;
+      if (!session || session.finished) return;
+      // PlayingController.advance: current.has_choice / next_advance_time 闸门。
+      if (session.current && session.current.hasChoice) return;
+      if (!advanceAllowed()) return;
+      const historyFrom = session.history.length;
+      session.proceed();
+      armAdvanceDelay();
+      renderCurrent(false, historyFrom);
+    }
+
+    function handleGiveUpClick() {
+      if (state.session) state.session.finish('主动重开');
+      endLife({ animate: false });
+    }
+
+    function playAgain() {
+      removeDeathAnim();
+      detachChoices();
+      state.ending = false;
+      state.nextAdvanceAt = 0;
+      state.lastRow = null;
+      state.session = null;
+      state.shownTalents = [];
+      state.chosenTalents = [];
+      state.needsRoll = true;
+      show('home');
     }
 
     /* ---------------- 绑定 ---------------- */
 
     function init() {
       bindWorldCards();
+
+      // 游玩页外壳/HUD/底部按钮 + 结算页：优先挂载 Preact 组件（app/ui/play-screen.js）。
+      // #log 保持空子节点容器，由 SimpleBar 与 appendEventRow 命令式管理。
+      const playSection = $('#screen-play');
+      if (playSection && PlayScreenFactory) {
+        playView = PlayScreenFactory(playSection, {
+          onProceed: handleProceedClick,
+          onGiveUp: handleGiveUpClick,
+        }, {
+          year: 0,
+          eventsPlayed: 0,
+          worldName: '',
+          attrs: ATTRS.map((a) => ({ key: a.key, label: a.label, value: 0 })),
+          proceedDisabled: false,
+        });
+      }
+      const deathSection = $('#screen-death');
+      if (deathSection && DeathScreenFactory) {
+        deathView = DeathScreenFactory(deathSection, {
+          onShare: shareLife,
+          onAgain: playAgain,
+        }, {});
+      }
 
       // 属性分配页：优先挂载 Preact 组件（app/ui/attrs-screen.js）；无 Preact/hooks 时走静态 DOM 回退绑定。
       const attrsSection = $('#screen-attrs');
@@ -946,38 +1284,15 @@
         if (talentBack) talentBack.addEventListener('click', talentBackToStart);
       }
 
-      $('#btn-proceed').addEventListener('click', () => {
-        const session = state.session;
-        if (!session || session.finished) return;
-        // PlayingController.advance: current.has_choice / next_advance_time 闸门。
-        if (session.current && session.current.hasChoice) return;
-        if (!advanceAllowed()) return;
-        const historyFrom = session.history.length;
-        session.proceed();
-        armAdvanceDelay();
-        renderCurrent(false, historyFrom);
-      });
-
-      $('#btn-giveup').addEventListener('click', () => {
-        if (state.session) state.session.finish('主动重开');
-        endLife({ animate: false });
-      });
-
-      $('#btn-again').addEventListener('click', () => {
-        removeDeathAnim();
-        detachChoices();
-        state.ending = false;
-        state.nextAdvanceAt = 0;
-        state.lastRow = null;
-        state.session = null;
-        state.shownTalents = [];
-        state.chosenTalents = [];
-        state.needsRoll = true;
-        show('home');
-      });
-
-      const shareBtn = $('#btn-share');
-      if (shareBtn) shareBtn.addEventListener('click', shareLife);
+      if (!playView) {
+        $('#btn-proceed').addEventListener('click', handleProceedClick);
+        $('#btn-giveup').addEventListener('click', handleGiveUpClick);
+      }
+      if (!deathView) {
+        $('#btn-again').addEventListener('click', playAgain);
+        const shareBtn = $('#btn-share');
+        if (shareBtn) shareBtn.addEventListener('click', shareLife);
+      }
       $('#btn-resume').addEventListener('click', () => { resumeRun(); });
     }
 

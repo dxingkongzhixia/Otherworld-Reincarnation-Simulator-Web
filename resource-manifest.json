@@ -1,7 +1,7 @@
 {
   "format": "isekai-resource-manifest",
   "version": 1,
-  "generatedAt": "2026-12-16T06:36:44Z",
+  "generatedAt": "2026-12-17T09:53:44Z",
   "relay": {
     "baseUrl": "",
     "note": "Set --relay-base to a mirror that serves the same relative paths with matching SHA-256."
@@ -47,6 +47,210 @@
       "sha256": "695784795465bb69c7b81473254128df79da6b4704cecc68dfc81920b4bf3627",
       "source": "apk:textures:agim.png",
       "apkSource": "assets/textures/agim.png"
+    },
+    {
+      "path": "web/assets/ai-hq/agi.png",
+      "bytes": 131725,
+      "sha256": "d8b95ca6d6e87218fef535bbad59133a81eb4561ce5f894a992f3e931628ff2d",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/boxbgnobtn.png",
+      "bytes": 153535,
+      "sha256": "ae99464d6756f275415ab5c23107df2a5bad3d51adeffe9bd4662f44b7f7ef65",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/boxxiuxian.png",
+      "bytes": 347672,
+      "sha256": "d35ab6fab59d920ec50547abb87efe756adb44bd8e2025fbe711b31e6f481c35",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/charm.png",
+      "bytes": 120044,
+      "sha256": "814d0dfcf0b50d999e2906137033b836af2523665d366747ced83ed2b0d123a3",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/click_btn.png",
+      "bytes": 66358,
+      "sha256": "b763459a853b59d373a57b79432329a68d65cd57f5862804b75422cc324fbdbc",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/cloud.png",
+      "bytes": 403527,
+      "sha256": "6abd3d5606f61578005f451594ccca03b219891d7c8fff95a6fabe4d126c9531",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/conmitbg.png",
+      "bytes": 150850,
+      "sha256": "3c02a98156a9c35d4afc9e7c79d79d439e51765e985f97a0e1b831f2ae8ea1fb",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/end_btn.png",
+      "bytes": 113086,
+      "sha256": "83ee88c7903a1ac8a3b51b091452eaca5679adc7267baf7a2aaa1d7ae30d1178",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/fam.png",
+      "bytes": 134242,
+      "sha256": "48b37408823235810bd90993aaf5dea1563deec9015ce20a9a6e5dc5d05416ec",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/fantasy_bg.png",
+      "bytes": 2893150,
+      "sha256": "0a1729cb097c016361df2bb15d25775ed20a1ed1c87e46c3496e6f956c5ca803",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/fantasy_content.png",
+      "bytes": 1264939,
+      "sha256": "97a9d6e7dd1bd66382a607c9ddc903be4a4b7261f4ddc6252ab8101bd1cb9f69",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/fantBg.png",
+      "bytes": 287753,
+      "sha256": "b8d133883db3383110864ce025670ec884e9d8783fbfd110202a89c1f01e3c96",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/lick.png",
+      "bytes": 120422,
+      "sha256": "d5f42ec010aa441a26225d28a46818fd5f6ab8a2d59d0fda6eed6f0921779325",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/Lose_death.png",
+      "bytes": 400238,
+      "sha256": "44798aa526f840e1c2b5c6c4ca39ec06f85f099977e1413d830ec0c99e6df418",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/mag.png",
+      "bytes": 127590,
+      "sha256": "35bb8a880765cced50293c3dbfc7385c7c80feb0f11cdd750aff4c3c23d47075",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/magicpower.png",
+      "bytes": 130070,
+      "sha256": "d06832aefb3be55c25285f553466a50115b734abc3957a10df0f380214c7ced3",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/returnlife.png",
+      "bytes": 255605,
+      "sha256": "97c7117f131ff44aa04bbbb3d892ed0938cd7311cd1b609fa88de94829a0080c",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/sharelife.png",
+      "bytes": 249198,
+      "sha256": "b4b14fda0920a5dc466d30db736121fa0f86460c82188634b7bba841da6d9956",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/Stele.png",
+      "bytes": 320481,
+      "sha256": "99c69b939e78a21aaa849f049816fdb7f5bce46b530d7ddabd2a8ba20a3229aa",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/str.png",
+      "bytes": 118857,
+      "sha256": "5fd925136ad344871ddadc8dfe1590d22b4dd63d192819cb5a64358797b9e976",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/titlebg.png",
+      "bytes": 297816,
+      "sha256": "b41fd799df64758ac78bf6aad18ae3d712fcb07ed8c4c356cddb2d2758dcdabe",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/Win_death.png",
+      "bytes": 555413,
+      "sha256": "2a32451bfe33f791bff1ad6b70b5f9aaafe81aad1c2a5a662b7c135e70a02226",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/wit.png",
+      "bytes": 133354,
+      "sha256": "71a7db1807fff816ff9714fa1776a6832d7c886fc7c4cd15d167d2b9a8c07b7c",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/xiu_agi.png",
+      "bytes": 105707,
+      "sha256": "e956787bd1995324f0b4f57b5a54b7faae38954bbba8804533a5a8220b300c0c",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/xiu_charm.png",
+      "bytes": 99260,
+      "sha256": "e23a7716aa41905954859eb409a87871251feffde475e036b9ad5daa40fb8bb5",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/xiu_fam.png",
+      "bytes": 109502,
+      "sha256": "32f4d2fd542112211bdf1a4bb0813292026bc993afd5b855cf530df8219c9e01",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/xiu_lick.png",
+      "bytes": 98754,
+      "sha256": "7f0fb6e0ce6d839204f82e28d477277ec9d08d5a628899d505a5936e9b1d4996",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/xiu_mag.png",
+      "bytes": 103731,
+      "sha256": "94e26549037d0a87431e57652e28bcf3e2697f6fdc32347b26e04511535c2ba8",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/xiu_quality.png",
+      "bytes": 100472,
+      "sha256": "df11ffff89c3ccb4bb87d0a8cf0195d872aac6698cf85cba0768e025b112e4d5",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/xiu_str.png",
+      "bytes": 97430,
+      "sha256": "f7ea19558c2340cc1ab9291da5709179016b064cfa000d0c1dad345138d11896",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/xiu_wit.png",
+      "bytes": 110499,
+      "sha256": "74cc48acecc0bdf56d577753271958ad1f1c1b7a21c3503e1eea84ef183cfc7e",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/xiuxian_button.png",
+      "bytes": 42431,
+      "sha256": "989ce5fc871518d27601ae99ae4faa2db1d97849f8a9eb24cf99b6687930b689",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/xiuxian_paper.webp",
+      "bytes": 495980,
+      "sha256": "b79780ee5a703df8f4feb5f9f8ad35f998a16ced613abda0ff75f9d376ba98ff",
+      "source": "generated:ai-hq-upscale"
+    },
+    {
+      "path": "web/assets/ai-hq/XiuxianBg.png",
+      "bytes": 1333695,
+      "sha256": "2f0328086eb1916090b33661d9e78bd5947eaaa5182f633cda170a272fae91c9",
+      "source": "generated:ai-hq-upscale"
     },
     {
       "path": "web/assets/Att_fam.png",

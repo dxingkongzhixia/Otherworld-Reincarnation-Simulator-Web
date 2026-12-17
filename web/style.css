@@ -643,7 +643,7 @@ html, body {
   line-height: 1;
   cursor: pointer;
   color: #3a2f5c;
-  transition: color .2s ease, transform .2s ease, opacity .2s ease, filter .2s ease, background-color .2s ease;
+  transition: transform .2s ease, background-color .2s ease;
 }
 .bond-heart:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
 .bond-heart.is-on { color: #e56a8c; text-shadow: 0 0 10px rgba(229, 106, 140, .55); transform: scale(1.12); }
@@ -659,7 +659,6 @@ html, body {
 }
 .bond-heart-tip {
   color: #808080; /* 未达里程碑：原版 Text.color = (0.5, 0.5, 0.5, 1) */
-  transition: color .2s ease;
 }
 .bond-heart-tip.is-reached { color: #ffd68c; } /* 已达：原版 Text.color = (1, 0.84, 0.55, 1) */
 .bond-heart-tip[hidden] { display: none; }
@@ -2936,23 +2935,9 @@ html:not(.ui-art-ready) #death-summary p:first-child { color: #f1e6ff; }
 html:not(.ui-art-ready) #death-summary b { color: #ffe2a5; }
 html:not(.ui-art-ready) .death-actions { margin-top: 16px; gap: 10px; }
 
-/* ---- WorldCutTo 世界切换过渡（VA 0xA8C258 / 0xA9BB88）---- */
-@keyframes world-cut-fade {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-@keyframes world-cut-disk-spin {
-  from { transform: translate(-50%, -50%) rotate(0deg); }
-  to { transform: translate(-50%, -50%) rotate(-360deg); }
-}
-@keyframes world-cut-left-out {
-  from { transform: translate(-50%, -50%) translateX(10vw); }
-  to { transform: translate(-50%, -50%) translateX(-96vw); }
-}
-@keyframes world-cut-right-out {
-  from { transform: translate(-50%, -50%) translateX(-10vw); }
-  to { transform: translate(-50%, -50%) translateX(96vw); }
-}
+/* ---- WorldCutTo 世界切换过渡（VA 0xA8C258 / 0xA9BB88；ADR-0099 rAF 逐帧）----
+ * 位置/尺寸/旋转由 play.js 按 1080×1920 Expand 参考单位逐帧写入 inline style；
+ * 这里只负责层叠、居中锚点与贴图铺满（Image Simple → 拉伸到 sizeDelta）。 */
 .world-cut-to {
   position: fixed;
   inset: 0;
@@ -2962,52 +2947,28 @@ html:not(.ui-art-ready) .death-actions { margin-top: 16px; gap: 10px; }
   background: #000;
   opacity: 1;
 }
-.world-cut-to.wct-run {
-  animation: world-cut-fade var(--wct-total, 1000ms) linear forwards;
-}
 .wct-black { position: absolute; inset: 0; background: #000; }
 .wct-disk {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(120vmin, 1024px);
-  aspect-ratio: 1;
-  background: url("assets/mofazhen.png") center / contain no-repeat;
-  transform: translate(-50%, -50%) rotate(0deg);
+  background: url("assets/mofazhen.png") center / 100% 100% no-repeat;
+  transform: translate(-50%, -50%);
   filter: drop-shadow(0 0 20px rgba(255, 255, 255, .28));
-  will-change: transform;
-}
-.world-cut-to.wct-run .wct-disk {
-  animation: world-cut-disk-spin var(--wct-total, 1000ms) cubic-bezier(.33, 0, .67, 1) forwards;
+  will-change: transform, width, height;
 }
 .wct-cloud {
   position: absolute;
   left: 50%;
-  width: 160vw;
-  aspect-ratio: 4 / 1;
+  top: 50%;
   background-position: center;
   background-repeat: no-repeat;
-  background-size: contain;
-  opacity: .95;
+  background-size: 100% 100%;
   filter: drop-shadow(0 0 18px rgba(225, 215, 255, .35));
-  will-change: transform;
+  will-change: transform, width, height;
 }
-.wct-cloud.wct-left {
-  top: 40%;
-  background-image: url("assets/xuixian1.png");
-  transform: translate(-50%, -50%) translateX(10vw);
-}
-.wct-cloud.wct-right {
-  top: 60%;
-  background-image: url("assets/xuixian2.png");
-  transform: translate(-50%, -50%) translateX(-10vw);
-}
-.world-cut-to.wct-run .wct-cloud.wct-left {
-  animation: world-cut-left-out var(--wct-total, 1150ms) cubic-bezier(.33, 0, .67, 1) forwards;
-}
-.world-cut-to.wct-run .wct-cloud.wct-right {
-  animation: world-cut-right-out var(--wct-total, 1150ms) cubic-bezier(.33, 0, .67, 1) forwards;
-}
+.wct-cloud.wct-left { background-image: url("assets/xuixian1.png"); }
+.wct-cloud.wct-right { background-image: url("assets/xuixian2.png"); }
 html:not(.ui-art-ready) .wct-disk {
   border-radius: 50%;
   background:
@@ -3927,4 +3888,228 @@ html:not(.ui-art-ready) .fallback-banner {
   html.ui-art-ready #screen-play .choices {
     width: min(880px, calc(100% - 64px - var(--safe-left) - var(--safe-right)));
   }
+}
+
+/* ---- ?? Text Outline ???ADR-0100?level0 ?? Outline ???----
+ * ???? 4 ? Text ? Outline?uGUI Outline ??? offset 0 ??????
+ *   - PropertyPage/CanAttT???????color(0,0,0,0.9) distance(2.5,-2.5)?fontSize 44 ? .057em?
+ *   - PlayingPage/FantasyWorld MsgChoice Yes/No?color(0.251,0.243,0.243,1) distance(1.545,-1.65)?fontSize 42?
+ *   - PlayingPage/XiuxianPage MsgChoice Yes/No?color(0.545,0.443,0.31,1) distance(3,3)?fontSize 39 ? .077em?
+ *   - PlayingPage/FantasyWorld EndView Btn_1/Btn_2?color(0,0,0,0.8) distance(2,-2)?fontSize 48 ? .042em
+ *     ??????????????? sharelife/returnlife ???????????????????????????
+ * uGUI ?????? (?dx, ?dy)?CSS ????? text-shadow 0 ????? */
+#screen-attrs .attr-head > span {
+  text-shadow:
+    .057em .057em 0 rgba(0, 0, 0, .9),
+    -.057em .057em 0 rgba(0, 0, 0, .9),
+    .057em -.057em 0 rgba(0, 0, 0, .9),
+    -.057em -.057em 0 rgba(0, 0, 0, .9);
+}
+#screen-play .choices.in-row button,
+html.ui-art-ready #screen-play .choices.in-row button {
+  color: #fff;
+  text-shadow:
+    .037em .039em 0 rgba(64, 62, 62, 1),
+    -.037em .039em 0 rgba(64, 62, 62, 1),
+    .037em -.039em 0 rgba(64, 62, 62, 1),
+    -.037em -.039em 0 rgba(64, 62, 62, 1);
+}
+#app[data-world="xiuxian"] #screen-play .choices.in-row button,
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .choices.in-row button {
+  color: #fff;
+  text-shadow:
+    .077em .077em 0 rgba(139, 113, 79, 1),
+    -.077em .077em 0 rgba(139, 113, 79, 1),
+    .077em -.077em 0 rgba(139, 113, 79, 1),
+    -.077em -.077em 0 rgba(139, 113, 79, 1);
+}
+html:not(.ui-art-ready) #screen-death .death-actions .btn {
+  text-shadow:
+    .042em .042em 0 rgba(0, 0, 0, .8),
+    -.042em .042em 0 rgba(0, 0, 0, .8),
+    .042em -.042em 0 rgba(0, 0, 0, .8),
+    -.042em -.042em 0 rgba(0, 0, 0, .8);
+}
+
+/* M4.6 游玩日志可读性：保留原版羊皮纸/卡片，仅拉开正文与辅助信息层级。 */
+html.ui-art-ready #screen-play .event-row .row-age,
+html.ui-art-ready #screen-play .event-row .row-age .age {
+  color: #76512c;
+  font-size: 15px;
+  font-weight: 700;
+  opacity: .96;
+}
+html.ui-art-ready #screen-play .event-row .row-content {
+  font-size: clamp(15px, 4vw, 18px);
+  line-height: 1.7;
+  letter-spacing: .25px;
+}
+html.ui-art-ready #screen-play .event-row .entry.delta {
+  color: #526d30;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+html.ui-art-ready #screen-play .event-row .row-author-bar { margin-top: 4px; }
+html.ui-art-ready #screen-play .author-toggle {
+  color: #825d36;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: .94;
+}
+html.ui-art-ready #screen-play .row-author-panel {
+  font-size: 12px;
+  line-height: 1.65;
+}
+html.ui-art-ready #screen-play .row-chosen { font-size: 14px; }
+html.ui-art-ready #screen-play .choices.in-row button {
+  font-size: 15px;
+  transition: filter .16s ease, transform .16s ease;
+}
+html.ui-art-ready #screen-play .choices.in-row button:active {
+  transform: scale(.985);
+  filter: brightness(.94);
+}
+@media (hover: hover) and (pointer: fine) {
+  html.ui-art-ready #screen-play .choices.in-row button:hover {
+    filter: brightness(1.06) drop-shadow(0 2px 3px rgba(58, 39, 20, .22));
+  }
+}
+
+/* 修复 SimpleBar inline overflow:hidden 导致日志不能纵向滚轮/触摸滚动。 */
+html.ui-art-ready #screen-play #log .simplebar-content-wrapper {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+}
+
+/* M4.8 原版游玩/结算贴图 AI 超分变体（Real-ESRGAN x4plus-anime，本地资源）。
+ * 双层背景：优先加载 assets/ai-hq/ 清晰版；文件缺失时回退到原 manifest 贴图。
+ * 仅作用于 ui-art-ready 主题，不改变布局、字号、DOM 契约与程序化兜底。 */
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play {
+  background-image: url("assets/ai-hq/XiuxianBg.png"), url("assets/XiuxianBg.png");
+}
+html.ui-art-ready #app[data-world="magic"] #screen-play {
+  background-image: url("assets/ai-hq/fantasy_bg.png"), url("assets/fantasy_bg.png");
+}
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play::before {
+  background-image: url("assets/ai-hq/titlebg.png"), url("assets/titlebg.png");
+}
+html.ui-art-ready #app[data-world="magic"] #screen-play::before {
+  background-image: url("assets/ai-hq/fantBg.png"), url("assets/fantBg.png");
+}
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play::after {
+  background-image: url("assets/ai-hq/cloud.png"), url("assets/cloud.png");
+}
+
+/* 修仙 HUD：8 个 150×58 变体（AI 4× = 600×232）。 */
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-str { background-image: url("assets/ai-hq/xiu_str.png"), url("assets/xiu_str.png"); }
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-wit { background-image: url("assets/ai-hq/xiu_wit.png"), url("assets/xiu_wit.png"); }
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-mag { background-image: url("assets/ai-hq/xiu_mag.png"), url("assets/xiu_mag.png"); }
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-fam { background-image: url("assets/ai-hq/xiu_fam.png"), url("assets/xiu_fam.png"); }
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-phy { background-image: url("assets/ai-hq/xiu_quality.png"), url("assets/xiu_quality.png"); }
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-lick { background-image: url("assets/ai-hq/xiu_lick.png"), url("assets/xiu_lick.png"); }
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-agi { background-image: url("assets/ai-hq/xiu_agi.png"), url("assets/xiu_agi.png"); }
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-charm { background-image: url("assets/ai-hq/xiu_charm.png"), url("assets/xiu_charm.png"); }
+
+/* 魔幻 HUD：8 个 155×66 贴图（AI 4× = 620×264）。 */
+html.ui-art-ready #app[data-world="magic"] #screen-play .hud .cell.attr-str { background-image: url("assets/ai-hq/str.png"), url("assets/str.png"); }
+html.ui-art-ready #app[data-world="magic"] #screen-play .hud .cell.attr-wit { background-image: url("assets/ai-hq/wit.png"), url("assets/wit.png"); }
+html.ui-art-ready #app[data-world="magic"] #screen-play .hud .cell.attr-mag { background-image: url("assets/ai-hq/mag.png"), url("assets/mag.png"); }
+html.ui-art-ready #app[data-world="magic"] #screen-play .hud .cell.attr-fam { background-image: url("assets/ai-hq/fam.png"), url("assets/fam.png"); }
+html.ui-art-ready #app[data-world="magic"] #screen-play .hud .cell.attr-phy { background-image: url("assets/ai-hq/magicpower.png"), url("assets/magicpower.png"); }
+html.ui-art-ready #app[data-world="magic"] #screen-play .hud .cell.attr-lick { background-image: url("assets/ai-hq/lick.png"), url("assets/lick.png"); }
+html.ui-art-ready #app[data-world="magic"] #screen-play .hud .cell.attr-agi { background-image: url("assets/ai-hq/agi.png"), url("assets/agi.png"); }
+html.ui-art-ready #app[data-world="magic"] #screen-play .hud .cell.attr-charm { background-image: url("assets/ai-hq/charm.png"), url("assets/charm.png"); }
+
+/* 日志卷轴、事件行卡、行内选项与继续按钮。 */
+/* 修仙卷轴：与 APK 原版对照后只保留一层纸面框；背景使用原版宣纸暗纹裁切的无框纸面，外框由 CSS 单层细边描绘，
+ * 不再叠加「灰绿外框 + 内嵌纸面框」造成两重框观感；清晰版缺失时回退原 xiuxian_content。 */
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play #log.log {
+  border: 2px solid rgba(174, 193, 181, .95);
+  border-radius: 14px;
+  background-color: #efe5c8;
+  background-image: url("assets/ai-hq/xiuxian_paper.webp"), url("assets/xiuxian_content.png");
+  background-position: center, center;
+  background-size: cover, 100% 100%;
+  background-repeat: no-repeat, no-repeat;
+  box-shadow:
+    0 10px 24px rgba(18, 47, 53, .22),
+    inset 0 1px 0 rgba(255, 255, 255, .5),
+    inset 0 0 0 1px rgba(255, 255, 255, .18);
+}
+html.ui-art-ready #app[data-world="magic"] #screen-play .log {
+  background-image: url("assets/ai-hq/fantasy_content.png"), url("assets/fantasy_content.png");
+}
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .event-row.entry {
+  background-image: url("assets/ai-hq/boxbgnobtn.png"), url("assets/boxbgnobtn.png");
+}
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .event-row.entry:has(.choices.in-row) {
+  background-image: url("assets/ai-hq/boxxiuxian.png"), url("assets/boxxiuxian.png");
+}
+html.ui-art-ready #app[data-world="magic"] #screen-play .event-row.entry {
+  background-image: url("assets/ai-hq/conmitbg.png"), url("assets/conmitbg.png");
+}
+html.ui-art-ready #screen-play .choices.in-row button {
+  background-image: url("assets/ai-hq/click_btn.png"), url("assets/click_btn.png");
+}
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .choices.in-row button {
+  background-image: url("assets/ai-hq/xiuxian_button.png"), url("assets/xiuxian_button.png");
+}
+html.ui-art-ready #screen-play #btn-proceed {
+  background-image: url("assets/ai-hq/click_btn.png"), url("assets/click_btn.png");
+}
+
+/* 结算/死亡覆盖层。 */
+html.ui-art-ready .death-actions #btn-share {
+  background-image: url("assets/ai-hq/sharelife.png"), url("assets/sharelife.png");
+}
+html.ui-art-ready .death-actions #btn-again {
+  background-image: url("assets/ai-hq/returnlife.png"), url("assets/returnlife.png");
+}
+html.ui-art-ready .death-lose .death-scene::before {
+  background-image: url("assets/ai-hq/Lose_death.png"), url("assets/Lose_death.png");
+}
+html.ui-art-ready .death-win .death-scene::before {
+  background-image: url("assets/ai-hq/Win_death.png"), url("assets/Win_death.png");
+}
+html.ui-art-ready .death-stele {
+  background:
+    url("assets/ai-hq/Stele.png") center / contain no-repeat,
+    url("assets/Stele.png") center / contain no-repeat,
+    linear-gradient(180deg, rgba(64, 52, 108, .5), rgba(18, 13, 38, .75));
+}
+
+/* M4.9 行卡内边距/年龄列对齐 APK 原版 PlayingController（修复年龄字压在行卡金框/角标上）：
+ * APK 场景 MsgRow 宽 833：HorizontalLayoutGroup 左内边距 22、上 38、下 15、列间距 -22.5；
+ * Title 列 142.5（17.1%），Content 663。实机 probe-2.png 实测：
+ * 年龄起笔距左框 2.9%、正文起笔距左框 18.9%、正文右侧留白 3.7%，年龄在行高内垂直居中。
+ * 使用百分比随行卡宽度缩放，桌面与手机同一比例；max-content 保护多位数年龄不压正文。 */
+html.ui-art-ready #screen-play .event-row.entry {
+  --row-pad-left: 2.8%;
+  --row-pad-right: 3.6%;
+  --row-pad-top: clamp(14px, 1.8vw, 22px);
+  --row-pad-bottom: clamp(16px, 2vw, 22px);
+  --row-age-col: 17%;
+  grid-template-columns: minmax(var(--row-age-col), max-content) minmax(0, 1fr);
+  column-gap: 0;
+  row-gap: 0;
+  align-items: stretch;
+  padding: var(--row-pad-top) var(--row-pad-right) var(--row-pad-bottom) var(--row-pad-left);
+}
+html.ui-art-ready #app[data-world="magic"] #screen-play .event-row.entry {
+  --row-pad-left: 1.8%;
+  --row-pad-right: 3%;
+  --row-age-col: 13.5%;
+}
+html.ui-art-ready #screen-play .event-row .row-age {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  white-space: nowrap;
 }

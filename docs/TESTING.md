@@ -917,15 +917,20 @@ node tools\test_check.mjs            # 总门禁自测
 - 依赖缺失默认 skip，`--strict` 视为失败；
 - `--fail-fast` 首个失败停止。
 
-默认 fast 当前 33 步（2026-12-16 实测 33/33 PASS；新增 `m4-ui` + `restoration-m3` + `reverse-m3-tools` 等；
+默认 fast 当前 33 步（2026-12-17 实测 33/33 PASS；含 `m4-ui` + `restoration-m3` + `reverse-m3-tools` 等；
 `--all` 63 步；开源 checkout 缺 `source/*.apk` 时 5 个 reverse 步骤 skip）。`reverse-m3-tools` 需要 `pyelftools`/`capstone`/`UnityPy` 与
 `unpacked/`+`reverse/`（含 `game-types.cs` 或 `dump.cs` 的 `/*Metadata offset*/`）。
 `m4-ui`（`tools/test_m4_ui.py`）校验 `docs/UI-SPEC.md`、`tools/ui_textures.py` 155 个贴图映射/14 个礼物图标、
 Preact 10.29.8/hooks 与 htm 3.1.1 vendor（MIT / Apache-2.0 LICENSE+NOTICE）、`index.html` 加载顺序与
 `app/ui/html.js` / `app/ui/talent-screen.js` 组件接线（ADR-0090/0091，`play.js` 保留原生回退）、
 155 贴图全部列入 `resource-manifest.json`（168 文件，含原版字体 `pingfang_bold.ttf` 与 xiuhud 重复变体，ADR-0080/0081/0083）、
-网页关键贴图引用、字体 CSS/WorldCutTo/xiu_hud 接线与 `html.ui-art-ready` 兜底闸门；
+网页关键贴图引用、字体 CSS/WorldCutTo rAF 几何/xiu_hud 接线与 `html.ui-art-ready` 兜底闸门；
+ADR-0098～0102 起追加 RNG `systemRandom`、award_exp_flow 接线、uGUI Text Outline 四向 text-shadow 与
+`update_milestones` 无 transition 静态断言（ADR-0098/0100/0101）；
 本地有 `_tmp/scene-full.json`/`assets/textures` 时追加场景生成文档一致性、105 个 scene sprite 全覆盖与本地 `web/assets` 同步校验（干净 checkout 自动跳过）。
+`tools/test_restoration_m2.mjs` §8 对照 C# 参考序列固定 Mono `System.Random(seed)`（含 int32 回绕/MinValue），
+§9 直接加载真实 `magic.js`/`xiuxian.js` 回归 101 孤儿 pid / 10 空正文 / 2 条 type=2；
+`tools/test_restoration_m3.mjs` §4 验证 `award_exp_flow` 的 1.0s wait + 5 段 step + rem + save 与跨轮不丢经验。
 原版启动流程由全量门禁 `restoration-intro-ui`（`tools/test_restoration_intro_ui.mjs`）覆盖：
 `?intro=1` 强制走 Advice 3.0s → Loading 0.4s+2.0s+0.3s → Start，校验进度中间态/100%/静音按钮隐藏恢复；
 `?intro=0` 与 `navigator.webdriver` 默认跳过；适龄提示（12+ 按钮/弹层）已按用户要求移除（ADR-0085），
@@ -937,9 +942,10 @@ Preact 10.29.8/hooks 与 htm 3.1.1 vendor（MIT / Apache-2.0 LICENSE+NOTICE）�
 原版字体 `Isekai PingFang` 加载成功（`ui-art-ready` + `document.fonts.check` + computed font-family）；
 源码锚点检查 Loading `LaadingAuido`、`show_end` back、羁绊升级 `UpAudio`。
 `tools/e2e_media.mjs` 同步按此 BGM 时机验证（`home` → 进入游玩 `magic` 并缓冲）。
-`restoration-worldcut`（`tools/test_restoration_worldcut.mjs`，全量门禁）覆盖 WorldCutTo：
-魔幻 hold 0.12s + 1.0s Disk 旋转 -360°/淡出，修仙 1.15s 左右云层外移，回调立即切 `screen-play`，
-`?fast=1` 跳过过渡层，过渡层 hold+total 后移除。
+`restoration-worldcut`（`tools/test_restoration_worldcut.mjs`，全量门禁）覆盖 WorldCutTo（ADR-0099 rAF 逐帧）：
+魔幻 hold 0.12s + 1.0s Disk 旋转 -360°*smooth/淡出，修仙 1.15s 左右云层 x=-1368-1938*smooth /
+1125+2187*smooth，CanvasScaler Expand scale=min(w/1080,h/1920)，尺寸/位移/alpha 与 smoothstep 公式逐项校验，
+无 CSS keyframes，回调立即切 `screen-play`，`?fast=1` 跳过过渡层，过渡层 hold+total 后移除。
 `PlayingPage` 明亮主题（ADR-0083）：`tools/extract_ui_variants.py` 提取 8 张 150×58 修仙 HUD 米色变体
 （`xiu_*`），`m4-ui` 校验映射/manifest/CSS；`test_restoration_play_ui` 验证行卡/作者/选项/三角未回归；
 `tools/extract_ui_variants.py --check` 逐像素校验 8 张变体。
@@ -952,7 +958,7 @@ MohuBg 模糊背景 + 2×2 四张原版卡片且无旧暗色遮罩/角标、天�
 手机 390×844（竖屏单列铺满、主页一屏内、羁绊立绘 2× 超采样且区域加高）、
 异型屏 393×852（安全区 top 47 / bottom 34：主页/游玩内容与底部按钮避开刘海和手势条）、
 844×390 左右安全区 21/21（9:16 居中舞台 + 卷轴按非对称安全区收窄）；并断言适龄提示入口已移除、
-原版主题下重开按钮隐藏、无 JS 报错；共 135 项断言（ADR-0086 世界选择原版美术、ADR-0087 桌面存档工具对齐、ADR-0088 天赋页标题等比与底部四按钮同风格等宽等高、ADR-0089 桌面主菜单飘带齐平与礼包图标完整显示）。
+原版主题下重开按钮隐藏、无 JS 报错；共 137 项断言（ADR-0086 世界选择原版美术、ADR-0087 桌面存档工具对齐、ADR-0088 天赋页标题等比与底部四按钮同风格等宽等高、ADR-0089 桌面主菜单飘带齐平与礼包图标完整显示；ADR-0102 起安全区改用 CDP `Emulation.setSafeAreaInsetsOverride` 注入并断言真实 `env(safe-area-inset-*)` computed 值，新增 2 项环境管线断言）。
 `restoration-bond`（`tools/test_restoration_bond.mjs`）覆盖：每角色默认礼物次数 5/10、SSR 锁定/解锁与独立次数、满级/次数/灵元校验、
 `bonus_today/bonus_text`、`talk_stage/talk_for`、`refresh_daily_reset` 分支、礼包码 `max` 与 `upDateTalentsCount`、随机世界/双页签静态接线。
 ADR-0074 另加 `restoration-bond-ui`（`tools/test_restoration_bond_ui.mjs`，全量门禁）：talk_root 隐藏/5s 自动隐藏、

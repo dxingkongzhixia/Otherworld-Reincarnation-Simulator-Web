@@ -3,9 +3,12 @@
 > 给下一次会话/接手开发者的入口。
 >
 > 当前项目已经完成 APK 复刻阶段和 v2 架构设计阶段；v2 主体 + P5/P8 收尾 + hosted 持久化加固 + reverse-kit/运维脚本已完成，P11 AI 目前只保留扩展接口（第二部分按用户决定暂缓），见 §0 与文末 §8。
-> 当前已记录至 **ADR-0092**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
-> 最新交接状态（2026-12-16，ADR-0077～0092 已提交）见下方「2026-12-16 M4/M5 状态」与
-> `docs/HANDOVER.md` 顶部「2026-12-16 最新交接」；更早的 2026-12-15 换会话状态为历史。
+> 当前已记录至 **ADR-0103**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
+> 最新交接状态（2026-12-17，ADR-0093～0103 已提交并推送 GitHub main）见 `docs/HANDOVER.md` 顶部；
+> 2026-12-16 ADR-0077～0092 状态见下方「2026-12-16 M4/M5 状态」；更早的 2026-12-15 换会话状态为历史。
+> **美术优化交接（2026-12-17）：** 下一棒 GPT 做视觉/美术优化前先读 **`docs/HANDOVER-ART.md`**
+> （美术分层、资源工具链、各屏现状与可优化项、红线与门禁）；本轮 AI 超分资源已同步 relay 并扩展
+> `resource-manifest.json` 至 202 文件，详见 `docs/decisions/ADR-0103-ai-upscaled-playing-art-and-row-layout.md`。
 > **阅读提示**：§4 按时间记录每个阶段，各节末尾的「未做/下一步」是当时状态；以 §0、文末最新章节（本轮 P5 收尾 / P8 插件正式入口 / Hosted 补齐 / P9-P10 补齐）与 §8 为准，历史口径已被后续 ADR 取代处已在行内标注。
 >
 > **建议新会话第一句话：**
@@ -61,12 +64,40 @@
 >   `dxingkongzhixia`）或临时 clean clone + 白名单同步；资源（`web/assets`、`web/data/spine.js`、`source`、
 >   `assets`、`_scan` 等）不入库。
 > - 验证基线：fast gate `node tools/check.mjs --json` **33/33 PASS**；`test_screen_adaptation.mjs`
->   **135/135 PASS**；全量门禁计划 63 步（本机未完整跑 63 步）；`e2e_local`、`e2e_run`、`e2e_media`、
+>   **137/137 PASS**（ADR-0102 起安全区用 CDP 覆盖真实 `env()` 管线）；全量门禁计划 63 步
+>   （本机未完整跑 63 步）；`e2e_local`、`e2e_run`、`e2e_media`、
 >   `test_fallback_mode`、`test_restoration_intro_ui`、`test_restoration_audio_triggers`、
 >   `test_restoration_worldcut`、`test_restoration_play_ui`、`test_restoration_bond_ui`、
 >   `test_restoration_strengthen`、`test_plugin_entry`、`test_m4_ui.py`、`test_resource_guard.py` 均 PASS。
-> - 下一步：Preact Phase P3（强化页/羁绊页组件化，Spine/SimpleBar 用 ref/useEffect 桥接）→ Phase P4
->   （游玩页）→ AppShell 收敛；其余已完成项见下方 ADR-0077～0092 摘要与 `docs/HANDOVER.md` 顶部交接。
+> - **后续本地改动（ADR-0093/0094，尚未提交远端）**：Preact Phase P3a/P3b 已完成——
+>   `web/app/ui/strengthen-screen.js` 灵魂强化页整屏组件化（长按升级 600ms+40ms；经验雨面板/球容器与
+>   `#st-fly-layer` 非托管）；`web/app/ui/bond-screen.js` 灵魂羁绊页整屏组件化（#bd-stage Spine canvas
+>   非托管 + bondSpineOn 同步；#bd-gifts 礼物网格命令式重建；心形/对话/礼物面板 hidden 受控）；
+>   `meta-ui.js` 保留无 Preact 回退。`test_restoration_strengthen`、`test_restoration_bond_ui`、`e2e_meta`、
+>   `e2e_award`、`e2e_media`、`test_screen_adaptation` 均通过。
+> - **ADR-0095（本地改动）**：Preact Phase P4a 已完成——`web/app/ui/play-screen.js` 组件化游玩页外壳/
+>   年龄条/HUD 8 格/继续重开按钮与结算页（摘要/分享状态/分享与再次转生）；`#log` 为非托管容器（SimpleBar +
+>   事件行卡/选项仍由 `play.js` 命令式管理）；相关 `test_restoration_play_ui`、`e2e_run`、`e2e_local`、
+>   `e2e_media`、`test_fallback_mode`、`test_screen_adaptation`、`test_restoration_worldcut` 通过。
+> - **ADR-0096（本地改动）**：Preact Phase P4b 已完成——`web/app/ui/log-view.js` 事件行卡/作者面板/行内
+>   选项组件化，Preact root 挂 SimpleBar `.simplebar-content`；`play.js` 维护 `logRows/logCurrentKey/
+>   logChoices` 模型并保留无 Preact 回退；至此 **Phase P0～P4 升级完成**，动态 UI 全部组件化。
+> - **ADR-0097（本地改动）**：Preact Phase P5 AppShell 收敛完成——`web/app/ui/app-shell.js` 组件化
+>   主页/世界选择/健康游戏忠告/加载页与四个弹窗壳，`app.js` 在 `play.init()` 前 `mountAppShell()`；
+>   外部模块继续在原 DOM 节点更新状态（不回写 Preact 重渲染），无 Preact 回退静态标记；相关 E2E 全部通过。
+> - **ADR-0098～0102（本地改动，收尾剩余项）**：
+>   - **RNG**：引擎改用 Unity Mono `System.Random(seed)` 等价实现（`systemRandom`，32 位回绕/MinValue 特判），
+>     `EXPECTED_ENGINE_DIGEST` 更新为 `61a4dd4c…`，与 C# 参考序列逐项一致。
+>   - **WorldCutTo**：改为 rAF 逐帧精确复刻（1080×1920 Expand，Disk 1044×1021.5 转 -360°*smooth，
+>     云层 5476.5×1920，Left/Right x=-1368-1938s / 1125+2187s，alpha=1-t）；删除 CSS keyframes。
+>   - **update_milestones / Text Outline**：反汇编确认原版直接写 Color 无补间（删除 CSS 颜色过渡）；
+>     按场景 7 个 Outline 组件为属性可用点/行内选项/结算按钮补四向 text-shadow 描边。
+>   - **award_exp_flow**：`collectAward` 入队，`tickAwardFlow` 复刻 wait 1.0s + step×5（0.1s）+ rem + save；
+>     `meta-ui` 100ms 计时器（`?fast=1` 压缩），`e2e_award` 等 flow 完成再验账本。
+>   - **数据异常 / 安全区**：`load_from_text` 反汇编确认不过滤异常记录，真实数据回归覆盖孤儿 pid/空正文/type=2；
+>     `test_screen_adaptation` 用 CDP `Emulation.setSafeAreaInsetsOverride` 验证 `env(safe-area-inset-*)`，现 **137/137 PASS**。
+> - 至此 ADR-0090 规划与剩余遗留项全部关闭，仅剩真实 iOS/Android 真机安全区最终烟测（环境相关）；
+>   其余已完成项见下方 ADR-0077～0092 摘要与 `docs/HANDOVER.md` 顶部交接。
 > - 主菜单/世界/属性/天赋/游玩/结算/强化/羁绊/礼包码已接入原版贴图主题层（`web/style.css` 末尾 M4 层；
 >   资源探测 `html.ui-art-ready` 才隐藏文字/图片文字按钮，缺图仍走程序化兜底）；`docs/UI-SPEC.md` 由
 >   `tools/ui_spec.py` 从 `level0` 生成；`tools/ui_textures.py` 映射 155 个贴图并已同步到本地 `web/assets/`。
@@ -133,7 +164,8 @@
 >   `test_restoration_audio_triggers.mjs`、`test_restoration_worldcut.mjs`、`e2e_media.mjs`、`e2e_meta.mjs`、
 >   `test_restoration_bond_ui.mjs`、`test_restoration_play_ui.mjs`、`test_fallback_mode.mjs`、
 >   `test_screen_adaptation.mjs`、`test_m4_ui.py`、`test_resource_guard.py`、`extract_font.py --check` 均 PASS。
-> - 未做：`update_milestones` 逐帧补间、WorldCutTo 逐像素坐标/字体描边细节；`AgeTipsPanel` 文案按原版场景占位。
+> - 未做：`AgeTipsPanel` 文案按原版场景占位（其余 `update_milestones`/WorldCutTo/RNG/award_exp_flow/数据异常/
+>   字体描边已由 ADR-0098～0102 处理）。
 > - 资源恢复双通道（`ADR-0082`）：relay 由项目开发者 d星空之下 长期提供（160 文件）；APK 解析路径已补
 >   `extract_font.py` 与字体 `apkSource=assets/fonts/pingfang_bold.ttf`，两条路均可恢复完整 160 文件。
 > - 远端 `main` 上一同步基线为 `6d1c152`（ADR-0076）；ADR-0077～0092 提交尚未推送（推送需用 GitHub API/`gh`）。

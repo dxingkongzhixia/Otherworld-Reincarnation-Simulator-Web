@@ -181,4 +181,92 @@ assert.equal(bs.branchYearOk(br, 3), false);
 br.row[F.number] = '100';
 assert.equal(bs.branchYearOk(br, 3), true);
 
+/* ---- 8. System.Random(seed) 对照（ADR-0098）---- */
+// 参考值由 .NET Framework 4.x / Unity Mono BCL 的同一 Knuth 减法生成器生成（csc v4.0.30319）。
+const rngRef = (seed, n) => {
+  const r = Isekai.systemRandom(seed);
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(r());
+  return out;
+};
+const nextSeq = (seed, n) => rngRef(seed, n).map((x) => Math.floor(x * 0x7fffffff));
+assert.deepEqual(nextSeq(42, 4), [1434747710, 302596119, 269548474, 1122627734]);
+assert.deepEqual(nextSeq(1, 4), [534011718, 237820880, 1002897798, 1657007234]);
+assert.deepEqual(nextSeq(-1, 2), [534011718, 237820880], 'Math.abs(-1) == 1');
+assert.deepEqual(nextSeq(0, 4), [1559595546, 1755192844, 1649316166, 1198642031]);
+assert.deepEqual(nextSeq(-2147483648, 5),
+  [1559595546, 1755192844, 1649316172, 1198642031, 442452829],
+  'Int32.MinValue special case + 32-bit wrap');
+const range100 = (seed) => {
+  const r = Isekai.systemRandom(seed);
+  const out = [];
+  for (let i = 0; i < 8; i++) out.push(Math.floor(r() * 100));
+  return out;
+};
+assert.deepEqual(range100(42), [66, 14, 12, 52, 16, 26, 72, 51]);
+assert.deepEqual(range100(12345), [6, 7, 77, 51, 79, 82, 16, 73]);
+// Session 同种子可复现（不再走 mulberry32），restore 后继续同一序列。
+const s1 = new Isekai.Session(fallbackWorld, {}, 12345);
+const s2 = new Isekai.Session(fallbackWorld, {}, 12345);
+assert.equal(s1.seed, 12345);
+assert.deepEqual([0, 1, 2, 3].map(() => s1.rng()), [0, 1, 2, 3].map(() => s2.rng()));
+const restored = new Isekai.Session(fallbackWorld, {}, 999);
+assert.equal(restored.restore({ eventId: 1, year: 0, str: 0, wit: 0, physique: 0, fam: 0, phy: 0, lick: 0, agi: 0, charm: 0, site: 0, profession: 0 }, { rootId: 1, seed: 12345 }), true);
+assert.equal(restored.seed, 12345);
+const rA = Isekai.systemRandom(12345);
+const rB = restored.rng;
+assert.deepEqual([0, 1, 2].map(() => rA()), [0, 1, 2].map(() => rB()));
+
+/* ---- 9. 原始数据异常审计（ADR-0102）----
+ * event_database.load_from_text（0xA77084）逐条 parse_int(id)>=1 即加入 all/dict，
+ * 不按 pid 是否存在、content 是否为空或 type 过滤；异常记录原样进入运行时。 */
+for (const f of ['web/data/magic.js', 'web/data/xiuxian.js']) {
+  vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+}
+const magicWorld = new Isekai.World(ctx.window.__WORLD_MAGIC__);
+const xiuWorld = new Isekai.World(ctx.window.__WORLD_XIUXIAN__);
+assert.equal(magicWorld.events.size, 6188);
+assert.equal(magicWorld.roots.length, 160);
+assert.equal(xiuWorld.events.size, 4554);
+assert.equal(xiuWorld.roots.length, 3);
+
+const idsOf = (w) => new Set(Array.from(w.events.values()).map((r) => r.id));
+const magicIds = idsOf(magicWorld);
+const xiuIds = idsOf(xiuWorld);
+const orphans = Array.from(xiuWorld.events.values()).filter((r) => r.pid && !xiuIds.has(r.pid));
+const empties = Array.from(magicWorld.events.values()).filter((r) => !String(r.content || '').trim());
+const type2 = Array.from(xiuWorld.events.values()).filter((r) => r.type === 2);
+assert.equal(orphans.length, 101, '修仙 101 条孤儿 pid 记录保持原样载入');
+assert.equal(empties.length, 10, '魔幻 10 条空正文记录保持原样载入');
+assert.deepEqual(type2.map((r) => r.id).sort(), ['2500417', '2500468']);
+// 孤儿 pid 不可能成为任何人生根的池成员（池按 pid 分组，而该 pid 不是任何事件 id）。
+const orphanIds = new Set(orphans.map((r) => r.id));
+for (const root of xiuWorld.roots) {
+  assert.equal(xiuWorld.poolOf(root).some((r) => orphanIds.has(r.id)), false);
+}
+for (const r of orphans) assert.ok(xiuWorld.get(r.id), '孤儿记录仍可按 id 取到');
+// 魔幻空正文 1210212 由 1210210 的选项进入，正文为空但状态/后续选项正常。
+const emptySrc = magicWorld.get('1210210');
+const emptyRec = magicWorld.get('1210212');
+assert.ok(emptySrc && emptyRec);
+assert.equal(emptyRec.content, '');
+const es = new Isekai.Session(magicWorld, {}, 7);
+es.start(1000001);
+es.current = emptySrc;
+assert.equal(es.choose(true), true);
+assert.equal(es.current.id, '1210212');
+assert.equal(es.current.content, '');
+assert.equal(es.current.hasChoice, true);
+// 修仙 type=2 两条：isEnd=true，proceed → finish('寿终')；UI finishLife 以 type===2 判胜。
+const ts = new Isekai.Session(xiuWorld, {}, 7);
+ts.start(2000001);
+for (const rec of type2) {
+  assert.equal(rec.isEnd, true);
+  ts.finished = false;
+  ts.current = rec;
+  assert.equal(ts.proceed(), false);
+  assert.equal(ts.finished, true);
+  assert.equal(ts.reason, '寿终');
+}
+
 console.log('RESTORATION M2 TEST PASS');

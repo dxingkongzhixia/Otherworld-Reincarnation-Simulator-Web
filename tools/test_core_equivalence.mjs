@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXED_NOW = '2026-12-14T04:00:00.000Z';
 // Update only for an intended gameplay change (and say so in the ADR).
-const EXPECTED_ENGINE_DIGEST = '35372b9bd2fa67a77c278c1fff39aeb8d94c3d58bcdf42cfd692f5084aa6d43a';
+const EXPECTED_ENGINE_DIGEST = '61a4dd4cd39bad93f83c1b728c7770d3216fa6fba159d66305b44c9f1aa8588f';
 // ADR-0073: award balls now follow SoulStrengthenController.spawn_award
 // (level_exp formula, RNG order, spawned/delay state) instead of total splitting.
 const EXPECTED_META_DIGEST = 'b2ff63d9dbbb2a7623f055dda1082184189074ba8ad74e9150d72cb149beb170';
@@ -141,6 +141,7 @@ function exerciseMeta(ctx) {
   const rain = Meta.beginAwardRain(100, { seed: 42, count: 10 });
   Meta.startAwardRain();
   const collected = Meta.collectAward(rain.balls[0] ? rain.balls[0].id : 1);
+  Meta.tickAwardFlow(2); // ADR-0101：1.0s wait + 0.1s×5 分段入账，测试直接推进到完成
   const gift = Meta.sendGift(1);
   const giftBroke = Meta.sendGift(999);
   const giftSsr = Meta.sendGift(1, 1);

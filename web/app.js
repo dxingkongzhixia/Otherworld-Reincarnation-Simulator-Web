@@ -69,6 +69,10 @@ const metaUi = window.AppMetaUI.create({
   WORLD_DATA,
 });
 
+// AppShell（ADR-0097）：Home/World/Advice/Loading + 四个弹窗静态壳交由 Preact 首次渲染；
+// 必须在 play/metaUi/ui 绑定与外部脚本查询节点之前挂载。
+if (window.IsekaiUI && window.IsekaiUI.mountAppShell) window.IsekaiUI.mountAppShell();
+
 // 初始化顺序：play 绑定 → Meta.load/refreshDaily + meta 绑定 → initAudio/导航 → 首屏
 play.init();
 metaUi.init();

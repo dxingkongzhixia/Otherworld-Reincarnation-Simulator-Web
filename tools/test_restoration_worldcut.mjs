@@ -43,17 +43,42 @@ async function overlayState(page) {
   return page.evaluate(() => {
     const el = document.getElementById('world-cut-to');
     if (!el) return null;
+    const st = el._wctState || null;
+    const disk = el.querySelector('.wct-disk');
+    const clouds = Array.from(el.querySelectorAll('.wct-cloud')).map((c) => ({
+      cls: c.className,
+      width: c.style.width,
+      height: c.style.height,
+      transform: c.style.transform,
+      animation: getComputedStyle(c).animationName,
+    }));
     return {
       cls: el.className,
       total: el.style.getPropertyValue('--wct-total'),
       screen: document.querySelector('.screen.active')?.id,
-      disk: !!el.querySelector('.wct-disk'),
-      clouds: el.querySelectorAll('.wct-cloud').length,
+      disk: !!disk,
+      clouds: clouds.length,
       left: !!el.querySelector('.wct-cloud.wct-left'),
       right: !!el.querySelector('.wct-cloud.wct-right'),
-      opacity: getComputedStyle(el).opacity,
+      opacity: parseFloat(el.style.opacity || getComputedStyle(el).opacity),
+      animation: getComputedStyle(el).animationName,
+      diskStyle: disk ? {
+        width: disk.style.width,
+        height: disk.style.height,
+        transform: disk.style.transform,
+        animation: getComputedStyle(disk).animationName,
+      } : null,
+      cloudStyles: clouds,
+      wct: st ? {
+        lastT: st.lastT, lastSmooth: st.lastSmooth, total: st.total,
+        scale: st.scale, done: st.done, run: el.classList.contains('wct-run'),
+      } : null,
     };
   });
+}
+function near(actual, expected, eps, msg) {
+  assert.ok(Math.abs(actual - expected) <= eps,
+    `${msg || 'value'}: expected ${expected} ± ${eps}, got ${actual}`);
 }
 
 const browser = await puppeteer.launch({
@@ -76,22 +101,23 @@ try {
   assert.equal(st.total, '1000ms');
   assert.equal(st.disk, true, 'magic uses Disk');
   assert.equal(st.clouds, 0);
-  assert.equal(st.opacity, '1', 'hold phase keeps overlay opaque');
+  assert.equal(st.opacity, 1, 'hold phase keeps overlay opaque');
+  assert.equal(st.wct && st.wct.lastT, 0, 'hold phase keeps t=0');
   await sleep(220);
   st = await overlayState(page);
   assert.ok(st && /\bwct-run\b/.test(st.cls), 'after 0.12s hold overlay enters wct-run');
-  const anims = await page.evaluate(() => {
-    const el = document.getElementById('world-cut-to');
-    const disk = el && el.querySelector('.wct-disk');
-    return {
-      overlay: el ? getComputedStyle(el).animationName : '',
-      disk: disk ? getComputedStyle(disk).animationName : '',
-      diskTiming: disk ? getComputedStyle(disk).animationTimingFunction : '',
-    };
-  });
-  assert.equal(anims.overlay, 'world-cut-fade');
-  assert.equal(anims.disk, 'world-cut-disk-spin');
-  assert.ok(anims.diskTiming.includes('cubic-bezier'), 'disk rotation uses smoothstep-like easing: ' + anims.diskTiming);
+  assert.equal(st.animation, 'none', 'overlay uses rAF instead of CSS keyframes');
+  assert.equal(st.diskStyle.animation, 'none', 'disk uses rAF instead of CSS keyframes');
+  assert.ok(st.wct && st.wct.run, 'rAF state active after hold');
+  assert.ok(st.wct.lastT > 0 && st.wct.lastT < 0.35, 'rAF progress advanced: ' + st.wct.lastT);
+  const expectSmooth = 3 * st.wct.lastT * st.wct.lastT - 2 * st.wct.lastT ** 3;
+  near(st.wct.lastSmooth, expectSmooth, 1e-9, 'smoothstep 3t²-2t³');
+  near(st.wct.scale, Math.min(480 / 1080, 900 / 1920), 1e-6, 'CanvasScaler Expand scale');
+  near(parseFloat(st.diskStyle.width), 1044 * st.wct.scale, 0.01, 'Disk sizeDelta.w = 1044');
+  near(parseFloat(st.diskStyle.height), 1021.5 * st.wct.scale, 0.01, 'Disk sizeDelta.h = 1021.5');
+  const rot = parseFloat((st.diskStyle.transform.match(/rotate\(([-0-9.]+)deg\)/) || [])[1]);
+  near(rot, -360 * st.wct.lastSmooth, 0.01, 'Disk.localRotation.z = -360*smooth');
+  near(st.opacity, 1 - st.wct.lastT, 0.01, 'CanvasGroup.alpha = 1 - t');
   await sleep(1150);
   assert.equal(await overlayState(page), null, 'magic overlay removed after hold+total');
   assert.equal(await page.$eval('.screen.active', (el) => el.id), 'screen-play');
@@ -106,11 +132,24 @@ try {
   assert.equal(st.disk, false);
   assert.equal(st.clouds, 2);
   assert.equal(st.left && st.right, true);
+  assert.equal(st.clouds, 2);
   await sleep(220);
   st = await overlayState(page);
   assert.ok(st && /\bwct-run\b/.test(st.cls));
-  const cloudAnims = await page.evaluate(() => Array.from(document.querySelectorAll('#world-cut-to .wct-cloud')).map((el) => getComputedStyle(el).animationName));
-  assert.deepEqual(cloudAnims.sort(), ['world-cut-left-out', 'world-cut-right-out']);
+  assert.ok(st.wct && st.wct.lastT > 0 && st.wct.lastT < 0.3, 'xiuxian rAF progress advanced');
+  const xs = st.wct.lastSmooth;
+  assert.equal(st.cloudStyles[0].animation, 'none', 'xiuxian cloud uses rAF, not CSS keyframes');
+  assert.equal(st.cloudStyles[1].animation, 'none', 'xiuxian cloud uses rAF, not CSS keyframes');
+  const scale = st.wct.scale;
+  const parseX = (s) => parseFloat((s.match(/translateX\(([-0-9.]+)px\)/) || [])[1]);
+  const leftEl = st.cloudStyles.find((c) => /wct-left/.test(c.cls));
+  const rightEl = st.cloudStyles.find((c) => /wct-right/.test(c.cls));
+  near(parseFloat(leftEl.width), 5476.5 * scale, 0.01, 'Left.sizeDelta.w');
+  near(parseFloat(leftEl.height), 1920 * scale, 0.01, 'Left.sizeDelta.h');
+  near(parseFloat(rightEl.width), 5476.5 * scale, 0.01, 'Right.sizeDelta.w');
+  near(parseX(leftEl.transform), (-1368 - 1938 * xs) * scale, 0.05, 'Left.x = -1368 - 1938*smooth');
+  near(parseX(rightEl.transform), (1125 + 2187 * xs) * scale, 0.05, 'Right.x = 1125 + 2187*smooth');
+  near(st.opacity, 1 - st.wct.lastT, 0.01, 'CanvasGroup.alpha = 1 - t');
   await sleep(1300);
   assert.equal(await overlayState(page), null, 'xiuxian overlay removed after hold+total');
 

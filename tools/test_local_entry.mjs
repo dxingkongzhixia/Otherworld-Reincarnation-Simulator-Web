@@ -15,6 +15,7 @@ import { CHROME, E2E_DEPS } from './paths.mjs';
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -29,7 +30,17 @@ const DEFAULT_PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href
 const PORT = 8896;
 const RPC = `http://127.0.0.1:${PORT}/api/v1/store/rpc`;
 const LOCAL_PAGE = DEFAULT_PAGE + '?store=local&localBase=' + encodeURIComponent(RPC);
-const SERVE_PORT = 8900;
+async function pickFreePort() {
+  const srv = net.createServer();
+  await new Promise((resolve, reject) => {
+    srv.once('error', reject);
+    srv.listen(0, '127.0.0.1', resolve);
+  });
+  const port = srv.address().port;
+  await new Promise((resolve) => srv.close(resolve));
+  return port;
+}
+const SERVE_PORT = await pickFreePort(); // 避免与本机已占用端口（如 8900）冲突
 const SERVE_BASE = `http://127.0.0.1:${SERVE_PORT}/`;
 const SERVE_RPC = SERVE_BASE + 'api/v1/store/rpc';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
