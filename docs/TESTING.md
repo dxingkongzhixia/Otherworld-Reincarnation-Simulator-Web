@@ -182,3 +182,4 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `plugin-source` 失败 | 缺 `fake-indexeddb`；装到 `_tmp/sqlite-wasm-validation`（`STORE_DEPS`） |
 | 端口被占用 | 测试脚本会自选端口；固定端口冲突时按端口找 PID 结束（不要全局杀 node/python） |
 | PowerShell 报告乱码 | 用 `cmd /c` 重定向或直接读取 `_tmp/check/<runId>/report.json` |
+| 浏览器测试 `click({ clickCount: 3 })` 没有全选文本 | Chrome 158 + puppeteer-core 26 下三击不再触发 `textarea` 文本选择；改用 `handle.click()` + `handle.evaluate((el) => el.select())`（参见 `test_event_designer_browser.mjs`） |

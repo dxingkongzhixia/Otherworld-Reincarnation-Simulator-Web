@@ -193,7 +193,10 @@ async function main() {
 
     /* 2. edit content + choice/attr editing + live node/list update */
     const contentTa = await page.$('#d-panel-inspector textarea[data-field="content"]');
-    await contentTa.click({ clickCount: 3 });
+    // Chrome 158 + puppeteer-core 26: click({clickCount:3}) no longer selects the
+    // textarea text, so focus + select() explicitly before typing the replacement.
+    await contentTa.click();
+    await contentTa.evaluate((el) => el.select());
     await contentTa.type('演示根事件（改）');
     await sleep(80);
     const afterContent = await page.evaluate(() => ({
