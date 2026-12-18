@@ -5,6 +5,13 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
+> **2026-12-18 最新交接（ADR-0122：引擎扩展基础 + 性能整改，见 `docs/ENGINE-REMEDIATION-2026-12-18.md`）**
+> - **性能（行为不变）**：`Rec` 构造期预解析不可变字段（解析数组/分支区间/jump id/标量），`Session` 缓存 `_hooks` 无钩子直接走 `base*`，空 `gates/effects` 跳过查询；第二轮 `pickFatherEvent`/`pickJumpTarget`/`proceed` 内联 fast path + `World.poolOf` 缓存；headless 1000 局实测 `magic` 0.75→0.12 ms/局（约 6.2×）、`xiuxian` 5.4→0.49 ms/局（约 11×）。
+> - **结构（持续扩展世界/机制/插件）**：新增 `tools/schema_consistency.mjs`（由 `test_core_equivalence.mjs` 调用，不改门禁步数）比对 engine `F` / `build_web_data.py` / `event-pack.js` / `designer-core.js` 的事件列与旧八维 key；`Rec.row` 明确为构造后只读快照，`test_restoration_m2.mjs` 改为重建 payload/Rec 而非改 row。
+> - **运行态收口**：`Session.toRunState(worldKey, rootId)` / `restoreRunState(run)` 成为 `activeRun` 整包约定，`AppRunState.buildRun/restoreSession` 改为委托；新增 `Session.mechanicsState`（可 JSON 序列化）随 `activeRun.extras.mechanicsState` 持久化（空则省略，默认世界/旧存档 JSON 结构不变）；`contracts/save-snapshot.schema.json` 允许该可选字段。`Session.start()` 重置、`restore()` 恢复/旧 run 回落 `{}`。
+> - **校验复用 / 回归**：`mechanics-loader.js` 导出 `verifyRegistered`，`tools/simulate.mjs` 复用同一 loader 的白名单/版本校验；`test_core_equivalence.mjs` 新增 `EXPECTED_XIUXIAN_DIGEST = 036b51e2…`（40 seeds），原 `EXPECTED_ENGINE_DIGEST = 61a4dd4c…`、`EXPECTED_META_DIGEST = b2ff63d9…` 不变。
+> - **验证**：`test_core_equivalence`、`test_restoration_m2`、`test_engine_mechanics`、`test_engine_attributes`、`test_app_flow`、`test_mechanics_script`、`test_plugin_eventpack`、`simulate 60`、`contract-check --all`、`e2e_local` 均 PASS。本机 `test_restoration_play_ui` / `test_plugin_eventpack_browser` 整改前后同因（选项几何断言 / 资源 404 控制台断言）失败，与本次无关（本机 `web/assets` 仅 15/204 个清单文件，缺 177 个素材）。新增 `.gitattributes` 固定 `web/data/*.js` 为 LF，`content-world` 已 PASS；本机 fast gate `check.mjs --json` **ok=true，32 pass / 5 skip**（skip 为缺 `source/*.apk` 的 reverse 步骤）。
+
 > **2026-12-18 最新交接（ADR-0121：天赋页底部按钮按贴图原生像素显示，修复模糊）：**
 > - **GitHub 同步**：内容世界 + E1–E4 + 事件设计器 + 按钮修复已推送 `dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web` `main`：功能 commit `e45c310e`，CI 修复 commit `91855a71`（build_web_data 统一 LF 换行 + content-world 测试只强制 committed JS）；CI `fast-gate` 与 `embedded-python-windows` 均 success。
 > - 用户反馈天赋选择页底部按钮（获取所有天赋/刷新天赋/分配属性）发糊：贴图仅 330×68（Talent_btn/HaveAllTalent_is）与 262×68（isAttribute/unAttribute），CSS 却按参考布局 470×102 与 393×102 放大约 1.42–1.5 倍。

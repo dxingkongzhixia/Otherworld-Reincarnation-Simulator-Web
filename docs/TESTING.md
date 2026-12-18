@@ -68,7 +68,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 |---|---|---|
 | `contracts` | `node tools/contract-check.mjs --all` | JSON Schema 契约：发现、语法、meta、`$ref`、valid/invalid 样例、业务规则（敏感字段/AI 不进存档等） |
 | `simulate` | `node tools/simulate.mjs 60` | 无头模拟 60×2 世：不崩溃、不死循环、事件覆盖、寿命分布、异常=0 |
-| `core-equivalence` | `node tools/test_core_equivalence.mjs` | `engine-core` / `meta-core` 行为摘要自检（固定 digest；有意改核心行为需更新摘要并写 ADR） |
+| `core-equivalence` | `node tools/test_core_equivalence.mjs` | schema 一致性（`tools/schema_consistency.mjs`）+ `engine-core`（magic/xiuxian）/`meta-core` 行为摘要自检（固定 digest；有意改核心行为需更新摘要并写 ADR） |
 | `engine-mechanics` | `node tools/test_engine_mechanics.mjs` | 引擎 E1（ADR-0112）：Mechanics 注册表校验、`base` 不可替换、钩子行为/base 委托、属性重排与改名、内联机制、世界配置合并、restore、未知机制报错 |
 | `engine-attributes` | `node tools/test_engine_attributes.mjs` | 引擎 E2（ADR-0113）：自定义属性/资源/上下限、事件 effects/gates/resourceEffects/resourceGates、旧字段叠加、变化文案、扩展存档与旧存档回退、默认属性页、机制 attrs/payload 优先级、非法 schema 报错 |
 | `mechanics-script` | `node tools/test_mechanics_script.mjs` | 引擎 E3（ADR-0114）：机制脚本路径白名单、已注册跳过、`minVersion` 校验、并发缓存、未注册/加载失败错误码与重试、world/preload 接口、无 DOM 报错 |
@@ -149,12 +149,13 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 
 ## 4. 核心摘要（改动核心逻辑时必须知道）
 
-`tools/test_core_equivalence.mjs` 锁定两个行为摘要：
+`tools/test_core_equivalence.mjs` 锁定行为摘要（ADR-0122 起含 xiuxian）：
 
 - `EXPECTED_ENGINE_DIGEST = 61a4dd4cd39bad93f83c1b728c7770d3216fa6fba159d66305b44c9f1aa8588f`（ADR-0098 起 RNG 为 Unity Mono `System.Random(seed)` 等价实现）
+- `EXPECTED_XIUXIAN_DIGEST = 036b51e23ed3df72226eb5fdf46d4c3b63e8e4ffc2345157eb76fa3a12326097`（40 seeds，4554 事件/3 根，覆盖分支年份热路径）
 - `EXPECTED_META_DIGEST = b2ff63d9dbbb2a7623f055dda1082184189074ba8ad74e9150d72cb149beb170`
 
-有意改变引擎/元进度行为时同步更新摘要并在 `docs/decisions/` 写 ADR；先确认不是回归。
+同一入口还会调用 `tools/schema_consistency.mjs` 比对引擎/构建器/事件包/设计器/play.js 的事件列与旧八维 key。有意改变引擎/元进度行为时同步更新摘要并在 `docs/decisions/` 写 ADR；先确认不是回归。
 
 ## 5. 近期关键回归（ADR-0104～0109）
 

@@ -204,6 +204,7 @@
     isValidScriptPath,
     scriptForPayload,
     scriptForWorld,
+    verifyRegistered,
     ensureForPayload,
     ensureForWorld,
     preloadAll,

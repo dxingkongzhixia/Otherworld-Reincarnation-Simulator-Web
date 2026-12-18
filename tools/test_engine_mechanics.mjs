@@ -281,8 +281,14 @@ function main() {
   log.length = 0;
   const restoreSession = new api.Session(world, {}, 1);
   const save = { ...session.toSaveData(), eventId: 101 };
-  assert.equal(restoreSession.restore(save, { rootId: 100, seed: 5, consumed: [], history: [] }), true);
+  restoreSession.mechanicsState = { stale: 1 };
+  assert.equal(restoreSession.restore(save, {
+    rootId: 100, seed: 5, consumed: [], history: [], mechanicsState: { counter: 4 },
+  }), true);
   assert.ok(log.includes('restore:101'));
+  assert.equal(JSON.stringify(restoreSession.mechanicsState), '{"counter":4}', 'mechanicsState restores before onRestore');
+  restoreSession.start(100);
+  assert.equal(JSON.stringify(restoreSession.mechanicsState), '{}', 'start resets mechanicsState before onStart');
 
   /* 5. describeDelta override, attribute order and inline definition */
   const inlineWorld = makeWorld(api, {

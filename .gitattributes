@@ -1,0 +1,4 @@
+# Generated web/data/*.js are compared byte-for-byte by tools/test_content_world.py;
+# keep their working-tree line endings LF on Windows checkouts too (ADR-0122).
+.gitattributes text eol=lf
+web/data/*.js text eol=lf

@@ -5,31 +5,13 @@
 (() => {
   function buildRun(session, worldKey, rootId) {
     if (!session) return null;
-    return {
-      world: worldKey,
-      rootId: rootId,
-      seed: session.seed,
-      save: session.toSaveData(),
-      extras: {
-        talentIds: Array.from(session.talentIds),
-        consumed: Array.from(session.consumed),
-        eventsPlayed: session.eventsPlayed,
-        history: session.history.slice(-80),
-      },
-    };
+    // ADR-0122：整包运行态与 mechanicsState 约定收口到引擎 Session。
+    return session.toRunState(worldKey, rootId);
   }
 
   function restoreSession(session, run) {
     if (!session || !run || !run.save) return false;
-    const extras = run.extras || {};
-    return session.restore(run.save, {
-      rootId: Number(run.rootId || 0),
-      seed: run.seed,
-      talentIds: extras.talentIds || [],
-      consumed: extras.consumed || [],
-      history: extras.history || [],
-      eventsPlayed: extras.eventsPlayed || 0,
-    });
+    return session.restoreRunState(run);
   }
 
   function lifeRecord(session, worldKey, rootId, expGain) {

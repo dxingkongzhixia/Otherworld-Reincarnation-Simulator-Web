@@ -126,10 +126,13 @@ talent_id, istalent_id, deltalent, branchyears, str..charm, lessstr..lesscharm, 
 ## 4. 引擎（`core/engine/engine-core.js`）
 
 - `World`：事件库（id → Rec、pid → 池、roots）；`Rec`：只读事件包装；`Session`：一世状态（attrs、year、talentIds、talents、consumed、current、history）。
+- **Rec 解析快照（ADR-0122）**：`Rec` 在构造时一次性解析不可变字段（标量、`_isForArr/_lessForArr/_deltaArr`、`_branchRange`、`_jumpIds`，空 gates/effects 标记）；`row` 构造后只读，需改数据请重建 `World`。`Session` 缓存 `_hooks`，未注册钩子直接走 `base*`；空 gates/effects 跳过查询。
 - 关键方法对应原版：`canUse` / `branchYearOk` / `pickFatherEvent` / `pickJumpTarget` / `applyEvent` / `yearChange` / `enter`（`ismain==2` 自动连播）/ `start` / `choose` / `proceed` / `snapshotAttrs` / `describeDelta` / `hasTalent` / `addTalentId` / `removeTalentId` / `toSaveData` / `restore`。
 - RNG 为 Unity Mono `System.Random(seed)` 等价实现（`systemRandom`，含 int32 回绕与 `MinValue` 特判，ADR-0098）。
 - 天赋有两套表示：`session.talentIds`（`Set<int>`，等价原版 `PlayerMod.talentId`，`canUse` 判它）与 `session.talents`（天赋表中确有记录的项，显示用）；羁绊天赋 89–93 只进前者。
+- **运行态与机制状态（ADR-0122）**：`Session.toRunState(worldKey, rootId)` / `restoreRunState(run)` 负责 `activeRun` 整包（`AppRunState.buildRun/restoreSession` 仅委托）；`session.mechanicsState` 必须可 JSON 序列化，非空时随 `activeRun.extras.mechanicsState` 持久化，`start()` 重置、`restore()` 恢复/旧 run 回落 `{}`。
 - 引擎只读、不写存储、不碰 DOM；`tools/simulate.mjs` 直接加载它跑无头模拟。
+- 事件列 schema 在 `engine-core.js`、`tools/build_web_data.py`、`web/plugins/event-pack.js`、`web/designer-core.js` 四处保持一致，由 `tools/schema_consistency.mjs`（`test_core_equivalence` 内）自动比对。
 
 ## 5. 元进度（`core/meta/meta-core.js`）
 

@@ -64,6 +64,19 @@ assert.equal(restored.eventsPlayed, session.eventsPlayed);
 assert.deepEqual(Array.from(restored.talentIds).sort((a, b) => a - b), Array.from(session.talentIds).sort((a, b) => a - b));
 assert.deepEqual(Array.from(restored.consumed).sort(), Array.from(session.consumed).sort());
 assert.deepEqual(restored.history, session.history);
+assert.equal('mechanicsState' in run.extras, false, 'default worlds keep activeRun.extras JSON unchanged');
+
+// ADR-0122: mechanicsState round-trips through the engine-owned run envelope.
+session.mechanicsState = { tide: 3, flags: { met: true } };
+const runWithState = AppRunState.buildRun(session, 'magic', 1000001);
+assert.equal(JSON.stringify(runWithState.extras.mechanicsState), JSON.stringify({ tide: 3, flags: { met: true } }));
+const restoredState = new api.Session(world, { talents: [] }, 1);
+assert.equal(AppRunState.restoreSession(restoredState, runWithState), true);
+assert.equal(JSON.stringify(restoredState.mechanicsState), JSON.stringify({ tide: 3, flags: { met: true } }));
+const restoredLegacy = new api.Session(world, { talents: [] }, 1);
+restoredLegacy.mechanicsState = { stale: 1 };
+assert.equal(AppRunState.restoreSession(restoredLegacy, run), true);
+assert.equal(JSON.stringify(restoredLegacy.mechanicsState), '{}', 'run without mechanicsState restores an empty state');
 
 const life = AppRunState.lifeRecord(session, 'magic', 1000001, 42);
 assert.equal(life.expGain, 42);

@@ -9,45 +9,37 @@ globalThis.window = {};
 const root = new URL('../web/', import.meta.url);
 // ADR-0062/0111: simulate loads the generated content registry (worlds.js) +
 // the same core modules the page loads.
-for (const f of ['data/magic.js', 'data/xiuxian.js', 'data/talents.js', 'data/worlds.js', 'core/content/registry.js', 'core/engine/engine-core.js']) {
+for (const f of ['data/magic.js', 'data/xiuxian.js', 'data/talents.js', 'data/worlds.js', 'core/content/registry.js', 'core/engine/mechanics-loader.js', 'core/engine/engine-core.js']) {
   (0, eval)(fs.readFileSync(new URL(f, root), 'utf8'));
 }
 const Content = globalThis.window.IsekaiContent;
 const { World, Session, ATTRS, ATTR_KEYS } = globalThis.window.IsekaiCore;
+const MechanicsLoader = globalThis.window.IsekaiMechanicsLoader;
 
 const N = Number(process.argv[2] || 100);
 const SEEDS = Array.from({ length: N }, (_, i) => 1000 + i * 7919);
 const ROOTS = { magic: 1000001, xiuxian: 2000001 };
 
-// ADR-0114 E3：机制脚本与页面用同一白名单（web/mechanics/<name>.js）与注册校验。
-const MECHANICS_SCRIPT_RE = /^mechanics\/[a-z0-9][a-z0-9_-]{0,63}\.js$/;
+// ADR-0114 E3 / ADR-0122：机制脚本白名单与版本校验复用页面同一实现（mechanics-loader.js）。
 const loadedMechanicsScripts = new Set();
-const IsekaiApi = globalThis.window.IsekaiCore;
-
-function verifyMechanics(id, minVersion) {
-  const mech = IsekaiApi.getMechanics(id);
-  if (!mech) return null;
-  const need = Number(minVersion) || 0;
-  if (need > 0 && (Number(mech.version) || 0) < need) {
-    throw new Error('mechanics "' + id + '" version below minVersion ' + need);
-  }
-  return mech;
-}
 
 function ensureMechanicsForPayload(payload) {
   const spec = payload && payload.mechanics;
   if (!spec || typeof spec !== 'object' || !spec.script) return;
-  const script = String(spec.script);
+  const fromLoader = MechanicsLoader.scriptForPayload(payload);
+  const script = fromLoader !== null ? fromLoader : String(spec.script);
+  if (!MechanicsLoader.isValidScriptPath(script)) {
+    throw new Error('invalid mechanics script path: ' + script);
+  }
   const id = String(spec.id || '');
-  if (!MECHANICS_SCRIPT_RE.test(script)) throw new Error('invalid mechanics script path: ' + script);
   if (!id) throw new Error('mechanics.script requires mechanics.id');
-  if (verifyMechanics(id, spec.minVersion)) return;
+  if (MechanicsLoader.verifyRegistered(id, spec.minVersion)) return;
   if (!loadedMechanicsScripts.has(script)) {
     const code = fs.readFileSync(new URL(script, root), 'utf8');
     (0, eval)(code);
     loadedMechanicsScripts.add(script);
   }
-  if (!verifyMechanics(id, spec.minVersion)) {
+  if (!MechanicsLoader.verifyRegistered(id, spec.minVersion)) {
     throw new Error('mechanics script ' + script + ' did not register "' + id + '"');
   }
 }

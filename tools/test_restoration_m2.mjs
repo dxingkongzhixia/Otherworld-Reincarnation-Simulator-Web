@@ -120,10 +120,17 @@ const jumpWorld = worldFrom({
 });
 const js = new Isekai.Session(jumpWorld, {}, 1);
 assert.equal(js.pickJumpTarget(jumpWorld.get('5')), null, 'weight=0 jump target is skipped');
-jumpWorld.get('5').row[F.jump] = '2,3';
-assert.equal(js.pickJumpTarget(jumpWorld.get('5')).id, '3');
-js.consumed.add('3');
-assert.equal(js.pickJumpTarget(jumpWorld.get('5')), null, 'consumed jump target is skipped');
+// Rec.row 是构造期解析的只读快照（ADR-0122）：换数据请重建 World，而不是构造后改 row。
+const jumpWorld2 = worldFrom({
+  1: { pid: '1', content: '根', weight: '1' },
+  5: { pid: '1', content: 'jump', weight: '1', jump: '2,3' },
+  2: { pid: '1', content: 'w0', weight: '0' },
+  3: { pid: '1', content: 'w1', weight: '1' },
+});
+const js2 = new Isekai.Session(jumpWorld2, {}, 1);
+assert.equal(js2.pickJumpTarget(jumpWorld2.get('5')).id, '3');
+js2.consumed.add('3');
+assert.equal(js2.pickJumpTarget(jumpWorld2.get('5')), null, 'consumed jump target is skipped');
 
 /* ---- 5. choose: unavailable/missing target creates error event ---- */
 const choiceWorld = worldFrom({
@@ -178,8 +185,8 @@ const br = new Isekai.Rec('1', row({ pid: '1', content: 'b', branchyears: '1-5',
 const bs = new Isekai.Session(fallbackWorld, {}, 1);
 bs.rng = () => 0.999; // floor(99.9) = 99
 assert.equal(bs.branchYearOk(br, 3), false);
-br.row[F.number] = '100';
-assert.equal(bs.branchYearOk(br, 3), true);
+const br100 = new Isekai.Rec('1', row({ pid: '1', content: 'b', branchyears: '1-5', number: '100' }));
+assert.equal(bs.branchYearOk(br100, 3), true);
 
 /* ---- 8. System.Random(seed) 对照（ADR-0098）---- */
 // 参考值由 .NET Framework 4.x / Unity Mono BCL 的同一 Knuth 减法生成器生成（csc v4.0.30319）。

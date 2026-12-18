@@ -36,6 +36,18 @@ const ATTRS = [
 ];
 
 const ATTR_KEYS = ATTRS.map((a) => a.key);
+const ATTR_INDEX = Object.create(null);
+for (let i = 0; i < ATTR_KEYS.length; i++) ATTR_INDEX[ATTR_KEYS[i]] = i;
+
+function parseBranchRange(s) {
+  if (!s) return null;
+  const parts = s.split('-');
+  if (parts.length < 2) return null;
+  const a = parseInt(parts[0], 10);
+  const b = parseInt(parts[1], 10);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  return { a, b };
+}
 
 /** 事件数组下标（与 tools/build_web_data.py 的 FIELDS 顺序严格一致） */
 const F = {
@@ -440,12 +452,61 @@ function rollTalents(pool, count, rng) {
 class Rec {
   constructor(id, row) {
     this.id = id;
+    // 原始紧凑行只读：构造后不要再修改 row（测试/插件需要不同数据请重建 World）。
     this.row = row;
     // E2 通用属性/资源扩展列（历史行没有 45..48 列 -> 空映射，不产生任何开销差异）
     this._effects = parseJsonMapCell(row[F.effects]);
     this._resourceEffects = parseJsonMapCell(row[F.resourceEffects]);
     this._gates = parseJsonMapCell(row[F.gates]);
     this._resourceGates = parseJsonMapCell(row[F.resourceGates]);
+    this._hasEffects = this._effects !== EMPTY_MAP;
+    this._hasResourceEffects = this._resourceEffects !== EMPTY_MAP;
+    this._hasGates = this._gates !== EMPTY_MAP;
+    this._hasResourceGates = this._resourceGates !== EMPTY_MAP;
+    // 构造时一次解析不可变字段，候选判定/事件应用直接读缓存，避免每候选重复转型与 split。
+    this._pid = String(row[F.pid] || '');
+    this._content = String(row[F.content] || '');
+    this._weight = toInt(row[F.weight], 0);
+    this._years = toInt(row[F.years], 0);
+    this._number = toInt(row[F.number], 0);
+    this._branchyears = String(row[F.branchyears] || '').trim();
+    this._branchRange = parseBranchRange(this._branchyears);
+    const jumpRaw = String(row[F.jump] || '').trim();
+    this._jump = jumpRaw;
+    this._jumpIds = jumpRaw
+      ? jumpRaw.split(',').map((s) => {
+        const n = toInt(s.trim(), 0);
+        return n >= 1 ? String(n) : '';
+      }).filter((s) => s !== '')
+      : null;
+    this._yes = String(row[F.yes] || '');
+    this._no = String(row[F.no] || '');
+    this._hasChoice = String(this._yes || '').trim() !== '' || String(this._no || '').trim() !== '';
+    this._type = toInt(row[F.type], 0);
+    this._ismain = toInt(row[F.ismain], 0);
+    this._deltalent = toInt(row[F.deltalent], 0);
+    this._talentId = toInt(row[F.talent_id], 0);
+    this._isTalentId = toInt(row[F.istalent_id], 0);
+    this._isProfession = toInt(row[F.isprofession], 0);
+    this._profession = toInt(row[F.profession], 0);
+    this._site = toInt(row[F.site], 0);
+    this._issite = toInt(row[F.issite], 0);
+    this._author = String(row[F.author] || '').trim();
+    this._like = toInt(row[F.like], 0);
+    this._dislike = toInt(row[F.dislike], 0);
+    this._deltaArr = new Array(ATTR_KEYS.length);
+    this._isForArr = new Array(ATTR_KEYS.length);
+    this._lessForArr = new Array(ATTR_KEYS.length);
+    for (let i = 0; i < ATTR_KEYS.length; i++) {
+      const k = ATTR_KEYS[i];
+      this._deltaArr[i] = toInt(row[F[k]], 0);
+      const rawI = row[F['is' + k]];
+      this._isForArr[i] = (rawI === null || rawI === undefined || String(rawI).trim() === '')
+        ? GATE_MIN : toInt(rawI, 0);
+      const rawL = row[F['less' + k]];
+      this._lessForArr[i] = (rawL === null || rawL === undefined || String(rawL).trim() === '')
+        ? GATE_MAX : toInt(rawL, 0);
+    }
   }
   get effects() { return this._effects; }
   get resourceEffects() { return this._resourceEffects; }
@@ -465,37 +526,38 @@ class Rec {
   attrGateMax(key) { return this._gateBound(this._gates, key, 'max'); }
   resourceGateMin(key) { return this._gateBound(this._resourceGates, key, 'min'); }
   resourceGateMax(key) { return this._gateBound(this._resourceGates, key, 'max'); }
-  get pid() { return String(this.row[F.pid] || ''); }
-  get content() { return String(this.row[F.content] || ''); }
-  get weight() { return toInt(this.row[F.weight], 0); }
-  get years() { return toInt(this.row[F.years], 0); }
-  get branchyears() { return String(this.row[F.branchyears] || '').trim(); }
-  get number() { return toInt(this.row[F.number], 0); }
-  get jump() { return String(this.row[F.jump] || '').trim(); }
-  get yes() { return String(this.row[F.yes] || ''); }
-  get no() { return String(this.row[F.no] || ''); }
-  get type() { return toInt(this.row[F.type], 0); }
-  get ismain() { return toInt(this.row[F.ismain], 0); }
-  get deltalent() { return toInt(this.row[F.deltalent], 0); }
-  get talentId() { return toInt(this.row[F.talent_id], 0); }
+  get pid() { return this._pid; }
+  get content() { return this._content; }
+  get weight() { return this._weight; }
+  get years() { return this._years; }
+  get branchyears() { return this._branchyears; }
+  get number() { return this._number; }
+  get jump() { return this._jump; }
+  get yes() { return this._yes; }
+  get no() { return this._no; }
+  get type() { return this._type; }
+  get ismain() { return this._ismain; }
+  get deltalent() { return this._deltalent; }
+  get talentId() { return this._talentId; }
   /** istalent_id 是「获得天赋」（talent_id 才是前置要求），见 apply_effects */
-  get isTalentId() { return toInt(this.row[F.istalent_id], 0); }
-  get isProfession() { return toInt(this.row[F.isprofession], 0); }
-  get profession() { return toInt(this.row[F.profession], 0); }
-  get site() { return toInt(this.row[F.site], 0); }
-  get issite() { return toInt(this.row[F.issite], 0); }
-  get hasChoice() {
-    return String(this.yes || '').trim() !== '' || String(this.no || '').trim() !== '';
-  }
-  get hasJump() { return !!this.jump; }
+  get isTalentId() { return this._isTalentId; }
+  get isProfession() { return this._isProfession; }
+  get profession() { return this._profession; }
+  get site() { return this._site; }
+  get issite() { return this._issite; }
+  get hasChoice() { return this._hasChoice; }
+  get hasJump() { return !!this._jump; }
   /** type 1/2 = 这一世结束（game_session.proceed 里直接置 finished） */
-  get isEnd() { return this.type === 1 || this.type === 2; }
+  get isEnd() { return this._type === 1 || this._type === 2; }
   /** PlayingController 作者面板：event_record.author / like / dislike */
-  get author() { return String(this.row[F.author] || '').trim(); }
-  get like() { return toInt(this.row[F.like], 0); }
-  get dislike() { return toInt(this.row[F.dislike], 0); }
+  get author() { return this._author; }
+  get like() { return this._like; }
+  get dislike() { return this._dislike; }
 
-  deltaByKey(key) { return toInt(this.row[F[key]], 0); }
+  deltaByKey(key) {
+    const i = ATTR_INDEX[key];
+    return i === undefined ? toInt(this.row[F[key]], 0) : this._deltaArr[i];
+  }
   delta(i) { return this.deltaByKey(ATTR_KEYS[i]); }
   /**
    * 下限：属性必须 >= isX。
@@ -503,6 +565,8 @@ class Rec {
    * 否则 parse_int；不能把缺失当成 0（属性可为负）。
    */
   isForByKey(key) {
+    const i = ATTR_INDEX[key];
+    if (i !== undefined) return this._isForArr[i];
     const raw = this.row[F['is' + key]];
     if (raw === null || raw === undefined || String(raw).trim() === '') return GATE_MIN;
     return toInt(raw, 0);
@@ -515,6 +579,8 @@ class Rec {
    * 不能把 >=100000 一律裁成“无门槛”。
    */
   lessForByKey(key) {
+    const i = ATTR_INDEX[key];
+    if (i !== undefined) return this._lessForArr[i];
     const raw = this.row[F['less' + key]];
     if (raw === null || raw === undefined || String(raw).trim() === '') return GATE_MAX;
     return toInt(raw, 0);
@@ -566,6 +632,7 @@ class World {
     this.hud = normalizeHudSpec(p.hud, this.attrKeys, this.resourceKeys);
     this.events = new Map();
     this.pools = new Map(); // pid -> [Rec]
+    this._poolCache = new Map(); // pid -> [Rec]（去掉根自己后的只读池，供 Session 复用）
     for (const [id, row] of Object.entries(p.events || {})) {
       const rec = new Rec(id, row);
       this.events.set(id, rec);
@@ -580,7 +647,13 @@ class World {
   get(id) { return this.events.get(String(id)) || null; }
   /** 某个人生根对应的事件池（同 pid） */
   poolOf(root) {
-    return (this.pools.get(root.id) || []).filter((r) => r.id !== root.id);
+    const key = root.id;
+    let pool = this._poolCache.get(key);
+    if (!pool) {
+      pool = (this.pools.get(key) || []).filter((r) => r.id !== key);
+      this._poolCache.set(key, pool);
+    }
+    return pool;
   }
 }
 
@@ -590,6 +663,7 @@ class Session {
     this.world = world;
     const mech = (world && world.mechanics) || getMechanics(BASE_MECHANICS_ID);
     this.mechanics = mech;
+    this._hooks = (mech && mech.hooks) || EMPTY_MAP;
     this.attrDefs = (world && world.attributes) || mech.attrs;
     this.attrKeys = this.attrDefs.map((a) => a.key);
     this.resourceDefs = (world && world.resources) || Object.freeze([]);
@@ -625,6 +699,11 @@ class Session {
     this.eventsPlayed = 0;
     /** 最近一条事件造成的属性变化文案（game_session.describe_delta） */
     this.lastDeltaText = '';
+    /**
+     * 机制私有运行态（ADR-0122）：必须可 JSON 序列化。
+     * 随 activeRun.extras.mechanicsState 持久化；默认世界为空对象且不写入 run JSON。
+     */
+    this.mechanicsState = {};
   }
 
   getAttr(i) { return this.attrs[ATTR_KEYS[i]] || 0; }
@@ -685,41 +764,53 @@ class Session {
 
   /** 通知型钩子：返回值忽略（E1 生命周期只观察，不改变主流程）。 */
   notifyHook(name, ...args) {
-    const fn = this.hookFn(name);
+    const fn = this._hooks[name];
     if (!fn) return;
     fn.call(this.mechanics, this.hookContext(), ...args);
   }
 
   /** 默认规则：game_state.can_use 的 JS 版（E2：内核门槛 + 通用 gates + 资源门槛） */
   baseCanUse(rec) {
-    for (const def of this.attrDefs) {
+    const attrDefs = this.attrDefs;
+    const attrs = this.attrs;
+    const hasGates = rec._hasGates;
+    for (let i = 0; i < attrDefs.length; i++) {
+      const def = attrDefs[i];
       const key = def.key;
-      const v = this.attrs[key] || 0;
-      if (LEGACY_ATTR_KEY_SET.has(key)) {
-        if (v < rec.isForByKey(key)) return false;
-        if (v >= rec.lessForByKey(key)) return false;
+      const v = attrs[key] || 0;
+      const idx = ATTR_INDEX[key];
+      if (idx !== undefined) {
+        if (v < rec._isForArr[idx]) return false;
+        if (v >= rec._lessForArr[idx]) return false;
       }
-      const gmin = rec.attrGateMin(key);
-      if (gmin !== null && v < gmin) return false;
-      const gmax = rec.attrGateMax(key);
-      if (gmax !== null && v >= gmax) return false;
+      if (hasGates) {
+        const gmin = rec.attrGateMin(key);
+        if (gmin !== null && v < gmin) return false;
+        const gmax = rec.attrGateMax(key);
+        if (gmax !== null && v >= gmax) return false;
+      }
     }
-    for (const def of this.resourceDefs) {
-      const key = def.key;
-      const v = this.resources[key] || 0;
-      const gmin = rec.resourceGateMin(key);
-      if (gmin !== null && v < gmin) return false;
-      const gmax = rec.resourceGateMax(key);
-      if (gmax !== null && v >= gmax) return false;
+    if (rec._hasResourceGates) {
+      const resourceDefs = this.resourceDefs;
+      const resources = this.resources;
+      for (let i = 0; i < resourceDefs.length; i++) {
+        const key = resourceDefs[i].key;
+        const v = resources[key] || 0;
+        const gmin = rec.resourceGateMin(key);
+        if (gmin !== null && v < gmin) return false;
+        const gmax = rec.resourceGateMax(key);
+        if (gmax !== null && v >= gmax) return false;
+      }
     }
-    if (rec.talentId >= 1 && !this.hasTalent(rec.talentId)) return false;
-    if (rec.isProfession >= 1 && this.profession !== rec.isProfession) return false;
-    if (rec.site >= 1 && this.site !== rec.site) return false;
+    if (rec._talentId >= 1 && !this.hasTalent(rec._talentId)) return false;
+    if (rec._isProfession >= 1 && this.profession !== rec._isProfession) return false;
+    if (rec._site >= 1 && this.site !== rec._site) return false;
     return true;
   }
 
   /** game_state.can_use：机制可通过 canUse 钩子追加/改写条件。 */
   canUse(rec) {
+    if (!this._hooks.canUse) return !!this.baseCanUse(rec);
     const out = this.runHook('canUse', [rec], () => this.baseCanUse(rec));
     return typeof out === 'boolean' ? out : !!out;
   }
@@ -752,21 +843,17 @@ class Session {
   isAvailable(rec) { return !this.consumed.has(rec.id); }
 
   baseBranchYearOk(rec, year) {
-    const s = rec.branchyears;
-    if (!s) return false;
-    const parts = s.split('-');
-    if (parts.length < 2) return false;
-    const a = parseInt(parts[0], 10);
-    const b = parseInt(parts[1], 10);
-    if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
-    if (a > year) return false;
-    if (b < year) return false;
+    const range = rec._branchRange;
+    if (!range) return false;
+    if (range.a > year) return false;
+    if (range.b < year) return false;
     // rng.Next(0, 100) → [0,99]，再与 number 比较（0xA78780）
-    return Math.floor(this.rng() * 100) < rec.number;
+    return Math.floor(this.rng() * 100) < rec._number;
   }
 
   /** event_database.branch_year_ok（可用 branchYearOk 钩子改写；不调用 base 则不消耗 RNG） */
   branchYearOk(rec, year) {
+    if (!this._hooks.branchYearOk) return !!this.baseBranchYearOk(rec, year);
     const out = this.runHook('branchYearOk', [rec, year], () => this.baseBranchYearOk(rec, year));
     return typeof out === 'boolean' ? out : !!out;
   }
@@ -780,7 +867,7 @@ class Session {
   pickWeighted(list) {
     if (!list || !list.length) return null;
     let total = 0;
-    for (const r of list) total += r.weight;
+    for (const r of list) total += r._weight;
     if (total <= 0) {
       const idx = Math.floor(this.rng() * list.length);
       return list[idx] || list[list.length - 1];
@@ -790,7 +877,7 @@ class Session {
     const roll = Math.floor(this.rng() * max);
     let acc = 0;
     for (const r of list) {
-      acc += r.weight;
+      acc += r._weight;
       if (acc >= roll) return r;
     }
     return list[list.length - 1];
@@ -799,11 +886,24 @@ class Session {
   /** event_database.pick_father_event */
   pickFatherEvent(year) {
     const cands = [];
+    const hooks = this._hooks;
+    const hasBranchHook = !!hooks.branchYearOk;
+    const hasCanUseHook = !!hooks.canUse;
     for (const rec of this.pool) {
-      if (rec.weight < 1) continue;
-      if (!this.isAvailable(rec)) continue;
-      if (rec.years !== year && !this.branchYearOk(rec, year)) continue;
-      if (!this.canUse(rec)) continue;
+      if (rec._weight < 1) continue;
+      if (this.consumed.has(rec.id)) continue;
+      if (rec._years !== year) {
+        if (hasBranchHook) {
+          if (!this.branchYearOk(rec, year)) continue;
+        } else {
+          const range = rec._branchRange;
+          if (!range || range.a > year || range.b < year) continue;
+          if (Math.floor(this.rng() * 100) >= rec._number) continue;
+        }
+      }
+      if (hasCanUseHook) {
+        if (!this.canUse(rec)) continue;
+      } else if (!this.baseCanUse(rec)) continue;
       cands.push(rec);
     }
     return this.pickWeighted(cands);
@@ -815,11 +915,16 @@ class Session {
    * 然后按权重抽；没有候选返回 null（不直接拿 weight=0 的候选兜底）。
    */
   pickJumpTarget(src) {
-    if (!src || !src.jump) return null;
-    const ids = src.jump.split(',').map((s) => toInt(s.trim(), 0)).filter((id) => id >= 1);
-    const cands = ids
-      .map((id) => this.world.get(String(id)))
-      .filter((r) => r && this.isAvailable(r) && this.canUse(r) && r.weight >= 1);
+    if (!src || !src._jumpIds || !src._jumpIds.length) return null;
+    const hooks = this._hooks;
+    const hasCanUseHook = !!hooks.canUse;
+    const cands = [];
+    for (const key of src._jumpIds) {
+      const r = this.world.events.get(key);
+      if (!r || !this.isAvailable(r)) continue;
+      if (hasCanUseHook ? !this.canUse(r) : !this.baseCanUse(r)) continue;
+      if (r._weight >= 1) cands.push(r);
+    }
     if (!cands.length) return null;
     return this.pickWeighted(cands);
   }
@@ -857,6 +962,7 @@ class Session {
    *   返回 parts.Count > 0 ? 前缀 + String.Join(分隔符, parts) : ""
    */
   describeDelta(before) {
+    if (!this._hooks.describeDelta) return this.baseDescribeDelta(before);
     const out = this.runHook('describeDelta', [before], () => this.baseDescribeDelta(before));
     return typeof out === 'string' ? out : this.baseDescribeDelta(before);
   }
@@ -865,27 +971,32 @@ class Session {
   baseApplyEvent(rec) {
     const before = this.snapshotAttrs();
     const beforeResources = this.snapshotResources();
-    for (const def of this.attrDefs) {
+    const hasEffects = rec._hasEffects;
+    for (let i = 0; i < this.attrDefs.length; i++) {
+      const def = this.attrDefs[i];
       const key = def.key;
-      let delta = rec.attrEffectFor(key);
-      if (LEGACY_ATTR_KEY_SET.has(key)) delta += rec.deltaByKey(key);
+      let delta = hasEffects ? rec.attrEffectFor(key) : 0;
+      const idx = ATTR_INDEX[key];
+      if (idx !== undefined) delta += rec._deltaArr[idx];
       if (delta) this.attrs[key] = clampDefValue((this.attrs[key] || 0) + delta, def);
     }
-    for (const def of this.resourceDefs) {
-      const key = def.key;
-      const delta = rec.resourceEffectFor(key);
-      if (delta) this.resources[key] = clampDefValue((this.resources[key] || 0) + delta, def);
+    if (rec._hasResourceEffects) {
+      for (const def of this.resourceDefs) {
+        const key = def.key;
+        const delta = rec.resourceEffectFor(key);
+        if (delta) this.resources[key] = clampDefValue((this.resources[key] || 0) + delta, def);
+      }
     }
     // apply_effects：istalent_id 是「获得」，deltalent 是「移除」
-    if (rec.isTalentId >= 1 && this.addTalentId(rec.isTalentId)) this.gainedTalents.add(rec.isTalentId);
-    if (rec.deltalent >= 1) {
-      this.removeTalentId(rec.deltalent);
-      this.gainedTalents.delete(rec.deltalent);
+    if (rec._isTalentId >= 1 && this.addTalentId(rec._isTalentId)) this.gainedTalents.add(rec._isTalentId);
+    if (rec._deltalent >= 1) {
+      this.removeTalentId(rec._deltalent);
+      this.gainedTalents.delete(rec._deltalent);
     }
-    if (rec.profession >= 1) this.profession = rec.profession;
-    if (rec.issite >= 1) this.site = rec.issite;
+    if (rec._profession >= 1) this.profession = rec._profession;
+    if (rec._issite >= 1) this.site = rec._issite;
     // apply_event：ismain == 1 的事件进「已消耗」集合，之后不再出现
-    if (rec.ismain === 1) this.consumed.add(rec.id);
+    if (rec._ismain === 1) this.consumed.add(rec.id);
     const attrDeltaText = this.describeDelta(before);
     const resDeltaText = this.baseDescribeResourceDelta(beforeResources);
     const deltaText = resDeltaText
@@ -901,7 +1012,7 @@ class Session {
    * 返回的字符串覆盖 lastDeltaText；未注册钩子时等价于原实现。
    */
   applyEvent(rec) {
-    const fn = this.hookFn('applyEvent');
+    const fn = this._hooks.applyEvent;
     if (!fn) {
       this.baseApplyEvent(rec);
       return;
@@ -927,7 +1038,7 @@ class Session {
 
   /** game_session.year_change：yearChange 钩子接管，调用 base() 执行默认推进 */
   yearChange(rec, lastYear) {
-    const fn = this.hookFn('yearChange');
+    const fn = this._hooks.yearChange;
     if (!fn) {
       this.baseYearChange(rec, lastYear);
       return;
@@ -994,6 +1105,7 @@ class Session {
     this.year = 0;
     this.finished = false;
     this.reason = '';
+    this.mechanicsState = {};
     this.notifyHook('onStart', root);
     return this.enter(root, 0);
   }
@@ -1069,6 +1181,7 @@ class Session {
 
   /** 结局判定：isEnd 钩子可返回布尔值改写（如自定义结局标记） */
   isEnd(rec) {
+    if (!this._hooks.isEnd) return !!this.baseIsEnd(rec);
     const out = this.runHook('isEnd', [rec], () => this.baseIsEnd(rec));
     return typeof out === 'boolean' ? out : !!out;
   }
@@ -1076,10 +1189,12 @@ class Session {
   /** game_session.proceed（0xA7B128） */
   proceed() {
     if (this.finished || !this.current) return false;
-    if (this.isEnd(this.current)) { this.finish('寿终'); return false; }
-    if (this.current.hasChoice) return false;
-    if (this.current.jump && this.current.jump.trim()) {
-      const jumpNext = this.pickJumpTarget(this.current);
+    const cur = this.current;
+    const ended = this._hooks.isEnd ? this.isEnd(cur) : (cur._type === 1 || cur._type === 2);
+    if (ended) { this.finish('寿终'); return false; }
+    if (cur._hasChoice) return false;
+    if (cur._jump) {
+      const jumpNext = this.pickJumpTarget(cur);
       if (jumpNext) return this.enter(jumpNext, jumpNext.years);
       // 反汇编：jump 失败回退到同年 pick_father_event（0xA7B21C）
     }
@@ -1092,6 +1207,48 @@ class Session {
     this.finished = true;
     this.reason = reason || '';
     this.notifyHook('onFinish', this.reason);
+  }
+
+  /**
+   * 把整包进行中一世序列化为 activeRun（ADR-0122）：
+   * 引擎负责 save + extras 的完整约定，应用层不再自行拼装 extras。
+   * 默认世界（无机制状态）输出结构与旧 AppRunState.buildRun 完全一致。
+   */
+  toRunState(worldKey, rootId) {
+    const extras = {
+      talentIds: Array.from(this.talentIds),
+      consumed: Array.from(this.consumed),
+      eventsPlayed: this.eventsPlayed,
+      history: this.history.slice(-80),
+    };
+    if (this.mechanicsState && Object.keys(this.mechanicsState).length) {
+      extras.mechanicsState = JSON.parse(JSON.stringify(this.mechanicsState));
+    }
+    return {
+      world: worldKey,
+      rootId,
+      seed: this.seed,
+      save: this.toSaveData(),
+      extras,
+    };
+  }
+
+  /** 从 activeRun（旧版缺 mechanicsState 也可）恢复；语义等价于 AppRunState.restoreSession。 */
+  restoreRunState(run) {
+    if (!run || !run.save) return false;
+    const extras = run.extras || {};
+    const next = {
+      rootId: Number(run.rootId || 0),
+      seed: run.seed,
+      talentIds: extras.talentIds || [],
+      consumed: extras.consumed || [],
+      history: extras.history || [],
+      eventsPlayed: extras.eventsPlayed || 0,
+    };
+    if (extras.mechanicsState && typeof extras.mechanicsState === 'object' && !Array.isArray(extras.mechanicsState)) {
+      next.mechanicsState = extras.mechanicsState;
+    }
+    return this.restore(run.save, next);
   }
 
   /**
@@ -1180,6 +1337,14 @@ class Session {
     for (const id of extras.talentIds || []) this.addTalentId(toInt(id, 0));
     this.history = Array.isArray(extras.history) ? extras.history.slice() : [];
     this.eventsPlayed = toInt(extras.eventsPlayed, this.history.length);
+    this.mechanicsState = {};
+    if (extras.mechanicsState && typeof extras.mechanicsState === 'object' && !Array.isArray(extras.mechanicsState)) {
+      try {
+        this.mechanicsState = JSON.parse(JSON.stringify(extras.mechanicsState));
+      } catch (e) {
+        this.mechanicsState = {};
+      }
+    }
     this.notifyHook('onRestore', save, extras);
     return true;
   }

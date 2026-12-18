@@ -23,11 +23,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { runSchemaConsistency } from './schema_consistency.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXED_NOW = '2026-12-14T04:00:00.000Z';
 // Update only for an intended gameplay change (and say so in the ADR).
 const EXPECTED_ENGINE_DIGEST = '61a4dd4cd39bad93f83c1b728c7770d3216fa6fba159d66305b44c9f1aa8588f';
+// ADR-0122: xiuxian (4554 events, long lives, heavy branch-year usage) is pinned
+// separately so engine/mechanics refactors get branch-path regression coverage.
+const EXPECTED_XIUXIAN_DIGEST = '036b51e23ed3df72226eb5fdf46d4c3b63e8e4ffc2345157eb76fa3a12326097';
 // ADR-0073: award balls now follow SoulStrengthenController.spawn_award
 // (level_exp formula, RNG order, spawned/delay state) instead of total splitting.
 // ADR-0108: eventVotes removed from Meta profile JSON (votes live in event_votes table).
@@ -85,18 +89,18 @@ function baseContext(extra = {}) {
 
 function loadEngine() {
   const ctx = baseContext();
-  for (const f of ['web/data/magic.js', 'web/core/engine/engine-core.js']) {
+  for (const f of ['web/data/magic.js', 'web/data/xiuxian.js', 'web/core/engine/engine-core.js']) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   }
   assert.ok(ctx.window.IsekaiCore, 'engine-core.js must expose window.IsekaiCore');
   return ctx;
 }
 
-function runEngine(ctx, seed, choosePattern) {
+function runEngine(ctx, seed, choosePattern, worldGlobal = '__WORLD_MAGIC__', rootId = 1000001) {
   const api = ctx.window.IsekaiCore;
-  const world = new api.World(ctx.window.__WORLD_MAGIC__);
+  const world = new api.World(ctx.window[worldGlobal]);
   const session = new api.Session(world, { talents: [] }, seed);
-  assert.equal(session.start(1000001), true);
+  assert.equal(session.start(rootId), true);
   let guard = 0;
   while (!session.finished && guard++ < 5000) {
     if (session.current && session.current.hasChoice) session.choose(choosePattern(guard));
@@ -181,6 +185,7 @@ function digest(value) {
 }
 
 function main() {
+  runSchemaConsistency();
   // The legacy copies are gone for good (ADR-0062); keep it that way.
   for (const legacy of ['web/engine.js', 'web/meta.js']) {
     assert.equal(fs.existsSync(path.join(ROOT, legacy)), false,
@@ -216,6 +221,24 @@ function main() {
   assert.equal(engineDigest, EXPECTED_ENGINE_DIGEST,
     'engine-core behavior digest changed; verify the gameplay change is intended, then update EXPECTED_ENGINE_DIGEST. actual=' + engineDigest);
   console.log('PASS engine-core self-check (40 seeds, digest ' + engineDigest.slice(0, 12) + '…)');
+
+  /* ---------------- engine-core · xiuxian regression ---------------- */
+  const xiuxianRuns = [];
+  for (let i = 0; i < 40; i++) {
+    const seed = 1000 + i * 7919;
+    const pattern = (n) => n % 2 === 0;
+    const r = runEngine(engineCtx, seed, pattern, '__WORLD_XIUXIAN__', 2000001);
+    assert.equal(r.finished, true, `xiuxian seed=${seed} did not finish`);
+    assert.ok(r.eventsPlayed > 0, `xiuxian seed=${seed} played no events`);
+    assert.equal(r.history.length, r.eventsPlayed, `xiuxian seed=${seed} history/eventsPlayed mismatch`);
+    assert.equal(r.eventCount, 4554, 'xiuxian event pool changed');
+    assert.equal(r.rootCount, 3, 'xiuxian root pool changed');
+    xiuxianRuns.push(normalized(r));
+  }
+  const xiuxianDigest = digest(xiuxianRuns);
+  assert.equal(xiuxianDigest, EXPECTED_XIUXIAN_DIGEST,
+    'xiuxian engine behavior digest changed; actual=' + xiuxianDigest);
+  console.log('PASS xiuxian self-check (40 seeds, digest ' + xiuxianDigest.slice(0, 12) + '…)');
 
   /* ---------------- meta-core ---------------- */
   const metaCtx = loadMeta();

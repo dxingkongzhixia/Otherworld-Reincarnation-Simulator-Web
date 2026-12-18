@@ -100,7 +100,8 @@
                 "talentIds": { "$ref": "common.schema.json#/definitions/integerArray" },
                 "consumed": { "$ref": "common.schema.json#/definitions/stringArray" },
                 "eventsPlayed": { "type": "integer", "minimum": 0 },
-                "history": { "type": "array", "maxItems": 10000, "items": { "type": "object", "additionalProperties": true } }
+                "history": { "type": "array", "maxItems": 10000, "items": { "type": "object", "additionalProperties": true } },
+                "mechanicsState": { "type": "object", "additionalProperties": true }
               }
             }
           }
