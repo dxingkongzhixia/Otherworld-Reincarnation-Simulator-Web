@@ -25,6 +25,10 @@ const STEPS = [
   { id: 'contracts', category: 'contract', fast: true, cmd: 'node', args: ['tools/contract-check.mjs', '--all'] },
   { id: 'simulate', category: 'logic', fast: true, cmd: 'node', args: ['tools/simulate.mjs', '60'] },
   { id: 'core-equivalence', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_core_equivalence.mjs'] },
+  { id: 'engine-mechanics', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_engine_mechanics.mjs'] },
+  { id: 'engine-attributes', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_engine_attributes.mjs'] },
+  { id: 'mechanics-script', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_mechanics_script.mjs'] },
+  { id: 'event-designer', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_designer_core.mjs'] },
   { id: 'app-boot', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_app_boot.mjs'] },
   { id: 'app-flow', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_app_flow.mjs'] },
   { id: 'restoration-m1', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_restoration_m1.mjs'] },
@@ -32,6 +36,7 @@ const STEPS = [
   { id: 'restoration-bond', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_restoration_bond.mjs'] },
   { id: 'restoration-m3', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_restoration_m3.mjs'] },
   { id: 'm4-ui', category: 'logic', fast: true, cmd: 'python', args: ['tools/test_m4_ui.py'] },
+  { id: 'content-world', category: 'logic', fast: true, cmd: 'python', args: ['tools/test_content_world.py'] },
   { id: 'save-transfer', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_save_transfer.mjs'] },
   { id: 'store-default', category: 'storage', fast: true, cmd: 'node', args: ['tools/test_store_default.mjs'] },
   { id: 'store-compat', category: 'storage', fast: true, cmd: 'node', args: ['tools/test_store_compat.mjs'] },
@@ -39,6 +44,7 @@ const STEPS = [
   { id: 'store-ports', category: 'storage', fast: true, cmd: 'node', args: ['tools/test_store_ports.mjs'] },
   { id: 'embedded-python', category: 'ops', fast: true, cmd: 'python', args: ['tools/test_embedded_python.py'] },
   { id: 'plugin-manifest', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_plugin_manifest.mjs'] },
+  { id: 'plugin-eventpack', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_plugin_eventpack.mjs'] },
   { id: 'plugin-manager', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_plugin_manager.mjs'] },
   { id: 'plugin-source', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_plugin_source.mjs'], requires: [SQL_DEPS] },
   { id: 'ai-policy', category: 'ai', fast: true, cmd: 'python', args: ['tools/test_ai_policy.py'] },
@@ -60,6 +66,8 @@ const STEPS = [
   { id: 'hosted-votes', category: 'api', fast: false, cmd: 'node', args: ['tools/test_hosted_votes.mjs'], requires: [API_LIBS] },
 
   { id: 'e2e', category: 'browser', fast: false, cmd: 'node', args: ['tools/e2e.mjs', 'xiuxian'], requires: [CHROME, E2E_DEPS] },
+  { id: 'content-world-browser', category: 'browser', fast: false, cmd: 'node', args: ['tools/test_content_world_browser.mjs'], requires: [CHROME, E2E_DEPS] },
+  { id: 'event-designer-browser', category: 'browser', fast: false, cmd: 'node', args: ['tools/test_event_designer_browser.mjs'], requires: [CHROME, E2E_DEPS] },
   { id: 'screen-adaptation', category: 'browser', fast: false, cmd: 'node', args: ['tools/test_screen_adaptation.mjs'], requires: [CHROME, E2E_DEPS] },
   { id: 'restoration-play-ui', category: 'browser', fast: false, cmd: 'node', args: ['tools/test_restoration_play_ui.mjs'], requires: [CHROME, E2E_DEPS] },
   { id: 'restoration-intro-ui', category: 'browser', fast: false, cmd: 'node', args: ['tools/test_restoration_intro_ui.mjs'], requires: [CHROME, E2E_DEPS] },
@@ -78,6 +86,7 @@ const STEPS = [
   { id: 'plugin-host', category: 'plugin', fast: false, cmd: 'node', args: ['tools/test_plugin_host.mjs'], requires: [CHROME, E2E_DEPS] },
   { id: 'plugin-manager-ui', category: 'plugin', fast: false, cmd: 'node', args: ['tools/test_plugin_manager_ui.mjs'], requires: [CHROME, E2E_DEPS] },
   { id: 'plugin-entry', category: 'plugin', fast: false, cmd: 'node', args: ['tools/test_plugin_entry.mjs'], requires: [CHROME, E2E_DEPS] },
+  { id: 'plugin-eventpack-browser', category: 'plugin', fast: false, cmd: 'node', args: ['tools/test_plugin_eventpack_browser.mjs'], requires: [CHROME, E2E_DEPS] },
 ];
 
 function parseArgs(argv) {

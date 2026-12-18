@@ -1,0 +1,19 @@
+{
+  "format": "isekai-world-pack",
+  "version": 1,
+  "id": "magic",
+  "name": "魔幻世界",
+  "order": 20,
+  "playable": true,
+  "randomSelectable": true,
+  "defaultRootId": "1000001",
+  "events": {
+    "base": "data/fdd8e736__blob0__0.json"
+  },
+  "talents": "data/64ac595f__blob0__0.json",
+  "cardClass": "w-magic",
+  "cardAria": "魔法世界",
+  "cardDescription": "events_magic · 6188 条事件",
+  "audio": { "bgmKey": "magic" },
+  "theme": { "worldCut": "magic" }
+}

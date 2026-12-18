@@ -97,7 +97,7 @@
             <button class="btn img-btn img-gift" id="btn-giftcode" aria-label="礼包兑换" data-sfx="ui"></button>
           </div>
           <button class="btn resume" id="btn-resume" type="button" hidden=${true}></button>
-          <div class="version">网页复刻 v0.1 · 原版 v1.6.0</div>
+          <div class="version">网页复刻 v0.1 · 原版 v1.6.0 · <a class="designer-entry" id="btn-designer" href="designer.html">事件设计器</a></div>
           <div class="storage" id="storage-badge"></div>
           <div class="home-tools">
             <button class="btn small ghost store-mode-btn" id="btn-save-transfer" type="button">存档导入 / 导出</button>
@@ -116,22 +116,54 @@
   }
 
   function WorldScreen() {
+    const C = window.IsekaiContent;
+    const worlds = C && C.list ? C.list() : [];
+    const builtinLayout = !C || !worlds.length || !C.isBuiltinLayout || C.isBuiltinLayout();
+    if (builtinLayout) {
+      // 基线（magic/xiuxian/city，无额外内容世界）保持原版 2×2 定位卡片结构
+      return html`<div class="stars"></div>
+        <div class="world-panel">
+          <button class="world-back" id="btn-world-back" type="button" data-back="home" aria-label="返回"></button>
+          <div class="world-list" role="group" aria-label="选择你要转生的世界">
+            <button class="world-card w-xiuxian" data-world="xiuxian" type="button" aria-label="修仙世界">
+              <span class="world-card-label"><b>修仙世界</b><small>events_xiuxian · 4554 条事件</small></span>
+            </button>
+            <button class="world-card w-magic" data-world="magic" type="button" aria-label="魔法世界">
+              <span class="world-card-label"><b>魔幻世界</b><small>events_magic · 6188 条事件</small></span>
+            </button>
+            <button class="world-card w-city disabled" disabled=${true} type="button" aria-label="都市世界：敬请期待">
+              <span class="world-card-label"><b>都市世界</b><small>原版「游玩页面待接入」</small></span>
+            </button>
+            <button class="world-card w-random" id="btn-world-random" type="button" aria-label="随机进入">
+              <span class="world-card-label"><b>随机世界</b><small>随机进入魔幻 / 修仙</small></span>
+            </button>
+          </div>
+        </div>`;
+    }
+    // 动态内容世界布局：已有内容世界 + 可选随机卡
+    const cards = worlds.map((w) => {
+      const disabled = w.playable === false;
+      const cls = ['world-card', w.cardClass || 'world-card--generic']
+        .concat(disabled ? ['disabled'] : [])
+        .join(' ');
+      const style = w.cardArt ? { backgroundImage: 'url("' + w.cardArt + '")' } : null;
+      return html`<button class=${cls} data-world=${w.id} type="button" disabled=${disabled}
+        data-glyph=${String(w.name || w.id || '?').slice(0, 1)}
+        aria-label=${w.cardAria || w.name} style=${style}>
+        <span class="world-card-label"><b>${w.name}</b><small>${w.cardDescription || ''}</small></span>
+      </button>`;
+    });
+    const cands = C.randomCandidates ? C.randomCandidates() : [];
+    if (cands.length) {
+      cards.push(html`<button class="world-card w-random" id="btn-world-random" type="button" aria-label="随机进入">
+        <span class="world-card-label"><b>随机世界</b><small>${C.randomDescription ? C.randomDescription() : '随机进入'}</small></span>
+      </button>`);
+    }
     return html`<div class="stars"></div>
-      <div class="world-panel">
+      <div class="world-panel world-panel--dynamic">
         <button class="world-back" id="btn-world-back" type="button" data-back="home" aria-label="返回"></button>
-        <div class="world-list" role="group" aria-label="选择你要转生的世界">
-          <button class="world-card w-xiuxian" data-world="xiuxian" type="button" aria-label="修仙世界">
-            <span class="world-card-label"><b>修仙世界</b><small>events_xiuxian · 4554 条事件</small></span>
-          </button>
-          <button class="world-card w-magic" data-world="magic" type="button" aria-label="魔法世界">
-            <span class="world-card-label"><b>魔幻世界</b><small>events_magic · 6188 条事件</small></span>
-          </button>
-          <button class="world-card w-city disabled" disabled=${true} type="button" aria-label="都市世界：敬请期待">
-            <span class="world-card-label"><b>都市世界</b><small>原版「游玩页面待接入」</small></span>
-          </button>
-          <button class="world-card w-random" id="btn-world-random" type="button" aria-label="随机进入">
-            <span class="world-card-label"><b>随机世界</b><small>随机进入魔幻 / 修仙</small></span>
-          </button>
+        <div class="world-list world-list--dynamic" role="group" aria-label="选择你要转生的世界">
+          ${cards}
         </div>
       </div>`;
   }

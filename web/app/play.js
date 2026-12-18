@@ -54,18 +54,15 @@
     cloudRightX: 1125,    // 0x376f98
     cloudRightDelta: 2187, // 0x377090
   };
-  const PROPERTY_ATTRS = [
-    { key: 'powerAtt', label: '力量' },
-    { key: 'wisdomAtt', label: '智慧' },
-    { key: 'physiqueAtt', label: '体质' },
-    { key: 'familyAtt', label: '家境' },
+  // ADR-0113 E2：属性页/HUD 按世界声明读取；未声明时回退原版四维分配与八维 HUD。
+  const LEGACY_PROPERTY_SLOTS = [
+    { key: 'powerAtt', attr: 'str', metaKey: 'powerAtt', label: '力量' },
+    { key: 'wisdomAtt', attr: 'wit', metaKey: 'wisdomAtt', label: '智慧' },
+    { key: 'physiqueAtt', attr: 'mag', metaKey: 'physiqueAtt', label: '体质' },
+    { key: 'familyAtt', attr: 'fam', metaKey: 'familyAtt', label: '家境' },
   ];
-  const PROPERTY_SESSION_KEYS = {
-    powerAtt: 'str',
-    wisdomAtt: 'wit',
-    physiqueAtt: 'mag',
-    familyAtt: 'fam',
-  };
+  const LEGACY_PROPERTY_SLOT_KEYS = ['powerAtt', 'wisdomAtt', 'physiqueAtt', 'familyAtt'];
+  const LEGACY_HUD_ATTR_KEYS = ['str', 'wit', 'mag', 'fam', 'phy', 'lick', 'agi', 'charm'];
 
   function create(options) {
     const opts = options || {};
@@ -93,6 +90,69 @@
     let logCurrentKey = null;
     let logChoices = null;
     let worldCutState = null;
+    let selectionSeq = 0;
+
+    function ensureMechanicsLoaded(payload) {
+      const loader = window.IsekaiMechanicsLoader;
+      if (!loader || typeof loader.ensureForPayload !== 'function') return Promise.resolve(true);
+      try {
+        return Promise.resolve(loader.ensureForPayload(payload));
+      } catch (error) {
+        return Promise.reject(error);
+      }
+    }
+
+    function worldProperty() {
+      const w = state.world;
+      if (w && w.property && Array.isArray(w.property.slots) && w.property.slots.length) {
+        return { points: Number(w.property.points) || 0, slots: w.property.slots };
+      }
+      return { points: PROPERTY_START_POINT, slots: LEGACY_PROPERTY_SLOTS };
+    }
+
+    function propertySlots() { return worldProperty().slots; }
+
+    function attrInitialFor(attrKey) {
+      const defs = (state.world && state.world.attributes) || [];
+      const def = defs.find((a) => a.key === attrKey);
+      return def ? (Number(def.initial) || 0) : 0;
+    }
+
+    function slotInitial(slot) {
+      return attrInitialFor(slot.attr || slot.key);
+    }
+
+    function hudLists(session) {
+      const attrDefs = (session && session.attrDefs) || (state.world && state.world.attributes) || ATTRS;
+      const resDefs = (session && session.resourceDefs) || (state.world && state.world.resources) || [];
+      const attrByKey = {};
+      for (const d of attrDefs) attrByKey[d.key] = d;
+      const resByKey = {};
+      for (const d of resDefs) resByKey[d.key] = d;
+      const hud = state.world && state.world.hud;
+      const attrKeys = hud && Array.isArray(hud.attrs) ? hud.attrs : attrDefs.map((d) => d.key);
+      const resKeys = hud && Array.isArray(hud.resources) ? hud.resources : resDefs.map((d) => d.key);
+      return {
+        attrs: attrKeys.map((key) => {
+          const d = attrByKey[key] || { key, label: key };
+          return {
+            key,
+            label: d.label,
+            value: session && session.attrs ? (session.attrs[key] || 0) : 0,
+            generic: LEGACY_HUD_ATTR_KEYS.indexOf(key) < 0,
+          };
+        }),
+        resources: resKeys.map((key) => {
+          const d = resByKey[key] || { key, label: key };
+          return {
+            key,
+            label: d.label,
+            value: session && session.resources ? (session.resources[key] || 0) : 0,
+            generic: true,
+          };
+        }),
+      };
+    }
 
     function nowMs() {
       return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -467,8 +527,13 @@
     }
 
     function rootIdForWorld(key) {
-      // PlayingController.begin_life / PropertyController.enter_life 的 root_id 常量：
+      // 内容世界默认根来自 world pack（defaultRootId）；内置世界缺省回退原版常量：
       //   XIUXIAN = 2000001 (0x1E8481), MAGIC = 1000001 (0x0F4241)
+      const Content = window.IsekaiContent;
+      if (Content && Content.defaultRootId) {
+        const id = Content.defaultRootId(key);
+        if (id) return id;
+      }
       if (key === 'xiuxian') return 2000001;
       if (key === 'magic') return 1000001;
       const roots = state.world ? Session.playableRoots(state.world) : [];
@@ -478,18 +543,35 @@
     /* ---------------- 世界选择 ---------------- */
 
     function selectWorld(key) {
-      state.worldKey = key;
-      const payload = WORLD_DATA[state.worldKey] && WORLD_DATA[state.worldKey].payload();
-      if (!payload) return false;
-      state.world = new World(payload);
-      state.rootId = rootIdForWorld(state.worldKey);
-      beginTalentSelection();
-      return true;
+      const entry = WORLD_DATA[key] || null;
+      const Content = window.IsekaiContent;
+      const payload = entry ? entry.payload() : (Content && Content.payload ? Content.payload(key) : null);
+      if (!payload) return Promise.resolve(false);
+      const seq = ++selectionSeq;
+      return ensureMechanicsLoaded(payload).then(() => {
+        if (seq !== selectionSeq) return false;
+        state.worldKey = key;
+        state.world = new World(payload);
+        state.rootId = rootIdForWorld(state.worldKey);
+        beginTalentSelection();
+        return true;
+      }).catch((error) => {
+        if (window.console && console.error) {
+          console.error('[app] mechanics load failed:', (error && (error.code || error.message)) || error);
+        }
+        return false;
+      });
     }
 
-    /** WorldSelectController.pick_random（VA 0xA9C7F4）：Random.Range(0, 2) → 魔幻 / 修仙 */
+    /** WorldSelectController.pick_random（VA 0xA9C7F4）：从可随机内容世界里等概率选择 */
     function pickRandomWorld() {
-      const key = Math.floor(Math.random() * 2) === 0 ? 'magic' : 'xiuxian';
+      const Content = window.IsekaiContent;
+      let key = '';
+      if (Content && Content.randomCandidates) {
+        const cands = Content.randomCandidates();
+        if (cands.length) key = cands[Math.floor(Math.random() * cands.length)].id;
+      }
+      if (!key) key = Math.floor(Math.random() * 2) === 0 ? 'magic' : 'xiuxian';
       return selectWorld(key);
     }
 
@@ -644,14 +726,18 @@
 
     function enterProperty() {
       const d = Meta.data || {};
-      state.propBase = {
-        powerAtt: Number(d.powerAtt) || 0,
-        wisdomAtt: Number(d.wisdomAtt) || 0,
-        physiqueAtt: Number(d.physiqueAtt) || 0,
-        familyAtt: Number(d.familyAtt) || 0,
-      };
-      state.propAdd = { powerAtt: 0, wisdomAtt: 0, physiqueAtt: 0, familyAtt: 0 };
-      state.available = PROPERTY_START_POINT;
+      const slots = propertySlots();
+      state.propBase = {};
+      state.propAdd = {};
+      for (const slot of slots) {
+        state.propBase[slot.key] = slot.metaKey ? (Number(d[slot.metaKey]) || 0) : 0;
+        state.propAdd[slot.key] = 0;
+      }
+      state.available = worldProperty().points;
+      if (!attrsView) {
+        const list = $('#attr-list');
+        if (list) list.dataset.built = '';
+      }
       ensurePropertyRows();
       renderProperty();
       show('attrs');
@@ -660,11 +746,13 @@
     function propertyRows(base, add) {
       const b = base || {};
       const a = add || {};
-      return PROPERTY_ATTRS.map((attr) => ({
-        key: attr.key,
-        label: attr.label,
-        value: (Number(b[attr.key]) || 0) + (Number(a[attr.key]) || 0),
-        minusDisabled: (Number(a[attr.key]) || 0) < 1,
+      return propertySlots().map((slot) => ({
+        key: slot.key,
+        attr: slot.attr || slot.key,
+        label: slot.label,
+        generic: LEGACY_PROPERTY_SLOT_KEYS.indexOf(slot.key) < 0,
+        value: slotInitial(slot) + (Number(b[slot.key]) || 0) + (Number(a[slot.key]) || 0),
+        minusDisabled: (Number(a[slot.key]) || 0) < 1,
         plusDisabled: (Number(state.available) || 0) < 1,
       }));
     }
@@ -675,12 +763,13 @@
       if (!list || list.dataset.built === '1') return;
       list.dataset.built = '1';
       list.innerHTML = '';
-      for (const a of PROPERTY_ATTRS) {
+      for (const a of propertySlots()) {
+        const generic = LEGACY_PROPERTY_SLOT_KEYS.indexOf(a.key) < 0;
         const row = document.createElement('div');
-        row.className = 'attr-row attr-' + a.key;
+        row.className = 'attr-row attr-' + a.key + (generic ? ' is-generic' : '');
         row.dataset.k = a.key;
         row.innerHTML = `
-          <span class="name">${a.label}</span>
+          <span class="name">${escapeHtml(a.label)}</span>
           <button type="button" data-k="${a.key}" data-d="-1">−</button>
           <span class="val" data-val="${a.key}">0</span>
           <button type="button" data-k="${a.key}" data-d="1">＋</button>`;
@@ -738,20 +827,17 @@
     }
 
     function randomPropertyPoints() {
-      // PropertyController.random_points:
-      // 依次 Random.Range(0, remaining) 三次，剩余全部给家境；保留已有 add_*。
+      // PropertyController.random_points：依次 Random.Range(0, remaining) 给前 n-1 行，
+      // 剩余全部给最后一行；默认四行时与原版 3 次随机 + 家境拿剩余完全一致。
+      const slots = propertySlots();
       let remaining = state.available;
-      if (remaining < 1) return;
-      const r1 = Math.floor(Math.random() * remaining);
-      remaining -= r1;
-      const r2 = Math.floor(Math.random() * remaining);
-      remaining -= r2;
-      const r3 = Math.floor(Math.random() * remaining);
-      remaining -= r3;
-      state.propAdd.powerAtt += r1;
-      state.propAdd.wisdomAtt += r2;
-      state.propAdd.physiqueAtt += r3;
-      state.propAdd.familyAtt += remaining;
+      if (remaining < 1 || !slots.length) return;
+      for (let i = 0; i < slots.length - 1; i++) {
+        const r = Math.floor(Math.random() * remaining);
+        remaining -= r;
+        state.propAdd[slots[i].key] += r;
+      }
+      state.propAdd[slots[slots.length - 1].key] += remaining;
       state.available = 0;
       renderProperty();
     }
@@ -771,9 +857,9 @@
         return;
       }
       // 非 Preact 环境回退：手写 DOM 更新（VM/裁剪环境仍可运行）。
-      for (const a of PROPERTY_ATTRS) {
+      for (const a of propertySlots()) {
         const val = document.querySelector(`[data-val="${a.key}"]`);
-        if (val) val.textContent = String((Number(base[a.key]) || 0) + (Number(add[a.key]) || 0));
+        if (val) val.textContent = String(slotInitial(a) + (Number(base[a.key]) || 0) + (Number(add[a.key]) || 0));
         const row = document.querySelector(`#attr-list .attr-row[data-k="${a.key}"]`);
         if (row) {
           const minus = row.querySelector('button[data-d="-1"]');
@@ -821,10 +907,15 @@
 
     function playWorldCutTo(worldKey) {
       if (PLAY_FAST || typeof document === 'undefined' || !document.body) return;
+      const Content = window.IsekaiContent;
+      const cut = Content && Content.worldCut
+        ? Content.worldCut(worldKey)
+        : (worldKey === 'xiuxian' ? 'xiuxian' : (worldKey === 'magic' ? 'magic' : 'none'));
+      if (cut === 'none') return;
       cancelWorldCutTo();
       const old = document.getElementById('world-cut-to');
       if (old && old.parentNode) old.parentNode.removeChild(old);
-      const isXiuxian = worldKey === 'xiuxian';
+      const isXiuxian = cut === 'xiuxian';
       const totalMs = isXiuxian ? WORLD_CUT_TOTAL_MS.xiuxian : WORLD_CUT_TOTAL_MS.magic;
       const geom = WORLD_CUT_GEOM;
       const el = document.createElement('div');
@@ -913,13 +1004,12 @@
       const base = state.propBase || {};
       const add = state.propAdd || {};
       const session = new Session(state.world, { talents: talentPool() }, Date.now() & 0x7fffffff);
-      session.attrs = {
-        str: (Number(base.powerAtt) || 0) + (Number(add.powerAtt) || 0),
-        wit: (Number(base.wisdomAtt) || 0) + (Number(add.wisdomAtt) || 0),
-        mag: (Number(base.physiqueAtt) || 0) + (Number(add.physiqueAtt) || 0),
-        fam: (Number(base.familyAtt) || 0) + (Number(add.familyAtt) || 0),
-        phy: 0, lick: 0, agi: 0, charm: 0,
-      };
+      // Session 已按世界属性声明写入 initial；属性页分配的槽位再叠加到对应属性上。
+      for (const slot of propertySlots()) {
+        const attr = slot.attr || slot.key;
+        const current = Number(session.attrs[attr]) || 0;
+        session.attrs[attr] = current + (Number(base[slot.key]) || 0) + (Number(add[slot.key]) || 0);
+      }
       for (const t of state.chosenTalents) session.addTalentId(Number(t.id));
       // 羁绊天赋 89–93：friendship_store.apply_talents 在开局前并进本局天赋 id 列表
       for (const id of Meta.bondTalentIds()) session.addTalentId(id);
@@ -947,13 +1037,15 @@
 
     function renderHud() {
       const session = state.session;
+      const cells = hudLists(session);
       if (playView) {
         // 组件模式：HUD/年龄条整屏更新（app/ui/play-screen.js）；#log 保持非托管容器。
         playView.update({
           year: session.year,
           eventsPlayed: session.eventsPlayed,
           worldName: state.world ? state.world.name : '',
-          attrs: ATTRS.map((a) => ({ key: a.key, label: a.label, value: session.attrs[a.key] })),
+          attrs: cells.attrs,
+          resources: cells.resources,
           proceedDisabled: playProceedDisabled,
         });
         return;
@@ -967,7 +1059,10 @@
       const existing = document.querySelector('.age-line');
       if (existing) existing.replaceWith(ageLine);
       else hud.before(ageLine);
-      hud.innerHTML = ATTRS.map((a) => `<div class="cell attr-${a.key}">${a.label}<b>${session.attrs[a.key]}</b></div>`).join('');
+      hud.innerHTML = cells.attrs.map((a) =>
+        `<div class="cell attr-${a.key}${a.generic ? ' is-generic' : ''}">${escapeHtml(a.label)}<b>${a.value}</b></div>`).join('') +
+        cells.resources.map((r) =>
+          `<div class="cell resource-${r.key} is-generic">${escapeHtml(r.label)}<b>${r.value}</b></div>`).join('');
     }
 
     function setProceedDisabled(disabled) {
@@ -1103,37 +1198,44 @@
     /** game_session.restore：重开一份 Session，按存档回到当时那条事件 */
     function resumeRun() {
       const run = state.runSave;
-      if (!run || !run.save || !WORLD_DATA[run.world]) return false;
+      if (!run || !run.save || !WORLD_DATA[run.world]) return Promise.resolve(false);
       const payload = WORLD_DATA[run.world].payload();
-      if (!payload) return false;
-      state.worldKey = run.world;
-      state.world = new World(payload);
-      state.rootId = Number(run.rootId || 0);
-      state.session = new Session(state.world, { talents: TALENTS[state.worldKey] || [] }, Number(run.seed || 0));
-      const ok = AppRunState.restoreSession(state.session, run);
-      if (!ok) {
-        state.session = null;
-        state.runSave = null;
-        if (Store && Store.clearRun) {
-          if (checkpoint && checkpoint.critical) {
-            checkpoint.critical('resume-failed', () => Store.clearRun()).catch(() => {});
-          } else {
-            Store.clearRun();
+      if (!payload) return Promise.resolve(false);
+      return ensureMechanicsLoaded(payload).then(() => {
+        state.worldKey = run.world;
+        state.world = new World(payload);
+        state.rootId = Number(run.rootId || 0);
+        state.session = new Session(state.world, { talents: TALENTS[state.worldKey] || [] }, Number(run.seed || 0));
+        const ok = AppRunState.restoreSession(state.session, run);
+        if (!ok) {
+          state.session = null;
+          state.runSave = null;
+          if (Store && Store.clearRun) {
+            if (checkpoint && checkpoint.critical) {
+              checkpoint.critical('resume-failed', () => Store.clearRun()).catch(() => {});
+            } else {
+              Store.clearRun();
+            }
           }
+          paintResume();
+          return false;
         }
-        paintResume();
+        state.ending = false;
+        state.nextAdvanceAt = 0;
+        removeDeathAnim();
+        clearLog();
+        renderHistory(0);
+        renderHud();
+        renderCurrent(false, state.session.history.length);
+        show('play');
+        scrollLogToBottom();
+        return true;
+      }).catch((error) => {
+        if (window.console && console.error) {
+          console.error('[app] mechanics load failed:', (error && (error.code || error.message)) || error);
+        }
         return false;
-      }
-      state.ending = false;
-      state.nextAdvanceAt = 0;
-      removeDeathAnim();
-      clearLog();
-      renderHistory(0);
-      renderHud();
-      renderCurrent(false, state.session.history.length);
-      show('play');
-      scrollLogToBottom();
-      return true;
+      });
     }
 
     function deathSummaryText(s, talents, attrText) {
@@ -1214,7 +1316,11 @@
       }
       paintResume();
       const talents = s.talents.map((t) => t.name).join('、') || '无';
-      const attrText = ATTRS.map((a) => `${a.label} ${s.attrs[a.key]}`).join('　');
+      const attrDefs = s.attrDefs || ATTRS;
+      let attrText = attrDefs.map((a) => `${a.label} ${s.attrs[a.key]}`).join('　');
+      if (s.resourceDefs && s.resourceDefs.length) {
+        attrText += '　' + s.resourceDefs.map((r) => `${r.label} ${s.resources[r.key]}`).join('　');
+      }
       const summaryText = deathSummaryText(s, talents, attrText);
       state.lastSummary = summaryText;
       const lastContent = s.history.length ? s.history[s.history.length - 1].content : '';
@@ -1325,6 +1431,7 @@
           eventsPlayed: 0,
           worldName: '',
           attrs: ATTRS.map((a) => ({ key: a.key, label: a.label, value: 0 })),
+          resources: [],
           proceedDisabled: false,
         });
       }

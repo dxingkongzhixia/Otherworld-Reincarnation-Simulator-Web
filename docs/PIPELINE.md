@@ -162,8 +162,8 @@ python server\api_v1.py --db _tmp\api.db --port 8896
 ## 8. 验证
 
 ```powershell
-node tools\check.mjs --json          # fast 门禁（31 步）
-node tools\check.mjs --all --json    # 全量门禁（54 步，含 Chrome/hosted）
+node tools\check.mjs --json          # fast 门禁（37 步）
+node tools\check.mjs --all --json    # 全量门禁（63 步，含 Chrome/hosted）
 node tools\simulate.mjs 60           # 引擎无头跑 120 世
 node tools\e2e.mjs xiuxian           # 主流程（真实 Chrome）
 node tools\e2e_meta.mjs              # 灵魂强化 / 羁绊

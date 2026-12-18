@@ -45,8 +45,8 @@
 
 ## 2. 当前基线与工具环境
 
-- fast gate：`node tools/check.mjs --json` → **31/31 PASS**（2026-12-18 实测）
-- 全量门禁：`node tools/check.mjs --all --json` → **54/54 PASS**（2026-12-18 实测，含浏览器/hosted）
+- fast gate：`node tools/check.mjs --json` → **37/37 PASS**（2026-12-18 实测）
+- 全量门禁：`node tools/check.mjs --all --json` → **63/63 PASS**（2026-12-18 实测，含浏览器/hosted）
 - 屏幕适配：`node tools/test_screen_adaptation.mjs` → **146/146 PASS**
   （桌面 1366×768 / 1024×768 / 1920×1080、手机 390×844、异型屏 393×852、横屏 844×390；安全区用 CDP `Emulation.setSafeAreaInsetsOverride` 验证真实 `env(safe-area-inset-*)`）
 - 当前浏览器流程（均在 `check.mjs --all`）：`e2e.mjs`、`test_screen_adaptation.mjs`、`test_restoration_play_ui.mjs`、`test_restoration_intro_ui.mjs`、`test_restoration_audio_triggers.mjs`、`test_restoration_worldcut.mjs`、`test_restoration_strengthen.mjs`、`test_restoration_bond_ui.mjs`、`e2e_meta.mjs`、`e2e_gift.mjs`、`e2e_local.mjs`、`test_resource_chain.mjs`、`test_resource_cache_protocols.mjs`、`test_local_entry.mjs`、`test_remote_entry.mjs`、`test_hosted_browser.mjs`、`test_plugin_host.mjs`、`test_plugin_manager_ui.mjs`、`test_plugin_entry.mjs`
@@ -177,8 +177,8 @@ python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db
 ### 必跑门禁
 
 ```powershell
-node tools/check.mjs --json                       # fast gate：31/31 PASS
-node tools/check.mjs --all --json                 # 全量门禁：54/54 PASS（约 2m20s）
+node tools/check.mjs --json                       # fast gate：37/37 PASS
+node tools/check.mjs --all --json                 # 全量门禁：63/63 PASS（约 2m20s）
 python tools/test_m4_ui.py                        # 贴图映射/manifest/主题接线/静态断言
 node tools/test_screen_adaptation.mjs             # 146/146 PASS（几何/多栏/安全区/Spine）
 node tools/test_resource_chain.mjs                # 资源链 local → relay → server → placeholder
@@ -208,8 +208,8 @@ node tools/e2e_meta.mjs / e2e_gift.mjs / e2e_local.mjs / test_local_entry.mjs
 
 ## 7. 接手后的建议第一步
 
-1. 先跑 `node tools/check.mjs --json` 和 `node tools/test_screen_adaptation.mjs` 确认基线（应分别为 31/31、146/146）。
+1. 先跑 `node tools/check.mjs --json` 和 `node tools/test_screen_adaptation.mjs` 确认基线（应分别为 37/37、146/146）。
 2. 启动本地预览，在桌面 1366×768 / 1920×1080 和手机 390×844 下各截一次图，对照 `docs/UI-SPEC.md` 与 `docs/shots` 列出 3～5 个最明显的视觉问题。
 3. 优先处理“高收益、低风险”的 CSS 视觉优化（间距、排版、层次、hover/active/过渡、低风险贴图对齐），每次改完跑 `test_m4_ui.py` + `test_screen_adaptation.mjs` + 受影响屏幕测试。
-4. 涉及心形乘色、羁绊面板动画、缺失贴图接入等难点时，先写小 ADR（放 `docs/decisions/`，下一个可用编号为 ADR-0111）记录证据/取舍，再实现并补测试。
+4. 涉及心形乘色、羁绊面板动画、缺失贴图接入等难点时，先写小 ADR（放 `docs/decisions/`，下一个可用编号为 ADR-0122）记录证据/取舍，再实现并补测试。
 5. 每次交接/暂停时更新 `docs/HANDOVER.md` 顶部与 `docs/HANDOVER-V2.md` 的当前状态，保持「测试基线 + 未提交改动 + 剩余项」清晰。

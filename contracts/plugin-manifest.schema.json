@@ -19,7 +19,7 @@
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "enum": ["read:session", "read:history", "write:ui", "storage", "network"]
+        "enum": ["read:session", "read:history", "write:ui", "storage", "network", "content:events"]
       }
     },
     "network": {

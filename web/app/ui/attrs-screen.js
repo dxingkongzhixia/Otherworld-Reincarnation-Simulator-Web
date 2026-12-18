@@ -75,7 +75,7 @@
 
   function AttrRow(props) {
     const { attr, value, minusDisabled, plusDisabled, onStep } = props;
-    return html`<div class=${'attr-row attr-' + attr.key} data-k=${attr.key}>
+    return html`<div class=${'attr-row attr-' + attr.key + (attr.generic ? ' is-generic' : '')} data-k=${attr.key}>
       <span class="name">${attr.label}</span>
       <${AttrButton} attrKey=${attr.key} delta=${-1} disabled=${minusDisabled} onStep=${onStep} />
       <span class="val" data-val=${attr.key}>${String(value)}</span>
@@ -99,7 +99,7 @@
       <div class="attr-list" id="attr-list">
         ${rows.map((row) => html`<${AttrRow}
           key=${row.key}
-          attr=${{ key: row.key, label: row.label }}
+          attr=${{ key: row.key, label: row.label, generic: !!row.generic }}
           value=${row.value}
           minusDisabled=${row.minusDisabled}
           plusDisabled=${row.plusDisabled}

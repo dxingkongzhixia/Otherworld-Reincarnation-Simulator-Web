@@ -34,7 +34,7 @@
 
   function lifeRecord(session, worldKey, rootId, expGain) {
     if (!session) return null;
-    return {
+    const rec = {
       world: worldKey,
       seed: session.seed,
       rootId: rootId,
@@ -52,6 +52,11 @@
         delta: h.delta,
       })),
     };
+    // E2：自定义资源只在其世界存在时附加，历史世界人生流水保持原字段。
+    if (session.resourceDefs && session.resourceDefs.length) {
+      rec.resources = Object.assign({}, session.resources);
+    }
+    return rec;
   }
 
   window.AppRunState = {

@@ -136,7 +136,11 @@ async function main() {
     assert.deepEqual([lstats['2000001'].likeDelta, lstats['2000001'].myVote], [1, 1]);
     assert.deepEqual([lstats['2999999'].likeDelta, lstats['2999999'].myVote], [0, 0]);
     assert.deepEqual([lstats.missing.likeDelta, lstats.missing.myVote], [0, 0]);
-    await assert.rejects(local.setEventVote({ world: 'invalid', eventId: '1', value: 1 }), (e) => e.code === 'VALIDATION_FAILED');
+    await assert.rejects(local.setEventVote({ world: 'invalid world!', eventId: '1', value: 1 }), (e) => e.code === 'VALIDATION_FAILED');
+    // ADR-0111: well-formed content-world ids are accepted by storage/votes
+    const cwvote = await local.setEventVote({ world: 'demo_world', eventId: '9000001', value: 1 });
+    assert.deepEqual([cwvote.likeDelta, cwvote.myVote], [1, 1]);
+    await local.setEventVote({ world: 'demo_world', eventId: '9000001', value: 0 });
     await assert.rejects(local.setEventVote({ world: 'xiuxian', eventId: '1', value: 2 }), (e) => e.code === 'VALIDATION_FAILED');
 
     lsnap = await local.loadSnapshot();

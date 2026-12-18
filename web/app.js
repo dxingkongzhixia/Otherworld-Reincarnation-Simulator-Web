@@ -11,10 +11,14 @@ if (window.__ISEKAI_FILE_BLOCKED__) return;
  *   app/boot.js         启动时探测存档后端
  *   app/checkpoint-coordinator.js  app 级 run checkpoint 调度（debounce / pagehide / critical）
  */
-const WORLD_DATA = {
+/* 世界列表来自内容注册表（web/data/worlds.js → window.__WORLDS__ → IsekaiContent）；
+   缺省回退内置 magic/xiuxian/city。新内容世界无需改这里。 */
+const Content = window.IsekaiContent || null;
+const WORLD_DATA = Content && Content.payloadMap ? Content.payloadMap() : {
   magic: { payload: () => window.__WORLD_MAGIC__, label: '魔幻世界' },
   xiuxian: { payload: () => window.__WORLD_XIUXIAN__, label: '修仙世界' },
 };
+if (Content && Content.registerAudio) Content.registerAudio();
 const TALENTS = window.__TALENTS__ || {};
 
 const Store = window.Store;

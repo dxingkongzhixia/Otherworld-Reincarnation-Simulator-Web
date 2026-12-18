@@ -64,8 +64,8 @@
 
 ## 8. 质量门禁与测试（2026-12-18 实测）
 
-- fast gate：`node tools/check.mjs --json` **31 步，31/31 PASS**（本机含 `source/`）。
-- full gate：`node tools/check.mjs --all --json` **54 步，54/54 PASS**（含 Chrome 浏览器 E2E、hosted API/投票、插件、备份恢复、部署模板等）。
+- fast gate：`node tools/check.mjs --json` **37 步，37/37 PASS**（本机含 `source/`）。
+- full gate：`node tools/check.mjs --all --json` **63 步，63/63 PASS**（含 Chrome 浏览器 E2E、hosted API/投票、插件、备份恢复、部署模板等）。
 - 契约门禁：`contract-check`（schema 语法/meta/`$ref`/valid-invalid 样例/业务规则/敏感字段）。
 - 浏览器回归：`e2e`、`screen-adaptation`（146 项断言）、`restoration-play-ui/intro-ui/audio-triggers/worldcut/strengthen/bond-ui`、`e2e-meta`、`e2e-gift`、`e2e-local`、`resource-chain`、`resource-cache-protocols`、`local-entry`、`remote-entry`、`hosted-browser`、`plugin-host/manager-ui/entry`。
 - 其他：`core-equivalence` 行为摘要、`embedded-python`、`backup-restore`、`resource-guard`、`deploy-templates`、`hosted-policy`、AI 策略/服务、reverse-kit 等。
@@ -96,7 +96,7 @@
 2. **上手门槛低、无构建**：一条 `start-local.bat/.sh` 即可玩，无 Node/npm/Python 预装要求（内置运行库），无打包器；缺资源自动简易模式。
 3. **架构收敛**：两种存储模式 + v6 单一 Schema + StorePort/StoreCompat 分层，v1/v4/browser 多套遗留已清理，复杂度显著下降。
 4. **安全边界认真**：HttpOnly cookie 会话、会话绑定 CSRF、Origin/Referer/Content-Type 三重闸、限速与退避锁定持久化、投票每 IP 一票与 XFF 信任边界、导出不含敏感信息、插件沙箱。
-5. **测试与门禁可复用**：fast 31 步 + full 54 步本地全绿；契约、策略单测、浏览器 E2E、备份恢复、部署模板、Windows 运行库 CI job 均有覆盖。
+5. **测试与门禁可复用**：fast 37 步 + full 63 步本地全绿；契约、策略单测、浏览器 E2E、备份恢复、部署模板、Windows 运行库 CI job 均有覆盖。
 6. **AI 预留干净**：契约把「Key 只在服务端、客户端不能传 system prompt/存档/revision、AI 不进存档、拒绝不泄露枚举」写成门禁。
 7. **合规意识**：素材/APK/存档不入库，资源恢复走独立链，公开仓库只留代码、文字数据与运行库压缩包。
 

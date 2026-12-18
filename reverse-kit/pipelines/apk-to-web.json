@@ -89,8 +89,8 @@
       "id": "build-web-data",
       "command": "python tools/build_web_data.py data web/data",
       "tool": "python",
-      "inputs": ["data", "tools/build_web_data.py"],
-      "outputs": ["web/data/magic.js", "web/data/xiuxian.js", "web/data/talents.js"]
+      "inputs": ["data", "content/worlds", "tools/build_web_data.py"],
+      "outputs": ["web/data/magic.js", "web/data/xiuxian.js", "web/data/talents.js", "web/data/worlds.js"]
     },
     {
       "id": "build-web-meta",

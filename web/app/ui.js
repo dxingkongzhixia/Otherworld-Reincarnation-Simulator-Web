@@ -30,10 +30,38 @@
 
     /* ---------------- 音频 ---------------- */
 
-    /** GameFlow.apply_state：只有 Playing(5) 用世界 BGM，其余状态都播主菜单 BGM */
+    /** GameFlow.apply_state：只有 Playing(5) 用世界 BGM，其余状态都播主菜单 BGM；
+       内容世界可从 world pack 的 audio.bgmKey/bgm 取 BGM，缺省回落到主菜单 BGM */
     function bgmFor(screenId) {
-      if (state.worldKey && (screenId === 'play' || screenId === 'death')) return state.worldKey;
+      if (state.worldKey && (screenId === 'play' || screenId === 'death')) {
+        const Content = window.IsekaiContent;
+        if (Content && Content.bgmKey) return Content.bgmKey(state.worldKey);
+        return state.worldKey;
+      }
       return 'home';
+    }
+
+    function worldAssetUrl(value) {
+      const s = String(value || '').trim();
+      if (!s) return '';
+      if (/^(assets\/|https?:|data:)/.test(s)) return s;
+      return 'assets/' + s.replace(/\.(png|jpg|jpeg|webp)$/i, '') + '.png';
+    }
+
+    function applyWorldThemeVars(app, key) {
+      if (!app) return;
+      const Content = window.IsekaiContent;
+      const theme = (Content && Content.worldTheme && key) ? Content.worldTheme(key) : {};
+      const map = {
+        playBg: '--world-play-bg',
+        titleBg: '--world-title-bg',
+        logBg: '--world-log-bg',
+      };
+      Object.keys(map).forEach((k) => {
+        const url = worldAssetUrl(theme[k]);
+        if (url) app.style.setProperty(map[k], 'url("' + url + '")');
+        else app.style.removeProperty(map[k]);
+      });
     }
 
     function unlockAudio() {
@@ -139,6 +167,7 @@
       const app = document.getElementById('app');
       if (app) {
         app.dataset.world = state.worldKey || '';
+        applyWorldThemeVars(app, state.worldKey || '');
         app.classList.toggle('intro-mode', id === 'advice' || id === 'loading');
       }
       window.scrollTo(0, 0);

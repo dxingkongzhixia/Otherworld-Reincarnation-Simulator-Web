@@ -508,6 +508,67 @@ def main():
           all('eventVotes' not in p['profile'] and p['profile'].get('level') in (1, 3) for p in profiles_json),
           profiles_json)
 
+    # --- ADR-0116: server-mode event designer admin key ---
+    designer_api = api(designer_key='secret-key')
+    check('designer key verifies', designer_api.verify_designer_key({'key': 'secret-key'}).get('designer') is True)
+    for label, body, code, status in [
+        ('wrong designer key rejected', {'key': 'wrong'}, 'ADMIN_KEY_INVALID', 403),
+        ('empty designer key rejected', {'key': ''}, 'ADMIN_KEY_INVALID', 403),
+    ]:
+        try:
+            designer_api.verify_designer_key(body)
+            check(label, False, 'no error')
+        except api_v1.StoreError as exc:
+            check(label, exc.code == code and exc.status == status, (exc.code, exc.status))
+    try:
+        api(designer_key='').verify_designer_key({'key': 'anything'})
+        check('unconfigured designer key returns 503', False, 'no error')
+    except api_v1.StoreError as exc:
+        check('unconfigured designer key returns 503', exc.code == 'SERVER_UNAVAILABLE' and exc.status == 503, (exc.code, exc.status))
+    old_env = os.environ.get('ISEKAI_DESIGNER_KEY')
+    try:
+        os.environ['ISEKAI_DESIGNER_KEY'] = 'env-secret'
+        check('designer key falls back to ISEKAI_DESIGNER_KEY', api(designer_key=None).verify_designer_key({'key': 'env-secret'}).get('designer') is True)
+    finally:
+        if old_env is None:
+            os.environ.pop('ISEKAI_DESIGNER_KEY', None)
+        else:
+            os.environ['ISEKAI_DESIGNER_KEY'] = old_env
+    # handler route wiring: real loopback HTTP POST -> origin guard + JSON + status codes
+    import threading
+    from http.server import ThreadingHTTPServer
+    from urllib.request import Request, urlopen
+    from urllib.error import HTTPError
+    route_api, route_db = fresh_db('designer-route.db', allow_origins='*', designer_key='secret-key')
+    class RouteHandler(api_v1.Handler):
+        api = route_api
+    route_server = ThreadingHTTPServer(('127.0.0.1', 0), RouteHandler)
+    route_thread = threading.Thread(target=route_server.serve_forever, kwargs={'poll_interval': 0.02})
+    route_thread.daemon = True
+    route_thread.start()
+    try:
+        origin = 'http://127.0.0.1:%d' % route_server.server_address[1]
+        endpoint = origin + '/api/v1/admin/designer/verify'
+        def post(body, hdr_origin=origin):
+            data = json.dumps(body).encode('utf-8')
+            req = Request(endpoint, data=data, method='POST', headers={
+                'Content-Type': 'application/json; charset=utf-8', 'Origin': hdr_origin,
+            })
+            try:
+                with urlopen(req, timeout=5) as resp:
+                    return resp.status, json.loads(resp.read().decode('utf-8'))
+            except HTTPError as exc:
+                return exc.code, json.loads(exc.read().decode('utf-8'))
+        st, payload = post({'key': 'secret-key'})
+        check('designer verify route success', st == 200 and payload.get('ok') is True and payload.get('data', {}).get('designer') is True, (st, payload))
+        st, payload = post({'key': 'nope'})
+        check('designer verify route wrong key 403', st == 403 and payload.get('error', {}).get('code') == 'ADMIN_KEY_INVALID', (st, payload))
+        st, payload = post({'key': 'secret-key'}, hdr_origin='https://evil.example')
+        check('designer verify route denies foreign origin', st == 403 and payload.get('error', {}).get('code') == 'ORIGIN_DENIED', (st, payload))
+    finally:
+        route_server.shutdown()
+        route_server.server_close()
+
     # --- helpers ---
     check('request_host strips port', api_v1.request_host('127.0.0.1:8896') == '127.0.0.1')
     check('request_host handles ipv6', api_v1.request_host('[::1]:8896') == '::1')

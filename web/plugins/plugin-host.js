@@ -7,7 +7,7 @@
 (() => {
   const CHANNEL = 'isekai-plugin';
   const VERSION = 1;
-  const PERMISSIONS = ['read:session', 'read:history', 'write:ui', 'storage', 'network'];
+  const PERMISSIONS = ['read:session', 'read:history', 'write:ui', 'storage', 'network', 'content:events'];
   const MANIFEST_KEYS = ['id', 'name', 'version', 'apiVersion', 'entry', 'permissions', 'network', 'storage'];
   const MAX_QUOTA = 10 * 1024 * 1024;
 
@@ -179,6 +179,7 @@
     this._readyPromise = null;
     this._listener = null;
     this._timeout = null;
+    this._eventPackActive = false;
   }
 
   PluginHost.prototype.start = async function start() {
@@ -329,6 +330,23 @@
       this._require('network');
       return await this._network(payload);
     }
+    if (method === 'eventpack.set') {
+      this._require('content:events');
+      const packs = window.PluginEventPack;
+      if (!packs || typeof packs.setPluginPack !== 'function') {
+        throw err('EVENTPACK_UNAVAILABLE', 'plugin event pack module is not loaded');
+      }
+      const result = packs.setPluginPack(this.manifest.id, payload);
+      this._eventPackActive = true;
+      return result;
+    }
+    if (method === 'eventpack.clear') {
+      this._require('content:events');
+      const packs = window.PluginEventPack;
+      if (packs && typeof packs.clearPluginPack === 'function') packs.clearPluginPack(this.manifest.id);
+      this._eventPackActive = false;
+      return { ok: true };
+    }
     throw err('PLUGIN_METHOD_UNSUPPORTED', 'unsupported method: ' + method);
   };
 
@@ -374,6 +392,10 @@
     if (this._timeout) clearTimeout(this._timeout);
     if (this._listener) window.removeEventListener('message', this._listener);
     if (this.iframe && this.iframe.parentNode) this.iframe.parentNode.removeChild(this.iframe);
+    if (this._eventPackActive && window.PluginEventPack && typeof window.PluginEventPack.clearPluginPack === 'function') {
+      try { window.PluginEventPack.clearPluginPack(this.manifest.id); } catch (e) { /* ignore */ }
+    }
+    this._eventPackActive = false;
     this.iframe = null;
     this.ready = false;
     return this;

@@ -1551,6 +1551,7 @@ html.ui-art-ready #screen-attrs #btn-roll {
 #screen-attrs .attr-row.attr-wisdomAtt .name::before { background-image: url("assets/icon_wit.png"); }
 #screen-attrs .attr-row.attr-physiqueAtt .name::before { background-image: url("assets/icon_phy.png"); }
 #screen-attrs .attr-row.attr-familyAtt .name::before { background-image: url("assets/icon_fam.png"); }
+#screen-attrs .attr-row.is-generic .name::before { display: none; }
 html.ui-art-ready #screen-attrs .attr-row button {
   width: 40px;
   height: 40px;
@@ -1733,6 +1734,8 @@ html.ui-art-ready #screen-talents #btn-talent-back:hover { filter: brightness(1.
 
 /* 原版 TalentPage 底部按钮：HaveAllTalent(左) / Reroll(右) / Submit(居中下一行)；
    HaveAllTalent=HaveAllTalent_is.png，Reroll=Talent_btn.png+四字图标，Submit=isAttribute.png(禁用 unAttribute.png) */
+/* 按钮贴图原始尺寸 330×68（两枚）与 262×68（提交），按 1:1 原生像素显示避免放大发糊：
+   页脚 680 = 330 + 20 + 330，两列等宽正好贴图原尺寸。 */
 html.ui-art-ready #screen-talents .play-footer {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1740,7 +1743,7 @@ html.ui-art-ready #screen-talents .play-footer {
   row-gap: clamp(6px, 1.4vh, 10px);
   align-items: center;
   justify-items: center;
-  width: min(calc(var(--stage-w) - 48px - var(--safe-left) - var(--safe-right)), 960px);
+  width: min(calc(var(--stage-w) - 48px - var(--safe-left) - var(--safe-right)), 680px);
   margin: auto auto 0;
   padding-top: clamp(8px, 2.4vh, 22px);
 }
@@ -1749,7 +1752,7 @@ html.ui-art-ready #screen-talents .play-footer .btn {
   width: 100%;
   height: auto;
   min-height: 0;
-  aspect-ratio: 470 / 102;
+  aspect-ratio: 330 / 68;
   margin: 0;
   padding: 0;
   border: 0;
@@ -1778,7 +1781,7 @@ html.ui-art-ready #screen-talents #btn-talent-reroll {
 }
 html.ui-art-ready #screen-talents #btn-talent-submit {
   grid-column: 1 / -1;
-  width: 41%;
+  width: min(262px, 41%);
   aspect-ratio: 262 / 68;
   background-image: url("assets/isAttribute.png");
 }
@@ -1824,6 +1827,7 @@ html.ui-art-ready #screen-talents #btn-talent-submit:disabled {
 .hud .cell.attr-lick::before { background-image: url("assets/lick.png"); }
 .hud .cell.attr-agi::before { background-image: url("assets/agi.png"); }
 .hud .cell.attr-charm::before { background-image: url("assets/charm.png"); }
+.hud .cell.is-generic::before { display: none; }
 .event-row.entry {
   background:
     linear-gradient(180deg, rgba(38, 30, 66, .86), rgba(20, 14, 42, .9)),
@@ -3809,6 +3813,8 @@ html:not(.ui-art-ready) .fallback-banner {
 .home-hero,
 .home-side,
 .home-tools { display: contents; }
+.version .designer-entry { color: var(--gold); text-decoration: none; border-bottom: 1px dashed rgba(217, 180, 106, .45); margin-left: 4px; }
+.version .designer-entry:hover { color: var(--gold-bright); border-bottom-color: var(--gold-bright); }
 
 @media (min-width: 760px) and (min-height: 540px) {
   :root {
@@ -3965,7 +3971,7 @@ html:not(.ui-art-ready) .fallback-banner {
   }
   html.ui-art-ready #screen-talents .talent-card { min-height: 0; padding: 0 4%; }
   html.ui-art-ready #screen-talents .play-footer {
-    width: min(960px, 100%);
+    width: min(680px, 100%);
     margin-top: auto;
     column-gap: 20px;
     row-gap: 8px;
@@ -4379,3 +4385,113 @@ html.ui-art-ready #screen-play .event-row .row-age {
 #file-blocked { display: none; }
 html[data-file-blocked] #file-blocked { display: flex; }
 html[data-file-blocked] body > *:not(#file-blocked) { display: none !important; }
+
+﻿/* ===== ADR-0111 内容世界：动态世界列表 + 通用主题回退（不改动内置 2×2 布局） ===== */
+html:not(.ui-art-ready) .world-card--generic::before { content: attr(data-glyph); }
+
+html.ui-art-ready #screen-world .world-panel--dynamic {
+  aspect-ratio: auto;
+  width: min(92vw, 520px);
+  max-height: calc(var(--stage-h) - 24px - var(--safe-top) - var(--safe-bottom));
+  padding: 13% 6% 8%;
+  overflow-y: auto;
+  background-size: 100% 100%;
+}
+html.ui-art-ready #screen-world .world-list--dynamic {
+  position: static;
+  inset: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 0;
+  margin: 0;
+  align-content: start;
+}
+html.ui-art-ready #screen-world .world-list--dynamic .world-card {
+  position: relative;
+  left: auto;
+  top: auto;
+  width: 100%;
+  aspect-ratio: 177 / 208;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+html.ui-art-ready #screen-world .world-list--dynamic .world-card.w-xiuxian { background-image: url("assets/choseWorld_Xiuxian.png"); }
+html.ui-art-ready #screen-world .world-list--dynamic .world-card.w-magic { background-image: url("assets/choseWorld_Mohuan.png"); }
+html.ui-art-ready #screen-world .world-list--dynamic .world-card.w-city { background-image: url("assets/PleaseWait_1.png"); cursor: default; }
+html.ui-art-ready #screen-world .world-list--dynamic .world-card.w-random { background-image: url("assets/choseWorld_Random.png"); }
+html.ui-art-ready #screen-world .world-list--dynamic .world-card.world-card--generic {
+  display: flex;
+  padding: 8%;
+  border: 2px solid rgba(255, 226, 160, .5);
+  border-radius: 10px;
+  background-color: #171331;
+  background-image: var(--world-card-art, linear-gradient(160deg, #3a2b72 0%, #191333 62%, #0e0b22 100%));
+  background-size: 100% 100%;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, .35);
+  color: #fff;
+  font-size: inherit;
+  text-align: center;
+}
+html.ui-art-ready #screen-world .world-list--dynamic .world-card.world-card--generic .world-card-label {
+  display: block;
+  color: #fff;
+  font-size: inherit;
+  line-height: 1.4;
+}
+html.ui-art-ready #screen-world .world-list--dynamic .world-card.world-card--generic .world-card-label b {
+  display: block;
+  font-family: "Isekai PingFang", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  font-size: clamp(16px, 4.4vw, 22px);
+  color: #ffe8bb;
+  letter-spacing: 1px;
+}
+html.ui-art-ready #screen-world .world-list--dynamic .world-card.world-card--generic .world-card-label small {
+  display: block;
+  margin-top: 8px;
+  color: #cfc3e8;
+  font-size: clamp(11px, 2.9vw, 13px);
+  line-height: 1.5;
+}
+
+/* 通用内容世界游玩页（非 xiuxian/magic/city）：沿用原版通用贴图，可用 theme.* 覆盖 */
+html.ui-art-ready #app[data-world]:not([data-world="xiuxian"]):not([data-world="magic"]):not([data-world="city"]) #screen-play {
+  background-image: var(--world-play-bg, url("assets/fantasy_bg.png"));
+  background-color: #7ac4ec;
+}
+html.ui-art-ready #app[data-world]:not([data-world="xiuxian"]):not([data-world="magic"]):not([data-world="city"]) #screen-play::before {
+  background-image: var(--world-title-bg, url("assets/fantBg.png"));
+}
+html.ui-art-ready #app[data-world]:not([data-world="xiuxian"]):not([data-world="magic"]):not([data-world="city"]) #screen-play::after { content: none; }
+html.ui-art-ready #app[data-world]:not([data-world="xiuxian"]):not([data-world="magic"]):not([data-world="city"]) #screen-play .log {
+  background: var(--world-log-bg, url("assets/fantasy_content.png")) center / 100% 100% no-repeat;
+  color: #73522b;
+}
+html.ui-art-ready #app[data-world]:not([data-world="xiuxian"]):not([data-world="magic"]):not([data-world="city"]) #screen-play .hud .cell { aspect-ratio: 155 / 66; }
+html.ui-art-ready #app[data-world]:not([data-world="xiuxian"]):not([data-world="magic"]):not([data-world="city"]) #screen-play .hud .cell b {
+  color: #fffdf0;
+  text-shadow: 0 1px 2px rgba(42, 65, 18, .85);
+}
+html.ui-art-ready #app[data-world]:not([data-world="xiuxian"]):not([data-world="magic"]):not([data-world="city"]) #screen-play .hud .cell.attr-str { background-image: url("assets/str.png"); }
+html.ui-art-ready #app[data-world]:not([data-world="xiuxian"]):not([data-world="magic"]):not([data-world="city"]) #screen-play .hud .cell.attr-wit { background-image: url("assets/wit.png"); }
+html.ui-art-ready #app[data-world]:not([data-world="xiuxian"]):not([data-world="magic"]):not([data-world="city"]) #screen-play .hud .cell.attr-mag { background-image: url("assets/mag.png"); }
+html.ui-art-ready #app[data-world]:not([data-world="xiuxian"]):not([data-world="magic"]):not([data-world="city"]) #screen-play .hud .cell.attr-fam { background-image: url("assets/fam.png"); }
+html.ui-art-ready #app[data-world]:not([data-world="xiuxian"]):not([data-world="magic"]):not([data-world="city"]) #screen-play .hud .cell.attr-phy { background-image: url("assets/magicpower.png"); }
+html.ui-art-ready #app[data-world]:not([data-world="xiuxian"]):not([data-world="magic"]):not([data-world="city"]) #screen-play .hud .cell.attr-lick { background-image: url("assets/lick.png"); }
+html.ui-art-ready #app[data-world]:not([data-world="xiuxian"]):not([data-world="magic"]):not([data-world="city"]) #screen-play .hud .cell.attr-agi { background-image: url("assets/agi.png"); }
+html.ui-art-ready #app[data-world]:not([data-world="xiuxian"]):not([data-world="magic"]):not([data-world="city"]) #screen-play .hud .cell.attr-charm { background-image: url("assets/charm.png"); }
+
+@media (max-width: 759px) {
+  html.ui-art-ready #screen-world .world-panel--dynamic {
+    width: min(94vw, 460px);
+    padding: 11% 4% 7%;
+  }
+  html.ui-art-ready #screen-world .world-list--dynamic { gap: 10px; }
+}

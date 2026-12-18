@@ -47,7 +47,7 @@ python tools/restore_assets.py --verify
 | 架构 | ✅ 两模式（local 一键启动 + hosted 服务器）、v6 单一 Schema、事件投票跨用户统计、Preact 渐进组件化、插件正式入口、reverse-kit/运维模板（详见 `docs/HANDOVER.md` 与 `docs/ARCHITECTURE.md`） |
 | 存档 | ✅ SQLite v6（local/hosted）；browser/IndexedDB、v1 localStorage 与 v4 存档已废弃，v5 自动迁移到 v6 |
 | 插件 | ✅ 页面右上角插件面板：导入 manifest+js、权限确认、启用/禁用/卸载、刷新恢复 |
-| 真实浏览器 E2E | ✅ `tools/check.mjs --all` 54 步本地全绿（2026-12-18 实测） |
+| 真实浏览器 E2E | ✅ `tools/check.mjs --all` 63 步本地全绿（2026-12-18 实测） |
 
 ## 目录
 
@@ -56,7 +56,8 @@ isekai-rebirth-simulator\
 ├─ source\       原始 APK（唯一不可再生）
 ├─ unpacked\     解包结果
 ├─ reverse\      Il2CppDumper 产物（dump.cs / script.json / DummyDll）
-├─ data\         从 Unity 抠出的原始 JSON
+├─ data\         从 Unity 抠出的原始 JSON（只读基线）
+├─ content\      内容型世界包 / 事件 overlay / 天赋（可编辑文字数据，ADR-0111）
 ├─ assets\       导出的纹理 / 音频 / TextAsset
 ├─ db\           SQLite 建表脚本（schema-v6.sql，当前唯一 Schema）
 ├─ saves\        运行期存档库（isekai-v5.db，可删，不入库）
@@ -71,6 +72,30 @@ isekai-rebirth-simulator\
 └─ start-local.bat / start-local.sh  本地一键启动
 ```
 
+## 内容型新世界（ADR-0111）
+
+新增内容型世界只需在 `content/worlds/` 写世界包 manifest、在 `content/events/` 写事件（overlay 或原始数组），可选 `content/talents/`，然后运行 `python tools/build_web_data.py data web/data`；无需修改页面/引擎代码，`web/core/content/registry.js` 会让世界选择、开局根、随机世界、BGM、主题与存档自动适配。详见 [docs/CONTENT-WORLDS.md](docs/CONTENT-WORLDS.md)。
+
+## 引擎机制接口（E1 · ADR-0112）
+
+`web/core/engine/engine-core.js` 已把默认规则收口为不可替换的 `base` 机制，并新增 `window.IsekaiCore.registerMechanics(id, def)` 注册表与钩子层（`canUse` / `branchYearOk` / `applyEvent` / `yearChange` / `isEnd` / `describeDelta` / 生命周期通知），`World` 从 payload 的可选 `mechanics` 字段解析机制（世界包同名可选字段由构建透传）。未声明 `mechanics` 的世界仍走 `base`，行为与原实现一致（`EXPECTED_ENGINE_DIGEST` 不变）。详见 [docs/ENGINE-MECHANICS.md](docs/ENGINE-MECHANICS.md)。
+
+## 数据驱动属性 / 资源 / HUD（E2 · ADR-0113）
+
+世界包可声明 `attributes`（自定义属性，含 `initial/min/max`）、`resources`（世界资源）、`property`（属性分配页槽位与点数）与 `hud`（显示哪些属性/资源及顺序）；事件可用通用字段 `effects` / `resourceEffects` / `gates` / `resourceGates` 读写任意属性与资源。省略这些字段时仍是原版八维、四维属性页与 8 格 HUD；历史世界产物/存档与 `EXPECTED_ENGINE_DIGEST` 不变。详见 [docs/ENGINE-ATTRIBUTES.md](docs/ENGINE-ATTRIBUTES.md)。
+
+## 机制脚本加载与权限边界（E3 · ADR-0114）
+
+世界包 `mechanics` 可声明 `script`（仅 `mechanics/<name>.js`，对应 `web/mechanics/<name>.js`）与 `minVersion`；`IsekaiMechanicsLoader` 在选择世界/续玩前按白名单加载经典脚本并校验注册 id/版本，`tools/simulate.mjs` 对机制世界同样自动加载。机制脚本是随 `web/` 分发的一方可信代码；不可信插件仍在 sandbox iframe 内，E3 不开放插件注册机制（EventPack 注入留待 E4）。详见 [docs/ENGINE-SCRIPTS.md](docs/ENGINE-SCRIPTS.md)。
+
+## 插件声明式事件包（E4 · ADR-0115）
+
+插件 manifest 可申请 `content:events` 权限，在 sandbox iframe 内调用 `eventpack.set` 提交 `isekai-eventpack` v1 声明式事件包（仅 `add`，ID 保留段 `900000000–999999999`，`pid` 必须指向已有事件或同包事件，不能改删基础事件/根事件）；宿主校验冲突/E2 key 后由 `IsekaiContent.payload()` 在下次构建 `World` 时注入合并，原始 payload 不变；禁用/卸载自动清除，刷新由插件 autoResume 重新注册。详见 [docs/PLUGIN-EVENTPACK.md](docs/PLUGIN-EVENTPACK.md)。
+
+## 事件设计器（Event Studio · ADR-0116）
+
+独立页面 `web/designer.html`：可视化节点图（局部邻域/搜索跳转/拖拽/缩放/自动布局/小地图）、按岁分组折叠事件库、折叠式渐进披露检查器、实时校验（`weight<1` 保留事件降为 info 不刷屏）、撤销重做、真实引擎试玩、草稿自动保存、overlay 导入/导出（与 `build_web_data.py` 兼容），以及本地 AI 助手（自然语言 AI 检索 + AI 添加接手草稿预览确认）。本地一键启动主界面「事件设计器」入口免 Key 直接进入；服务器模式需要管理员 Key（服务端 `/api/v1/admin/designer/verify`，`ISEKAI_DESIGNER_KEY` / `--designer-key`）。详见 [docs/EVENT-DESIGNER.md](docs/EVENT-DESIGNER.md)。
+
 ## 文档怎么读
 
 **先看 [docs/INDEX.md](docs/INDEX.md)**，按目的分流：
@@ -79,6 +104,12 @@ isekai-rebirth-simulator\
 |---|---|
 | 看项目全貌 / 功能清单与评价 | [PROJECT-OVERVIEW.md](docs/PROJECT-OVERVIEW.md) |
 | 改网页版 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) → [TESTING.md](docs/TESTING.md) |
+| 新增内容型新世界 / 事件 overlay | [CONTENT-WORLDS.md](docs/CONTENT-WORLDS.md) |
+| 改造引擎 / 注册机制钩子（E1） | [ENGINE-MECHANICS.md](docs/ENGINE-MECHANICS.md) |
+| 自定义属性 / 资源 / HUD（E2） | [ENGINE-ATTRIBUTES.md](docs/ENGINE-ATTRIBUTES.md) |
+| 机制脚本加载 / 版本与权限边界（E3） | [ENGINE-SCRIPTS.md](docs/ENGINE-SCRIPTS.md) |
+| 插件声明式事件包（E4） | [PLUGIN-EVENTPACK.md](docs/PLUGIN-EVENTPACK.md) |
+| 事件设计器 / 可视化编辑事件 | [EVENT-DESIGNER.md](docs/EVENT-DESIGNER.md) |
 | 存档格式 / v6 数据模型 | [SAVE-FORMAT.md](docs/SAVE-FORMAT.md) |
 | 跑测试 / 门禁 | [TESTING.md](docs/TESTING.md) |
 | 重跑逆向 | [PIPELINE.md](docs/PIPELINE.md) |
@@ -90,13 +121,22 @@ isekai-rebirth-simulator\
 ## 快速命令
 
 ```powershell
-node tools/check.mjs --json          # fast 总门禁（31 步，2026-12-18 实测 31/31 PASS）
-node tools/check.mjs --all --json    # 全量门禁（54 步，含浏览器/hosted，2026-12-18 实测 54/54 PASS）
+node tools/check.mjs --json          # fast 总门禁（37 步，2026-12-18 实测 37/37 PASS）
+node tools/check.mjs --all --json    # 全量门禁（63 步，含浏览器/hosted，2026-12-18 实测 63/63 PASS）
 node tools/simulate.mjs 60           # 引擎无头模拟（120 世）
 node tools/e2e.mjs xiuxian           # 主流程 E2E（真实 Chrome）
 node tools/e2e_meta.mjs              # 灵魂强化 / 灵魂羁绊
 node tools/e2e_gift.mjs              # 礼包码
 node tools/e2e_local.mjs             # local serve.py 走完一生
+python tools/test_content_world.py   # 内容型新世界：世界包/overlay/注册表门禁
+node tools/test_engine_mechanics.mjs  # 引擎 E1：Mechanics 注册表/钩子门禁
+node tools/test_engine_attributes.mjs # 引擎 E2：属性/资源/HUD/事件通用字段
+node tools/test_mechanics_script.mjs    # 引擎 E3：机制脚本加载/版本校验/权限边界
+node tools/test_plugin_eventpack.mjs    # 插件 E4：EventPack 校验/注入/权限/清理
+node tools/test_plugin_eventpack_browser.mjs  # 插件 E4：真实页面 + sandbox iframe EventPack E2E
+node tools/test_designer_core.mjs      # 事件设计器核心：转换/overlay/lint/布局/预览
+node tools/test_event_designer_browser.mjs  # 事件设计器真实浏览器 E2E
+node tools/test_content_world_browser.mjs  # 内容型新世界浏览器 E2E
 node tools/test_screen_adaptation.mjs  # 屏幕适配 146 项断言
 node tools/test_core_equivalence.mjs   # engine/meta 冻结摘要
 python tools/test_embedded_python.py   # 内置 Windows/Linux 运行库校验 + 当前平台解压/import

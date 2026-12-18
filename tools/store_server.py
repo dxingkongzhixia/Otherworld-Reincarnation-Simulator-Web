@@ -24,6 +24,7 @@ import base64
 import copy
 import json
 import os
+import re
 import sqlite3
 import tempfile
 from datetime import datetime, timezone
@@ -35,9 +36,16 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_V6 = PROJECT_ROOT / 'db' / 'schema-v6.sql'
 PROFILE_ID = 'local:main'
 GUEST_ID = 'local-guest:main'
-ALLOWED_WORLDS = {'magic', 'xiuxian', 'city'}
+# ADR-0111: content worlds are data-driven; accept any world id matching the
+# content-pack id grammar instead of a fixed magic/xiuxian/city allowlist.
+LEGACY_WORLDS = {'magic', 'xiuxian', 'city'}
+WORLD_ID_RE = re.compile(r'^[a-z0-9][a-z0-9_-]{0,63}$')
 STORE_RPC_PATH = '/api/v1/store/rpc'
 SCHEMA_VERSION = '6'
+
+
+def is_valid_world_id(world):
+    return bool(WORLD_ID_RE.match(text_of(world).strip()))
 
 
 def now():
@@ -210,6 +218,7 @@ def state_dumps(state):
     return json.dumps(state, ensure_ascii=False, separators=(',', ':'))
 
 
+# Only used by v5 -> v6 legacy eventVotes migration (historical worlds).
 VOTE_WORLDS = {'magic', 'xiuxian', 'city'}
 
 
@@ -219,7 +228,7 @@ def vote_voter_key(profile_id):
 
 def normalize_vote_world(world):
     w = text_of(world).strip()
-    if w not in VOTE_WORLDS:
+    if not is_valid_world_id(w):
         raise StoreError('VALIDATION_FAILED', 'invalid event world: %s' % w, 400)
     return w
 
@@ -513,7 +522,7 @@ class Store(object):
                 if not is_object(active):
                     raise StoreError('VALIDATION_FAILED', 'activeRun must be an object or null', 400)
                 world = text_of(active.get('world'))
-                if world not in ALLOWED_WORLDS:
+                if not is_valid_world_id(world):
                     raise StoreError('VALIDATION_FAILED', 'activeRun.world is invalid', 400)
             state['activeRun'] = active
         if params.get('awardRain'):
@@ -542,10 +551,13 @@ class Store(object):
         rain = normalize_award_rain(params.get('awardRain')) if params.get('awardRain') else state.get('awardRain')
         if params.get('awardRain'):
             state['awardRain'] = rain
+        world = text_of(life.get('world'), 'magic')
+        if not is_valid_world_id(world):
+            raise StoreError('VALIDATION_FAILED', 'life.world is invalid', 400)
         con.execute(
             'INSERT INTO lives(id, profile_id, world, seed, root_id, years, events_played, reason, exp_gain, attrs_json, talents_json, award_rain_id, created_at) '
             'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            (life_id, self.profile_id, text_of(life.get('world'), 'magic'),
+            (life_id, self.profile_id, world,
              None if life.get('seed') is None else to_int(life.get('seed')),
              None if life.get('rootId') is None else str(life.get('rootId')),
              to_int(life.get('years')), to_int(life.get('eventsPlayed')), text_of(life.get('reason')),

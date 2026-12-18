@@ -120,3 +120,18 @@
 - `isstr`/`iswit`… 这些 `is*` 开关的确切比较方向；
 - 属性上限、死亡判定公式、转生继承规则 —— 都在 `libil2cpp.so` 里，需要反编译后才能确认；
 - 都市世界的玩法（元数据只有天赋表 + 「游玩页面待接入」文案）。
+
+## 5. 内容包与事件 Overlay（ADR-0111）
+
+原始 `data/*.json` 保留为 APK 基线；内容型新世界与人工修订通过可提交的 `content/` 目录表达（详见 `docs/CONTENT-WORLDS.md`）：
+
+- `content/worlds/<id>.json`（`isekai-world-pack` v1）：`id / name / order / playable / randomSelectable / defaultRootId / events{base,overlays} / talents / cardClass / cardAria / cardDescription / cardArt / audio / theme`；可选 `mechanics`（E1）与 `attributes / resources / property / hud`（E2，见 `docs/ENGINE-ATTRIBUTES.md`）。
+- `content/events/*.json`：原始事件数组（51 字段记录，同 `data/*.json`）或 `isekai-events-overlay` v1：
+  `{format, version, world?, remove[], add[], patch:[{id,set}]}`，应用顺序 `remove → add → patch`；`add` 必须含正整数 int32 `id`/`pid` 与非空 `content`，未知字段拒绝。
+- 构建：`python tools/build_web_data.py data web/data`（默认读 `content/worlds/`，可用 `--content-dir` 覆盖）输出原有 `magic.js` / `xiuxian.js` / `talents.js` 与新的 `worlds.js` 注册表（`window.__WORLDS__`；新世界 payload 内嵌其中，`magic`/`xiuxian` 仍由 `index.html` 静态加载），以及单世界 `<id>.json/.js` 兼容产物。
+- 构建 lint 警告（不阻止构建）：`orphan_pid`（父节点不存在）、`bad_jump` / `bad_choice`（引用目标不存在或 choice 缺 `-id` 后缀）、`empty_content`；内置修仙 101 孤儿 pid、2 条断 jump、4 条断 choice，魔幻 10 条空正文为 APK 原始数据现状。
+- 建议新内容事件使用保留 ID 段 `9,000,000+`（int32 上限 2,147,483,647）；天赋数组字段同 `talents.js` 源（`id/name/content/weight/hiddent/str..charm`）。
+- 运行期由 `web/core/content/registry.js`（`window.IsekaiContent`）消费注册表：世界选择、`defaultRootId`、随机候选、BGM、主题变量与 `tools/simulate.mjs` 全部数据驱动；存储层 `store_server.py` / hosted 按 `^[a-z0-9][a-z0-9_-]{0,63}$` 校验世界 id。
+- 插件 EventPack（ADR-0115，E4）：插件声明 `content:events` 权限后提交 `isekai-eventpack` v1（`add`-only，事件 `id` 保留段 900000000–999999999，`pid` 指向已有事件或同包事件，禁止根/冲突/改删基础事件，E2 key 必须已声明）；`IsekaiContent.payload(id)` 在构建 `World` 时合并为紧凑行（原始 `rawPayload` 不变），不写入存档 Schema；禁用/卸载/`host.stop()` 清除。详见 `docs/PLUGIN-EVENTPACK.md`。
+- 引擎机制声明（ADR-0112/0114，E1/E3）：`content/worlds/<id>.json` 可选 `mechanics: "<id>"` 或 `{"id": "...", "config": {...}, "script": "mechanics/<name>.js", "minVersion": 1}`；构建校验后写入世界 payload（`payload.mechanics`）与注册表元数据 `__WORLDS__.worlds.<id>.mechanics`，未声明时输出与历史字节一致。钩子函数写在 `web/mechanics/` 下的可信经典脚本里，经 `window.IsekaiCore.registerMechanics(id, {attrs?, config?, hooks})` 注册；应用/模拟器在构造 `World` 前按白名单加载并校验注册 id 与 `minVersion`，详见 `docs/ENGINE-MECHANICS.md`、`docs/ENGINE-SCRIPTS.md`。
+- 数据驱动属性/资源/HUD（ADR-0113，E2）：世界包可选 `attributes`（`{key,label,initial?,min?,max?}` 数组）、`resources`（同构）、`property`（`{points, attrs:[{attr, metaKey?}]}`）、`hud`（`{attrs?:[key], resources?:[key]}`），构建校验并透传到 payload/注册表；事件可选 `effects`/`resourceEffects`（key→int 增减）与 `gates`/`resourceGates`（`{min?,max?}`，min 含边界、max 排他，紧凑行 45..48 列仅在含扩展字段时追加）。存档 `toSaveData()` 仅对含自定义属性 key/资源的世界追加 `attrs`/`resources`，旧八维 14 字段世界输出与 digest 不变；`restore()` 兼容旧存档缺失扩展字段（回退声明 `initial`）。详见 `docs/ENGINE-ATTRIBUTES.md`。

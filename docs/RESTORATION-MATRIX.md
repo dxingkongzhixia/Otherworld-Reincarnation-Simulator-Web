@@ -10,7 +10,7 @@
 > - **Preact**：P0～P5 全部完成（ADR-0090～0097），仅保留真实 iOS/Android 真机安全区最终烟测。
 > - **美术/资源**：AI 超分游玩/结算贴图 34 个接入 + 行卡布局修正（ADR-0103），`resource-manifest.json` 扩至 **204**（2026-12-18 天赋页还原补入 `Border_2/Border_4`，已同步 relay）；作者开关改为行底三角（ADR-0104）；事件赞/踩上线（ADR-0105，后由 ADR-0108 迁到 `event_votes`/`event_stats` 关系表）；天赋页按 APK `TalentPage` 还原（单行稀有度卡 `Border_1..4`/选中 `Border_selsected`/原版按钮布局）。12+ 适龄提示入口/弹层已按用户要求移除（ADR-0085，启动健康游戏忠告保留）。
 > - **存储/运行模式**：v1/v4 存储与 browser/IndexedDB 全部删除（ADR-0106/0107）；Schema v6 事件投票关系表与 hosted 每 IP 一票（ADR-0108）；收敛为 local 一键启动 + remote 两模式并内置 Windows/Linux Python 运行库（ADR-0109）。
-> - **门禁**：§0.2 的 27 步、§5 里的 `test_fallback_mode`/`e2e_v4`/`e2e_run`/`e2e_award`/`e2e_media` 等旧数字/旧测试已过时；现行 fast **31** 步 / full **54** 步（2026-12-18 实测全绿），见 `docs/TESTING.md`。
+> - **门禁**：§0.2 的 27 步、§5 里的 `test_fallback_mode`/`e2e_v4`/`e2e_run`/`e2e_award`/`e2e_media` 等旧数字/旧测试已过时；现行 fast **37** 步 / full **63** 步（2026-12-18 实测全绿），见 `docs/TESTING.md`。
 > - 仍未闭合项：真实 iOS/Android 真机安全区显隐烟测、`describe_delta` 两字面量、`TalentData` 八维消费路径、`piecewise` 未内联调用者/1440×2560 下经验雨曲线范围（可选）。
 
 ---
@@ -35,7 +35,7 @@
 
 ### 0.2 现有门禁基线（2026-12-15 快照；最新见顶部状态更新与 `docs/TESTING.md`）
 
-- 本地 `node tools/check.mjs --json`（当时 27 步）：**27/27 PASS**。**2026-12-18 现行**：fast 31/31、full 54/54。
+- 本地 `node tools/check.mjs --json`（当时 27 步）：**27/27 PASS**。**2026-12-18 现行**：fast 37/37、full 63/63。
 - 2026-12-15 关键玩法测试：`simulate`、`core-equivalence`、`app-boot`、`app-flow`、`e2e`、`e2e_meta`、`e2e_gift`、`e2e_media`、`e2e_run`、`e2e_award`、`e2e_v4`、`e2e_local`（其中 `e2e_media`/`e2e_run`/`e2e_award`/`e2e_v4` 已随 ADR-0109 删除；现行浏览器测试经 `test-local-store.mjs` 走 local 模式）。
 - 测试只覆盖“当前实现行为”，**不等于原版行为逐条对齐**；本矩阵中的 ❓/🟡 项需要单独补证据和测试。
 

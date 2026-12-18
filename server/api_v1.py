@@ -360,9 +360,13 @@ def copy_profile_rows(src, dst, table, src_profile, dst_profile):
 class Api(object):
     def __init__(self, db_path, allow_origins='*', cookie_secure='auto', cookie_samesite='auto',
                  login_lock_threshold=5, login_lock_base=30, login_lock_max=3600,
-                 ip_allowlist='', cleanup_interval=DEFAULT_CLEANUP_INTERVAL, trusted_proxies=''):
+                 ip_allowlist='', cleanup_interval=DEFAULT_CLEANUP_INTERVAL, trusted_proxies='',
+                 designer_key=''):
         self.db_path = str(db_path)
         self.codes = self.load_codes()
+        # ADR-0116: server-mode event designer gate. Empty means disabled (503).
+        raw_designer_key = designer_key if designer_key is not None else os.environ.get('ISEKAI_DESIGNER_KEY', '')
+        self.designer_key = str(raw_designer_key or '').strip()
         self.allow_origins = [x.strip() for x in str(allow_origins or '*').split(',') if x.strip()]
         self.cookie_secure = str(cookie_secure or 'auto').strip().lower()
         if self.cookie_secure not in ('auto', 'on', 'off'):
@@ -384,6 +388,16 @@ class Api(object):
         self.login_lock_threshold = max(1, int(login_lock_threshold))
         self.login_lock_base = max(0, int(login_lock_base))
         self.login_lock_max = max(0, int(login_lock_max))
+
+    def verify_designer_key(self, body):
+        """ADR-0116: constant-time admin key verification for /designer.html."""
+        expected = self.designer_key or ''
+        if not expected:
+            raise StoreError('SERVER_UNAVAILABLE', 'designer admin key is not configured (set ISEKAI_DESIGNER_KEY or --designer-key)', 503)
+        supplied = str((body or {}).get('key') or '')
+        if not supplied or not hmac.compare_digest(supplied, expected):
+            raise StoreError('ADMIN_KEY_INVALID', 'invalid admin key', 403)
+        return {'designer': True, 'ok': True}
 
     def ip_allowed(self, client_ip):
         return ip_allowed(client_ip, self.ip_allowlist)
@@ -1569,6 +1583,13 @@ class Handler(BaseHTTPRequestHandler):
                 cookies = self._take_cookies(data)
                 self._send(200, self._envelope(data, None, body.get('requestId')), cookies=cookies)
                 return
+            if path == '/api/v1/admin/designer/verify':
+                self._rate_limit('designer_auth', 20, 60)
+                self._guard_origin(path)
+                data = self.api.verify_designer_key(body)
+                self.api.audit('designer_verify', self._audit_meta(), {'ok': True}, True)
+                self._send(200, self._envelope(data, None, body.get('requestId')))
+                return
             session = self._session_mutation(path)
             store = self.api.store(session['profile_id'], session['guest_id'], session['display_name'], session['account_id'])
             if path == '/api/v1/save/import/commit':
@@ -1729,6 +1750,9 @@ def main(argv=None):
                         help='comma-separated reverse-proxy IP/CIDR list allowed to supply '
                              'X-Forwarded-For for hosted event-vote per-device keys; '
                              'empty trusts the TCP peer address only')
+    parser.add_argument('--designer-key', default=os.environ.get('ISEKAI_DESIGNER_KEY', ''),
+                        help='admin key for the server-mode event designer (/designer.html); '
+                             'defaults to env ISEKAI_DESIGNER_KEY; empty disables designer login')
     args = parser.parse_args(argv)
     try:
         api = Api(args.db, allow_origins=args.allow_origin,
@@ -1736,7 +1760,7 @@ def main(argv=None):
                   login_lock_threshold=args.login_lock_threshold,
                   login_lock_base=args.login_lock_base, login_lock_max=args.login_lock_max,
                   ip_allowlist=args.ip_allowlist, cleanup_interval=args.cleanup_interval,
-                  trusted_proxies=args.trusted_proxy)
+                  trusted_proxies=args.trusted_proxy, designer_key=args.designer_key)
     except ValueError as error:
         parser.error(str(error))
     api.init_db()
@@ -1770,6 +1794,7 @@ def main(argv=None):
         'allowOrigin': api.allow_origins,
         'ipAllowlist': [str(net) for net in api.ip_allowlist],
         'trustedProxies': [str(net) for net in api.trusted_proxies],
+        'designerKeyConfigured': bool(api.designer_key),
         'cookies': {'secure': secure, 'sameSite': same_site},
         'loginLock': {'threshold': api.login_lock_threshold, 'baseSeconds': api.login_lock_base,
                       'maxSeconds': api.login_lock_max},

@@ -177,6 +177,13 @@
 
     get muted() { return state.muted; },
 
+    /** 内容包自定义 BGM：file 为 assets/audio/ 下的文件名 */
+    registerBgm(key, file) {
+      if (!key || !file) return false;
+      BGM[String(key)] = String(file);
+      return true;
+    },
+
     /** 把静音按钮画成对应状态 */
     paint(button) {
       if (!button) return;

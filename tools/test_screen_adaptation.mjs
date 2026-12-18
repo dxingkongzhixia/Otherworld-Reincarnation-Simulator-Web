@@ -324,7 +324,8 @@ try {
       check('天赋底部按钮按原版布局：获取所有天赋左、刷新天赋右、分配属性居中下一行',
         near(topBtns[0].width, topBtns[1].width, 2) && near(topBtns[0].height, topBtns[1].height, 2) &&
         near(topBtns[0].top, topBtns[1].top, 1.5) && topBtns[0].left < topBtns[1].left &&
-        near(topBtns[0].width / topBtns[0].height, 470 / 102, 0.15) &&
+        near(topBtns[0].width / topBtns[0].height, 330 / 68, 0.12) &&
+        topBtns[0].width <= 331 && topBtns[0].height <= 69 &&
         talents.submit.top > topBtns[0].top + topBtns[0].height &&
         near(talents.submit.width / talents.submit.height, 262 / 68, 0.1) &&
         near(talents.submit.left + talents.submit.width / 2, (topBtns[0].left + topBtns[1].left + topBtns[1].width) / 2, 4) &&

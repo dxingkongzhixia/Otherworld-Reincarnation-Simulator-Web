@@ -112,7 +112,7 @@
           <button class="btn img-btn img-gift" id="btn-giftcode" aria-label="礼包兑换" data-sfx="ui"></button>
         </div>
         <button class="btn resume" id="btn-resume" type="button" hidden></button>
-        <div class="version">网页复刻 v0.1 · 原版 v1.6.0</div>
+        <div class="version">网页复刻 v0.1 · 原版 v1.6.0 · <a class="designer-entry" id="btn-designer" href="designer.html">事件设计器</a></div>
         <div class="storage" id="storage-badge"></div>
         <div class="home-tools">
           <button class="btn small ghost store-mode-btn" id="btn-save-transfer" type="button">存档导入 / 导出</button>
@@ -302,6 +302,8 @@
 <script src="data/magic.js"></script>
 <script src="data/xiuxian.js"></script>
 <script src="data/talents.js"></script>
+<!-- 内容包注册表：worlds.js 由 tools/build_web_data.py 生成（__WORLDS__ + 新世界 payload，内置世界沿用上面脚本） -->
+<script src="data/worlds.js"></script>
 <script src="data/meta-data.js"></script>
 <script src="data/spine.js"></script>
 <!-- Preact 10.29.8（MIT）+ htm 3.1.1（Apache-2.0），本地 vendor UMD 经典脚本；无构建、无网络依赖，双击 file:// 可用 -->
@@ -310,8 +312,10 @@
 <script src="vendor/htm/htm.umd.js"></script>
 <script src="resource-loader.js"></script>
 <script src="fallback.js"></script>
+<script src="core/content/registry.js"></script>
 <script src="core/engine/engine-core.js"></script>
 <script src="core/engine/engine-entry.js"></script>
+<script src="core/engine/mechanics-loader.js"></script>
 <script src="audio.js"></script>
 <script src="runtime/store-default.js"></script>
 <script src="adapters/store/local-sqlite-store.js"></script>
@@ -344,6 +348,7 @@
 <script src="app/save-transfer.js"></script>
 <script src="app/store-conflict.js"></script>
 <script src="remote-auth.js"></script>
+<script src="plugins/event-pack.js"></script>
 <script src="plugins/plugin-source-store.js"></script>
 <script src="plugins/plugin-host.js"></script>
 <script src="plugins/plugin-manager.js"></script>

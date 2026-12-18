@@ -5,7 +5,76 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
-> **2026-12-18 最新交接（ADR-0110：天赋选择页按 APK `TalentPage` 还原）：**
+> **2026-12-18 最新交接（ADR-0121：天赋页底部按钮按贴图原生像素显示，修复模糊）：**
+> - 用户反馈天赋选择页底部按钮（获取所有天赋/刷新天赋/分配属性）发糊：贴图仅 330×68（Talent_btn/HaveAllTalent_is）与 262×68（isAttribute/unAttribute），CSS 却按参考布局 470×102 与 393×102 放大约 1.42–1.5 倍。
+> - `web/style.css`：`#screen-talents .play-footer` 最大宽 960→680px，顶部按钮 `aspect-ratio:330/68`（桌面 330×68 原生 1:1），提交按钮 `min(262px,41%)` + 262/68（原生 262×68）；窄屏等比缩小。不改贴图/资源清单/其他页面（`UI-SPEC.md` 为生成的 APK 参考布局文档，保持原样）。
+> - `tools/test_screen_adaptation.mjs` 更新按钮比例/原生尺寸断言；`screen-adaptation` 146/146 通过；文档 `docs/decisions/ADR-0121-talent-buttons-native-size.md`；fast 37 / full 63 保持通过。
+
+> **2026-12-18 交接（ADR-0120：事件设计器按归属年龄/支线剧情分组，修复 0 岁 2800+ 条）：**
+> - 用户指出修仙 0 岁 2870 条不对：原版 `years=0` 的 2867 条非根事件是 jump/yes/no 支线（真年龄随来源），魔幻还有 159 个独立剧情根（`years=0`）整棵支线树。
+> - `DesignerCore.effectiveAges(events, {defaultRootId})` 解析归属：`years>0` 用自身；默认主根 0 岁；非默认根整树 `branch`；非根 `years=0` 继承父链/入边来源年龄，断链无来源归 `branch`（防环/深度 40/memo）。UI 分组、节点年龄徽标、选中/AI/新增自动切组按归属显示，`branch` 显示「支线剧情」排最后；原版 `years` 字段/引擎/overlay 不变。
+> - 实测：修仙 0 岁 2870→1、支线剧情 31、800 岁 86；魔幻 0 岁 5318→1、支线剧情 5317（159 独立根树）。`test_designer_core.mjs` 覆盖父链/来源/独立根/断链；fast 37 / full 63 保持通过。文档 `docs/decisions/ADR-0120-designer-effective-age-grouping.md`。
+
+> **2026-12-18 交接（ADR-0119：事件设计器清晰缩放 —— CSS zoom 替代 transform:scale）：**
+> - 用户反馈拖动/缩放后模糊：画布改为外层 `#d-world-view` 整数像素 `left/top` 平移 + 内层 `#d-world-layer` CSS `zoom`（浏览器按目标比例重栅格化文本/SVG），去掉 `will-change: transform`；不支持 `zoom` 的旧浏览器回退 `transform: scale()`。
+> - 浏览器 E2E 增加断言（放大后 layer.style.zoom > 1、layer/view transform 为 none、view.left 为 px）；实测 219% 节点文字与连线清晰。文档 `docs/decisions/ADR-0119-designer-crisp-zoom.md`。
+
+> **2026-12-18 交接（ADR-0118：事件设计器舒适主题 + 可读字号 + 局部图紧凑布局）：**
+> - 用户反馈颜色难受、字体太小：`designer.css` 重写为低饱和墨紫夜色底（`#17151f/#211e2e`）+ 柔和暖金（`#e3b873`）+ 亮文本（`#f1eee7`），去掉发光/模糊/高对比边框；基础字号 15px，节点正文 15px（节点 276×118）、列表 14px、输入框 15px、标签页 15px、折叠标题 14px、提示 13px。
+> - 大世界局部邻域减负：子/兄弟默认 6、「显示更多 (+4)」、入边引用最多 4；`autoLayout` 新增 `{maxDepth}`（局部图 maxDepth=2 最多 3 列，列 308/行 144）；`fitView` 缩放 88%–100%，不缩小到看不清，聚焦变化自动 fitView / 保持聚焦居中。实测修仙 `#2500407` 9 节点在 1920 宽下 100% 完整显示、无裁切。
+> - 测试：`test_event_designer_browser.mjs` 增加字号/新背景色断言；`test_designer_core.mjs` 覆盖 maxDepth 布局；fast 37 / full 63 保持通过。文档 `docs/decisions/ADR-0118-designer-comfortable-theme-and-typography.md`、`docs/EVENT-DESIGNER.md`。
+
+> **2026-12-18 交接（ADR-0117：事件设计器减负 + 按岁展示 + AI 助手）：**
+> - **减负**：左侧事件库按 `years` 分组折叠，默认只展开选中事件所在年龄组且组内只渲染前 8 条（「显示更多」每次 +12，不一次性全显示）；大世界节点图局部邻域子节点 28→8（画布「显示更多 (+8)」），autoLayout 每列最多 5 行换列、fit 最大缩放 98%；右侧检查器只常驻正文+年龄/权重，选项/属性/高级字段收进默认折叠的 `<details class="d-fold">`（summary 摘要 + 展开全部）；`weight<1` 保留事件降为 `info` 不进问题计数/节点告警/筛选（魔幻问题 2142→10）；紧凑统计条/列表/节点样式。
+> - **AI 助手（本地语义解析，无外部模型/联网）**：`designer-core.js` 新增 `parseAiSearch/aiSearchEvents/planAiEvent`；顶栏「✦ AI」(Ctrl+K) 与检查器「✦ AI 添加」：AI 检索支持自然语言 id/年龄/作者/权重/属性资源效果/门槛/标志/关键词并点击结果跳转；AI 添加接手以选中事件为父事件解析年龄/选项/jump/属性资源效果/正文，先生成草稿预览（含警告），确认后才写入并进撤销历史；不联网、不直接写库、不绕过 overlay 构建校验。
+> - **修仙世界显示修复**：局部邻域加入同组兄弟与入边引用（父事件缺失的原版断链事件如 #2500407 现在显示同组兄弟 + 指回支线的 #2500400），图例提示「父事件缺失 · 同组 8/67」；聚焦变化自动 fitView 保证可见节点全在视口；年龄组窗口自动居中到选中事件并滚动可见；原版基线异常（修仙 101 孤儿 pid / 魔幻空正文等）与 `weight<1` 统一降级为 info，初始问题徽标从 107/2142 降为 0，检查页折叠显示原版提示。\n> - **测试**：扩展 `test_designer_core.mjs`（AI 解析/门槛/警告/多列布局）与 `test_event_designer_browser.mjs`（按岁分组默认单组/8 条、折叠检查器按需展开、AI 检索/添加确认、AI 事件 overlay round-trip）；门禁仍 fast 37 / full 63。文档见 `docs/decisions/ADR-0117-designer-declutter-and-ai-assistant.md`、`docs/EVENT-DESIGNER.md`。
+
+> **2026-12-18 交接（ADR-0116：事件设计器 Event Studio + 服务器管理员 Key 门）：**
+> - **入口**：独立 `web/designer.html`（经典脚本 + IIFE，无构建/ESM/CDN）；本地一键启动主界面 `.home-tools` 新增 `#btn-designer`「事件设计器」入口直接进入；服务器模式（非 loopback / `?store=remote` / `?hosted=1`）显示管理员 Key 门，经 `POST /api/v1/admin/designer/verify` 校验，Key 仅存 `sessionStorage`，右上角可「锁定」。
+> - **管理员 Key**：`server/api_v1.py` 新增 `--designer-key` / `ISEKAI_DESIGNER_KEY`（`deploy/api.env.example` 注释模板），`Api.verify_designer_key` 常量时间比较；未配置 503、错误 403、Origin 守卫、20/min 限流、审计 `designer_verify`；`hosted-policy` 已覆盖单测与真实 loopback HTTP 路由。
+> - **设计器核心/界面**：新增 `web/designer-core.js`（紧凑行↔可读事件、overlay diff/apply、choice、nextEventId 9,000,000+、lint、autoLayout、preview payload）与 `designer.js` / `designer.css` / `designer.html`：三栏布局（事件库/节点图/属性-检查-导出）、深紫暗金主题；大世界（>350 事件）局部邻域 + 搜索跳转、小世界全图；节点拖拽/平移/缩放/自动布局/小地图；八维与 E2 属性/资源编辑、选项/跳转、实时校验、撤销重做（1.4s 同字段合并）、真实引擎 `World/Session` 试玩、localStorage 草稿自动恢复、overlay 下载/复制/导入/重置基线。
+> - **测试/文档**：新增 fast `event-designer`（`tools/test_designer_core.mjs`）与 full browser `event-designer-browser`（`tools/test_event_designer_browser.mjs`：真实浏览器编辑/新增/校验/撤销/拖拽/试玩/草稿/导出经 `build_web_data.py` round-trip/Key 门/主界面入口）；新增 `docs/EVENT-DESIGNER.md`、`docs/decisions/ADR-0116-event-designer.md`；`fast 37/37`、`full 63/63`。
+
+> **2026-12-18 交接（ADR-0115：插件 E4 声明式 EventPack 受控事件注入）：**
+> - **权限/协议**：manifest 新增权限 `content:events`（`contracts/plugin-manifest.schema.json`、`PluginHost.PERMISSIONS`、`plugin-entry` 权限说明/确认警告）；sandbox 插件通过 `request('eventpack.set', pack)` / `request('eventpack.clear', {})` 注册/清除，未授权 `PERMISSION_DENIED`；`PluginHost.stop()`（禁用/卸载）自动清包。
+> - **EventPack v1**：`web/plugins/event-pack.js`（`window.PluginEventPack`）实现 `isekai-eventpack` v1（`{format,version:1,world,add}`，add-only，无 patch/remove/钩子/脚本/根事件）；新增事件 `id` 必须 `900000000–999999999`、`pid` 必须指向基础已有事件或同包新增事件、不得与基础/其他启用插件冲突、E2 effects/gates key 必须已声明；单包 ≤100 事件/≤256 KiB/content ≤4000 字符；同插件再次 set 覆盖自己，失败不改旧包。
+> - **注入/生命周期**：`registry.js` 新增 `rawPayload(id)`，`payload(id)` 在有生效插件包时返回合并事件行的浅拷贝（无包返回原对象；base payload 不变）；应用下次选择世界/续玩构建 `World` 时生效，不写存档 schema；刷新后插件 autoResume 重新注册；禁用/卸载后新 `World` 不再注入；存档停在已移除插件事件时续玩走既有失败清理路径。
+> - **测试**：新增 fast `plugin-eventpack`（`tools/test_plugin_eventpack.mjs`）与 full browser `plugin-eventpack-browser`（`tools/test_plugin_eventpack_browser.mjs`：真实 index + sandbox iframe 插件、确认框权限说明、注入/合并、无权限拒绝、真实魔幻世界含插件事件、刷新 re-inject、禁用移除）；`fast 36/36`、`full 61/61`。文档见 `docs/PLUGIN-EVENTPACK.md`、`docs/decisions/ADR-0115-plugin-eventpack.md`。
+> - **收尾**：E1–E4 引擎/插件路线已齐；剩余为本地改动推送 GitHub / 同步远端文档（尚未推送）。
+
+> **2026-12-18 交接（ADR-0114：引擎 E3 机制脚本加载与版本/权限边界）：**
+> - **世界包绑定**：`mechanics` 对象新增可选 `script`（仅 `^mechanics/[a-z0-9][a-z0-9_-]{0,63}\.js$`，文件在 `web/mechanics/`）与 `minVersion`（正整数默认 1）；构建校验并透传 payload/`__WORLDS__`，内置世界字节不变。
+> - **加载器**：新增 `web/core/engine/mechanics-loader.js`（`index.html` 在 `engine-entry.js` 后加载）→ `window.IsekaiMechanicsLoader`：`isValidScriptPath/scriptForPayload/scriptForWorld/ensureForPayload/ensureForWorld/preloadAll`；白名单 `<script src>` 加载、已注册跳过、onload 校验注册 id 与 `minVersion`、同脚本复用 Promise、失败清缓存移除节点可重试，错误码 `MECHANICS_SCRIPT_INVALID/ID_REQUIRED/VERSION_MISMATCH/NOT_REGISTERED/SCRIPT_LOAD_FAILED/SCRIPT_NO_DOM`。
+> - **应用/模拟器**：`play.js` 的 `selectWorld` / `resumeRun` 先 `await ensureMechanicsLoaded(payload)` 再 `new World`（选择序号防过期异步覆盖，失败输出 `[app] mechanics load failed: ...` 并中止）；`tools/simulate.mjs` 在 `new World` 前按同一白名单读取执行脚本并校验 id/minVersion。
+> - **权限边界**：`web/mechanics/*.js` 是随 `web/` 分发的一方可信源码（页面全局权限），按源码审查；不加载远程 URL、不 eval 内容 JSON；插件沙箱与 manifest 权限不变，插件不能注册机制（EventPack/受控声明式扩展留 E4）。
+> - **测试**：新增 fast `mechanics-script`（`tools/test_mechanics_script.mjs`）；`test_content_world.py` 覆盖 script/minVersion 透传与非法路径矩阵；`test_content_world_browser.mjs` 合成 `demo` 世界通过加载器请求一次脚本、注册 version=2 机制、世界 config 覆盖默认 config、钩子修改资源并返回自定义文案；`fast 35/35`、`full 59/59`。文档见 `docs/ENGINE-SCRIPTS.md`、`docs/decisions/ADR-0114-engine-mechanism-scripts.md`。
+> - **下一步**：E4 插件 EventPack / 沙箱内受控声明式机制/事件注入（权限确认、ID 保留段、冲突/卸载/存档兼容）。
+
+> **2026-12-18 交接（ADR-0113：引擎 E2 数据驱动属性/资源/HUD）：**
+> - **世界包 schema**：可选 `attributes`（`{key,label,initial?,min?,max?}` 数组，任意唯一 key，省略默认八维）、`resources`（同构，key 不能与属性重名）、`property`（`{points, attrs:[{attr, metaKey?}]}`，省略时按已声明旧四维或前≤4 属性推导）、`hud`（`{attrs?, resources?}` 子集/重排）；`build_web_data.py` 严格校验并仅声明时写入 payload 与 `__WORLDS__`，内置世界字节不变。
+> - **事件通用字段**：`effects` / `resourceEffects`（key→int，资源/属性增减，内核八维旧字段叠加）、`gates` / `resourceGates`（`{min?,max?}`，min 含边界、max 排他，与旧 `isX/lessX` 同时生效）；紧凑行仅事件含扩展字段时追加 45..48 列（历史行保持 45 列）。构建校验结构（含原始数组事件）与引用 key 必须已声明。
+> - **引擎/存档**：`World` 暴露 `attributes/attrKeys/resources/resourceKeys/property/hud`；`Session` 按 `initial` 初始化并钳制 `attrs/resources`，支持 `addAttrByKey/addResourceByKey/getResource/snapshotResources`；变化文案追加 `资源 ...` 段；`toSaveData()` 仅含自定义属性 key/资源的世界追加 `attrs/resources`，`restore()` 兼容旧存档回退 `initial`；`EXPECTED_ENGINE_DIGEST` 未变。
+> - **页面**：`play.js` 属性页（行/基础值/随机分配/开局叠加）与 HUD 按 `world.property.slots` / `world.hud` / `session.attrDefs/resourceDefs` 读取；`attrs-screen.js` / `play-screen.js` 支持通用槽位与资源格（`is-generic` 隐藏缺省图标）；旧世界仍是四维行 key 与原 8 格 HUD。天赋加载器对自定义属性世界保留同名数值字段（旧八维字段不变，仍按原版不直接加属性）。
+> - **测试**：新增 fast `engine-attributes`（`tools/test_engine_attributes.mjs`）；`test_content_world.py` 覆盖 E2 透传/扩展列/非法矩阵；`test_content_world_browser.mjs` 合成 `demo` 世界升级为自定义属性/资源/属性页/HUD 浏览器断言；`fast 34/34`、`full 58/58`。文档见 `docs/ENGINE-ATTRIBUTES.md`、`docs/decisions/ADR-0113-data-driven-attributes-resources-hud.md`。
+> - **下一步**：E3 机制型世界脚本/插件加载与权限边界；E4 插件 EventPack 注入。
+
+> **2026-12-18 交接（ADR-0112：引擎 E1 内核接口化 —— Mechanics 注册表 / 属性定义 / 钩子层）：**
+> - **机制注册表**：`web/core/engine/engine-core.js` 内置不可替换的 `base` 机制；`window.IsekaiCore` 暴露 `Mechanics` 命名空间与 `registerMechanics(id, {version?, description?, attrs?, config?, hooks?}, {replace?})` / `getMechanics` / `listMechanics` / `unregisterMechanics` / `resolveMechanicsSpec`；id 规则 `^[a-z0-9][a-z0-9_-]{0,63}$`，未知钩子名/非函数钩子/非法 attrs 直接抛错。
+> - **钩子**：判定/取值型 `canUse` / `branchYearOk` / `describeDelta` / `isEnd`（返回非空覆盖；`undefined` 回落记忆化 `base()`；`branchYearOk` 覆盖不消耗 RNG）；替换型 `applyEvent` / `yearChange`（需显式调用 `base()` 保留默认）；通知型 `onStart` / `onEnter` / `onChoose` / `onFinish` / `onRestore`；`ctx = {session, world, mechanics, config}`，配置=机制默认+世界 `mechanics.config` 合并。E1 的 `attrs` 仅允许重排/改 8 个内核 key 的显示名（自定义属性属 E2）。
+> - **世界包**：可选 `mechanics: "id"` 或 `{id, config}`；`build_web_data.py` 校验并写入 payload 的 `payload.mechanics` 与 `__WORLDS__` 元数据；未声明时 `magic.js`/`xiuxian.js`/`talents.js`/`worlds.js` 仍字节一致。内联定义对象（含 hooks）仅运行期有效；未知机制在 `new World(payload)` 显式抛错。
+> - **兼容**：无 `mechanics` 的世界走 `base`，`EXPECTED_ENGINE_DIGEST` 未变（`61a4dd4c…`）；`Rec` 新增 `deltaByKey/isForByKey/lessForByKey`，原下标方法保留。
+> - **测试**：新增 fast `engine-mechanics`（`tools/test_engine_mechanics.mjs`）；`test_content_world.py` 增加世界包 `mechanics` 校验与透传断言；`fast 33/33`、`full 57/57`。文档见 `docs/ENGINE-MECHANICS.md`、`docs/decisions/ADR-0112-engine-mechanics-interface.md`。
+> - **下一步**：E2 数据驱动自定义属性/资源/HUD；E3 机制脚本/插件加载与权限边界；E4 插件 EventPack 注入。
+
+> **2026-12-18 交接（ADR-0111：内容型新世界 —— World Pack / Overlay / 数据驱动世界注册表）：**
+> - **世界包**：新增 `content/worlds/*.json`（内置 `magic/xiuxian/city` 已迁移为世界包）、`content/events/*.json`（原始数组或 `isekai-events-overlay` v1：`remove→add→patch`）、可选 `content/talents/*.json`；改完运行 `python tools/build_web_data.py data web/data`。新世界无需改 JS/Python 引擎或 `index.html`。
+> - **构建/运行期**：`build_web_data.py` 输出 `web/data/worlds.js`（`window.__WORLDS__` 注册表 + 新世界内嵌 payload；`magic.js`/`xiuxian.js`/`talents.js` 无 overlay 时字节不变）；`web/core/content/registry.js`（`window.IsekaiContent`）驱动世界选择（额外世界自动切动态网格布局）、`defaultRootId`、随机候选、BGM（`audio.bgmKey`/`audio.bgm` 注册/回落 home）、WorldCut（`theme.worldCut`）、主题 CSS 变量；新世界通用游玩主题回退 `fantasy_bg/fantBg/fantasy_content` + 通用 HUD 图标。
+> - **存储**：`tools/store_server.py`（hosted `api_v1.py` 复用）世界 id 校验改为 `^[a-z0-9][a-z0-9_-]{0,63}$`，新世界 `activeRun`/投票/人生流水不再 400；v6 Schema 无变更；v5→v6 旧投票迁移仍只导历史三世界。
+> - **模拟器**：`tools/simulate.mjs` 自动加载 `worlds.js` 并模拟所有可玩世界（magic/xiuxian 保持输出顺序）。
+> - **测试**：新增 fast `content-world`（`tools/test_content_world.py`）与 full browser `content-world-browser`（`tools/test_content_world_browser.mjs`，合成 `demo` 世界走通动态世界卡→新世界游玩）；`fast 32/32`、`full 56/56`。文档见 `docs/CONTENT-WORLDS.md`、`docs/decisions/ADR-0111-world-pack-and-content-registry.md`。
+> - **未做**：机制型新世界（新属性/新事件机制，需要引擎显式升级）、插件事件注入（EventPack）、世界专属原版级皮肤。
+
+> **2026-12-18 交接（ADR-0110：天赋选择页按 APK `TalentPage` 还原）：**
 > - **页面**：单行 `名称(描述)` 卡片；`weight → rarity = clamp(weight, 0, 3)` 对应 `Border_1..4`（银蓝菱形 / 青绿星 / 紫格菱形 / 橙红皇冠）；选中 `Border_selsected` + 白字；未选中 rarity 0/1 黑字、2/3 白字（`TalentController.refresh_views` @ `0xA9A22C`）；`TalentData.get_display_name` = `name(content)`（`0xA7CFD0`），`get_rarity` @ `0xA7D05C`；文字居中 BestFit（`render_list` @ `0xA998A4`）。
 > - **按钮/布局**：左「获取所有天赋」`HaveAllTalent_is.png`、右「刷新天赋」`Talent_btn.png`+`Shua/Xin/Tian/Fu`、下方居中「分配属性」`isAttribute.png`（禁用 `unAttribute.png`）；返回改为左上角 `ReturnUpBtn.png`；手机单列、桌面两列单行卡（保持一屏内）；ART 模式隐藏网页额外状态行（节点保留 aria-live）；无 Preact 回退同步更新。
 > - **资源**：`Border_2.png` / `Border_4.png` 纳入 `tools/ui_textures.py`（155→157）、`web/assets/`、`resource-manifest.json`（202→204）、`docs/UI-SPEC.md`。relay 已补传 `Border_2.png` / `Border_4.png` 与新的 `resource-manifest.json`，204 个文件全部镜像；本地 `--verify` 与 `--from-apk` 通过。
@@ -522,8 +591,8 @@
 cd D:\dshWork\isekai-rebirth-simulator-full-20261214
 .\start-local.bat              # Windows 一键启动：优先系统 Python 3.8+（带 sqlite3），否则用 vendor/python 内置运行库
 # 或 ./start-local.sh（Linux/macOS）；等价于 python tools/serve.py（默认 http://127.0.0.1:8787）
-node tools\check.mjs --json         # fast gate：31/31 PASS
-node tools\check.mjs --all --json   # 全量门禁：54/54 PASS（2026-12-18 实测）
+node tools\check.mjs --json         # fast gate：37/37 PASS
+node tools\check.mjs --all --json   # 全量门禁：63/63 PASS（2026-12-18 实测）
 ```
 
 - 当前只有两种存储模式：**local 一键启动**（`serve.py` → `LocalSqliteStore`，`saves/isekai-v5.db`，内部 schema v6）与 **remote**（`?store=remote` → hosted `server/api_v1.py`）。直接 `file://` 打开只显示 `#file-blocked` 静态指引。

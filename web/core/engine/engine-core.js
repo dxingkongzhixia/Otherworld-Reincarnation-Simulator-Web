@@ -49,10 +49,42 @@ const F = {
   number: 41,
   // PlayingController 作者面板字段（ADR-0072）：原始表字段顺序按生成器追加
   author: 42, like: 43, dislike: 44,
+  // ADR-0113 E2：可选通用属性/资源字段（JSON 对象字符串；构建只在事件包含这些字段时追加列，
+  // 历史世界行数组保持 45 列字节不变）
+  effects: 45, resourceEffects: 46, gates: 47, resourceGates: 48,
 };
 
 const GATE_MIN = -2147483648;
 const GATE_MAX = 2147483647;
+const RESOURCE_DELTA_PREFIX = '资源 ';
+const ATTR_KEY_RE = /^[a-z][a-z0-9_]{0,31}$/;
+const META_ATTR_KEYS = ['powerAtt', 'wisdomAtt', 'physiqueAtt', 'familyAtt'];
+const LEGACY_ATTR_KEY_SET = new Set(ATTR_KEYS);
+const EMPTY_MAP = Object.freeze({});
+
+function parseJsonMapCell(raw) {
+  if (raw === undefined || raw === null || raw === '') return EMPTY_MAP;
+  if (typeof raw === 'object') return Array.isArray(raw) ? EMPTY_MAP : raw;
+  try {
+    const v = JSON.parse(String(raw));
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : EMPTY_MAP;
+  } catch (e) {
+    return EMPTY_MAP;
+  }
+}
+
+function readOptionalInt(raw) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return null;
+  const n = parseInt(raw, 10);
+  return Number.isFinite(n) ? n : null;
+}
+
+function clampDefValue(value, def) {
+  let n = toInt(value, 0);
+  if (def && def.min !== null && def.min !== undefined && n < def.min) n = def.min;
+  if (def && def.max !== null && def.max !== undefined && n > def.max) n = def.max;
+  return n;
+}
 
 /**
  * describe_delta 的两个字面量（前缀 / 分隔符）。
@@ -61,6 +93,253 @@ const GATE_MAX = 2147483647;
  */
 const DELTA_PREFIX = '属性 ';
 const DELTA_SEP = '，';
+
+/*
+ * E1 内核接口化（ADR-0112）：机制注册表与钩子层。
+ * 默认的 'base' 机制不注册任何钩子，所有既有世界按原逻辑运行（digest 不变）。
+ * 机制型世界可通过 registerMechanics(id, { attrs?, config?, hooks }) 注册
+ * 自定义条件/效果/结局/演出钩子，并让 world payload 的 mechanics 引用它。
+ */
+const BASE_MECHANICS_ID = 'base';
+const MECHANICS_VERSION = 1;
+const MECHANICS_HOOKS = [
+  'canUse', 'branchYearOk', 'applyEvent', 'yearChange', 'isEnd',
+  'describeDelta', 'onStart', 'onEnter', 'onChoose', 'onFinish', 'onRestore',
+];
+const MECHANICS_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const mechanicsRegistry = new Map();
+
+function normalizeKeyValDef(a, where, seen) {
+  if (!a || typeof a !== 'object' || Array.isArray(a)) throw new Error(where + ' must be an object');
+  const key = String(a.key || '');
+  if (!ATTR_KEY_RE.test(key)) {
+    throw new Error(where + ': invalid key "' + key + '" (lowercase letters/digits/_, starts with a letter, max 32)');
+  }
+  if (seen.has(key)) throw new Error(where.replace(/\[\d+\]$/, '') + ': duplicate key "' + key + '"');
+  seen.add(key);
+  const fallback = ATTRS.find((x) => x.key === key);
+  const rawLabel = a.label === undefined || a.label === null ? '' : String(a.label).trim();
+  const label = rawLabel || (fallback ? fallback.label : key);
+  const initial = toInt(a.initial, 0);
+  const min = readOptionalInt(a.min);
+  const max = readOptionalInt(a.max);
+  if (min !== null && max !== null && min > max) {
+    throw new Error(where + ': min must be <= max');
+  }
+  return Object.freeze({ key, label, initial, min, max });
+}
+
+function normalizeAttrDefs(attrs) {
+  if (attrs === undefined || attrs === null) {
+    return normalizeAttrDefs(ATTRS.map((a) => ({ key: a.key, label: a.label, initial: 0, min: null, max: null })));
+  }
+  if (!Array.isArray(attrs) || !attrs.length) {
+    throw new Error('attributes/mechanics.attrs must be a non-empty array');
+  }
+  const seen = new Set();
+  const out = attrs.map((a, i) => normalizeKeyValDef(a, 'attributes[' + i + ']', seen));
+  return Object.freeze(out);
+}
+
+function normalizeResourceDefs(resources) {
+  if (resources === undefined || resources === null) return Object.freeze([]);
+  if (!Array.isArray(resources)) throw new Error('resources must be an array');
+  const seen = new Set();
+  const out = resources.map((r, i) => normalizeKeyValDef(r, 'resources[' + i + ']', seen));
+  return Object.freeze(out);
+}
+
+function normalizePropertySpec(spec, attrDefs, attrKeys) {
+  let points = 20;
+  let rows;
+  if (spec !== undefined && spec !== null) {
+    if (typeof spec !== 'object' || Array.isArray(spec)) throw new Error('property must be an object');
+    const unknown = Object.keys(spec).filter((k) => k !== 'points' && k !== 'attrs');
+    if (unknown.length) throw new Error('property: unknown field(s): ' + unknown.join(', '));
+    if (spec.points !== undefined && spec.points !== null) {
+      points = toInt(spec.points, 20);
+      if (points < 0) throw new Error('property.points must be >= 0');
+    }
+    if (!Array.isArray(spec.attrs) || !spec.attrs.length) {
+      throw new Error('property.attrs must be a non-empty array');
+    }
+    rows = spec.attrs.map((r, i) => {
+      if (!r || typeof r !== 'object' || Array.isArray(r)) {
+        throw new Error('property.attrs[' + i + '] must be an object');
+      }
+      const unknownRow = Object.keys(r).filter((k) => k !== 'attr' && k !== 'metaKey');
+      if (unknownRow.length) throw new Error('property.attrs[' + i + ']: unknown field(s): ' + unknownRow.join(', '));
+      const attr = String(r.attr || '');
+      const def = attrDefs.find((a) => a.key === attr);
+      if (!def) throw new Error('property.attrs[' + i + ']: unknown attribute "' + attr + '"');
+      const rawMeta = r.metaKey === undefined || r.metaKey === null || r.metaKey === '' ? null : String(r.metaKey);
+      if (rawMeta !== null && META_ATTR_KEYS.indexOf(rawMeta) < 0) {
+        throw new Error('property.attrs[' + i + ']: invalid metaKey "' + rawMeta + '"');
+      }
+      const key = rawMeta || attr;
+      return { key, attr, metaKey: rawMeta, label: def.label };
+    });
+  } else {
+    const legacyPairs = [['str', 'powerAtt'], ['wit', 'wisdomAtt'], ['mag', 'physiqueAtt'], ['fam', 'familyAtt']];
+    rows = [];
+    for (const pair of legacyPairs) {
+      const def = attrDefs.find((a) => a.key === pair[0]);
+      if (def) rows.push({ key: pair[1], attr: pair[0], metaKey: pair[1], label: def.label });
+    }
+    if (!rows.length) {
+      for (const def of attrDefs.slice(0, 4)) {
+        rows.push({ key: def.key, attr: def.key, metaKey: null, label: def.label });
+      }
+    }
+  }
+  const seen = new Set();
+  for (const row of rows) {
+    if (seen.has(row.key)) throw new Error('property: duplicate slot key "' + row.key + '"');
+    seen.add(row.key);
+  }
+  return Object.freeze({
+    points,
+    slots: Object.freeze(rows.map((r) => Object.freeze(r))),
+  });
+}
+
+function normalizeHudSpec(hud, attrKeys, resourceKeys) {
+  if (hud === undefined || hud === null) {
+    return Object.freeze({
+      attrs: Object.freeze(attrKeys.slice()),
+      resources: Object.freeze(resourceKeys.slice()),
+    });
+  }
+  if (typeof hud !== 'object' || Array.isArray(hud)) throw new Error('hud must be an object');
+  const unknown = Object.keys(hud).filter((k) => k !== 'attrs' && k !== 'resources');
+  if (unknown.length) throw new Error('hud: unknown field(s): ' + unknown.join(', '));
+  const pick = (name, keys) => {
+    const raw = hud[name];
+    if (raw === undefined || raw === null) return Object.freeze(keys.slice());
+    if (!Array.isArray(raw)) throw new Error('hud.' + name + ' must be an array');
+    const seen = new Set();
+    const out = [];
+    for (const item of raw) {
+      const key = String(item);
+      if (keys.indexOf(key) < 0) throw new Error('hud.' + name + ': unknown key "' + key + '"');
+      if (seen.has(key)) throw new Error('hud.' + name + ': duplicate key "' + key + '"');
+      seen.add(key);
+      out.push(key);
+    }
+    return Object.freeze(out);
+  };
+  return Object.freeze({ attrs: pick('attrs', attrKeys), resources: pick('resources', resourceKeys) });
+}
+
+function normalizeMechanics(def, fallbackId) {
+  if (!def || typeof def !== 'object') throw new Error('mechanics definition must be an object');
+  const id = String(def.id || fallbackId || '');
+  if (!id) throw new Error('mechanics id is required');
+  if (!MECHANICS_ID_RE.test(id)) throw new Error('invalid mechanics id: ' + id + ' (lowercase letters/digits/_/-)');
+  if (def.config !== undefined && def.config !== null &&
+      (typeof def.config !== 'object' || Array.isArray(def.config))) {
+    throw new Error('mechanics "' + id + '": config must be an object');
+  }
+  if (def.hooks !== undefined && def.hooks !== null &&
+      (typeof def.hooks !== 'object' || Array.isArray(def.hooks))) {
+    throw new Error('mechanics "' + id + '": hooks must be an object');
+  }
+  const srcHooks = def.hooks && typeof def.hooks === 'object' ? def.hooks : {};
+  for (const name of Object.keys(srcHooks)) {
+    if (MECHANICS_HOOKS.indexOf(name) < 0) {
+      throw new Error('mechanics "' + id + '": unknown hook "' + name + '"');
+    }
+  }
+  const hooks = {};
+  for (const name of MECHANICS_HOOKS) {
+    if (srcHooks[name] === undefined) continue;
+    if (typeof srcHooks[name] !== 'function') {
+      throw new Error('mechanics "' + id + '" hook "' + name + '" must be a function');
+    }
+    hooks[name] = srcHooks[name];
+  }
+  return Object.freeze({
+    id,
+    version: Number(def.version) || MECHANICS_VERSION,
+    description: String(def.description || ''),
+    attrs: normalizeAttrDefs(def.attrs),
+    attrsExplicit: !!(def.attrs !== undefined && def.attrs !== null),
+    hooks: Object.freeze(hooks),
+    config: def.config && typeof def.config === 'object' ? Object.freeze(Object.assign({}, def.config)) : Object.freeze({}),
+  });
+}
+
+function registerMechanics(id, def, options) {
+  const key = String(id || (def && def.id) || '');
+  if (!key) throw new Error('mechanics id is required');
+  if (!MECHANICS_ID_RE.test(key)) throw new Error('invalid mechanics id: ' + key + ' (lowercase letters/digits/_/-)');
+  const opts = options || {};
+  if (key === BASE_MECHANICS_ID) throw new Error('base mechanics is built-in and cannot be replaced');
+  if (mechanicsRegistry.has(key) && !opts.replace) {
+    throw new Error('mechanics already registered: ' + key);
+  }
+  const normalized = normalizeMechanics(Object.assign({}, def || {}, { id: key }));
+  mechanicsRegistry.set(key, normalized);
+  return normalized;
+}
+
+function getMechanics(id) {
+  const key = String(id == null ? '' : id);
+  return mechanicsRegistry.get(key) || null;
+}
+
+function listMechanics() {
+  return Array.from(mechanicsRegistry.values());
+}
+
+function unregisterMechanics(id) {
+  const key = String(id || '');
+  if (key === BASE_MECHANICS_ID) return false;
+  return mechanicsRegistry.delete(key);
+}
+
+function resolveMechanicsSpec(spec) {
+  if (spec === undefined || spec === null || spec === '') return getMechanics(BASE_MECHANICS_ID);
+  if (typeof spec === 'string') {
+    const found = getMechanics(spec);
+    if (!found) throw new Error('unknown mechanics: ' + spec);
+    return found;
+  }
+  if (typeof spec === 'object') {
+    if (spec.hooks || spec.attrs || spec.version) {
+      // 已注册/内联的机制定义对象：保持 id，重新规范化为只读定义
+      return normalizeMechanics(spec, spec.id);
+    }
+    const found = getMechanics(spec.id);
+    if (!found) throw new Error('unknown mechanics: ' + String(spec.id == null ? '' : spec.id));
+    return found;
+  }
+  throw new Error('invalid mechanics spec');
+}
+
+function mechanicsConfigFor(spec) {
+  if (spec && typeof spec === 'object' && spec.config && typeof spec.config === 'object') {
+    return spec.config;
+  }
+  return {};
+}
+
+const Mechanics = Object.freeze({
+  BASE_ID: BASE_MECHANICS_ID,
+  VERSION: MECHANICS_VERSION,
+  HOOKS: Object.freeze(MECHANICS_HOOKS.slice()),
+  register: registerMechanics,
+  get: getMechanics,
+  list: listMechanics,
+  unregister: unregisterMechanics,
+  resolve: resolveMechanicsSpec,
+});
+
+mechanicsRegistry.set(BASE_MECHANICS_ID, normalizeMechanics({
+  id: BASE_MECHANICS_ID,
+  version: MECHANICS_VERSION,
+  description: '原版默认规则（无扩展钩子）',
+}));
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -162,7 +441,30 @@ class Rec {
   constructor(id, row) {
     this.id = id;
     this.row = row;
+    // E2 通用属性/资源扩展列（历史行没有 45..48 列 -> 空映射，不产生任何开销差异）
+    this._effects = parseJsonMapCell(row[F.effects]);
+    this._resourceEffects = parseJsonMapCell(row[F.resourceEffects]);
+    this._gates = parseJsonMapCell(row[F.gates]);
+    this._resourceGates = parseJsonMapCell(row[F.resourceGates]);
   }
+  get effects() { return this._effects; }
+  get resourceEffects() { return this._resourceEffects; }
+  get gates() { return this._gates; }
+  get resourceGates() { return this._resourceGates; }
+  attrEffectFor(key) { return toInt(this._effects[key], 0); }
+  resourceEffectFor(key) { return toInt(this._resourceEffects[key], 0); }
+  _gateBound(map, key, which) {
+    const gate = map[key];
+    if (!gate || typeof gate !== 'object' || Array.isArray(gate)) return null;
+    const raw = gate[which];
+    if (raw === undefined || raw === null || String(raw).trim() === '') return null;
+    const n = parseInt(raw, 10);
+    return Number.isFinite(n) ? n : null;
+  }
+  attrGateMin(key) { return this._gateBound(this._gates, key, 'min'); }
+  attrGateMax(key) { return this._gateBound(this._gates, key, 'max'); }
+  resourceGateMin(key) { return this._gateBound(this._resourceGates, key, 'min'); }
+  resourceGateMax(key) { return this._gateBound(this._resourceGates, key, 'max'); }
   get pid() { return String(this.row[F.pid] || ''); }
   get content() { return String(this.row[F.content] || ''); }
   get weight() { return toInt(this.row[F.weight], 0); }
@@ -193,28 +495,31 @@ class Rec {
   get like() { return toInt(this.row[F.like], 0); }
   get dislike() { return toInt(this.row[F.dislike], 0); }
 
-  delta(i) { return toInt(this.row[F[ATTR_KEYS[i]]], 0); }
+  deltaByKey(key) { return toInt(this.row[F[key]], 0); }
+  delta(i) { return this.deltaByKey(ATTR_KEYS[i]); }
   /**
    * 下限：属性必须 >= isX。
    * 反汇编 event_record.is_for（0xA78D50）：字段为空/空白时返回 int.MinValue，
    * 否则 parse_int；不能把缺失当成 0（属性可为负）。
    */
-  isFor(i) {
-    const raw = this.row[F['is' + ATTR_KEYS[i]]];
+  isForByKey(key) {
+    const raw = this.row[F['is' + key]];
     if (raw === null || raw === undefined || String(raw).trim() === '') return GATE_MIN;
     return toInt(raw, 0);
   }
+  isFor(i) { return this.isForByKey(ATTR_KEYS[i]); }
   /**
    * 上限：属性必须 < lessX。
    * 反汇编 event_record.less_for（0xA78E4C）：字段为空/空白时返回 int.MaxValue，
    * 否则 parse_int；原数据里显式写着的 100000 / 100001 / 250000 都是真实门槛，
    * 不能把 >=100000 一律裁成“无门槛”。
    */
-  lessFor(i) {
-    const raw = this.row[F['less' + ATTR_KEYS[i]]];
+  lessForByKey(key) {
+    const raw = this.row[F['less' + key]];
     if (raw === null || raw === undefined || String(raw).trim() === '') return GATE_MAX;
     return toInt(raw, 0);
   }
+  lessFor(i) { return this.lessForByKey(ATTR_KEYS[i]); }
   optionText(raw) {
     const s = String(raw === null || raw === undefined ? '' : raw);
     if (s.trim() === '') return '';
@@ -238,10 +543,30 @@ class Rec {
 /** 世界事件库 */
 class World {
   constructor(payload) {
-    this.name = payload.name;
+    const p = payload || {};
+    this.name = p.name;
+    // E1 机制解析：payload.mechanics 可省略（默认 base=原版规则）、字符串 id 或
+    // {id, config} / 内联机制定义。未知机制/非法属性定义在这里直接抛错。
+    this.mechanics = resolveMechanicsSpec(p.mechanics);
+    this.mechanicsConfig = Object.freeze(Object.assign(
+      {}, this.mechanics.config || {}, mechanicsConfigFor(p.mechanics)));
+    // E2 数据驱动属性/资源：世界包 attributes 优先；否则用机制的 attrs（默认八维）。
+    this.attributes = (p.attributes !== undefined && p.attributes !== null)
+      ? normalizeAttrDefs(p.attributes)
+      : this.mechanics.attrs;
+    this.attrKeys = this.attributes.map((a) => a.key);
+    this.resources = normalizeResourceDefs(p.resources);
+    this.resourceKeys = this.resources.map((r) => r.key);
+    for (const rk of this.resourceKeys) {
+      if (this.attrKeys.indexOf(rk) >= 0) {
+        throw new Error('resource key "' + rk + '" collides with an attribute key');
+      }
+    }
+    this.property = normalizePropertySpec(p.property, this.attributes, this.attrKeys);
+    this.hud = normalizeHudSpec(p.hud, this.attrKeys, this.resourceKeys);
     this.events = new Map();
     this.pools = new Map(); // pid -> [Rec]
-    for (const [id, row] of Object.entries(payload.events)) {
+    for (const [id, row] of Object.entries(p.events || {})) {
       const rec = new Rec(id, row);
       this.events.set(id, rec);
       if (!this.pools.has(rec.pid)) this.pools.set(rec.pid, []);
@@ -263,12 +588,23 @@ class World {
 class Session {
   constructor(world, skills = null, seed = 0) {
     this.world = world;
+    const mech = (world && world.mechanics) || getMechanics(BASE_MECHANICS_ID);
+    this.mechanics = mech;
+    this.attrDefs = (world && world.attributes) || mech.attrs;
+    this.attrKeys = this.attrDefs.map((a) => a.key);
+    this.resourceDefs = (world && world.resources) || Object.freeze([]);
+    this.resourceKeys = this.resourceDefs.map((r) => r.key);
+    this.mechanicsConfig = Object.freeze(Object.assign(
+      {}, mech.config || {}, (world && world.mechanicsConfig) || {}));
     const rawSeed = toInt(seed, 0) | 0;
     this.seed = rawSeed !== 0 ? rawSeed : generateSeed();
     this.rng = systemRandom(this.seed);
     this.skills = skills || {};
     this.year = 0;
-    this.attrs = Object.fromEntries(ATTR_KEYS.map((k) => [k, 0]));
+    this.attrs = {};
+    for (const def of this.attrDefs) this.attrs[def.key] = clampDefValue(def.initial, def);
+    this.resources = {};
+    for (const def of this.resourceDefs) this.resources[def.key] = clampDefValue(def.initial, def);
     this.talents = [];
     /**
      * 天赋 id 集合（对应原版 PlayerMod.talentId，一个 List<int>）。
@@ -292,6 +628,8 @@ class Session {
   }
 
   getAttr(i) { return this.attrs[ATTR_KEYS[i]] || 0; }
+  getAttrByKey(key) { return this.attrs[key] || 0; }
+  getResource(key) { return this.resources[key] || 0; }
 
   addAttr(i, delta) {
     const k = ATTR_KEYS[i];
@@ -299,17 +637,91 @@ class Session {
     this.attrs[k] = (this.attrs[k] || 0) + delta;
   }
 
-  /** game_state.can_use 的 JS 版 */
-  canUse(rec) {
-    for (let i = 0; i < ATTR_KEYS.length; i++) {
-      const v = this.getAttr(i);
-      if (v < rec.isFor(i)) return false;
-      if (v >= rec.lessFor(i)) return false;
+  addAttrByKey(key, delta) {
+    const def = this.attrDefs.find((a) => a.key === key);
+    if (!def) return;
+    this.attrs[key] = clampDefValue((this.attrs[key] || 0) + toInt(delta, 0), def);
+  }
+
+  addResourceByKey(key, delta) {
+    const def = this.resourceDefs.find((r) => r.key === key);
+    if (!def) return;
+    this.resources[key] = clampDefValue((this.resources[key] || 0) + toInt(delta, 0), def);
+  }
+
+  hookContext() {
+    return {
+      session: this,
+      world: this.world,
+      mechanics: this.mechanics,
+      config: this.mechanicsConfig || {},
+    };
+  }
+
+  hookFn(name) {
+    const hooks = this.mechanics && this.mechanics.hooks;
+    return hooks && typeof hooks[name] === 'function' ? hooks[name] : null;
+  }
+
+  /**
+   * 取值/判定型钩子：hook(ctx, ...args, base) 可返回新值覆盖默认；
+   * 返回 undefined/null 时执行（或复用已执行的）base()。base 结果做记忆化，
+   * 因此 hook 里调用 base() 后再返回 undefined 不会重复执行默认逻辑。
+   */
+  runHook(name, args, baseFn) {
+    const fn = this.hookFn(name);
+    if (!fn) return baseFn();
+    const list = args || [];
+    let called = false;
+    let value;
+    const base = () => {
+      if (!called) { called = true; value = baseFn(); }
+      return value;
+    };
+    const out = fn.call(this.mechanics, this.hookContext(), ...list, base);
+    if (out !== undefined && out !== null) return out;
+    return base();
+  }
+
+  /** 通知型钩子：返回值忽略（E1 生命周期只观察，不改变主流程）。 */
+  notifyHook(name, ...args) {
+    const fn = this.hookFn(name);
+    if (!fn) return;
+    fn.call(this.mechanics, this.hookContext(), ...args);
+  }
+
+  /** 默认规则：game_state.can_use 的 JS 版（E2：内核门槛 + 通用 gates + 资源门槛） */
+  baseCanUse(rec) {
+    for (const def of this.attrDefs) {
+      const key = def.key;
+      const v = this.attrs[key] || 0;
+      if (LEGACY_ATTR_KEY_SET.has(key)) {
+        if (v < rec.isForByKey(key)) return false;
+        if (v >= rec.lessForByKey(key)) return false;
+      }
+      const gmin = rec.attrGateMin(key);
+      if (gmin !== null && v < gmin) return false;
+      const gmax = rec.attrGateMax(key);
+      if (gmax !== null && v >= gmax) return false;
+    }
+    for (const def of this.resourceDefs) {
+      const key = def.key;
+      const v = this.resources[key] || 0;
+      const gmin = rec.resourceGateMin(key);
+      if (gmin !== null && v < gmin) return false;
+      const gmax = rec.resourceGateMax(key);
+      if (gmax !== null && v >= gmax) return false;
     }
     if (rec.talentId >= 1 && !this.hasTalent(rec.talentId)) return false;
     if (rec.isProfession >= 1 && this.profession !== rec.isProfession) return false;
     if (rec.site >= 1 && this.site !== rec.site) return false;
     return true;
+  }
+
+  /** game_state.can_use：机制可通过 canUse 钩子追加/改写条件。 */
+  canUse(rec) {
+    const out = this.runHook('canUse', [rec], () => this.baseCanUse(rec));
+    return typeof out === 'boolean' ? out : !!out;
   }
 
   /** 是否已拥有某天赋 id（PlayerMod.talentId.Contains） */
@@ -339,8 +751,7 @@ class Session {
   /** event_database.is_available */
   isAvailable(rec) { return !this.consumed.has(rec.id); }
 
-  /** event_database.branch_year_ok */
-  branchYearOk(rec, year) {
+  baseBranchYearOk(rec, year) {
     const s = rec.branchyears;
     if (!s) return false;
     const parts = s.split('-');
@@ -352,6 +763,12 @@ class Session {
     if (b < year) return false;
     // rng.Next(0, 100) → [0,99]，再与 number 比较（0xA78780）
     return Math.floor(this.rng() * 100) < rec.number;
+  }
+
+  /** event_database.branch_year_ok（可用 branchYearOk 钩子改写；不调用 base 则不消耗 RNG） */
+  branchYearOk(rec, year) {
+    const out = this.runHook('branchYearOk', [rec, year], () => this.baseBranchYearOk(rec, year));
+    return typeof out === 'boolean' ? out : !!out;
   }
 
   /**
@@ -407,8 +824,31 @@ class Session {
     return this.pickWeighted(cands);
   }
 
-  /** 八维快照（game_session.snapshot_attrs） */
-  snapshotAttrs() { return ATTR_KEYS.map((k) => this.attrs[k] || 0); }
+  /** 属性快照（game_session.snapshot_attrs；顺序由世界属性/机制 attrs 定义决定，默认八维） */
+  snapshotAttrs() { return this.attrKeys.map((k) => this.attrs[k] || 0); }
+  snapshotResources() { return this.resourceKeys.map((k) => this.resources[k] || 0); }
+
+  baseDescribeResourceDelta(before) {
+    const parts = [];
+    for (let i = 0; i < this.resourceDefs.length; i++) {
+      const def = this.resourceDefs[i];
+      const d = (this.resources[def.key] || 0) - (before[i] || 0);
+      if (!d) continue;
+      parts.push(def.label + (d > 0 ? '+' : '') + d);
+    }
+    return parts.length ? RESOURCE_DELTA_PREFIX + parts.join(DELTA_SEP) : '';
+  }
+
+  baseDescribeDelta(before) {
+    const parts = [];
+    for (let i = 0; i < this.attrDefs.length; i++) {
+      const def = this.attrDefs[i];
+      const d = (this.attrs[def.key] || 0) - (before[i] || 0);
+      if (!d) continue;
+      parts.push(def.label + (d > 0 ? '+' : '') + d);
+    }
+    return parts.length ? DELTA_PREFIX + parts.join(DELTA_SEP) : '';
+  }
 
   /**
    * game_session.describe_delta：
@@ -417,19 +857,25 @@ class Session {
    *   返回 parts.Count > 0 ? 前缀 + String.Join(分隔符, parts) : ""
    */
   describeDelta(before) {
-    const parts = [];
-    for (let i = 0; i < ATTRS.length; i++) {
-      const d = this.getAttr(i) - (before[i] || 0);
-      if (!d) continue;
-      parts.push(ATTRS[i].label + (d > 0 ? '+' : '') + d);
-    }
-    return parts.length ? DELTA_PREFIX + parts.join(DELTA_SEP) : '';
+    const out = this.runHook('describeDelta', [before], () => this.baseDescribeDelta(before));
+    return typeof out === 'string' ? out : this.baseDescribeDelta(before);
   }
 
-  /** game_state.apply（属性）+ apply_effects（天赋 / 职业 / 地点） */
-  applyEvent(rec) {
+  /** 默认规则：game_state.apply（属性/资源）+ apply_effects（天赋 / 职业 / 地点） */
+  baseApplyEvent(rec) {
     const before = this.snapshotAttrs();
-    for (let i = 0; i < ATTR_KEYS.length; i++) this.addAttr(i, rec.delta(i));
+    const beforeResources = this.snapshotResources();
+    for (const def of this.attrDefs) {
+      const key = def.key;
+      let delta = rec.attrEffectFor(key);
+      if (LEGACY_ATTR_KEY_SET.has(key)) delta += rec.deltaByKey(key);
+      if (delta) this.attrs[key] = clampDefValue((this.attrs[key] || 0) + delta, def);
+    }
+    for (const def of this.resourceDefs) {
+      const key = def.key;
+      const delta = rec.resourceEffectFor(key);
+      if (delta) this.resources[key] = clampDefValue((this.resources[key] || 0) + delta, def);
+    }
     // apply_effects：istalent_id 是「获得」，deltalent 是「移除」
     if (rec.isTalentId >= 1 && this.addTalentId(rec.isTalentId)) this.gainedTalents.add(rec.isTalentId);
     if (rec.deltalent >= 1) {
@@ -440,11 +886,32 @@ class Session {
     if (rec.issite >= 1) this.site = rec.issite;
     // apply_event：ismain == 1 的事件进「已消耗」集合，之后不再出现
     if (rec.ismain === 1) this.consumed.add(rec.id);
-    this.lastDeltaText = this.describeDelta(before);
+    const attrDeltaText = this.describeDelta(before);
+    const resDeltaText = this.baseDescribeResourceDelta(beforeResources);
+    const deltaText = resDeltaText
+      ? (attrDeltaText ? attrDeltaText + DELTA_SEP + resDeltaText : resDeltaText)
+      : attrDeltaText;
+    this.lastDeltaText = deltaText;
+    return deltaText;
   }
 
-  /** game_session.year_change */
-  yearChange(rec, lastYear) {
+  /**
+   * game_state.apply（属性）+ apply_effects。
+   * applyEvent 钩子接管本步骤：hook(ctx, rec, base) 可先调用 base() 执行默认效果，
+   * 返回的字符串覆盖 lastDeltaText；未注册钩子时等价于原实现。
+   */
+  applyEvent(rec) {
+    const fn = this.hookFn('applyEvent');
+    if (!fn) {
+      this.baseApplyEvent(rec);
+      return;
+    }
+    const out = fn.call(this.mechanics, this.hookContext(), rec, () => this.baseApplyEvent(rec));
+    if (typeof out === 'string') this.lastDeltaText = out;
+  }
+
+  /** 默认规则：game_session.year_change */
+  baseYearChange(rec, lastYear) {
     if (rec.pid === this.lifeRoot?.id) {
       if (rec.branchyears) {
         this.year += 1;
@@ -456,6 +923,16 @@ class Session {
     } else if (rec.years < 0) {
       this.year += lastYear;
     }
+  }
+
+  /** game_session.year_change：yearChange 钩子接管，调用 base() 执行默认推进 */
+  yearChange(rec, lastYear) {
+    const fn = this.hookFn('yearChange');
+    if (!fn) {
+      this.baseYearChange(rec, lastYear);
+      return;
+    }
+    fn.call(this.mechanics, this.hookContext(), rec, lastYear, () => this.baseYearChange(rec, lastYear));
   }
 
   /** game_session.enter：进入事件，并自动连播 ismain==2 */
@@ -472,6 +949,7 @@ class Session {
       // session-level lastDeltaText (which only describes the final event).
       this.history.push({ year: this.year, id: cur.id, content: cur.content, delta: this.lastDeltaText });
       this.yearChange(cur, ly);
+      this.notifyHook('onEnter', cur);
       if (cur.ismain !== 2) return true;
       if (cur.hasJump) {
         const jumpNext = this.pickJumpTarget(cur);
@@ -516,6 +994,7 @@ class Session {
     this.year = 0;
     this.finished = false;
     this.reason = '';
+    this.notifyHook('onStart', root);
     return this.enter(root, 0);
   }
 
@@ -572,6 +1051,7 @@ class Session {
   choose(yes) {
     if (!this.current || this.finished) return false;
     if (!this.current.hasChoice) return false;
+    this.notifyHook('onChoose', yes, this.current);
     const raw = yes ? this.current.yes : this.current.no;
     const optionId = this.current.optionId(raw);
     const targetId = toInt(optionId, 0);
@@ -584,10 +1064,19 @@ class Session {
     return this.enter(next, next.years);
   }
 
+  /** 默认规则：type 1/2 为结局事件 */
+  baseIsEnd(rec) { return rec.isEnd; }
+
+  /** 结局判定：isEnd 钩子可返回布尔值改写（如自定义结局标记） */
+  isEnd(rec) {
+    const out = this.runHook('isEnd', [rec], () => this.baseIsEnd(rec));
+    return typeof out === 'boolean' ? out : !!out;
+  }
+
   /** game_session.proceed（0xA7B128） */
   proceed() {
     if (this.finished || !this.current) return false;
-    if (this.current.isEnd) { this.finish('寿终'); return false; }
+    if (this.isEnd(this.current)) { this.finish('寿终'); return false; }
     if (this.current.hasChoice) return false;
     if (this.current.jump && this.current.jump.trim()) {
       const jumpNext = this.pickJumpTarget(this.current);
@@ -602,6 +1091,7 @@ class Session {
   finish(reason) {
     this.finished = true;
     this.reason = reason || '';
+    this.notifyHook('onFinish', this.reason);
   }
 
   /**
@@ -612,15 +1102,27 @@ class Session {
    */
   toSaveData() {
     const a = this.attrs;
-    return {
+    const legacyVal = (key) => (a[key] === undefined ? 0 : a[key]);
+    const save = {
       version: 1,
       eventId: toInt(this.current ? this.current.id : 0, 0),
       year: toInt(this.year, 0),
       ended: !!this.finished,
-      str: a.str, wit: a.wit, physique: a.mag, fam: a.fam,
-      phy: a.phy, lick: a.lick, agi: a.agi, charm: a.charm,
+      str: legacyVal('str'), wit: legacyVal('wit'), physique: legacyVal('mag'), fam: legacyVal('fam'),
+      phy: legacyVal('phy'), lick: legacyVal('lick'), agi: legacyVal('agi'), charm: legacyVal('charm'),
       site: toInt(this.site, 0), profession: toInt(this.profession, 0),
     };
+    // E2：只有含自定义属性 key / 资源的世界才追加扩展字段；历史世界输出与 digest 不变。
+    const hasCustomAttrs = this.attrKeys.some((k) => !LEGACY_ATTR_KEY_SET.has(k));
+    if (hasCustomAttrs) {
+      save.attrs = {};
+      for (const k of this.attrKeys) save.attrs[k] = this.attrs[k] || 0;
+    }
+    if (this.resourceKeys.length) {
+      save.resources = {};
+      for (const k of this.resourceKeys) save.resources[k] = this.resources[k] || 0;
+    }
+    return save;
   }
 
   /**
@@ -641,7 +1143,25 @@ class Session {
       str: save.str, wit: save.wit, mag: save.physique, fam: save.fam,
       phy: save.phy, lick: save.lick, agi: save.agi, charm: save.charm,
     };
-    for (const k of ATTR_KEYS) this.attrs[k] = toInt(src[k], 0);
+    const savedAttrs = (save.attrs && typeof save.attrs === 'object' && !Array.isArray(save.attrs)) ? save.attrs : null;
+    for (const def of this.attrDefs) {
+      let v;
+      if (savedAttrs && Object.prototype.hasOwnProperty.call(savedAttrs, def.key)) {
+        v = toInt(savedAttrs[def.key], 0);
+      } else if (LEGACY_ATTR_KEY_SET.has(def.key)) {
+        v = toInt(src[def.key], 0);
+      } else {
+        v = def.initial;
+      }
+      this.attrs[def.key] = clampDefValue(v, def);
+    }
+    const savedResources = (save.resources && typeof save.resources === 'object' && !Array.isArray(save.resources)) ? save.resources : null;
+    for (const def of this.resourceDefs) {
+      const v = savedResources && Object.prototype.hasOwnProperty.call(savedResources, def.key)
+        ? toInt(savedResources[def.key], 0)
+        : def.initial;
+      this.resources[def.key] = clampDefValue(v, def);
+    }
     this.site = toInt(save.site, 0);
     this.profession = toInt(save.profession, 0);
     this.finished = false;
@@ -660,6 +1180,7 @@ class Session {
     for (const id of extras.talentIds || []) this.addTalentId(toInt(id, 0));
     this.history = Array.isArray(extras.history) ? extras.history.slice() : [];
     this.eventsPlayed = toInt(extras.eventsPlayed, this.history.length);
+    this.notifyHook('onRestore', save, extras);
     return true;
   }
 }
@@ -667,6 +1188,9 @@ class Session {
 /* 经典脚本形式挂到独立全局，供 P5 等价性测试使用。 */
 window.IsekaiCore = {
   ATTRS, ATTR_KEYS, F, mulberry32, systemRandom, generateSeed, toInt, rollTalents, Rec, World, Session,
-  DELTA_PREFIX, DELTA_SEP,
+  DELTA_PREFIX, DELTA_SEP, RESOURCE_DELTA_PREFIX,
+  Mechanics, registerMechanics, getMechanics, listMechanics, unregisterMechanics, resolveMechanicsSpec,
+  MECHANICS_HOOKS, BASE_MECHANICS_ID,
+  normalizeAttrDefs, normalizeResourceDefs, normalizePropertySpec, normalizeHudSpec,
 };
 })();

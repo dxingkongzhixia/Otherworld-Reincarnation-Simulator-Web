@@ -34,6 +34,7 @@
     'write:ui': '显示插件通知（ui.notify）；注册 UI 槽位（ui.register）',
     'storage': '保存插件自身数据（按清单配额）',
     'network': '通过宿主代理发起网络请求（仅清单声明的 HTTPS 域名与 GET/POST）',
+    'content:events': '向世界追加声明式插件事件（EventPack，仅新增 event id 900000000–999999999；不得修改/删除基础事件；下次进入世界生效）',
   };
 
   function el(tag, className, text) {
@@ -381,6 +382,11 @@
       card.appendChild(el('p', 'plugin-confirm-warn',
         '插件将运行在 sandbox iframe（sandbox="allow-scripts"，opaque origin）中，不能直接访问页面 DOM、' +
         '游戏存档、Cookie、登录凭据、localStorage 或 IndexedDB。联网只能走宿主代理，且仅限清单声明的 HTTPS 域名与 GET/POST。'));
+      if ((manifest.permissions || []).includes('content:events')) {
+        card.appendChild(el('p', 'plugin-confirm-warn',
+          '事件包是声明式 JSON（只能向已有世界追加事件，ID 保留段 900000000–999999999，pid 必须指向已有事件或本包新增事件）；' +
+          '不能修改/删除基础事件、不能注入脚本；只在下次进入世界/续玩构建世界时合并，禁用或卸载插件后不再注入。'));
+      }
       card.appendChild(el('p', 'plugin-confirm-warn',
         '当前版本没有插件签名/来源校验，也不向插件开放 AI 能力。请只安装你信任的插件源码。'));
 
@@ -573,6 +579,8 @@
       refresh: () => { if (manager) manager.render(); },
       /** Cancel an open permission-confirm dialog (resolves it as refused). */
       cancelConfirm: cancelPendingConfirm,
+      /** E4 event pack runtime store (debug/test hook; same object as window.PluginEventPack) */
+      eventPacks: window.PluginEventPack || null,
     };
     window.PluginEntry = api;
 

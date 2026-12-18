@@ -1,0 +1,19 @@
+{
+  "format": "isekai-world-pack",
+  "version": 1,
+  "id": "xiuxian",
+  "name": "修仙世界",
+  "order": 10,
+  "playable": true,
+  "randomSelectable": true,
+  "defaultRootId": "2000001",
+  "events": {
+    "base": "data/bbdf549f__blob0__0.json"
+  },
+  "talents": "data/862f8ca4__blob0__0.json",
+  "cardClass": "w-xiuxian",
+  "cardAria": "修仙世界",
+  "cardDescription": "events_xiuxian · 4554 条事件",
+  "audio": { "bgmKey": "xiuxian" },
+  "theme": { "worldCut": "xiuxian" }
+}

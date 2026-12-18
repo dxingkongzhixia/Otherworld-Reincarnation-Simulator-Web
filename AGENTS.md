@@ -28,7 +28,8 @@
 | `source/` | 原始 APK（33.97 MB） | ❌ 唯一不可再生的东西 |
 | `unpacked/` | APK 解包结果 | ✅ 重新解压即可 |
 | `reverse/` | Il2CppDumper 产物（dump.cs、script.json、DummyDll） | ✅ 重跑 dumper（见 docs/PIPELINE.md） |
-| `data/` | 从 Unity SerializedFile 抠出来的原始 JSON | ✅ `tools/extract_json.py` |
+| `data/` | 从 Unity SerializedFile 抠出来的原始 JSON（只读基线；修订走 content/ overlay） | ✅ `tools/extract_json.py` |
+| `content/` | **内容型世界包/事件 overlay/天赋**（`content/worlds/*.json` 等，ADR-0111/0113；含可选 `mechanics/attributes/resources/property/hud` 声明；文字数据可提交） | 人工维护 |
 | `assets/` | 从 Unity 导出的纹理 / 音频 / TextAsset | ✅ `tools/unity_export.py` |
 | `db/` | `schema-v6.sql`（唯一 v6 Schema：`save_state.data_json` 文档 + `lives`/`life_events`/`save_revisions` + `event_votes`/`event_stats`；`tools/fixtures/schema-v5.sql` 仅作 v5→v6 迁移测试夹具）；Python Store 直接读取，已无 JS 内嵌 schema | 人工维护 |
 | `saves/` | 运行期 SQLite 存档库（`isekai-v5.db` 文件名沿用，schema v6） | ✅ 删掉自动重建，**别提交、别备份** |
@@ -48,7 +49,7 @@
 1. **不要动 `source/`**
 2. **开源仓库不提交游戏资源**：`source/`、`unpacked/`、`reverse/`、`assets/`、`saves/`、`web/assets/`、`web/data/spine.js`、`docs/shots/` 都在 `.gitignore` 中；事件/天赋/礼物/对话文字（`data/`、`web/data/*.js`，spine 除外）允许提交。提交前跑 `python tools/repo_guard.py --staged`，资源用 `tools/restore_assets.py` 从 APK 或 relay 恢复，详见 `docs/OPEN-SOURCE-ASSETS.md`
 3. **不要动 `web/data/*.js`**——它们由脚本生成，改脚本再重跑：
-   - `web/data/magic.js` / `xiuxian.js` / `talents.js` ← `tools/build_web_data.py`
+   - `web/data/magic.js` / `xiuxian.js` / `talents.js` / `worlds.js` ← `tools/build_web_data.py`（读 `content/worlds/*.json` + overlay）
    - `web/data/meta-data.js` ← `tools/build_web_meta.py`
    - `web/data/spine.js` ← `tools/build_web_spine.py`
 4. **网页版保持经典脚本 + IIFE（无构建、无 ESM）**：本地入口已从 `file://` 双击改为 `start-local` 一键启动（ADR-0109），但仍不使用打包器/ES module，直接由 `serve.py` / Caddy 静态托管；`web/*.js` 新增文件继续用经典脚本 + IIFE
@@ -63,7 +64,7 @@
       `--login-lock-max` 3600，ADR-0059）：锁检查必须在 Argon2 之前，锁定期内的响应必须与「密码错」同形
       （统一 `AUTH_INVALID`、不给 `retryAfter`），未知账号与停用账号同样计数。改成「只按 IP 计数」或
       「返回 locked 状态码」都会把账号枚举重新打开
-   - 入口只加载 `web/core/engine/` + `web/core/meta/`（`web/engine.js` / `web/meta.js` 旧副本已删除，ADR-0062）；改玩法逻辑只改 core 两处，并更新 `test_core_equivalence.mjs` 的行为摘要
+   - 入口只加载 `web/core/engine/` + `web/core/meta/`（`web/engine.js` / `web/meta.js` 旧副本已删除，ADR-0062）；改玩法逻辑只改 core 两处，并更新 `test_core_equivalence.mjs` 的行为摘要；引擎机制接口（ADR-0112）见 `docs/ENGINE-MECHANICS.md`，默认 `base` 机制行为/digest 不得改变
    - 应用入口 `web/app.js` 只做装配，屏幕/渲染/事件在 `web/app/{ui,play,meta-ui}.js`；run checkpoint 的唯一调度者是 `web/app/checkpoint-coordinator.js`（run 全后端 eager，profile/plugin 按后端 0/400ms debounce）
    - `window.Store` 现在是 **StoreCompat facade**，底层只有两个 v6 `StorePort`：`LocalSqliteStore`（本地 `serve.py` 同源 RPC）与 `RemoteSqliteStore`（hosted API）；事件投票通过 `web/app/event-votes.js`（`window.EventVotes`）调用 `Store.getEventStats(world, ids)` / `Store.setEventVote(world, eventId, value)`；改存储路径要同时看 `web/runtime/runtime-boot.js`、`web/compat/store-compat.js`、`web/adapters/store/*`。`StoreCompatAdapter` 的 `suspended` 仅用于 remote 无会话提示时阻止初始化期间的 `Meta.save()`/插件恢复自动打开 store（避免 401 探测），登录后重载页面解除
    - **v1/v4/browser 存储文件/迁移已删除（ADR-0106 / ADR-0107 / ADR-0109）**：`web/store.js`、`web/store-mode.js`、`web/compat/legacy-store-port.js`、`web/compat/dual-write-store-port.js`、`web/compat/fallback-store-port.js`、`web/adapters/store/browser-sqlite-store.js`、`sqlite-core.js`、`schema-v6.js`、`web/vendor/sql.js/`、`db/schema.sql`、`db/schema-v4.sql`、`tools/migrate_v3_v4.py`、`tools/test_migrate_v4_v5.*`、`tools/test_browser_entry.mjs`、`tools/e2e_browser.mjs`、`tools/test_fallback_mode.mjs` 均已删除；v4 及更早库直接拒绝（`MIGRATION_REQUIRED`）；不要再把旧迁移/双写/浏览器离线逻辑加回来
@@ -81,13 +82,20 @@
    fetch 适配器 + 手工建 TextureAtlas + `<img>` 载贴图的，改成 `PIXI.Assets.load('xxx.json')` 会在 `file://`/测试夹具下挂
 8. **加普通存档字段（profile/activeRun/awardRain/pluginState 内）只改核心逻辑**：`core/meta/meta-core.js` 的 `blank()` / `normalize()` 与对应 UI；v6 把它们整体存进 `save_state.data_json`，不需要改 SQLite 列、不需要 `ALTER TABLE`、不需要改 Python 字段映射或 `StoreCompat` 白名单。若改的是 `lives` / `life_events` / `event_votes` / `event_stats` / hosted 认证表等关系结构，则改 `db/schema-v6.sql`，并同步 `store_server.py`、`api_v1.py`、备份/恢复校验与迁移夹具（已无 JS `sqlite-core`/内嵌 schema）
 9. **进行中的一世是 `save_state.data_json.activeRun`**（v6 `snapshot.activeRun`），不再是单独 `run_save` 表或 `isekai.run.v1`；改它要同时看 `core/engine/engine-core.js` 的 `toSaveData()`/`restore()`、`app/run-state.js`、`app/play.js` 的 run checkpoint 与 `web/adapters/store/local-sqlite-store.js`
+10. **内容型新世界（ADR-0111）**：新增内容世界只在 `content/worlds/` 加 manifest、在 `content/events/`（overlay/原始数组）与可选 `content/talents/` 加数据，然后运行 `python tools/build_web_data.py data web/data`；不要改 `web/data/worlds.js` 手写、不要改 `index.html`/`app.js`/`play.js` 硬编码世界列表，也不要在 `content/worlds/` 里混放 overlay。世界 id 仅小写字母/数字/`_`/`-`；`store_server.py`/hosted 已按同一语法校验。详见 `docs/CONTENT-WORLDS.md`。
+11. **引擎 E1 机制接口（ADR-0112）**：`engine-core.js` 的 `base` 机制不可替换，默认世界不声明 `mechanics` 时路径/`EXPECTED_ENGINE_DIGEST` 不得改变；新钩子只能经 `registerMechanics` / `World payload.mechanics` 挂载，世界包 `mechanics` 只允许 `{id, config?}` 或 id 字符串（钩子是 JS，构建不写钩子）。详见 `docs/ENGINE-MECHANICS.md`。
+12. **引擎 E2 数据驱动属性/资源/HUD（ADR-0113）**：世界包可选 `attributes/resources/property/hud`，事件可选 `effects/resourceEffects/gates/resourceGates`（紧凑行 45..48 列仅在事件含扩展字段时追加，历史事件必须保持 45 列）；属性/资源 key 规则 `^[a-z][a-z0-9_]{0,31}$`、资源不能与属性重名；`payload.attributes` 优先于 `mechanics.attrs`。页面（play.js/attrs-screen/play-screen）不得再硬编码八维或四维属性，新增逻辑一律读 `world.attributes/resources/property/hud` 与 `session.attrDefs/resourceDefs`；无自定义字段的世界必须保持原版 DOM（四维行 key `powerAtt/wisdomAtt/physiqueAtt/familyAtt`、8 个 `cell attr-<key>`）与存档 14 字段不变。详见 `docs/ENGINE-ATTRIBUTES.md`。
+13. **引擎 E3 机制脚本（ADR-0114）**：世界包 `mechanics.script` 只能是 `^mechanics/[a-z0-9][a-z0-9_-]{0,63}\.js$`（文件在 `web/mechanics/`），`minVersion` 正整数；加载器 `web/core/engine/mechanics-loader.js` 在 `new World` 前按白名单 `<script src>` 加载并校验注册 id/版本，`tools/simulate.mjs` 同步加载。机制脚本是可信一方代码（页面全局权限），不要把它接进插件 sandbox 通道，也不要在页面/工具里绕过白名单加载任意 URL/eval 内容 JSON。详见 `docs/ENGINE-SCRIPTS.md`。
+14. **插件 E4 声明式 EventPack（ADR-0115）**：插件事件包只允许 `isekai-eventpack` v1 的 `add`（禁止 patch/remove/钩子/脚本/根事件）；事件 id 必须在保留段 `900000000–999999999`、`pid` 必须指向基础世界已有事件或同包新增事件、不能与基础或其他启用插件冲突、E2 effects/gates key 必须已声明。必须经 `plugin-host.js` 的 `eventpack.set/clear`（`content:events` 权限）和 `web/plugins/event-pack.js` 校验，禁止绕过 `PluginEventPack` 直接改 payload；`registry.rawPayload` 必须保持原始不可变，`payload()` 只在有生效包时返回合并浅拷贝；插件仍不得接触 `IsekaiCore`/机制注册/DOM/Store。详见 `docs/PLUGIN-EVENTPACK.md`。
+15. **事件设计器（ADR-0116/0117）**：独立 `web/designer.html` + `designer-core.js`（纯逻辑，fast 可测）+ `designer.js` + `designer.css`；继续经典脚本 + IIFE、无构建/无 ESM/无外部 CDN。基线数据必须走 `IsekaiContent.rawPayload(worldId)`（不带插件注入）、不修改原始 payload；导出 overlay 必须是 `isekai-events-overlay` v1（新增事件 id 用内容保留段 9,000,000+），必须能被 `build_web_data.py` 接受。本地主界面 `#btn-designer` 免 Key 直达；服务器模式（非 loopback / `?store=remote` / `?hosted=1`）必须经 `POST /api/v1/admin/designer/verify` 校验管理员 Key（服务端 `ISEKAI_DESIGNER_KEY` / `--designer-key`，常量时间比较、未配置 503、错误 403、Origin 检查与限流），Key 只存 sessionStorage，不得写入 localStorage/存档/日志。减负/AI 约定（ADR-0117）：事件库必须按 `years` 分组折叠且默认只展开一个年龄组、组内默认 ≤8 条并可「显示更多」；检查器细节字段放折叠 `<details class="d-fold">` 按需展开；`weight<1` 归类为 `info` 不算问题/节点告警；AI 助手是 `designer-core.js` 纯本地解析（`parseAiSearch/aiSearchEvents/planAiEvent`），不联网、不直接写库，AI 添加必须先草稿预览再确认且进撤销历史，不得绕过 overlay/构建校验。详见 `docs/EVENT-DESIGNER.md`。
+
 
 ## 4. 跑测试
 
 ```powershell
 cd D:\dshWork\isekai-rebirth-simulator-full-20261214
-node tools/check.mjs --json     # fast 总门禁（31 步）
-node tools/check.mjs --all --json  # 全量门禁（54 步，含浏览器/hosted）
+node tools/check.mjs --json     # fast 总门禁（37 步）
+node tools/check.mjs --all --json  # 全量门禁（63 步，含浏览器/hosted）
 node tools/simulate.mjs 60      # 引擎无头模拟（不需要浏览器）
 node tools/e2e.mjs xiuxian      # 主流程（Chrome 真实点击）
 node tools/e2e_meta.mjs         # 灵魂强化 + 灵魂羁绊
@@ -116,7 +124,12 @@ python tools/test_method_evidence.py  # reverse-kit method VA/offset
 node tools/test_check.mjs           # 总门禁自测
 node tools/check.mjs                # 默认 fast 总门禁
 node tools/check.mjs --all          # 全量门禁（含浏览器/hosted）
-node tools/test_core_equivalence.mjs   # 旧/新 engine+meta 等价性
+node tools/test_core_equivalence.mjs   # engine+meta 行为摘要
+node tools/test_engine_mechanics.mjs    # 引擎 E1 Mechanics 注册表与钩子
+node tools/test_engine_attributes.mjs   # 引擎 E2 属性/资源/HUD/事件通用字段
+node tools/test_mechanics_script.mjs      # 引擎 E3 机制脚本加载/白名单/版本校验
+node tools/test_plugin_eventpack.mjs      # 插件 E4 EventPack 校验/注入/权限/清理
+node tools/test_designer_core.mjs         # 事件设计器核心（overlay/lint/布局/预览）
 node tools/test_app_flow.mjs           # run 序列化/恢复/人生流水
 node tools/test_app_boot.mjs           # 启动/存档探测
 node tools/test_save_transfer.mjs      # SQLite 存档导入/导出参数

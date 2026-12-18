@@ -22,6 +22,7 @@
 
   function PlayScreen(props) {
     const attrs = props.attrs || [];
+    const resources = props.resources || [];
     return html`<${Preact.Fragment}>
       <div class="age-line">
         <span>年龄 <b>${String(props.year == null ? 0 : props.year)}</b> 岁</span>
@@ -29,7 +30,8 @@
         <span>${String(props.worldName || '')} · 第 ${String(props.eventsPlayed == null ? 0 : props.eventsPlayed)} 条事件</span>
       </div>
       <header class="hud" id="hud">
-        ${attrs.map((a) => html`<div class=${'cell attr-' + a.key} key=${a.key}>${a.label}<b>${String(a.value == null ? 0 : a.value)}</b></div>`)}
+        ${attrs.map((a) => html`<div class=${'cell attr-' + a.key + (a.generic ? ' is-generic' : '')} key=${a.key}>${a.label}<b>${String(a.value == null ? 0 : a.value)}</b></div>`)}
+        ${resources.map((r) => html`<div class=${'cell resource-' + r.key + ' is-generic'} key=${'res-' + r.key}>${r.label}<b>${String(r.value == null ? 0 : r.value)}</b></div>`)}
       </header>
       <div class="log" id="log" data-scrollbar-enhance="life-log" aria-label="人生经历"></div>
       <div class="play-footer">
@@ -46,7 +48,7 @@
     const callbacks = handlers || {};
     const bound = { onProceed: callbacks.onProceed, onGiveUp: callbacks.onGiveUp };
     let stateProps = Object.assign({
-      year: 0, eventsPlayed: 0, worldName: '', attrs: [], proceedDisabled: false,
+      year: 0, eventsPlayed: 0, worldName: '', attrs: [], resources: [], proceedDisabled: false,
     }, initialProps || {});
     function paint() {
       Preact.render(html`<${PlayScreen} ...${stateProps} ...${bound} />`, root);

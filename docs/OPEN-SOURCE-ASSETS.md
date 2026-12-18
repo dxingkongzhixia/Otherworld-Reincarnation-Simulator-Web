@@ -23,6 +23,7 @@ vendor/pylibs/
 允许提交：
 
 - 源代码、测试、文档、schema、部署模板；
+- `content/`（世界包 manifest / overlay / 天赋）与 `web/data/worlds.js`（内容注册表；文本数据，ADR-0111）；
 - **事件/天赋/礼物/对话等文字数据**：`data/`、`web/data/*.js`（`spine.js` 除外）；
 - `web/vendor/`（pixi 7.4.2 / pixi-spine 4.0.6、SimpleBar 6.3.3、Preact 10.29.8 及 hooks 为 MIT；htm 3.1.1 为 Apache-2.0，含 `web/vendor/htm/LICENSE` 与 `web/vendor/NOTICE.txt` 声明；Preact/htm 以经典 UMD 脚本引入，无构建/无网络依赖，见 ADR-0090/0091；`web/vendor/sql.js/` 已随 browser 模式删除，ADR-0109）；
 - `vendor/python/`（Windows x64 / Linux x64 内置 Python 运行库压缩包 + `argon2-cffi` 离线包 + `runtime-manifest.json` + `LICENSE-PYTHON.txt`，约 42 MB，ADR-0109）；

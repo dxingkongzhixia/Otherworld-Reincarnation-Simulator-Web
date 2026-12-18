@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0a1a">
+<title>事件设计器 · 异世界转生模拟器</title>
+<link rel="icon" href="assets/Game_logo.png">
+<link rel="stylesheet" href="designer.css">
+</head>
+<body>
+<div id="designer-gate" class="d-gate" hidden>
+  <div class="d-gate-card">
+    <div class="d-gate-mark">✦</div>
+    <h1>事件设计器</h1>
+    <p class="d-gate-sub">服务器模式需要管理员密钥才能进入</p>
+    <form id="d-gate-form" autocomplete="off">
+      <label for="d-gate-key">管理员 Key</label>
+      <input id="d-gate-key" type="password" placeholder="请输入服务器管理员密钥" autocomplete="current-password" required>
+      <button type="submit" id="d-gate-submit" class="d-btn primary">解锁设计器</button>
+      <p id="d-gate-error" class="d-gate-error" role="alert" hidden></p>
+    </form>
+    <p class="d-gate-hint">密钥只用于本次浏览器会话验证，不写入本地存档。管理员密钥通过服务器 <code>ISEKAI_DESIGNER_KEY</code> / <code>--designer-key</code> 配置。</p>
+    <a class="d-gate-back" href="index.html">返回游戏</a>
+  </div>
+</div>
+
+<div id="designer-app" class="d-app" hidden>
+  <header class="d-topbar">
+    <div class="d-brand">
+      <span class="d-brand-mark">✦</span>
+      <div class="d-brand-text">
+        <strong>事件设计器</strong>
+        <small>Event Studio · 基于现有引擎</small>
+      </div>
+    </div>
+    <div class="d-world-pick">
+      <label for="d-world-select">世界</label>
+      <select id="d-world-select" aria-label="选择世界"></select>
+    </div>
+    <div class="d-top-search">
+      <span class="d-search-icon">⌕</span>
+      <input id="d-search" type="search" placeholder="搜索事件 id / 正文 / 作者…  Ctrl+F" autocomplete="off">
+    </div>
+    <div class="d-top-actions">
+      <button class="d-btn icon" id="d-undo" type="button" title="撤销 Ctrl+Z" disabled>↶</button>
+      <button class="d-btn icon" id="d-redo" type="button" title="重做 Ctrl+Y" disabled>↷</button>
+      <button class="d-btn" id="d-layout" type="button" title="按父子关系自动排列节点">自动布局</button>
+      <button class="d-btn" id="d-fit" type="button" title="缩放以适应窗口">适应</button>
+      <button class="d-btn ai" id="d-ai-open" type="button" title="AI 检索 / AI 添加助手 (Ctrl+K)">✦ AI</button>
+      <button class="d-btn primary" id="d-preview" type="button" title="使用现有引擎试玩当前世界">▶ 试玩</button>
+      <a class="d-btn ghost" id="d-back-game" href="index.html">返回游戏</a>
+      <button class="d-btn ghost" id="d-lock" type="button" hidden>锁定</button>
+    </div>
+  </header>
+
+  <div class="d-main">
+    <aside class="d-sidebar d-left">
+      <div class="d-side-head">
+        <div>
+          <div class="d-side-title">事件库</div>
+          <div class="d-side-sub" id="d-world-meta">—</div>
+        </div>
+      </div>
+      <div class="d-stats" id="d-stats"></div>
+      <div class="d-filters" id="d-filters" role="tablist" aria-label="事件筛选"></div>
+      <div class="d-list" id="d-event-list" role="list"></div>
+      <div class="d-list-foot" id="d-list-foot"></div>
+      <div class="d-left-actions">
+        <button class="d-btn small primary" id="d-add-child" type="button">＋ 新增子事件</button>
+        <button class="d-btn small" id="d-add-root" type="button">＋ 新增根事件</button>
+      </div>
+    </aside>
+
+    <section class="d-canvas-wrap" aria-label="事件关系图">
+      <div class="d-canvas" id="d-canvas" tabindex="0">
+        <div class="d-world-view" id="d-world-view">
+          <div class="d-world-layer" id="d-world-layer">
+            <svg class="d-edges" id="d-edges" aria-hidden="true"></svg>
+            <div class="d-nodes" id="d-nodes"></div>
+          </div>
+        </div>
+        <div class="d-canvas-empty" id="d-canvas-empty" hidden>当前没有可显示的事件</div>
+        <div class="d-canvas-legend">
+          <span><i class="lg parent"></i>父子</span>
+          <span><i class="lg yes"></i>Yes</span>
+          <span><i class="lg no"></i>No</span>
+          <span><i class="lg jump"></i>Jump</span>
+          <span class="d-scope-label" id="d-scope-label"></span>
+          <button class="d-btn small d-scope-more" id="d-scope-more" type="button" hidden>显示更多</button>
+        </div>
+        <div class="d-zoom">
+          <button class="d-btn icon" id="d-zoom-out" type="button" title="缩小">−</button>
+          <span id="d-zoom-label">100%</span>
+          <button class="d-btn icon" id="d-zoom-in" type="button" title="放大">＋</button>
+          <button class="d-btn icon" id="d-minimap-toggle" type="button" title="小地图">▦</button>
+        </div>
+        <div class="d-minimap" id="d-minimap" hidden><canvas id="d-minimap-canvas" width="200" height="128"></canvas></div>
+      </div>
+    </section>
+
+    <aside class="d-sidebar d-right">
+      <div class="d-tabs" role="tablist">
+        <button class="d-tab active" id="d-tab-inspector" data-tab="inspector" type="button" role="tab">属性</button>
+        <button class="d-tab" id="d-tab-issues" data-tab="issues" type="button" role="tab">检查 <span class="d-tab-badge" id="d-issues-badge">0</span></button>
+        <button class="d-tab" id="d-tab-export" data-tab="export" type="button" role="tab">导出</button>
+      </div>
+      <div class="d-panel active" id="d-panel-inspector" role="tabpanel"></div>
+      <div class="d-panel" id="d-panel-issues" role="tabpanel"></div>
+      <div class="d-panel" id="d-panel-export" role="tabpanel"></div>
+    </aside>
+  </div>
+
+  <footer class="d-statusbar">
+    <span id="d-status-world">—</span>
+    <span id="d-status-save">草稿未修改</span>
+    <span id="d-status-zoom">缩放 100%</span>
+    <span class="d-status-tip">拖拽节点调整位置 · 拖拽空白平移 · 滚轮缩放 · 双击节点聚焦邻域</span>
+  </footer>
+</div>
+
+<div id="d-ai-modal" class="d-modal" hidden>
+  <div class="d-modal-card d-ai-card" role="dialog" aria-modal="true" aria-labelledby="d-ai-title">
+    <div class="d-modal-head">
+      <h2 id="d-ai-title">✦ AI 助手 <small>本地语义检索 / 添加草稿</small></h2>
+      <button class="d-modal-close" id="d-ai-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="d-ai-tabs" role="tablist">
+      <button class="d-ai-tab active" data-ai-tab="search" type="button">AI 检索</button>
+      <button class="d-ai-tab" data-ai-tab="add" type="button">AI 添加接手</button>
+    </div>
+    <div class="d-ai-body">
+      <div class="d-ai-pane active" id="d-ai-pane-search">
+        <p class="d-hint">用自然语言描述想找的事件，例如：<code>2岁 家境+2 的事件</code>、<code>作者 ydd 有选项的结局</code>、<code>找正文包含父亲的事件</code>。无需外部 AI 服务。</p>
+        <div class="d-ai-input-row">
+          <input class="d-input" id="d-ai-search-input" type="text" placeholder="描述你想找的事件…（回车检索）" autocomplete="off">
+          <button class="d-btn primary" id="d-ai-search-run" type="button">检索</button>
+        </div>
+        <div class="d-ai-examples" id="d-ai-search-examples"></div>
+        <div class="d-ai-result" id="d-ai-search-result"></div>
+      </div>
+      <div class="d-ai-pane" id="d-ai-pane-add">
+        <p class="d-hint">用自然语言描述新事件，自动读取当前选中事件作为父事件；先生成草稿预览，确认后才写入事件库。例如：<code>8岁 正文：你在森林捡到戒指 力量+2 选项：戴上-1000002 / 丢掉-1000003</code>。</p>
+        <textarea class="d-textarea" id="d-ai-add-input" rows="3" placeholder="在 #1000001 下新增 3岁事件，正文：……，力量+2，选项：去冒险-1000002 / 留在原地-1000003"></textarea>
+        <div class="d-ai-examples" id="d-ai-add-examples"></div>
+        <div class="d-ai-input-row">
+          <button class="d-btn primary" id="d-ai-add-plan" type="button">生成草稿</button>
+          <span class="d-hint" id="d-ai-add-context">当前父事件：#—</span>
+        </div>
+        <div class="d-ai-result" id="d-ai-add-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="d-preview-modal" class="d-modal" hidden>
+  <div class="d-modal-card d-preview-card" role="dialog" aria-modal="true" aria-labelledby="d-preview-title">
+    <div class="d-modal-head">
+      <h2 id="d-preview-title">试玩预览 <small>真实引擎 Session</small></h2>
+      <button class="d-modal-close" id="d-preview-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="d-preview-body" id="d-preview-body"></div>
+    <div class="d-preview-actions" id="d-preview-actions"></div>
+  </div>
+</div>
+
+<div id="d-toast" class="d-toast" role="status" hidden></div>
+
+<script src="data/magic.js"></script>
+<script src="data/xiuxian.js"></script>
+<script src="data/talents.js"></script>
+<script src="data/worlds.js"></script>
+<script src="core/content/registry.js"></script>
+<script src="core/engine/engine-core.js"></script>
+<script src="core/engine/engine-entry.js"></script>
+<script src="designer-core.js"></script>
+<script src="designer.js"></script>
+</body>
+</html>

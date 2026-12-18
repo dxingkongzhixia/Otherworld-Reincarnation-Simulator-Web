@@ -25,13 +25,15 @@ web/
 ├─ index.html          所有屏幕 <section class="screen"> + 弹窗根节点 + 脚本加载顺序
 ├─ style.css           全部样式（基础/原版主题 M4/程序化兜底/响应式与桌面多栏/Text Outline）
 ├─ app.js              装配入口：只创建 state/Coordinator/模块实例并 boot()
+├─ designer.html/.css/.js/.core.js  事件设计器（ADR-0116：可视化节点图/检查器/校验/试玩/overlay 导入导出/管理员 Key 门）
 ├─ audio.js            window.GameAudio：BGM/音效/静音
 ├─ spine.js            window.SpineView：白洛竹 Spine 立绘（pixi + pixi-spine）
 ├─ resource-loader.js  window.IsekaiResources：贴图/字体探测、资源恢复、缓存、ui-art-ready
 ├─ fallback.js         缺资源/文字数据时的程序化简易模式
 ├─ remote-auth.js      ?store=remote 登录/绑定浮层与常驻云端状态条 #remote-account
 ├─ core/
-│  ├─ engine/          engine-core.js（事件库/一世状态机/RNG）+ engine-entry.js → window.Isekai
+│  ├─ content/         registry.js：数据驱动世界注册表（window.IsekaiContent，读 __WORLDS__）
+│  ├─ engine/          engine-core.js（事件库/一世状态机/RNG + E1 Mechanics 注册表/钩子 + E2 属性/资源）+ engine-entry.js → window.Isekai + mechanics-loader.js（E3 白名单脚本加载/注册校验）
 │  └─ meta/            meta-core.js（强化/羁绊/礼包码/经验雨）+ meta-entry.js → window.Meta
 ├─ adapters/store/     local-sqlite-store.js / remote-sqlite-store.js（唯二 StorePort）
 ├─ compat/             store-compat.js：StorePort → window.Store facade
@@ -50,12 +52,23 @@ web/
 │  ├─ store-conflict.js revision 冲突提示（window.StoreConflict）
 │  └─ ui/              Preact 组件：html.js / app-shell.js / talent-screen.js / attrs-screen.js /
 │                      strengthen-screen.js / bond-screen.js / play-screen.js / log-view.js
-├─ plugins/            plugin-source-store / plugin-host / plugin-manager / plugin-entry
+├─ plugins/            event-pack（E4 声明式事件包）/ plugin-source-store / plugin-host / plugin-manager / plugin-entry
 ├─ ai/                 ai-service.js（预留客户端门面，index.html 不加载）
 ├─ vendor/             pixi 7.4.2 + pixi-spine 4.0.6（MIT）、Preact 10.29.8 + hooks（MIT）、
 │                      htm 3.1.1（Apache-2.0）、SimpleBar 6.3.3（MIT）
-├─ data/               magic.js / xiuxian.js / talents.js / meta-data.js / spine.js（生成物；spine.js 不入库）
+├─ data/               magic.js / xiuxian.js / talents.js / worlds.js / meta-data.js / spine.js（生成物；spine.js 不入库）
 └─ assets/             运行时游戏资源（本地生成/恢复，不入库）
+
+content/worlds/        世界包 manifest（magic/xiuxian/city + 新内容世界，ADR-0111）
+content/events/        事件 overlay / 新世界事件（add/patch/remove 或原始数组）
+content/talents/       可选新世界天赋
+docs/CONTENT-WORLDS.md 内容型新世界接入说明
+docs/ENGINE-MECHANICS.md 引擎机制接口（E1：Mechanics 注册表 / 钩子 / 世界 payload.mechanics）
+docs/ENGINE-ATTRIBUTES.md 引擎数据驱动属性/资源/HUD（E2：attributes/resources/property/hud + 事件通用字段）
+docs/ENGINE-SCRIPTS.md 机制脚本加载（E3：mechanics.script/minVersion 白名单、IsekaiMechanicsLoader、可信脚本边界）
+docs/PLUGIN-EVENTPACK.md 插件声明式事件包（E4：content:events 权限、isekai-eventpack add-only、保留 ID 段、注入/清理）
+docs/EVENT-DESIGNER.md 事件设计器（独立 designer.html、节点图/检查器/校验/试玩/overlay、管理员 Key 门）
+web/mechanics/        机制脚本目录（mechanics/<name>.js，可信一方经典脚本，ADR-0114）
 
 db/schema-v6.sql       唯一 Schema（Python Store 读取；JS 不再内嵌 schema）
 tools/serve.py         local 静态托管 + GET /api/health + POST /api/v1/store/rpc
@@ -68,10 +81,10 @@ vendor/python/         内置 Windows/Linux x64 Python 运行库压缩包 + mani
 ## 2. 脚本加载顺序（`web/index.html` 末尾，不可调换）
 
 ```text
-data/magic.js → xiuxian.js → talents.js → meta-data.js → spine.js
+data/magic.js → xiuxian.js → talents.js → worlds.js（内容注册表 + 新世界 payload）→ meta-data.js → spine.js
 → vendor/preact/preact.min.umd.js → hooks.umd.js → vendor/htm/htm.umd.js
-→ resource-loader.js → fallback.js
-→ core/engine/engine-core.js → engine-entry.js
+→ resource-loader.js → fallback.js → core/content/registry.js
+→ core/engine/engine-core.js → engine-entry.js → core/engine/mechanics-loader.js
 → audio.js
 → runtime/store-default.js
 → adapters/store/local-sqlite-store.js → remote-sqlite-store.js
@@ -85,11 +98,11 @@ data/magic.js → xiuxian.js → talents.js → meta-data.js → spine.js
 → app/ui.js → app/play.js → app/strengthen-fx.js → app/meta-ui.js
 → vendor/simplebar/simplebar.min.js → app/scrollbars.js
 → app.js → app/save-transfer.js → app/store-conflict.js → remote-auth.js
-→ plugins/plugin-source-store.js → plugin-host.js → plugin-manager.js → plugin-entry.js
+→ plugins/event-pack.js → plugin-source-store.js → plugin-host.js → plugin-manager.js → plugin-entry.js
 ```
 
 - 所有文件都包在 `(() => { ... })()` 中，通过 `window.Xxx` 暴露接口；保持经典脚本，不引入 `import/export` 或打包器。
-- 全局：`__WORLD_MAGIC__` / `__WORLD_XIUXIAN__` / `__TALENTS__` / `__META_DATA__` / `__SPINE__`、`window.Isekai`、`window.Meta`、`window.GameAudio`、`window.SpineView`、`window.IsekaiResources`、`window.IsekaiStoreMode`、`window.StoreCompat`、`window.IsekaiRuntime`、`window.Store`（StoreCompat facade）、`window.App*`、`window.IsekaiUI`（Preact 组件桥）、`window.Plugin*`。
+- 全局：`__WORLD_MAGIC__` / `__WORLD_XIUXIAN__` / `__WORLD_<ID>__` / `__TALENTS__` / `__WORLDS__` / `__META_DATA__` / `__SPINE__`、`window.Isekai`、`window.IsekaiContent`、`window.Meta`、`window.GameAudio`、`window.SpineView`、`window.IsekaiResources`、`window.IsekaiStoreMode`、`window.StoreCompat`、`window.IsekaiRuntime`、`window.Store`（StoreCompat facade）、`window.App*`、`window.IsekaiUI`（Preact 组件桥）、`window.Plugin*`。
 - `meta-core.js` 必须在 `store-compat.js` / `runtime-boot.js` 之后；`data/spine.js` 必须在 `spine.js` 之前；UI 组件脚本必须在 `app/ui/html.js` 之后、`app/play.js`/`meta-ui.js` 之前。
 
 ## 3. 数据格式（`core/engine/engine-core.js` 的 `F` 常量）
@@ -103,9 +116,12 @@ talent_id, istalent_id, deltalent, branchyears, str..charm, lessstr..lesscharm, 
 
 - 改字段顺序 = **同时改 `tools/build_web_data.py` 的 `FIELDS`** 并重跑生成器，否则数据全错。
 - `web/data/*.js` 全是生成物，不手改：
-  - `magic.js` / `xiuxian.js` / `talents.js` ← `tools/build_web_data.py`
+  - `magic.js` / `xiuxian.js` / `talents.js` / `worlds.js` ← `tools/build_web_data.py`（输入 `content/worlds/*.json` + overlay；旧 `magic.js`/`xiuxian.js`/`talents.js` 无 overlay 时保持字节不变）
   - `meta-data.js` ← `tools/build_web_meta.py`
   - `spine.js` ← `tools/build_web_spine.py`
+- 内容型新世界/事件 overlay 规范与步骤见 `docs/CONTENT-WORLDS.md`（ADR-0111）；内置三世界同样由 `content/worlds/{magic,xiuxian,city}.json` 描述，`window.__WORLDS__` 注册表由构建生成，运行期经 `web/core/content/registry.js` 消费。
+- 引擎机制接口（E1，ADR-0112）见 `docs/ENGINE-MECHANICS.md`：`engine-core.js` 内置不可替换的 `base` 机制与 `window.IsekaiCore.Mechanics` 注册表；世界 payload 可选 `mechanics`（字符串 id 或 `{id, config}`，内联定义仅运行期 JS），世界包同名字段由构建校验并透传；无 `mechanics` 的默认世界仍走 `base` 原逻辑（digest 不变）。
+- 数据驱动属性/资源/HUD（E2，ADR-0113）见 `docs/ENGINE-ATTRIBUTES.md`：世界 payload 可选 `attributes/resources/property/hud`，事件可选 `effects/resourceEffects/gates/resourceGates`（紧凑行仅含扩展字段时追加 45..48 列）；`play.js` / `attrs-screen.js` / `play-screen.js` 按 `world.*` 与 `session.attrDefs/resourceDefs` 渲染属性页与 HUD，默认世界仍是四维属性页 + 8 格 HUD，存档仅在自定义属性/资源世界追加 `attrs/resources`。
 
 ## 4. 引擎（`core/engine/engine-core.js`）
 
@@ -136,7 +152,8 @@ talent_id, istalent_id, deltalent, branchyears, str..charm, lessstr..lesscharm, 
 
 | 想加 | 改哪 |
 |---|---|
-| 新世界 | `tools/build_web_data.py` 的 `WORLDS` + `index.html` 世界卡片 + `app.js` 的 `WORLD_DATA` + `audio.js`/`bgmFor` |
+| 内容型新世界 | 新增 `content/worlds/<id>.json` + `content/events/`（overlay 或原始事件数组）+ 可选 `content/talents/`，重跑 `python tools/build_web_data.py data web/data`；无需改 JS/引擎/`index.html`（详见 `docs/CONTENT-WORLDS.md`）。可选 `mechanics: {id, config?}` 可引用已注册机制（E1，ADR-0112） |
+| 机制型新世界（E1+E2+E3 部分） | 世界包声明 `mechanics`（`{id, config?, script?, minVersion?}` + 可选 `attributes/resources/property/hud`），机制脚本放 `web/mechanics/<name>.js` 并由 `IsekaiMechanicsLoader` 在构造 `World` 前按白名单加载/校验；脚本内调用 `Isekai.registerMechanics(id, {version?, attrs?, config?, hooks})` 注册条件/效果/结局/生命周期钩子；自定义属性/资源/HUD 数据驱动（E2）。插件 EventPack/沙箱内受控注入待 E4（详见 `docs/ENGINE-SCRIPTS.md`） |
 | 新界面 | `index.html` 加 `<section class="screen" id="screen-xxx">`；`app/ui.js` 的 `show()`；对应屏幕逻辑放 `app/{play,meta-ui}.js` 或新组件（`app/ui/*.js` 并加入 `index.html` 加载顺序、`html.js` 之后） |
 | 新普通存档字段（`profile` 内） | `core/meta/meta-core.js` 的 `blank()` / `normalize()` 与 UI；v6 整体写进 `save_state.data_json`，不改 SQL 列、不改 Python 字段映射、不需要 `ALTER TABLE` |
 | 新关系表/索引（`lives`/`life_events`/`event_votes`/`event_stats`/hosted 认证） | `db/schema-v6.sql`，并同步 `tools/store_server.py`、`server/api_v1.py`、备份/恢复校验与迁移夹具 |
@@ -183,8 +200,14 @@ StorePort（对象入参）
 ## 12. 插件（`web/plugins/`）
 
 - 正式入口 `plugin-entry.js` 在 `web/index.html` 末尾加载：右上角「插件」面板，支持导入 manifest + js、权限确认、启用/禁用/卸载、刷新恢复。
-- 插件运行在 sandbox iframe（`plugin-host.js` 的 nonce 握手 + postMessage capability API：runtime/session/history/ui/storage/net）；源码与 manifest 存 IndexedDB `isekai-plugin-sources`（与游戏存档无关）；启用状态经 StorePort 进 `plugin_state`。
+- 插件运行在 sandbox iframe（`plugin-host.js` 的 nonce 握手 + postMessage capability API：runtime/session/history/ui/storage/net/eventpack）；源码与 manifest 存 IndexedDB `isekai-plugin-sources`（与游戏存档无关）；启用状态经 StorePort 进 `plugin_state`。
 - 边界：插件拿不到宿主 DOM/Cookie/Token/密码/SQL，也接触不到 `web/ai/`；未声明 HTTPS origin 的网络请求被拒。
+- E4 插件事件包：`plugins/event-pack.js`（`PluginEventPack`）校验 `isekai-eventpack` v1（add-only、ID 保留段 900000000–999999999、pid 引用/冲突/E2 key），`content:events` 权限下经 `eventpack.set/clear` 注册；`IsekaiContent.rawPayload(id)` 保持原始，`IsekaiContent.payload(id)` 在有生效插件包时返回合并浅拷贝；禁用/卸载/host.stop 清除。详见 `docs/PLUGIN-EVENTPACK.md`。
+
+## 12.1 事件设计器（`web/designer.html`，ADR-0116）
+
+- 独立经典脚本页面：`designer-core.js`（紧凑行↔可读事件、overlay diff/apply、lint、autoLayout、preview payload）与 `designer.js`（三栏节点图/检查器/检查/导出、试玩、草稿自动保存、管理员 Key 门）。基线来自 `IsekaiContent.rawPayload(worldId)`；导出为 `isekai-events-overlay` v1，可被 `build_web_data.py` 直接构建。
+- 本地主界面 `.home-tools` 有 `#btn-designer` 入口直达；服务器模式（非 loopback / `?store=remote`）必须经 `POST /api/v1/admin/designer/verify` 校验管理员 Key（`ISEKAI_DESIGNER_KEY` / `--designer-key`；常量时间比较、未配置 503、错误 403、Origin 守卫与限流；成功仅返回 `{designer:true}`，Key 仅存 sessionStorage）。详见 `docs/EVENT-DESIGNER.md`。
 
 ## 13. Hosted API 与部署
 

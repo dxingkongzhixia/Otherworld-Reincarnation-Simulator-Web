@@ -1,0 +1,16 @@
+{
+  "format": "isekai-world-pack",
+  "version": 1,
+  "id": "city",
+  "name": "都市世界",
+  "order": 30,
+  "playable": false,
+  "randomSelectable": false,
+  "defaultRootId": "",
+  "talents": "data/4c4f1b62__blob0__0.json",
+  "cardClass": "w-city",
+  "cardAria": "都市世界：敬请期待",
+  "cardDescription": "原版「游玩页面待接入」",
+  "audio": {},
+  "theme": { "worldCut": "none" }
+}

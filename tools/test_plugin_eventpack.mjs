@@ -1,0 +1,302 @@
+/**
+ * ADR-0115 E4 plugin EventPack test (fast gate step `plugin-eventpack`).
+ * Pure Node VM: validates declarative add-only event packs, reserved ID range,
+ * pid/world/E2-key checks, conflict/replace/clear lifecycle, registry payload
+ * injection + engine World compatibility, and PluginHost permission wiring.
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+function row(api, fields) {
+  const out = new Array(45).fill('');
+  out[api.F.pid] = fields.pid;
+  out[api.F.content] = fields.content;
+  out[api.F.weight] = fields.weight || '100';
+  out[api.F.years] = fields.years || '0';
+  out[api.F.type] = fields.type || '0';
+  out[api.F.ismain] = fields.ismain || '0';
+  for (const k of api.ATTR_KEYS) {
+    out[api.F[k]] = ifSet(fields[k]);
+    out[api.F['less' + k]] = '100000';
+    out[api.F['is' + k]] = null;
+  }
+  return out;
+}
+function ifSet(v) { return v === undefined || v === null ? '' : String(v); }
+
+function createEnv(basePayload) {
+  const ctx = {
+    window: {
+      addEventListener() {},
+      removeEventListener() {},
+      __WORLDS__: {
+        format: 'isekai-world-registry', version: 1, order: ['demo'],
+        worlds: {
+          demo: {
+            id: 'demo', name: 'Demo', order: 10, playable: true, randomSelectable: true,
+            defaultRootId: '100', rootIds: ['100'], eventCount: 2, payloadGlobal: '__WORLD_DEMO__',
+            cardAria: 'Demo', cardDescription: '2 events', audio: {}, theme: {},
+          },
+        },
+      },
+    },
+    console: { log() {}, warn() {}, error() {} },
+    Math, JSON, Object, Array, Number, String, Boolean, Set, Map, Promise, Error, Date,
+    parseInt, parseFloat, isNaN, setTimeout, clearTimeout,
+  };
+  ctx.window.window = ctx.window;
+  vm.createContext(ctx);
+  const files = [
+    'web/core/engine/engine-core.js',
+    'web/core/content/registry.js',
+    'web/plugins/event-pack.js',
+    'web/plugins/plugin-host.js',
+  ];
+  for (const f of files) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
+  }
+  ctx.window.__WORLD_DEMO__ = basePayload;
+  return {
+    ctx,
+    api: ctx.window.IsekaiCore,
+    packs: ctx.window.PluginEventPack,
+    content: ctx.window.IsekaiContent,
+    Host: ctx.window.PluginHost,
+  };
+}
+
+async function rejectsWithCode(fn, code) {
+  let error = null;
+  try { await fn(); } catch (e) { error = e; }
+  assert.ok(error, 'expected rejection with ' + code);
+  assert.equal(error.code, code, 'got ' + error.code + ': ' + error.message);
+  return error;
+}
+
+async function main() {
+  const api = {
+    F: null, ATTR_KEYS: null,
+  };
+  // first load engine to construct compact base rows, then build env
+  const probe = { window: {}, console, Math, JSON, Object, Array, Number, String, Boolean, Set, Map, Date, parseInt, parseFloat, isNaN };
+  vm.createContext(probe);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'web/core/engine/engine-core.js'), 'utf8'), probe);
+  const probeApi = probe.window.IsekaiCore;
+  const basePayload = {
+    name: 'Demo', world: 'demo', roots: ['100'],
+    attributes: [{ key: 'hp', label: '生命', initial: 10 }, { key: 'str', label: '武力', initial: 0 }],
+    resources: [{ key: 'energy', label: '能量', initial: 2 }],
+    events: {
+      100: row(probeApi, { pid: '100', content: 'root', weight: '100', years: '0' }),
+      101: row(probeApi, { pid: '100', content: 'year1', weight: '100', years: '1' }),
+    },
+  };
+  const env = createEnv(basePayload);
+  const { packs, content, api: core, Host } = env;
+
+  // Constants / permission manifest
+  assert.equal(packs.FORMAT, 'isekai-eventpack');
+  assert.equal(packs.VERSION, 1);
+  assert.equal(packs.RESERVED_MIN, 900000000);
+  assert.equal(packs.RESERVED_MAX, 999999999);
+  const manifestBase = {
+    id: 'example.plugin', name: 'Example', version: '1.0.0', apiVersion: 1, entry: 'plugin.js',
+    permissions: ['content:events'],
+  };
+  assert.equal(Host.validateManifest(manifestBase).ok, true, JSON.stringify(Host.validateManifest(manifestBase).errors));
+  assert.equal(Host.validateManifest({ ...manifestBase, permissions: ['read:account'] }).ok, false);
+
+  function validPack(extra) {
+    return Object.assign({
+      format: 'isekai-eventpack', version: 1, world: 'demo',
+      add: [
+        {
+          id: '900000001', pid: '100', content: '插件事件', weight: '100', years: '1',
+          str: '2', author: 'plugin', effects: { hp: 1 }, resourceEffects: { energy: 1 },
+          gates: { hp: { min: 1, max: 50 } }, resourceGates: { energy: { min: 0 } },
+        },
+      ],
+    }, extra || {});
+  }
+
+  /* 1. Shape validation errors */
+  const badShapes = [
+    ['not object', null],
+    ['bad format', validPack({ format: 'isekai-events-overlay' })],
+    ['bad version', validPack({ version: 2 })],
+    ['bad world', validPack({ world: 'Bad World' })],
+    ['unknown top field', validPack({ patch: [] })],
+    ['empty add', validPack({ add: [] })],
+    ['missing content', validPack({ add: [{ id: '900000001', pid: '100' }] })],
+    ['blank content', validPack({ add: [{ id: '900000001', pid: '100', content: '  ' }] })],
+    ['unknown event field', validPack({ add: [{ id: '900000001', pid: '100', content: 'x', typo: '1' }] })],
+    ['id below range', validPack({ add: [{ id: '899999999', pid: '100', content: 'x' }] })],
+    ['id above range', validPack({ add: [{ id: '1000000000', pid: '100', content: 'x' }] })],
+    ['non numeric id', validPack({ add: [{ id: 'abc', pid: '100', content: 'x' }] })],
+    ['root event', validPack({ add: [{ id: '900000001', pid: '900000001', content: 'x' }] })],
+    ['duplicate ids', validPack({ add: [
+      { id: '900000001', pid: '100', content: 'a' }, { id: '900000001', pid: '100', content: 'b' }] })],
+    ['bad effects', validPack({ add: [{ id: '900000001', pid: '100', content: 'x', effects: { hp: 'abc' } }] })],
+    ['bad gates field', validPack({ add: [{ id: '900000001', pid: '100', content: 'x', gates: { hp: { gte: 1 } } }] })],
+    ['bad gates minmax', validPack({ add: [{ id: '900000001', pid: '100', content: 'x', gates: { hp: { min: 5, max: 1 } } }] })],
+    ['bad gates empty', validPack({ add: [{ id: '900000001', pid: '100', content: 'x', gates: { hp: {} } }] })],
+    ['object scalar', validPack({ add: [{ id: '900000001', pid: '100', content: 'x', str: { a: 1 } }] })],
+    ['too long content', validPack({ add: [{ id: '900000001', pid: '100', content: 'x'.repeat(4001) }] })],
+    ['too many events', validPack({ add: Array.from({ length: 101 }, (_, i) => ({
+      id: String(900000000 + i), pid: '100', content: 'e' + i })) })],
+  ];
+  for (const [label, pack] of badShapes) {
+    const res = packs.validateShape(pack);
+    assert.equal(res.ok, false, label);
+    assert.ok(res.errors.length > 0, label);
+  }
+  // valid shape normalized
+  const shape = packs.validateShape(validPack());
+  assert.equal(shape.ok, true);
+  assert.equal(shape.pack.version, 1);
+  assert.equal(shape.pack.add[0].id, '900000001');
+  // version omitted defaults valid (format requirement is explicit)
+  const noVersion = validPack();
+  delete noVersion.version;
+  assert.equal(packs.validateShape(noVersion).ok, true);
+
+  /* 2. Semantic validation against world */
+  assert.equal(packs.validateForWorld(shape.pack, basePayload, []).ok, true);
+  const badRef = validPack({ add: [{ id: '900000001', pid: '555555', content: 'x' }] });
+  const badRefCheck = packs.validateForWorld(packs.validateShape(badRef).pack, basePayload, []);
+  assert.equal(badRefCheck.ok, false);
+  assert.ok(badRefCheck.errors.some((e) => e.path === '/add/0/pid'));
+  // same-pack parent is allowed
+  const chain = validPack({ add: [
+    { id: '900000001', pid: '100', content: 'a' },
+    { id: '900000002', pid: '900000001', content: 'b' },
+  ] });
+  assert.equal(packs.validateForWorld(packs.validateShape(chain).pack, basePayload, []).ok, true);
+  // undeclared E2 keys
+  const badE2 = validPack({ add: [{ id: '900000001', pid: '100', content: 'x',
+    effects: { missing: 1 }, resourceEffects: { nope: 1 } }] });
+  const badE2Check = packs.validateForWorld(packs.validateShape(badE2).pack, basePayload, []);
+  assert.equal(badE2Check.ok, false);
+  assert.ok(badE2Check.errors.some((e) => e.path === '/add/0/effects/missing'));
+  assert.ok(badE2Check.errors.some((e) => e.path === '/add/0/resourceEffects/nope'));
+  // base conflict (simulate reserved id already in base)
+  const baseConflict = { ...basePayload, events: { ...basePayload.events, 900000001: basePayload.events[101] } };
+  const conflictCheck = packs.validateForWorld(shape.pack, baseConflict, []);
+  assert.equal(conflictCheck.ok, false);
+  assert.ok(conflictCheck.errors[0].conflict);
+
+  /* 3. set / replace / conflict / clear lifecycle + registry injection */
+  assert.equal(content.rawPayload('demo'), basePayload);
+  assert.equal(content.payload('demo'), basePayload, 'no packs: payload returns raw object');
+  const set1 = packs.setPluginPack('p1', validPack());
+  assert.equal(set1.ok, true);
+  assert.equal(set1.events, 1);
+  assert.equal(packs._activeCount(), 1);
+  assert.equal(packs.getPluginPack('p1').add[0].id, '900000001');
+  const merged = content.payload('demo');
+  assert.notEqual(merged, basePayload);
+  assert.equal(Object.keys(basePayload.events).length, 2, 'base payload must not be mutated');
+  assert.ok(merged.events['900000001']);
+  assert.equal(merged.events['900000001'].length, 49, 'E2 extras append 45..48 columns');
+  assert.equal(core.toInt(JSON.parse(merged.events['900000001'][45]).hp), 1);
+  assert.equal(core.toInt(JSON.parse(merged.events['900000001'][46]).energy), 1);
+  // engine World can parse merged payload and expose plugin event + E2 maps
+  const world = new core.World(merged);
+  assert.equal(world.events.size, 3);
+  const pluginRec = world.get('900000001');
+  assert.equal(pluginRec.content, '插件事件');
+  assert.equal(pluginRec.str, undefined); // Rec.str doesn't exist; deltaByKey is the API
+  assert.equal(pluginRec.deltaByKey('str'), 2);
+  assert.equal(pluginRec.attrEffectFor('hp'), 1);
+  assert.equal(pluginRec.resourceEffectFor('energy'), 1);
+  assert.equal(pluginRec.attrGateMin('hp'), 1);
+  assert.equal(pluginRec.attrGateMax('hp'), 50);
+  assert.equal(pluginRec.resourceGateMin('energy'), 0);
+  assert.equal(pluginRec.lessForByKey('str'), 100000);
+  assert.equal(pluginRec.isForByKey('str'), -2147483648);
+  assert.equal(pluginRec.author, 'plugin');
+
+  // conflict with another plugin
+  const conflictErr = await rejectsWithCode(async () => {
+    packs.setPluginPack('p2', validPack({ add: [{ id: '900000001', pid: '100', content: 'overlap' }] }));
+  }, 'EVENTPACK_CONFLICT');
+  assert.ok(conflictErr.details.errors.some((e) => e.conflict === true));
+  assert.equal(packs._activeCount(), 1);
+  // p2 with distinct id works; order deterministic
+  packs.setPluginPack('p2', validPack({ add: [{ id: '900000002', pid: '101', content: 'p2 event' }] }));
+  assert.equal(packs._activeCount(), 2);
+  const merged2 = content.payload('demo');
+  assert.ok(merged2.events['900000001'] && merged2.events['900000002']);
+  assert.deepEqual(packs.listPluginPacks().map((p) => p.pluginId).sort(), ['p1', 'p2']);
+  // p1 can replace its own pack with same id (not treated as conflict with itself)
+  assert.equal(packs.setPluginPack('p1', validPack({ add: [{ id: '900000001', pid: '101', content: 'p1 replaced' }] })).ok, true);
+  assert.equal(world.events.size > 0, true);
+  // p1 replacing with p2's id conflicts
+  await rejectsWithCode(async () => {
+    packs.setPluginPack('p1', validPack({ add: [{ id: '900000002', pid: '100', content: 'steal' }] }));
+  }, 'EVENTPACK_CONFLICT');
+  // original p1 pack remains after failed replace
+  assert.equal(packs.getPluginPack('p1').add[0].content, 'p1 replaced');
+
+  // invalid pack errors
+  await rejectsWithCode(() => packs.setPluginPack('bad', validPack({ add: [{ id: '900000003', pid: '555555', content: 'x' }] })), 'EVENTPACK_INVALID');
+  await rejectsWithCode(() => packs.setPluginPack('bad', validPack({ world: 'missing' })), 'EVENTPACK_WORLD_NOT_FOUND');
+  assert.equal(packs._activeCount(), 2);
+
+  // clear
+  assert.equal(packs.clearPluginPack('p1'), true);
+  assert.equal(packs.clearPluginPack('p1'), false);
+  assert.ok(content.payload('demo').events['900000002']);
+  assert.equal(content.payload('demo').events['900000001'], undefined);
+  assert.equal(packs.clearPluginPack('p2'), true);
+  assert.equal(content.payload('demo'), basePayload, 'cleared all: payload returns raw object again');
+
+  // no content registry -> EVENTPACK_UNAVAILABLE (use isolated env)
+  const isolated = createEnv(basePayload);
+  delete isolated.content;
+  delete isolated.ctx.window.IsekaiContent;
+  await rejectsWithCode(() => isolated.packs.setPluginPack('p', validPack()), 'EVENTPACK_UNAVAILABLE');
+
+  /* 4. PluginHost request wiring + permission + stop clears pack */
+  const hostNoPerm = new Host({
+    manifest: { ...manifestBase, permissions: [] }, code: '', context: {},
+  });
+  assert.equal(Host.validateManifest({ ...manifestBase, permissions: [] }).ok, true);
+  const denied = await rejectsWithCode(
+    () => hostNoPerm._handleRequest({ method: 'eventpack.set', payload: validPack() }),
+    'PERMISSION_DENIED');
+  assert.ok(/content:events/.test(denied.message));
+  assert.equal(packs._activeCount(), 0);
+
+  const host = new Host({
+    manifest: { ...manifestBase, permissions: ['content:events'] }, code: '', context: {},
+  });
+  const hostSet = await host._handleRequest({ method: 'eventpack.set', payload: validPack() });
+  assert.equal(hostSet.ok, true);
+  assert.equal(hostSet.world, 'demo');
+  assert.equal(packs._activeCount(), 1);
+  assert.equal(host._eventPackActive, true);
+  const hostClear = await host._handleRequest({ method: 'eventpack.clear', payload: {} });
+  assert.deepEqual(JSON.parse(JSON.stringify(hostClear)), { ok: true });
+  assert.equal(packs._activeCount(), 0);
+  assert.equal(host._eventPackActive, false);
+  await host._handleRequest({ method: 'eventpack.set', payload: validPack() });
+  assert.equal(packs._activeCount(), 1);
+  host.stop();
+  assert.equal(packs._activeCount(), 0, 'host.stop() must clear the plugin event pack');
+  assert.equal(host._eventPackActive, false);
+  // unsupported method still rejected
+  await rejectsWithCode(() => host._handleRequest({ method: 'eventpack.patch', payload: {} }), 'PLUGIN_METHOD_UNSUPPORTED');
+
+  console.log('PLUGIN EVENTPACK TEST PASS');
+}
+
+main().catch((error) => {
+  console.error(error && error.stack ? error.stack : error);
+  process.exit(1);
+});

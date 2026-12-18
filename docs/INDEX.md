@@ -15,6 +15,12 @@
 | **开源资源边界 / 恢复素材** | [OPEN-SOURCE-ASSETS.md](OPEN-SOURCE-ASSETS.md)、`tools/restore_assets.py` |
 | **服务器部署 / 运维** | [deploy/README.md](../deploy/README.md)、[server/README.md](../server/README.md)、[CI.md](../deploy/CI.md) |
 | **美术/UI 优化** | [HANDOVER-ART.md](HANDOVER-ART.md) → [UI-SPEC.md](UI-SPEC.md) |
+| **新增内容型新世界 / 事件 overlay** | [CONTENT-WORLDS.md](CONTENT-WORLDS.md)（world pack / overlay / 注册表 / 步骤） |
+| **改造引擎 / 机制钩子（E1）** | [ENGINE-MECHANICS.md](ENGINE-MECHANICS.md)（Mechanics 注册表 / 世界 `mechanics` / 钩子契约 / E2-E4 路线） |
+| **自定义属性 / 资源 / HUD（E2）** | [ENGINE-ATTRIBUTES.md](ENGINE-ATTRIBUTES.md)（世界包 attributes/resources/property/hud、事件通用字段、存档与页面适配） |
+| **机制脚本加载 / 版本与权限边界（E3）** | [ENGINE-SCRIPTS.md](ENGINE-SCRIPTS.md)（mechanics.script 白名单、加载器 API/错误码、应用/模拟器集成、可信脚本边界） |
+| **插件声明式事件包（E4）** | [PLUGIN-EVENTPACK.md](PLUGIN-EVENTPACK.md)（content:events 权限、isekai-eventpack v1 add-only、保留 ID 段、注入/清理/存档兼容、限制） |
+| **事件设计器** | [EVENT-DESIGNER.md](EVENT-DESIGNER.md)（独立 designer.html、按岁分组/渐进披露、节点图/检查器/校验/试玩/草稿、AI 检索与 AI 添加、overlay 导出导入、本地入口与服务器管理员 Key 门） |
 | **玩法复原矩阵 / 残留项** | [RESTORATION-MATRIX.md](RESTORATION-MATRIX.md) |
 | **查某个游戏规则/公式的出处** | [REVERSE.md](REVERSE.md)（逐方法反汇编伪代码与公式） |
 | **重跑整个逆向流程** | [PIPELINE.md](PIPELINE.md) |
@@ -36,7 +42,13 @@
 | `PROJECT-OVERVIEW.md` | 整体功能清单与评价（总览） | 人工 |
 | `ARCHITECTURE.md` | **网页版现行架构**：两模式、目录职责、加载顺序、引擎/元进度、Preact 边界、v6 存储链路、插件、hosted | 人工 |
 | `SAVE-FORMAT.md` | **存档格式**：原版三文件实证 + 网页 v6 Schema、`save_state.data_json`、local RPC / hosted API、迁移 | 人工 |
-| `TESTING.md` | **现行测试矩阵**：fast 31 步 / full 54 步逐项说明、测试钩子、依赖、CI、常见问题 | 人工 |
+| `CONTENT-WORLDS.md` | 内容型新世界：World Pack manifest、Overlay、id 保留段、构建/模拟/浏览器测试 | 人工 |
+| `ENGINE-MECHANICS.md` | 引擎 E1：Mechanics 注册表、属性定义、钩子契约、世界包 `mechanics` 透传与测试 | 人工 |
+| `ENGINE-ATTRIBUTES.md` | 引擎 E2：数据驱动自定义属性/资源/属性页/HUD、事件通用 effects/gates、扩展存档与旧存档兼容 | 人工 |
+| `ENGINE-SCRIPTS.md` | 引擎 E3：世界包 mechanics.script/ minVersion、IsekaiMechanicsLoader 白名单加载与校验、模拟器加载、可信脚本权限边界 | 人工 |
+| `PLUGIN-EVENTPACK.md` | 插件 E4：声明式 EventPack 协议/校验/保留 ID 段/冲突与生命周期、PluginEventPack 运行期注入、权限边界 | 人工 |
+| `EVENT-DESIGNER.md` | 事件设计器：designer.html 使用、节点图/检查器/校验/试玩、草稿与 overlay 导出导入、服务器管理员 Key（ISEKAI_DESIGNER_KEY） | 人工 |
+| `TESTING.md` | **现行测试矩阵**：fast 37 步 / full 63 步逐项说明、测试钩子、依赖、CI、常见问题 | 人工 |
 | `OPEN-SOURCE-ASSETS.md` | 开源仓库资源边界、repo_guard、relay 恢复、资源加载链 | 人工 |
 | `RESTORATION-MATRIX.md` | 玩法/界面/资源复原矩阵与里程碑（2026-12-15 基线；顶部有后续 ADR 状态更新） | 人工 |
 | `UI-SPEC.md` | 原版 `level0` UI 规格：1080×1920 页面坐标/尺寸/贴图/文案、模板与 M4 贴图实现映射 | `tools/ui_spec.py` 生成（ADR-0077） |
@@ -49,7 +61,7 @@
 | `API-MAP.md` | 业务类字段/方法签名（脚本生成） | `tools/dump_to_api.py` |
 | `AndroidManifest.txt` | 解码后的清单 | `tools/axml.py` |
 | `../contracts/README.md` | JSON Schema 契约目录和校验规则 | 人工 |
-| `decisions/` | ADR-0001～ADR-0110（按时间；历史决策记录，不代表当前全部仍生效） | 人工 |
+| `decisions/` | ADR-0001～ADR-0121（按时间；历史决策记录，不代表当前全部仍生效） | 人工 |
 | `human/V2-*.md` | v2 设计期文档（多模式/浏览器离线等旧口径，顶部均有 ADR-0109 历史提示） | 人工（历史） |
 | `ai/V2-CONTEXT.md` | AI 工作上下文（已对齐当前两模式/v6 口径） | 人工 |
 | `../server/README.md` | hosted API v1 接口、安全、测试与限制 | 人工 |

@@ -2,14 +2,14 @@
 
 > 当前架构：**local 一键启动 + remote 服务器两模式**、**v6 单一 Schema**（ADR-0108 / ADR-0109）。browser/IndexedDB、v1/v4 存档与旧测试（`test_browser_entry` / `e2e_browser` / `test_fallback_mode` / `e2e_v4` / `e2e_run` / `e2e_award` / `e2e_media` 等）已删除，不要按它们写新测试。
 >
-> 所有门禁入口是 `tools/check.mjs`；默认（fast）31 步，`--all` 54 步。
-> 2026-12-18 本机实测：`node tools/check.mjs --json` **31/31 PASS**，`node tools/check.mjs --all --json` **54/54 PASS**（`ok=true`，约 2 分 20 秒，需要完整资源与下表的 `_tmp` 依赖）。
+> 所有门禁入口是 `tools/check.mjs`；默认（fast）37 步，`--all` 63 步。
+> 2026-12-18 本机实测：`node tools/check.mjs --json` **37/37 PASS**，`node tools/check.mjs --all --json` **63/63 PASS**（`ok=true`，约 2 分 20 秒，需要完整资源与下表的 `_tmp` 依赖）。
 
 ## 1. 运行方式
 
 ```powershell
-node tools/check.mjs --json                 # fast gate（31 步）
-node tools/check.mjs --all --json           # 全量门禁（54 步，含 Chrome 浏览器 / hosted API）
+node tools/check.mjs --json                 # fast gate（37 步）
+node tools/check.mjs --all --json           # 全量门禁（63 步，含 Chrome 浏览器 / hosted API）
 node tools/check.mjs --only <step-id>       # 只跑某一项（可重复 --only）
 node tools/check.mjs --category browser     # 或 --contracts/--logic/--storage/--api/--plugins/--reverse/--browser/--ops
 node tools/check.mjs --all --dry-run        # 只列出会跑的步骤
@@ -62,13 +62,17 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 
 ## 2. 步骤总表（`tools/check.mjs` STEPS）
 
-### 2.1 fast gate（31 步）
+### 2.1 fast gate（37 步）
 
 | id | 命令 | 覆盖内容 |
 |---|---|---|
 | `contracts` | `node tools/contract-check.mjs --all` | JSON Schema 契约：发现、语法、meta、`$ref`、valid/invalid 样例、业务规则（敏感字段/AI 不进存档等） |
 | `simulate` | `node tools/simulate.mjs 60` | 无头模拟 60×2 世：不崩溃、不死循环、事件覆盖、寿命分布、异常=0 |
 | `core-equivalence` | `node tools/test_core_equivalence.mjs` | `engine-core` / `meta-core` 行为摘要自检（固定 digest；有意改核心行为需更新摘要并写 ADR） |
+| `engine-mechanics` | `node tools/test_engine_mechanics.mjs` | 引擎 E1（ADR-0112）：Mechanics 注册表校验、`base` 不可替换、钩子行为/base 委托、属性重排与改名、内联机制、世界配置合并、restore、未知机制报错 |
+| `engine-attributes` | `node tools/test_engine_attributes.mjs` | 引擎 E2（ADR-0113）：自定义属性/资源/上下限、事件 effects/gates/resourceEffects/resourceGates、旧字段叠加、变化文案、扩展存档与旧存档回退、默认属性页、机制 attrs/payload 优先级、非法 schema 报错 |
+| `mechanics-script` | `node tools/test_mechanics_script.mjs` | 引擎 E3（ADR-0114）：机制脚本路径白名单、已注册跳过、`minVersion` 校验、并发缓存、未注册/加载失败错误码与重试、world/preload 接口、无 DOM 报错 |
+| `event-designer` | `node tools/test_designer_core.mjs` | 事件设计器核心（ADR-0116/0117）：紧凑行↔可读事件、overlay diff/apply 错误矩阵、choice/jump、nextEventId、lint 规则（weight<1=info）、多列 autoLayout、预览 payload、AI 检索/添加解析（parseAiSearch/aiSearchEvents/planAiEvent） |
 | `app-boot` | `node tools/test_app_boot.mjs` | `AppBoot.bootPersistence` 启动/存档探测、失败返回 `ok:false + error` |
 | `app-flow` | `node tools/test_app_flow.mjs` | `run-state` 序列化/恢复/人生流水、run checkpoint/清 run 顺序 |
 | `restoration-m1` | `node tools/test_restoration_m1.mjs` | 天赋 10 抽/重抽/3 选、属性 20 点、`enter_life` 重置等 M1 规则 |
@@ -76,13 +80,15 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `restoration-bond` | `node tools/test_restoration_bond.mjs` | 羁绊升级/礼物/每日重置/礼包码/随机世界/心形里程碑 |
 | `restoration-m3` | `node tools/test_restoration_m3.mjs` | 经验雨球数/球值/计时/原子入账、强化升级曲线、吸收/飞行数值 |
 | `m4-ui` | `python tools/test_m4_ui.py` | `docs/UI-SPEC.md` 与映射一致、157 张贴图/字体/204 条 manifest、Preact/htm vendor 与组件接线、WorldCutTo/Outline/audio 静态断言 |
+| `content-world` | `python tools/test_content_world.py` | 内容型世界门禁（ADR-0111/0113/0114）：世界包重建字节一致、overlay add/patch/remove、E2 attributes/resources/property/hud 与事件扩展列、E3 mechanics.script/minVersion 透传与非法矩阵、天赋/根/注册表元数据、非法内容拒绝 |
 | `save-transfer` | `node tools/test_save_transfer.mjs` | 存档包导出/导入参数、16 MiB 上限、preview |
 | `store-default` | `node tools/test_store_default.mjs` | 模式解析只剩 `local`（默认）/`remote`（`?store=remote`），旧值回落 local |
 | `store-compat` | `node tools/test_store_compat.mjs` | `StoreCompat` facade：队列/合并写/冲突/事件投票参数转换/导入导出/插件状态/失败重试 |
 | `store-runtime` | `node tools/test_runtime.mjs` | Runtime + Coordinator + 临时 `store_server.py`：run eager、profile/plugin 400ms debounce、pagehide/visibilitychange、`critical` endLife |
 | `store-ports` | `node tools/test_store_ports.mjs` | `LocalSqliteStore`（临时 `store_server.py`）+ v6 事件投票 CRUD/幂等/取消、导出导入、v5→v6 迁移 |
 | `embedded-python` | `python tools/test_embedded_python.py` | 内置 Windows/Linux 运行库 manifest 校验、压缩包完整性/内容、启动脚本/CI 接线；当前平台真实解压并 import `sqlite3`/`argon2`（Windows 还验证 `start-local.bat` 强制内置路径） |
-| `plugin-manifest` | `node tools/test_plugin_manifest.mjs` | 插件 manifest 字段/权限/网络域名校验 |
+| `plugin-manifest` | `node tools/test_plugin_manifest.mjs` | 插件 manifest 字段/权限/网络域名校验（含 `content:events`） |
+| `plugin-eventpack` | `node tools/test_plugin_eventpack.mjs` | 插件 E4（ADR-0115）：EventPack 结构/保留 ID 段/pid 引用/E2 key/大小上限矩阵、set/覆盖/clear、冲突拒绝、registry raw vs payload、引擎 World/Rec 解析、PluginHost 权限拒绝/set/clear/stop 清理 |
 | `plugin-manager` | `node tools/test_plugin_manager.mjs` | 插件安装/启用/禁用/卸载/restore/autoResume/文件错误 |
 | `plugin-source` | `node tools/test_plugin_source.mjs` | 插件源码 IndexedDB 存储（`fake-indexeddb`） |
 | `ai-policy` | `python tools/test_ai_policy.py` | AI 边界纯逻辑：origin 规则、能力描述、请求拒绝矩阵、凭证擦除、配额/replay、出站计划 |
@@ -98,7 +104,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `deploy-templates` | `python tools/test_deploy_templates.py` | Caddy/systemd/run-hosted/run-tool/告警模板静态检查 + `hosted_healthcheck.py` 单测 |
 | `hosted-policy` | `python tools/test_hosted_policy.py` | hosted 安全决策纯逻辑：Origin 回显/回环、cookie 推导、登录退避锁定、限速、清理、字段拒绝、v5→v6 迁移逻辑（不需 argon2/浏览器） |
 
-### 2.2 非 fast 步骤（`--all` 追加 23 步）
+### 2.2 非 fast 步骤（`--all` 追加 26 步）
 
 | id | 命令 | 覆盖内容 |
 |---|---|---|
@@ -107,6 +113,8 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `export-import` | `node tools/test_export_import.mjs` | hosted 按用户 export/import（preview + commit token + revision） |
 | `hosted-votes` | `node tools/test_hosted_votes.mjs` | hosted 跨账号投票聚合、每 IP 一票、X-Forwarded-For 信任边界、导出隔离、DB 无原始 IP |
 | `e2e` | `node tools/e2e.mjs xiuxian` | 真实 Chrome 走完一局：主菜单→世界→天赋→属性→游玩→结算，无 JS 错误 |
+| `content-world-browser` | `node tools/test_content_world_browser.mjs` | 合成内容世界（`demo` 世界包 + overlay）浏览器 E2E：动态世界选择、天赋→属性→游玩、通用主题回退、随机世界候选、无控制台错误 |
+| `event-designer-browser` | `node tools/test_event_designer_browser.mjs` | 事件设计器真实浏览器 E2E（ADR-0116/0117）：按岁分组折叠/组内限制、折叠检查器按需展开、节点图/统计/主题、编辑/新增/属性资源/选项、实时校验修复、搜索筛选、AI 检索与 AI 添加预览确认、撤销重做、拖拽缩放自动布局小地图、真实引擎试玩、草稿刷新恢复、overlay 导出经 `build_web_data.py` round-trip、服务器模式 Key 门、主界面入口 |
 | `screen-adaptation` | `node tools/test_screen_adaptation.mjs` | 屏幕适配 146 项断言：桌面 1366×768/1024×768/1920×1080、手机 390×844、异型屏 393×852（CDP 安全区 47/34）、横屏 844×390；多栏布局/世界面板/天赋页稀有度卡与按钮布局/Spine 超采样/安全区 env 管线 |
 | `restoration-play-ui` | `node tools/test_restoration_play_ui.mjs` | 游玩行卡/作者开关/行内选项/三角/DeadAnimator/结算分享/重生 |
 | `restoration-intro-ui` | `node tools/test_restoration_intro_ui.mjs` | 启动流程 Advice 3s → Loading 0.4+2.0+0.3s → Start；12+ 入口/弹层已移除 |
@@ -125,6 +133,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `plugin-host` | `node tools/test_plugin_host.mjs` | 插件沙箱/nonce/postMessage/capability/网络拒绝/配额 |
 | `plugin-manager-ui` | `node tools/test_plugin_manager_ui.mjs` | 插件管理器卡片 UI（安装/启用/禁用/卸载/持久化） |
 | `plugin-entry` | `node tools/test_plugin_entry.mjs` | 插件正式入口：harness（临时 `store_server.py` + `?localBase=`）与真实 `web/index.html` 副本；含旧参数 `?store=v1` 回落 local |
+| `plugin-eventpack-browser` | `node tools/test_plugin_eventpack_browser.mjs` | 插件 E4 真实页面 E2E：PluginEntry + sandbox iframe 插件 `content:events` 权限说明、eventpack.set 注入/合并 payload、无权限 PERMISSION_DENIED、真实开局魔幻世界含插件事件、刷新 autoResume 重新注入、禁用后移除、无控制台错误 |
 
 ## 3. 按领域速查
 
@@ -132,7 +141,8 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 - **存储/存档**：`store-default`、`store-compat`、`store-runtime`、`store-ports`、`save-transfer`、`app-boot`、`app-flow`。
 - **本地入口/运维**：`embedded-python`、`local-entry`、`e2e-local`、`backup-restore`、`deploy-templates`、`resource-guard`。
 - **Hosted/安全/投票**：`hosted-policy`、`api-v1`、`remote-store`、`export-import`、`hosted-votes`、`remote-entry`、`hosted-browser`。
-- **插件**：`plugin-manifest`、`plugin-manager`、`plugin-source`、`plugin-host`、`plugin-manager-ui`、`plugin-entry`。
+- **插件**：`plugin-manifest`、`plugin-eventpack`、`plugin-manager`、`plugin-source`、`plugin-host`、`plugin-manager-ui`、`plugin-entry`、`plugin-eventpack-browser`。
+- **事件设计器/后台**：`event-designer`、`event-designer-browser`、`hosted-policy`（管理员 Key 校验）。
 - **前端/UI/美术/适配**：`m4-ui`、`screen-adaptation`、`e2e`、`restoration-play-ui/intro-ui/audio-triggers/worldcut/strengthen/bond-ui`、`e2e-meta`、`e2e-gift`、`resource-chain`、`resource-cache-protocols`。
 - **AI 预留**：`ai-policy`、`ai-service`（不接路由、不联网）。
 - **逆向工具链**：`reverse-kit`、`reverse-evidence`、`claims`、`method-evidence`、`reverse-m3-tools`、`pipeline-executor`。

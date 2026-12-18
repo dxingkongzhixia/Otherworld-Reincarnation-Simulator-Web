@@ -191,9 +191,13 @@ async function main() {
     assert.deepEqual([res.json.data.likeDelta, res.json.data.dislikeDelta, res.json.data.myVote], [0, 2, 0]);
 
     // 6. Validation errors.
-    res = await getStats(a, 'badworld', [EVENT], IP1);
+    res = await getStats(a, 'bad world!', [EVENT], IP1);
     assert.equal(res.status, 400);
     assert.equal(res.json.error.code, 'VALIDATION_FAILED');
+    // ADR-0111: well-formed content-world ids are accepted on hosted too
+    res = await getStats(a, 'demo_world', [EVENT], IP1);
+    assert.equal(res.status, 200);
+    assert.deepEqual(pickStat(res.json.data.stats, EVENT), [0, 0, 0]);
     const manyIds = Array.from({ length: 201 }, (_, i) => String(3000000 + i));
     res = await getStats(a, WORLD, manyIds, IP1);
     assert.equal(res.status, 400, 'more than 200 ids is rejected');
