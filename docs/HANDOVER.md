@@ -15,6 +15,7 @@
 >   2. **M2**：新 `PluginLibrary`（独立 IndexedDB、scope、ZIP 导入/校验/解包、hash/版本/启用/回滚/配额）+ `WorldDirectory` 合并 core/content 与插件世界、动态世界卡/续玩缺失插件提示、新管理面板；删除 `web/plugins/*` 与旧入口标签/旧 `packsReady`。
 >   3. **M3**：`SandboxWorldRuntime`/WRP 主机（`sandbox="allow-scripts"`、nonce/来源/schema/限长/限频/超时/`runtime.dispose`）+ standard/custom 舞台 + `activeRun.pluginRun` checkpoint/续玩/结算/人生流水接入 + SDK alpha 与两个示例；再 M4 Declarative/标准流程、M5 UI slots/加固/彻底删除旧体系。
 > - **规则**：继续经典脚本 + IIFE、无构建/ESM；不改 `source/`、不提交游戏资源/`saves/`、不手改 `web/data/*.js`；提交前 `python tools/repo_guard.py --staged`。M0 的具体文件/限制/错误码/消息表以 `docs/PLUGIN-WORLDS.md` 为准，ADR-0125 为决策依据。
+> - **提交**：M0 代码/契约/测试/文档提交 `168dc77` 已推送 `origin/main`；本机报告 `_tmp/m0-fast.json`、`_tmp/m0-full.json`（不入库）。
 
 > **2026-12-19 历史交接（ADR-0125 已接受：插件世界包 + 自定义玩法/界面；旧插件平台整体废弃，待实施）**
 > - **新会话从这里开始**：读 `AGENTS.md` → `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`（已接受，本文件以下为其落地交接；**仅定案与交接，尚未写实现代码**）→ 直接做 ADR-0125 的 M0，随后 M1→M5。不要再重新讨论路线，不要恢复旧插件方案。
