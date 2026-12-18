@@ -1,0 +1,32 @@
+{
+  "format": "isekai-sdk-kernel",
+  "manifestVersion": 1,
+  "kernelVersion": 1,
+  "sdkVersion": "2.0.0",
+  "apiVersion": 2,
+  "entry": "isekai-engine-v1.js",
+  "bundleSha256": "79db2131d4f0981270bbbfa75abe256df2af50713151d3a8c760fb8627ea25a9",
+  "bundleBytes": 77209,
+  "sources": [
+    {
+      "path": "web/core/engine/engine-core.js",
+      "sha256": "751cc33b11f5b9d94672040d98e32462e7ae46b5822dba088f6955d91e4d558e",
+      "bytes": 54699
+    },
+    {
+      "path": "web/core/engine/engine-entry.js",
+      "sha256": "43b7b56af7287c186cae5682c8341c50acea0b12e9b9ad37dbfbd3b09d231237",
+      "bytes": 235
+    },
+    {
+      "path": "web/core/engine/runtime-contract.js",
+      "sha256": "6a3d1f2d8482325edabb41d139dddee4f29fb9926ed2e8ec34a689c8f604da1f",
+      "bytes": 3291
+    },
+    {
+      "path": "web/core/engine/runtime.js",
+      "sha256": "94635f7bea95d92bb7927bddbab8ef70963c780a7ea108833119316f7894e457",
+      "bytes": 17801
+    }
+  ]
+}

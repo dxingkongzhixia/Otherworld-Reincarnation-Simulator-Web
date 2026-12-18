@@ -202,6 +202,30 @@
     return out;
   }
 
+  /**
+   * StateView for the standard setup screens (talents / attrs) before a Session exists.
+   * The setup payload is frozen by world-runtime.schema.json#/definitions/setupView.
+   */
+  function buildSetupStateView(options) {
+    const opts = options || {};
+    const world = opts.world || null;
+    const worldKey = opts.worldKey || '';
+    return {
+      phase: 'setup',
+      world: { id: worldKey, name: (world && world.name) || opts.worldName || worldKey },
+      year: 0,
+      eventsPlayed: 0,
+      finished: false,
+      reason: '',
+      attrs: [],
+      resources: [],
+      log: [],
+      controls: { canProceed: false, choices: [], canGiveUp: true },
+      setup: cloneJson(opts.setup || { step: 'custom' }),
+      uiMode: opts.uiMode || 'host',
+    };
+  }
+
   function normalizeSeed(seed) {
     if (seed === undefined || seed === null || seed === '') return 0;
     const n = Number(seed);
@@ -269,6 +293,21 @@
       if (opts.seed !== undefined && opts.seed !== null) this.seed = normalizeSeed(opts.seed);
       const world = await this._ensureWorld(opts);
       const session = new Core.Session(world, { talents: this.talents }, this.seed);
+      // Host-validated setup bonuses/talents (talent screen + property allocation + bond talents).
+      if (opts.attrBonuses && typeof opts.attrBonuses === 'object' && !Array.isArray(opts.attrBonuses)) {
+        for (const key of Object.keys(opts.attrBonuses)) {
+          if (!Object.prototype.hasOwnProperty.call(session.attrs, key)) continue;
+          const bonus = Number(opts.attrBonuses[key]) || 0;
+          if (!bonus) continue;
+          session.attrs[key] = (Number(session.attrs[key]) || 0) + bonus;
+        }
+      }
+      if (Array.isArray(opts.talentIds)) {
+        for (const id of opts.talentIds) {
+          const n = Number(id);
+          if (Number.isFinite(n) && n >= 1) session.addTalentId(n);
+        }
+      }
       this.session = session;
       this._phase = 'setup';
       this._setup = null;
@@ -362,6 +401,20 @@
       this.setupAdapter = null;
     }
 
+    /** Host-only: load mechanics + construct World without starting a life (world selection). */
+    async ensureWorld(options) {
+      this._assertAlive();
+      const opts = options || {};
+      if (opts.payload) this.payload = opts.payload;
+      return this._ensureWorld(opts);
+    }
+
+    /** Host-only synchronous checkpoint for the eager run checkpoint path; null before start/restore. */
+    snapshotSync() {
+      if (!this.session) return null;
+      return cloneJson(this.session.toRunState(this.worldKey, this.rootId));
+    }
+
     /** Host-only synchronous view for legacy controllers; asynchronous consumers use start/dispatch results. */
     view(options) {
       const opts = Object.assign({ phase: this._phase, setup: this._setup, error: this._error, uiMode: this._uiMode }, options || {});
@@ -377,7 +430,10 @@
     _result() {
       const result = { view: this.view() };
       if (this.session && this.session.finished) result.terminal = this.terminal();
-      result.raw = { runtime: this, session: this.session, world: this.world };
+      result.raw = {
+        runtime: this, session: this.session, world: this.world,
+        deathWin: !!(this.session && this.session.current && this.session.current.type === 2),
+      };
       return result;
     }
   }
@@ -387,7 +443,9 @@
     LocalCoreRuntime,
     buildStateView,
     buildFinishSummary,
+    buildSetupStateView,
     choiceViews,
+    playableRoots: (world) => (world && Core.Session.playableRoots ? Core.Session.playableRoots(world) : []),
     runtimeError,
   };
   if (typeof window !== 'undefined') window.IsekaiWorldRuntime = Object.freeze(api);

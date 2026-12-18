@@ -2,14 +2,14 @@
 
 > 当前架构：**local 一键启动 + remote 服务器两模式**、**v6 单一 Schema**（ADR-0108 / ADR-0109）。browser/IndexedDB、v1/v4 存档与旧测试（`test_browser_entry` / `e2e_browser` / `test_fallback_mode` / `e2e_v4` / `e2e_run` / `e2e_award` / `e2e_media` 等）已删除，不要按它们写新测试。
 >
-> 所有门禁入口是 `tools/check.mjs`；默认（fast）选中 36 步（31 pass / 5 skip），`--all` 选中 58 步（53 pass / 5 skip）。skip = 缺 `source/*.apk` 的 reverse 步骤。
-> 2026-12-19 本机实测（M0 + M1 运行时层）：`node tools/check.mjs --json` → **ok=true，31 pass / 5 skip**；`node tools/check.mjs --all --json` → **ok=true，53 pass / 5 skip**。
+> 所有门禁入口是 `tools/check.mjs`；默认（fast）选中 37 步（32 pass / 5 skip），`--all` 选中 59 步（54 pass / 5 skip）。skip = 缺 `source/*.apk` 的 reverse 步骤。
+> 2026-12-19 本机实测（M0 + M1 完成）：`node tools/check.mjs --json` → **ok=true，32 pass / 5 skip**；`node tools/check.mjs --all --json` → **ok=true，54 pass / 5 skip**。
 
 ## 1. 运行方式
 
 ```powershell
-node tools/check.mjs --json                 # fast gate（选中 36 步：31 pass / 5 skip）
-node tools/check.mjs --all --json           # 全量门禁（选中 58 步：53 pass / 5 skip，含 Chrome 浏览器 / hosted API）
+node tools/check.mjs --json                 # fast gate（选中 37 步：32 pass / 5 skip）
+node tools/check.mjs --all --json           # 全量门禁（选中 59 步：54 pass / 5 skip，含 Chrome 浏览器 / hosted API）
 node tools/check.mjs --only <step-id>       # 只跑某一项（可重复 --only）
 node tools/check.mjs --category browser     # 或 --contracts/--logic/--storage/--api/--plugins/--reverse/--browser/--ops
 node tools/check.mjs --all --dry-run        # 只列出会跑的步骤
@@ -62,7 +62,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 
 ## 2. 步骤总表（`tools/check.mjs` STEPS）
 
-### 2.1 fast gate（选中 36 步：31 pass / 5 skip）
+### 2.1 fast gate（选中 37 步：32 pass / 5 skip）
 
 | id | 命令 | 覆盖内容 |
 |---|---|---|
@@ -90,6 +90,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `extension-contracts` | `node tools/test_extension_contracts.mjs` | ADR-0125 M0：v2 manifest/package/world-entry/WRP/StateView/plugin-run 正反例与常量一致性、规范世界 id、SemVer、旧 v1/EventPack 协议拒绝、旧 `test_plugin_*` 必须已删除 |
 | `m0-baseline` | `node tools/test_m0_baseline.mjs` | ADR-0125 M0 行为护栏：magic/xiuxian 固定种子事件流 digest、旧核心 run 恢复语义、标准 UI DOM/文案、`runtime-contract.js` 加载顺序、既有 digest 常量仍在 |
 | `local-core-runtime` | `node tools/test_local_core_runtime.mjs` | ADR-0125 M1：`LocalCoreRuntime` 与旧 `Session` 同步驱动 magic/xiuxian 逐步比对 `StateView`/`serialize()`/终局摘要，中局 restore、giveUp、错误路径与 schema 合法性 |
+| `sdk-kernel` | `node tools/test_sdk_kernel.mjs` | ADR-0125 M1：SDK 同源内核 bundle 未过期、manifest 哈希/字节一致、隔离 window VM 中实跑 `IsekaiSDKKernel`/`LocalCoreRuntime`（改动固定四文件后需 `node tools/build_sdk_kernel.mjs` 重新生成） |
 | `ai-policy` | `python tools/test_ai_policy.py` | AI 边界纯逻辑：origin 规则、能力描述、请求拒绝矩阵、凭证擦除、配额/replay、出站计划 |
 | `ai-service` | `node tools/test_ai_service.mjs` | `web/ai/ai-service.js` 客户端门面（假 fetch） |
 | `reverse-kit` | `python tools/test_reverse_kit.py` | reverse-kit 生成链复现门禁/wrapper（需 `source/*.apk`，本机有源） |

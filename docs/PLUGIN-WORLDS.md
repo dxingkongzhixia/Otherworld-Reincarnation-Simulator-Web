@@ -1,6 +1,6 @@
 # 插件世界与扩展平台（ADR-0125）—— M0 契约基线
 
-> 状态：**M0 已完成（2026-12-19）**；**M1 进行中**：`web/core/engine/runtime.js` 已落地 `LocalCoreRuntime`（内部继续同步调用 `World/Session`）+ `StateView`/`FinishSummary` 映射 + 与 `Session` 的逐步一致性测试；`play.js` 流程解耦与插件体系（M2–M5）尚未实现。
+> 状态：**M0 已完成、M1 已完成（2026-12-19）**。M1 已交付 E5 `LocalCoreRuntime`/`StateView`（含 setup 视图）+ `play.js` 流程/呈现接入（命令/续玩/checkpoint/人生流水不再直读 `Session`，HUD/日志/选项/结算由 `StateView` 驱动，DOM/文案不变）+ SDK 同源内核 bundle。**M2–M5 尚未实现**（下一步 M2：`PluginLibrary`/`WorldDirectory`/ZIP 导入/管理面板）。
 > 本文是 ADR-0125 的落地契约/交接入口：引擎边界、manifest/package v2、WRP、plugin-run、默认限制、
 > 旧插件退役清单与验收护栏都在这里对齐。决策背景见
 > [ADR-0125](decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md)。
@@ -30,10 +30,12 @@
 | `contracts/save-snapshot.schema.json` | `activeRun` 支持 null / engine（旧核心结构，`kind` 可省略或 `"engine"`）/ plugin 分支；`world` 不再限三世界 enum |
 | `web/core/engine/runtime-contract.js` | E5/WRP 常量、错误码、消息类型、默认限制（经典脚本，`window.IsekaiRuntimeContract`） |
 | `web/core/engine/runtime.js` | **M1 已落地**：`LocalCoreRuntime`（`start/restore/dispatch/serialize/dispose`，Promise 包装现有 `World/Session`）+ `StateView`/`FinishSummary` 映射（`window.IsekaiWorldRuntime`）；`raw` 仅宿主内部使用 |
+| `web/extensions/sdk/isekai-engine-v1.js` + `kernel-manifest.json` | **M1 生成的 SDK 同源内核 bundle**（由 `tools/build_sdk_kernel.mjs` 从固定四文件生成；sha256/版本清单见 manifest；`window.IsekaiSDKKernel`） |
 | `web/extensions/contract.js` | v2 manifest/package 常量、权限、MIME、路径规则、`pluginWorldId()` / `compareSemver()` 等纯函数 |
 | `tools/test_extension_contracts.mjs` | 新契约正反例 + 常量一致性 + 旧 v1/旧 EventPack 拒绝 |
 | `tools/test_m0_baseline.mjs` | 核心世界事件流 digest、旧核心 run 恢复、标准 UI DOM/文案护栏 |
 | `tools/test_local_core_runtime.mjs` | **M1 一致性**：与旧 `Session` 同步驱动 magic/xiuxian，逐步比对 `StateView`/`serialize()`/终局摘要，并验证中局 restore、giveUp、错误码与 schema 合法性 |
+| `tools/test_sdk_kernel.mjs` | **M1 SDK 内核**：bundle 不过期、manifest sha/字节数一致、隔离 window VM 中实跑 `IsekaiSDKKernel`/`LocalCoreRuntime` |
 | `contracts/examples/*` | 新契约 valid/invalid 样例（contract-check 逐条校验） |
 
 `node tools/contract-check.mjs --all` 是 JSON Schema 规范校验；`test_extension_contracts.mjs` 额外锁定字节上限、
@@ -113,9 +115,10 @@ M1 实现 `LocalCoreRuntime`，内部继续同步调用现有 `World/Session`，
 - 世界/主页：`#screen-world .world-panel`、`.world-card[data-world]`、`#btn-resume`；主菜单「继续上一世」标签规则不变（插件世界增补见 §4.5）。
 - 组件全部继续走 `StateView` props / `update`，保留无 Preact 回退；所有 DOM id/class/aria/data-* 与可见文案由 `test_m0_baseline.mjs` 与既有浏览器 E2E 锁定。
 
-### 3.4 SDK 分发方式（M0 拍板）
+### 3.4 SDK 分发方式（M0 拍板；M1 已落地内核 bundle）
 
-- 官方 SDK **只以宿主同源静态经典脚本**形式分发，计划固定目录 `web/extensions/sdk/v2/`（M1/M3/M4 落文件），版本化路径 + `minSdkVersion` 语义化版本校验；当前 `sdkVersion = "2.0.0"`。
+- 官方 SDK **只以宿主同源静态经典脚本**形式分发，目录 `web/extensions/sdk/`（`minSdkVersion` 语义化版本校验；当前 `sdkVersion = "2.0.0"`）。**M1 已生成内核复用包**：`tools/build_sdk_kernel.mjs` 把固定四文件（`engine-core.js`/`engine-entry.js`/`runtime-contract.js`/`runtime.js`）拼成 `isekai-engine-v1.js`，并写 `kernel-manifest.json`（`kernelVersion:1`、`format:"isekai-sdk-kernel"`、逐文件/整包 SHA-256、`bundleBytes`）。运行 `node tools/build_sdk_kernel.mjs --check` 或 `tools/test_sdk_kernel.mjs` 校验未过期；改任何固定源文件后必须重跑生成器。bundle 暴露 `window.IsekaiSDKKernel = { format, manifestVersion, kernelVersion, sdkVersion, apiVersion, engine, runtime, contract }`（冻结）。
+- 兼容规则：`apiVersion` 是插件/WRP 协议主版本（当前 2）；`sdkVersion` 是官方 SDK 语义化版本（当前 2.0.0）；`kernelVersion` 只在内核复用接口/适配层发生不兼容变化时递增；引擎规则/算法修复不改变接口时保持内核版本，但 bundle hash 会更新。宿主对声明了 `minApiVersion`/`minSdkVersion` 的世界做兼容校验，不满足时目录标记不可用且不启动。
 - 插件世界 iframe 由宿主编排的 `srcdoc` 引导页创建，`sandbox="allow-scripts"`（**不透明源**，不加 `allow-same-origin`、`allow-popups`、`allow-forms`、`allow-top-navigation`）；引导页通过绝对同源 URL 的 `<script src>` 加载官方 SDK，再加载宿主注入的包内 runtime 代码。宿主主世界绝不 `<script>`/`import`/`eval` 插件内容；`world.json` 等数据只作为 JSON 交给 iframe 内 SDK 解析，宿主不 `eval`。
 - SDK 是官方内核的沙箱副本入口（`IsekaiWorldSDK`：`defineWorld` / `sdk.engine` / `sdk.flow` / `sdk.ui` 及 WRP 适配），其同步钩子/机制注册只存在于 iframe 内；**宿主实例永远不交给插件**。
 - `apiVersion`（插件/协议）与 `sdkVersion`（官方 SDK）分开版本化：宿主记录包/世界要求的 `minApiVersion`/`minSdkVersion`，不满足时目录标记不可用且不启动。
@@ -262,17 +265,19 @@ node tools/contract-check.mjs --all          # 16 schemas / 正反例 / 业务�
 node tools/test_extension_contracts.mjs      # v2 契约 + 常量一致性 + 旧协议拒绝
 node tools/test_m0_baseline.mjs              # 核心事件流 digest、旧 run 恢复、UI DOM/文案
 node tools/test_local_core_runtime.mjs       # M1：LocalCoreRuntime 与 Session 的逐步一致性/恢复/错误/schema
+node tools/test_sdk_kernel.mjs               # M1：SDK 同源内核 bundle 未过期 + 隔离 VM 实跑
+node tools/build_sdk_kernel.mjs [--check]    # 改内核固定四文件后重新生成/检查 SDK bundle
 node tools/check.mjs --json                  # fast 门禁（旧插件步骤已移除）
 node tools/check.mjs --all --json            # 全量（含浏览器/hosted）
 ```
 
-M0 落地后的本机实测：**fast 30 pass / 5 skip（ok=true）**；**full 52 pass / 5 skip（ok=true）**。M1 运行时层落地后：**fast 31 pass / 5 skip（选中 36 步，ok=true，新增 `local-core-runtime`）**；**full 53 pass / 5 skip（选中 58 步，ok=true）**（skip 为缺 `source/*.apk` 的 reverse 步骤）。
+M0 落地后的本机实测：**fast 30 pass / 5 skip（ok=true）**；**full 52 pass / 5 skip（ok=true）**。M1 运行时层落地后：**fast 31 pass / 5 skip（选中 36 步）**；**full 53 pass / 5 skip（选中 58 步）**。**M1 完成后（含 play/StateView 接入与 SDK kernel）：fast 32 pass / 5 skip（选中 37 步，ok=true，新增 `local-core-runtime`/`sdk-kernel`）；full 54 pass / 5 skip（选中 59 步，ok=true）**（skip 为缺 `source/*.apk` 的 reverse 步骤；报告 `_tmp/m1c-fast.json`、`_tmp/m1c-full.json`）。
 `test_core_equivalence.mjs` 中 `EXPECTED_ENGINE_DIGEST = 61a4dd4c…`、`EXPECTED_XIUXIAN_DIGEST = 036b51e2…`、`EXPECTED_META_DIGEST = b2ff63d9…` 保持不变；`test_m0_baseline` 额外锁定 magic/xiuxian 固定种子事件流 digest（`f5c372b5…` / `4497d33e…`）。
 
 ## 8. 下一步（M1→M5）
 
-- **M1（进行中）**：`web/core/engine/runtime.js` 的 `LocalCoreRuntime` 与 `StateView` 映射已落地并有 `test_local_core_runtime.mjs` 逐步等价测试；**剩余**：`play.js` 流程/呈现从直接读 `World/Session` 改为经运行时接口 + `StateView`，标准天赋/属性/游玩/结算组件改吃 `StateView`（DOM/文案不变），SDK 同源内核入口；核心/内容世界与旧存档回归全绿，`test_m0_baseline` 不变。
-- **M2**：`PluginLibrary`（IndexedDB、scope、ZIP 导入/校验/版本）、`WorldDirectory`、动态世界卡/续玩/管理面板；删除旧 `web/plugins/*` 与旧入口标签。
+- **M1（已完成）**：`LocalCoreRuntime`/`StateView`/`FinishSummary`/`buildSetupStateView` 已落地；`play.js` 已用运行时命令与 `StateView`（开局注入 `attrBonuses`/`talentIds`、续玩、choose/proceed/giveUp、`snapshotSync` checkpoint、`lifeRecordFromView` 结算），不再直接 `new World/Session`、不读 `state.session.*`、移除 `packsReady` 等待；天赋/属性 setup 也构建并消费 `StateView.setup`；SDK 同源内核 bundle 已生成并通过隔离 VM 测试。`test_m0_baseline`、`test_core_equivalence`、核心/内容世界 E2E 与 full 门禁全绿。`state.world` 仍作为世界元数据宿主句柄（作者/点赞、属性配置、默认根），M2 目录化时收敛。
+- **M2（下一步）**：`PluginLibrary`（独立 IndexedDB、scope、ZIP 导入/校验/版本/启用/回滚/配额）、`WorldDirectory`（core/content + 插件世界、flow/uiMode/可用性、动态世界卡/续玩缺失插件提示）、新管理面板；删除旧 `web/plugins/*`、`index.html` 尾部旧插件标签与旧面板入口。
 - **M3**：`SandboxWorldRuntime` + WRP 实测、standard/custom 舞台、`activeRun` plugin 分支接入 checkpoint/续玩/结算；SDK alpha 与 examples。
 - **M4**：Declarative World（`world.json` → iframe SDK 通用事件运行时 → `StateView`）、标准宿主流程/可选能力桥接。
 - **M5**：UI slots、心跳/崩溃/网络重定向加固、升级回滚/安全矩阵、彻底清除旧插件体系并完成文档收尾。

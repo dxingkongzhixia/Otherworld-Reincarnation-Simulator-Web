@@ -51,7 +51,12 @@ function makeValidator() {
     const schema = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
     ajv.addSchema(schema, schema.$id);
   }
-  return ajv.getSchema('https://isekai-rebirth.local/contracts/world-runtime.schema.json');
+  return {
+    validateResult: ajv.getSchema('https://isekai-rebirth.local/contracts/world-runtime.schema.json'),
+    validateStateView: ajv.compile({
+      $ref: 'https://isekai-rebirth.local/contracts/world-runtime.schema.json#/definitions/stateView',
+    }),
+  };
 }
 
 function stripResult(result) {
@@ -67,8 +72,9 @@ async function main() {
   const WR = ctx.window.IsekaiWorldRuntime;
   assert.ok(api && WR && typeof WR.LocalCoreRuntime === 'function');
   assert.equal(WR.version, 1);
-  const validateResult = makeValidator();
-  assert.ok(validateResult, 'contract Ajv deps missing');
+  const validators = makeValidator();
+  assert.ok(validators, 'contract Ajv deps missing');
+  const { validateResult, validateStateView } = validators;
 
   function checkResult(result, label) {
     const wire = normalize(stripResult(result));
@@ -203,6 +209,85 @@ async function main() {
   await loaderRuntime.start({ seed: 7, rootId: 1000001 });
   assert.equal(loaderCalls.length, 1);
   assert.equal(loaderCalls[0], ctx.window.__WORLD_MAGIC__);
+
+  // Setup injections (talent/property/bond) stay identical to the old direct Session path.
+  const magicPayload = ctx.window.__WORLD_MAGIC__;
+  const setupRuntime = new WR.LocalCoreRuntime({ worldKey: 'magic', payload: magicPayload, talents: [] });
+  const setupWorld = await setupRuntime.ensureWorld();
+  assert.equal(setupWorld.events.size, 6188);
+  assert.equal(typeof setupRuntime.snapshotSync, 'function');
+  assert.equal(setupRuntime.snapshotSync(), null, 'snapshotSync must be null before start');
+  const setupResult = await setupRuntime.start({
+    seed: 101, rootId: 1000001, attrBonuses: { str: 3, charm: 2 }, talentIds: [89, 90, 90],
+  });
+  const setupDirect = new api.Session(setupWorld, { talents: [] }, 101);
+  setupDirect.attrs.str = (setupDirect.attrs.str || 0) + 3;
+  setupDirect.attrs.charm = (setupDirect.attrs.charm || 0) + 2;
+  setupDirect.addTalentId(89);
+  setupDirect.addTalentId(90);
+  setupDirect.start(1000001);
+  assert.deepEqual(normalize(setupResult.view), normalize(WR.buildStateView(setupDirect, setupWorld, 'magic', {})),
+    'attrBonuses/talentIds must match direct Session setup');
+  assert.deepEqual(normalize(await setupRuntime.serialize()), normalize(setupDirect.toRunState('magic', 1000001)));
+  assert.deepEqual(normalize(setupRuntime.snapshotSync()), normalize(setupDirect.toRunState('magic', 1000001)),
+    'snapshotSync must equal serialize()');
+  assert.equal(setupResult.raw.deathWin, !!(setupDirect.current && setupDirect.current.type === 2));
+  assert.ok(Array.isArray(WR.playableRoots(setupWorld)) && WR.playableRoots(setupWorld).length >= 1);
+  await setupRuntime.dispose();
+
+  // Standard setup screens also consume StateView (setupView contract).
+  const talentSetup = WR.buildSetupStateView({
+    world: setupWorld,
+    worldKey: 'magic',
+    setup: {
+      step: 'talents',
+      statusText: '已选 1 / 3',
+      talents: {
+        shown: [
+          { id: 89, name: '剑心', content: '力量+2', rarity: 3 },
+          { id: 90, name: '书虫', content: '智慧+1', rarity: 1 },
+        ],
+        chosenIds: [89],
+        canSubmit: false,
+        canRefresh: true,
+        canSelectAll: true,
+      },
+    },
+  });
+  assert.equal(talentSetup.phase, 'setup');
+  assert.equal(talentSetup.finished, false);
+  assert.equal(validateStateView(normalize(talentSetup)), true,
+    'talent setup StateView must match contract: ' + JSON.stringify(validateStateView.errors));
+  const attrsSetup = WR.buildSetupStateView({
+    world: setupWorld,
+    worldKey: 'magic',
+    setup: {
+      step: 'attrs',
+      attrs: {
+        points: 4,
+        rows: [{ key: 'powerAtt', label: '力量', value: 8, generic: false, minusDisabled: true, plusDisabled: false }],
+        chosenTalents: [{ id: 89, name: '剑心', content: '力量+2' }],
+        canRoll: true,
+        canSubmit: true,
+      },
+    },
+  });
+  assert.equal(attrsSetup.phase, 'setup');
+  assert.equal(validateStateView(normalize(attrsSetup)), true,
+    'attrs setup StateView must match contract: ' + JSON.stringify(validateStateView.errors));
+  assert.equal(WR.buildSetupStateView({}).setup.step, 'custom');
+
+  // M1 play/standard-component decoupling guardrails.
+  const playSource = fs.readFileSync(path.join(ROOT, 'web', 'app', 'play.js'), 'utf8');
+  assert.ok(!/\bnew\s+Session\s*\(/.test(playSource), 'play.js must not construct Session directly (use LocalCoreRuntime)');
+  assert.ok(!/\bnew\s+World\s*\(/.test(playSource), 'play.js must not construct World directly (use runtime.ensureWorld)');
+  assert.ok(!/state\.session\./.test(playSource), 'play.js must not read state.session fields directly (consume StateView)');
+  assert.ok(!/pluginPacksReady|packsReady/.test(playSource), 'play.js must not wait for the retired EventPack packsReady');
+  assert.ok(/runtime\.dispatch\s*\(\s*\{\s*type:\s*'choose'/.test(playSource), 'choose must dispatch through the runtime');
+  assert.ok(/runtime\.dispatch\s*\(\s*\{\s*type:\s*'proceed'/.test(playSource), 'proceed must dispatch through the runtime');
+  assert.ok(/runtime\.dispatch\s*\(\s*\{\s*type:\s*'giveUp'/.test(playSource), 'giveUp must dispatch through the runtime');
+  assert.ok(playSource.includes('buildSetupStateView'), 'talent/attrs setup must build StateView');
+  assert.ok(playSource.includes('lifeRecordFromView'), 'ending/lifeRecord must consume StateView');
 
   // Error paths.
   const empty = new WR.LocalCoreRuntime({ worldKey: 'magic', payload: ctx.window.__WORLD_MAGIC__ });

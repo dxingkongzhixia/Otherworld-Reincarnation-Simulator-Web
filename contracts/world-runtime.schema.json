@@ -8,6 +8,11 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]{0,31}$"
     },
+    "slotKey": {
+      "description": "Property/setup slot key; legacy slots use camelCase (powerAtt, wisdomAtt, physiqueAtt, familyAtt).",
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+    },
     "extensionErrorCode": {
       "type": "string",
       "enum": [
@@ -182,7 +187,7 @@
       "additionalProperties": false,
       "required": ["key", "label", "value"],
       "properties": {
-        "key": { "$ref": "#/definitions/attrKey" },
+        "key": { "$ref": "#/definitions/slotKey" },
         "label": { "type": "string", "maxLength": 64 },
         "value": { "type": "integer" },
         "generic": { "type": "boolean" },

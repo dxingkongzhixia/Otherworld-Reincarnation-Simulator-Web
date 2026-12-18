@@ -13,7 +13,10 @@
  * (both injected by app.js, the assembly entry).
  */
 (() => {
-  const { ATTRS, World, Session, rollTalents } = window.Isekai;
+  const { ATTRS, rollTalents } = window.Isekai;
+  // ADR-0125 E5：游玩/续玩命令与存档走 LocalCoreRuntime，标准呈现层消费 StateView。
+  const WorldRuntime = window.IsekaiWorldRuntime || null;
+  const LocalCoreRuntime = WorldRuntime && WorldRuntime.LocalCoreRuntime;
   // Preact 10.29.8 + htm 3.1.1（本地 vendor 经典脚本，ADR-0090/0091/0092）。
   // 天赋页/属性页分别由 app/ui/talent-screen.js、attrs-screen.js 组件渲染；缺失时保留手写 DOM 回退。
   const TalentScreenFactory = (window.IsekaiUI && window.IsekaiUI.createTalentScreen) || null;
@@ -91,27 +94,54 @@
     let logChoices = null;
     let worldCutState = null;
     let selectionSeq = 0;
+    let lifeSeq = 0;
 
-    function ensureMechanicsLoaded(payload) {
-      const loader = window.IsekaiMechanicsLoader;
-      if (!loader || typeof loader.ensureForPayload !== 'function') return Promise.resolve(true);
-      try {
-        return Promise.resolve(loader.ensureForPayload(payload));
-      } catch (error) {
-        return Promise.reject(error);
-      }
+    function runtimeErrorText(error) {
+      return (error && (error.code || error.message)) || String(error);
     }
 
-    /**
-     * Enabled plugins may inject declarative events; their persisted packs are
-     * re-registered by PluginEntry.packsReady shortly after boot. Wait for that
-     * (never reject) before building a World so a quick "continue" click cannot
-     * silently drop plugin events or invalidate a run sitting on one.
-     */
-    function pluginPacksReady() {
-      const entry = window.PluginEntry;
-      if (!entry || !entry.packsReady || typeof entry.packsReady.then !== 'function') return Promise.resolve();
-      return Promise.resolve(entry.packsReady).catch(() => {});
+    function applyRuntimeResult(runtime, result) {
+      if (!result || !result.view || !runtime) return false;
+      if (state.runtime && state.runtime !== runtime) return false;
+      state.runtime = runtime;
+      state.session = runtime.session || null;
+      state.world = runtime.world || state.world;
+      state.view = result.view;
+      state.terminal = result.terminal || null;
+      state.lastDeathWin = !!(result.raw && result.raw.deathWin);
+      return true;
+    }
+
+    function currentViewLog() {
+      return (state.view && Array.isArray(state.view.log)) ? state.view.log : [];
+    }
+
+    /** Absolute history index for the next event (StateView.log seq is the absolute history index). */
+    function nextLogSeq() {
+      const log = currentViewLog();
+      if (!log.length) return 0;
+      const last = log[log.length - 1];
+      const seq = Number(last.seq);
+      return Number.isFinite(seq) ? seq + 1 : log.length;
+    }
+
+    /** StateView.log → legacy renderer row shape (keeps existing row/vote helpers untouched). */
+    function viewLogEntries() {
+      return currentViewLog().map((entry) => ({
+        seq: entry.seq,
+        id: entry.eventId,
+        year: entry.year,
+        content: entry.content == null ? '' : entry.content,
+        delta: entry.delta == null ? '' : entry.delta,
+        current: !!entry.current,
+      }));
+    }
+
+    function currentViewEntry() {
+      const entries = viewLogEntries();
+      if (!entries.length) return null;
+      const hit = entries.find((entry) => entry.current);
+      return hit || entries[entries.length - 1];
     }
 
     function worldProperty() {
@@ -134,32 +164,32 @@
       return attrInitialFor(slot.attr || slot.key);
     }
 
-    function hudLists(session) {
-      const attrDefs = (session && session.attrDefs) || (state.world && state.world.attributes) || ATTRS;
-      const resDefs = (session && session.resourceDefs) || (state.world && state.world.resources) || [];
+    function hudListsFromView(view) {
+      const attrItems = (view && view.attrs) || [];
+      const resourceItems = (view && view.resources) || [];
       const attrByKey = {};
-      for (const d of attrDefs) attrByKey[d.key] = d;
+      for (const item of attrItems) attrByKey[item.key] = item;
       const resByKey = {};
-      for (const d of resDefs) resByKey[d.key] = d;
-      const hud = state.world && state.world.hud;
-      const attrKeys = hud && Array.isArray(hud.attrs) ? hud.attrs : attrDefs.map((d) => d.key);
-      const resKeys = hud && Array.isArray(hud.resources) ? hud.resources : resDefs.map((d) => d.key);
+      for (const item of resourceItems) resByKey[item.key] = item;
+      const hud = view && view.hud;
+      const attrKeys = hud && Array.isArray(hud.attrs) ? hud.attrs : attrItems.map((item) => item.key);
+      const resKeys = hud && Array.isArray(hud.resources) ? hud.resources : resourceItems.map((item) => item.key);
       return {
         attrs: attrKeys.map((key) => {
-          const d = attrByKey[key] || { key, label: key };
+          const d = attrByKey[key] || { key, label: key, value: 0 };
           return {
             key,
             label: d.label,
-            value: session && session.attrs ? (session.attrs[key] || 0) : 0,
+            value: Number(d.value) || 0,
             generic: LEGACY_HUD_ATTR_KEYS.indexOf(key) < 0,
           };
         }),
         resources: resKeys.map((key) => {
-          const d = resByKey[key] || { key, label: key };
+          const d = resByKey[key] || { key, label: key, value: 0 };
           return {
             key,
             label: d.label,
-            value: session && session.resources ? (session.resources[key] || 0) : 0,
+            value: Number(d.value) || 0,
             generic: true,
           };
         }),
@@ -239,9 +269,7 @@
 
     function makeLogRow(h) {
       const rec = state.world && state.world.get ? state.world.get(String(h.id)) : null;
-      const session = state.session;
-      const delta = h.delta || ((session && session.current &&
-        String(session.current.id) === String(h.id) && session.lastDeltaText) ? session.lastDeltaText : '');
+      const delta = h.delta || '';
       const authorName = rec && rec.author ? String(rec.author).trim() : '';
       return {
         key: 'r' + (++logRowSeq),
@@ -258,16 +286,31 @@
       };
     }
 
-    function handleLogChoice(rowKey, yes, text) {
-      const session = state.session;
-      if (!session || session.finished) return;
+    async function handleLogChoice(rowKey, yes, text) {
+      const runtime = state.runtime;
+      if (!runtime || !state.view || state.view.finished || state.commandPending) return;
       const row = logRows.find((r) => r.key === rowKey) || null;
       if (row) row.chosen = text;
       logChoices = null;
-      const historyFrom = session.history.length;
-      session.choose(yes);
+      const chosenDom = document.querySelector('#log .event-row.is-current .row-chosen');
+      if (chosenDom) {
+        chosenDom.textContent = text || '';
+        chosenDom.hidden = false;
+      }
+      const from = nextLogSeq();
+      state.commandPending = true;
+      let result;
+      try {
+        result = await runtime.dispatch({ type: 'choose', yes: !!yes });
+      } catch (error) {
+        if (window.console && console.error) console.error('[app] choose failed:', runtimeErrorText(error));
+        return;
+      } finally {
+        state.commandPending = false;
+      }
+      if (!applyRuntimeResult(runtime, result)) return;
       armAdvanceDelay();
-      renderCurrent(false, historyFrom);
+      renderCurrent(false, from);
     }
 
     function clearLog() {
@@ -318,9 +361,8 @@
       return Array.from(document.querySelectorAll('#log .event-row'));
     }
 
-    function markCurrentRow() {
-      const session = state.session;
-      const cur = session && session.current;
+    function markCurrentRow(entry) {
+      const cur = entry || currentViewEntry();
       if (LogViewFactory) {
         let row = null;
         if (cur) {
@@ -349,11 +391,11 @@
     }
 
     function trimRowsSoon() {
+      const cur = currentViewEntry();
+      const currentId = cur ? String(cur.id) : null;
       if (LogViewFactory) {
         if (logRows.length < ROW_TRIM_THRESHOLD) return;
         if (!logNearBottom()) return;
-        const cur = state.session && state.session.current;
-        const currentId = cur ? String(cur.id) : null;
         let trimmed = 0;
         while (logRows.length > 1 && trimmed < ROW_TRIM_COUNT) {
           if (currentId !== null && logRows[0].eventId === currentId) break;
@@ -366,8 +408,6 @@
       const rows = eventRows();
       if (rows.length < ROW_TRIM_THRESHOLD) return;
       if (!logNearBottom()) return;
-      const cur = state.session && state.session.current;
-      const currentId = cur ? String(cur.id) : null;
       for (let i = 0; i < ROW_TRIM_COUNT && rows.length > 1; i++) {
         const row = rows[0];
         if (currentId !== null && row.dataset.eventId === currentId) break;
@@ -409,11 +449,10 @@
       content.textContent = h.content == null ? '' : String(h.content);
       body.appendChild(content);
 
-      if (h.delta || (state.session && state.session.current &&
-          String(state.session.current.id) === String(h.id) && state.session.lastDeltaText)) {
+      if (h.delta) {
         const delta = document.createElement('div');
         delta.className = 'entry delta';
-        delta.textContent = h.delta || state.session.lastDeltaText;
+        delta.textContent = h.delta;
         body.appendChild(delta);
       }
 
@@ -548,14 +587,14 @@
       }
       if (key === 'xiuxian') return 2000001;
       if (key === 'magic') return 1000001;
-      const roots = state.world ? Session.playableRoots(state.world) : [];
+      const roots = state.world && WorldRuntime ? WorldRuntime.playableRoots(state.world) : [];
       return roots.length ? Number(roots[0].root.id) : 0;
     }
 
     /* ---------------- 世界选择 ---------------- */
 
     function selectWorld(key) {
-      return pluginPacksReady().then(() => selectWorldNow(key));
+      return selectWorldNow(key);
     }
 
     function selectWorldNow(key) {
@@ -563,12 +602,19 @@
       const Content = window.IsekaiContent;
       const payload = entry ? entry.payload() : (Content && Content.payload ? Content.payload(key) : null);
       if (!payload) return Promise.resolve(false);
+      if (!LocalCoreRuntime) return Promise.resolve(false);
       const seq = ++selectionSeq;
-      return ensureMechanicsLoaded(payload).then(() => {
-        if (seq !== selectionSeq) return false;
+      const runtime = new LocalCoreRuntime({ worldKey: key, payload });
+      return runtime.ensureWorld().then((world) => {
+        if (seq !== selectionSeq) { runtime.dispose(); return false; }
+        state.runtime = runtime;
         state.worldKey = key;
-        state.world = new World(payload);
-        state.rootId = rootIdForWorld(state.worldKey);
+        state.world = world;
+        state.worldPayload = payload;
+        state.session = null;
+        state.view = null;
+        state.terminal = null;
+        state.rootId = rootIdForWorld(key);
         beginTalentSelection();
         return true;
       }).catch((error) => {
@@ -643,7 +689,10 @@
       }
       const idx = state.chosenTalents.findIndex((x) => Number(x.id) === Number(t.id));
       if (idx >= 0) state.chosenTalents.splice(idx, 1);
-      else if (state.chosenTalents.length <= TALENT_MAX_CHOICE - 1) state.chosenTalents.push(t);
+      else if (state.chosenTalents.length <= TALENT_MAX_CHOICE - 1) {
+        const original = (state.shownTalents || []).find((x) => Number(x.id) === Number(t.id));
+        state.chosenTalents.push(original || t);
+      }
       renderTalents();
     }
 
@@ -686,27 +735,50 @@
     }
 
     function renderTalents() {
-      const shown = state.shownTalents || [];
       const statusText = talentStatusText();
       const canSubmit = canSubmitTalents();
+      const shown = (state.shownTalents || []).map((t) => ({
+        id: Number(t.id),
+        name: t.name || '',
+        content: t.content || '',
+        rarity: talentRarity(t),
+      }));
+      const chosenIds = (state.chosenTalents || []).map((t) => Number(t.id));
+      state.view = WorldRuntime && typeof WorldRuntime.buildSetupStateView === 'function'
+        ? WorldRuntime.buildSetupStateView({
+          world: state.world,
+          worldKey: state.worldKey,
+          setup: {
+            step: 'talents',
+            statusText,
+            talents: { shown, chosenIds, canSubmit, canRefresh: true, canSelectAll: true },
+          },
+        })
+        : null;
+      const setup = state.view && state.view.setup && state.view.setup.talents
+        ? state.view.setup
+        : { statusText, talents: { shown, chosenIds, canSubmit } };
+      const viewShown = setup.talents.shown;
+      const viewChosenIds = setup.talents.chosenIds;
+      const viewCanSubmit = setup.talents.canSubmit;
       if (talentView) {
         // Preact 组件渲染整屏（app/ui/talent-screen.js）：保持 DOM 契约不变。
         const offsets = {};
-        const shownTalents = shown.map((t) => {
+        const shownTalents = viewShown.map((t) => {
           offsets[String(t.id)] = String(Math.random());
           return {
             id: t.id,
             name: t.name || '',
             content: t.content || '',
-            weight: Number(t.weight) || 0,
-            rarity: talentRarity(t),
+            weight: Number(t.rarity) || 0,
+            rarity: Number(t.rarity) || 0,
           };
         });
         talentView.update({
           shownTalents,
-          chosenIds: state.chosenTalents.map((t) => Number(t.id)),
-          statusText,
-          canSubmit,
+          chosenIds: viewChosenIds,
+          statusText: setup.statusText || '',
+          canSubmit: viewCanSubmit,
           offsets,
         });
         return;
@@ -715,17 +787,18 @@
       const box = $('#talent-list');
       if (!box) return;
       box.innerHTML = '';
-      for (const t of shown) {
+      for (const t of viewShown) {
         const card = document.createElement('button');
         card.type = 'button';
-        const rarity = talentRarity(t);
+        const rarity = Number(t.rarity) || 0;
+        const selected = viewChosenIds.indexOf(Number(t.id)) >= 0;
         const label = t.content ? `${t.name || ''}(${t.content})` : (t.name || '');
-        card.className = 'talent-card rarity-' + rarity + (isTalentChosen(t) ? ' selected' : '')
+        card.className = 'talent-card rarity-' + rarity + (selected ? ' selected' : '')
           + (label.length >= 24 ? ' is-long' : '');
         card.dataset.talentId = String(t.id);
         card.dataset.rarity = String(rarity);
         card.setAttribute('aria-label', label);
-        card.setAttribute('aria-pressed', isTalentChosen(t) ? 'true' : 'false');
+        card.setAttribute('aria-pressed', selected ? 'true' : 'false');
         // TalentShine.Start：每张卡 offset = Random.value，驱动 2.6s 周期扫光。
         card.style.setProperty('--shine-offset', String(Math.random()));
         card.innerHTML = `<span class="talent-line"><b class="talent-name">${escapeHtml(t.name || '')}</b><span class="talent-desc">${escapeHtml(t.content || '')}</span></span>`;
@@ -733,9 +806,9 @@
         box.appendChild(card);
       }
       const status = $('#talent-status');
-      if (status) status.textContent = statusText;
+      if (status) status.textContent = setup.statusText || '';
       const submit = $('#btn-talent-submit');
-      if (submit) submit.disabled = !canSubmit;
+      if (submit) submit.disabled = !viewCanSubmit;
     }
 
     /* ---------------- 属性分配（PropertyController） ---------------- */
@@ -861,35 +934,59 @@
     function renderProperty() {
       const base = state.propBase || {};
       const add = state.propAdd || {};
+      const rows = propertyRows(base, add).map((row) => ({
+        key: row.key,
+        label: row.label,
+        value: row.value,
+        generic: !!row.generic,
+        minusDisabled: !!row.minusDisabled,
+        plusDisabled: !!row.plusDisabled,
+      }));
+      const chosenTalents = (state.chosenTalents || []).map((t) => ({
+        id: Number(t.id), name: t.name || '', content: t.content || '',
+      }));
+      const viewPoints = Number(state.available) || 0;
+      state.view = WorldRuntime && typeof WorldRuntime.buildSetupStateView === 'function'
+        ? WorldRuntime.buildSetupStateView({
+          world: state.world,
+          worldKey: state.worldKey,
+          setup: {
+            step: 'attrs',
+            attrs: { points: viewPoints, rows, chosenTalents, canRoll: true, canSubmit: true },
+          },
+        })
+        : null;
+      const attrsSetup = state.view && state.view.setup && state.view.setup.attrs
+        ? state.view.setup.attrs
+        : { points: viewPoints, rows, chosenTalents };
       if (attrsView) {
         // Preact 组件渲染整屏（app/ui/attrs-screen.js）：保持 DOM 契约不变。
         attrsView.update({
-          points: state.available,
-          rows: propertyRows(base, add),
-          chosenTalents: (state.chosenTalents || []).map((t) => ({
-            id: t.id, name: t.name || '', content: t.content || '',
-          })),
+          points: attrsSetup.points,
+          rows: attrsSetup.rows,
+          chosenTalents: attrsSetup.chosenTalents || [],
         });
         return;
       }
       // 非 Preact 环境回退：手写 DOM 更新（VM/裁剪环境仍可运行）。
-      for (const a of propertySlots()) {
-        const val = document.querySelector(`[data-val="${a.key}"]`);
-        if (val) val.textContent = String(slotInitial(a) + (Number(base[a.key]) || 0) + (Number(add[a.key]) || 0));
-        const row = document.querySelector(`#attr-list .attr-row[data-k="${a.key}"]`);
+      for (const item of attrsSetup.rows) {
+        const val = document.querySelector(`[data-val="${item.key}"]`);
+        if (val) val.textContent = String(item.value);
+        const row = document.querySelector(`#attr-list .attr-row[data-k="${item.key}"]`);
         if (row) {
           const minus = row.querySelector('button[data-d="-1"]');
           const plus = row.querySelector('button[data-d="1"]');
-          if (minus) minus.disabled = (Number(add[a.key]) || 0) < 1;
-          if (plus) plus.disabled = state.available < 1;
+          if (minus) minus.disabled = !!item.minusDisabled;
+          if (plus) plus.disabled = !!item.plusDisabled;
         }
       }
-      const points = $('#points');
-      if (points) points.textContent = String(state.available);
+      const pointsEl = $('#points');
+      if (pointsEl) pointsEl.textContent = String(attrsSetup.points);
       const preview = $('#talent-preview');
       if (preview) {
-        preview.innerHTML = state.chosenTalents.length
-          ? state.chosenTalents.map((t) => `<div class="talent-chip"><b>${escapeHtml(t.name || '')}</b> · ${escapeHtml(t.content || '')}</div>`).join('')
+        const chosen = attrsSetup.chosenTalents || [];
+        preview.innerHTML = chosen.length
+          ? chosen.map((t) => `<div class="talent-chip"><b>${escapeHtml(t.name || '')}</b> · ${escapeHtml(t.content || '')}</div>`).join('')
           : '<div class="talent-chip">未选择天赋</div>';
       }
     }
@@ -1016,27 +1113,48 @@
       }, WORLD_CUT_HOLD_MS);
     }
 
-    function enterLifeFromProperty() {
+    async function enterLifeFromProperty() {
       const base = state.propBase || {};
       const add = state.propAdd || {};
-      const session = new Session(state.world, { talents: talentPool() }, Date.now() & 0x7fffffff);
-      // Session 已按世界属性声明写入 initial；属性页分配的槽位再叠加到对应属性上。
+      if (!LocalCoreRuntime) return;
+      // Session 已按世界属性声明写入 initial；属性页分配的槽位再叠加到对应属性上（经运行时 start 注入）。
+      const attrBonuses = {};
       for (const slot of propertySlots()) {
         const attr = slot.attr || slot.key;
-        const current = Number(session.attrs[attr]) || 0;
-        session.attrs[attr] = current + (Number(base[slot.key]) || 0) + (Number(add[slot.key]) || 0);
+        const bonus = (Number(base[slot.key]) || 0) + (Number(add[slot.key]) || 0);
+        attrBonuses[attr] = (attrBonuses[attr] || 0) + bonus;
       }
-      for (const t of state.chosenTalents) session.addTalentId(Number(t.id));
+      const talentIds = state.chosenTalents.map((t) => Number(t.id));
       // 羁绊天赋 89–93：friendship_store.apply_talents 在开局前并进本局天赋 id 列表
-      for (const id of Meta.bondTalentIds()) session.addTalentId(id);
+      for (const id of Meta.bondTalentIds()) if (talentIds.indexOf(Number(id)) < 0) talentIds.push(Number(id));
       // PropertyController.enter_life：重置 level/useProgressExp，并在 unExperience<=0 时补 100
       if (Meta.onEnterLife) Meta.onEnterLife();
-      state.session = session;
+      const runtime = (state.runtime && state.runtime.worldKey === state.worldKey && !state.runtime.session && !state.runtime.disposed)
+        ? state.runtime
+        : new LocalCoreRuntime({ worldKey: state.worldKey, payload: state.worldPayload, world: state.world, talents: talentPool() });
+      const seq = ++lifeSeq;
+      let result;
+      try {
+        result = await runtime.start({
+          seed: Date.now() & 0x7fffffff,
+          rootId: state.rootId,
+          talents: talentPool(),
+          attrBonuses,
+          talentIds,
+        });
+      } catch (error) {
+        if (window.console && console.error) console.error('[app] runtime start failed:', runtimeErrorText(error));
+        return;
+      }
+      if (seq !== lifeSeq) {
+        runtime.dispose();
+        return;
+      }
+      applyRuntimeResult(runtime, result);
       state.pendingTalents = state.chosenTalents.slice();
       state.ending = false;
       state.nextAdvanceAt = 0;
       removeDeathAnim();
-      session.start(state.rootId);
       clearLog();
       renderHud();
       // start() can autoplay an entire ismain==2 chain.  Render every newly
@@ -1052,14 +1170,17 @@
     /* ---------------- 游玩 ---------------- */
 
     function renderHud() {
-      const session = state.session;
-      const cells = hudLists(session);
+      const view = state.view || null;
+      const cells = hudListsFromView(view);
+      const year = view ? Number(view.year) || 0 : 0;
+      const eventsPlayed = view ? Number(view.eventsPlayed) || 0 : 0;
+      const worldName = view && view.world ? String(view.world.name || '') : (state.world ? state.world.name || '' : '');
       if (playView) {
         // 组件模式：HUD/年龄条整屏更新（app/ui/play-screen.js）；#log 保持非托管容器。
         playView.update({
-          year: session.year,
-          eventsPlayed: session.eventsPlayed,
-          worldName: state.world ? state.world.name : '',
+          year,
+          eventsPlayed,
+          worldName,
           attrs: cells.attrs,
           resources: cells.resources,
           proceedDisabled: playProceedDisabled,
@@ -1068,8 +1189,8 @@
       }
       const ageLine = document.createElement('div');
       ageLine.className = 'age-line';
-      ageLine.innerHTML = `<span>年龄 <b>${session.year}</b> 岁</span><span class="spacer"></span>` +
-        `<span>${state.world.name} · 第 ${session.eventsPlayed} 条事件</span>`;
+      ageLine.innerHTML = `<span>年龄 <b>${year}</b> 岁</span><span class="spacer"></span>` +
+        `<span>${escapeHtml(worldName)} · 第 ${eventsPlayed} 条事件</span>`;
       // 年龄条放在属性格上方
       const hud = $('#hud');
       const existing = document.querySelector('.age-line');
@@ -1092,8 +1213,11 @@
     }
 
     function renderHistory(from) {
-      const session = state.session;
-      const entries = session.history.slice(Math.max(0, from));
+      const startSeq = Number(from) || 0;
+      const entries = viewLogEntries().filter((h) => {
+        const seq = Number(h.seq);
+        return !Number.isFinite(seq) || seq >= startSeq;
+      });
       if (LogViewFactory) {
         if (!entries.length) return;
         for (const h of entries) {
@@ -1111,66 +1235,62 @@
     }
 
     function renderCurrent(initial, historyFrom) {
-      const session = state.session;
-      const cur = session.current;
+      const view = state.view;
+      if (!view) return;
       renderHud();
       detachChoices();
-      if (!cur) { endLife({ animate: false }); return; }
+      const curEntry = currentViewEntry();
       if (historyFrom === undefined) {
         const last = state.lastRow;
         const lastEventId = last && (last.dataset ? last.dataset.eventId : String(last.eventId));
-        if (!last || lastEventId !== String(cur.id)) {
-          const h = session.history[session.history.length - 1];
-          if (h) appendEventRow(h);
-        }
+        if (curEntry && (!last || lastEventId !== String(curEntry.id))) appendEventRow(curEntry);
       } else {
         renderHistory(historyFrom);
       }
-      const row = markCurrentRow();
+      const row = markCurrentRow(curEntry);
 
-      if (session.finished) {
+      if (view.finished || view.phase === 'ended') {
         setProceedDisabled(true);
         setTimeout(() => endLife({ animate: true }), 500);
         return;
       }
-      if (cur.hasChoice) {
+      const choiceList = (view.controls && Array.isArray(view.controls.choices)) ? view.controls.choices : [];
+      if (choiceList.length) {
         setProceedDisabled(true);
         if (LogViewFactory) {
-          const options = [];
-          if (cur.yes) options.push({ yes: true, text: cur.optionText(cur.yes) || '是' });
-          if (cur.no) options.push({ yes: false, text: cur.optionText(cur.no) || '否' });
+          const options = choiceList.map((c) => ({
+            yes: c.yes !== false,
+            text: c.label || (c.yes === false ? '否' : '是'),
+          }));
           logChoices = { rowKey: row ? row.key : null, options };
           renderLog();
           scrollLogToBottom();
         } else {
           const choices = choicesBox();
-          const mk = (raw, yes) => {
+          choices.innerHTML = '';
+          const mk = (c) => {
+            const yes = c.yes !== false;
             const b = document.createElement('button');
             b.className = 'btn';
-            b.textContent = cur.optionText(raw) || (yes ? '是' : '否');
+            b.textContent = c.label || (yes ? '是' : '否');
             b.addEventListener('click', (ev) => {
               ev.stopPropagation();
-              if (!state.session || state.session !== session) return;
-              const chosenText = b.textContent;
+              if (!state.runtime || state.view !== view) return;
               const answeredRow = row || state.lastRow;
               if (answeredRow) {
                 const chosen = answeredRow.querySelector('.row-chosen');
                 if (chosen) {
-                  chosen.textContent = chosenText;
+                  chosen.textContent = b.textContent;
                   chosen.hidden = false;
                 }
                 answeredRow.classList.remove('is-current');
               }
               detachChoices();
-              const historyFrom = session.history.length;
-              session.choose(yes);
-              armAdvanceDelay();
-              renderCurrent(false, historyFrom);
+              handleLogChoice(row ? row.key : null, yes, b.textContent);
             });
             return b;
           };
-          if (cur.yes) choices.appendChild(mk(cur.yes, true));
-          if (cur.no) choices.appendChild(mk(cur.no, false));
+          for (const c of choiceList) choices.appendChild(mk(c));
           choices.className = 'choices in-row';
           const slot = row && row.querySelector('.row-choice-slot');
           if (slot) slot.appendChild(choices);
@@ -1187,10 +1307,13 @@
     /* ---------------- 进行中的一世（原版 isekai_save.json） ---------------- */
 
     function persistRun() {
-      const session = state.session;
-      if (!session || session.finished || !Store) return;
+      const runtime = state.runtime;
+      const view = state.view;
+      if (!runtime || !view || view.finished || view.phase === 'ended' || !Store) return;
       if (!checkpoint && !Store.saveRun) return;
-      state.runSave = AppRunState.buildRun(session, state.worldKey, state.rootId);
+      const run = runtime.snapshotSync ? runtime.snapshotSync() : null;
+      if (!run) return;
+      state.runSave = run;
       if (checkpoint) {
         checkpoint.markRun(state.runSave, 'app-run');
       } else {
@@ -1213,7 +1336,7 @@
 
     /** game_session.restore：重开一份 Session，按存档回到当时那条事件 */
     function resumeRun() {
-      return pluginPacksReady().then(() => resumeRunNow());
+      return resumeRunNow();
     }
 
     function resumeRunNow() {
@@ -1221,14 +1344,32 @@
       if (!run || !run.save || !WORLD_DATA[run.world]) return Promise.resolve(false);
       const payload = WORLD_DATA[run.world].payload();
       if (!payload) return Promise.resolve(false);
-      return ensureMechanicsLoaded(payload).then(() => {
+      if (!LocalCoreRuntime) return Promise.resolve(false);
+      const runtime = new LocalCoreRuntime({ worldKey: run.world, payload, talents: TALENTS[run.world] || [] });
+      const seq = ++lifeSeq;
+      return runtime.restore(run).then((result) => {
+        if (seq !== lifeSeq) { runtime.dispose(); return false; }
         state.worldKey = run.world;
-        state.world = new World(payload);
+        state.worldPayload = payload;
         state.rootId = Number(run.rootId || 0);
-        state.session = new Session(state.world, { talents: TALENTS[state.worldKey] || [] }, Number(run.seed || 0));
-        const ok = AppRunState.restoreSession(state.session, run);
-        if (!ok) {
+        if (!applyRuntimeResult(runtime, result)) return false;
+        state.ending = false;
+        state.nextAdvanceAt = 0;
+        removeDeathAnim();
+        clearLog();
+        renderHistory(0);
+        renderHud();
+        renderCurrent(false, nextLogSeq());
+        show('play');
+        scrollLogToBottom();
+        return true;
+      }).catch((error) => {
+        runtime.dispose();
+        if (error && error.code === 'RUN_RESTORE_FAILED') {
+          // Preserve the existing core-world behaviour for an unrestorable run.
           state.session = null;
+          state.view = null;
+          state.terminal = null;
           state.runSave = null;
           if (Store && Store.clearRun) {
             if (checkpoint && checkpoint.critical) {
@@ -1238,35 +1379,19 @@
             }
           }
           paintResume();
-          return false;
-        }
-        state.ending = false;
-        state.nextAdvanceAt = 0;
-        removeDeathAnim();
-        clearLog();
-        renderHistory(0);
-        renderHud();
-        renderCurrent(false, state.session.history.length);
-        show('play');
-        scrollLogToBottom();
-        return true;
-      }).catch((error) => {
-        if (window.console && console.error) {
-          console.error('[app] mechanics load failed:', (error && (error.code || error.message)) || error);
+        } else if (window.console && console.error) {
+          console.error('[app] mechanics load/runtime restore failed:', runtimeErrorText(error));
         }
         return false;
       });
     }
 
-    function deathSummaryText(s, talents, attrText) {
-      const lastContent = s.history.length ? s.history[s.history.length - 1].content : '';
-      return [
-        lastContent,
-        `享年 ${s.year} 岁（${s.reason || '终'}）`,
-        attrText,
-        `天赋：${talents}`,
-        `经历事件 ${s.eventsPlayed} 条 · 种子 ${s.seed}`,
-      ].filter((line) => line !== '').join('\n');
+    function attrTextFromView(view) {
+      const attrs = (view && view.attrs) || [];
+      const resources = (view && view.resources) || [];
+      let text = attrs.map((a) => `${a.label} ${a.value}`).join('　');
+      if (resources.length) text += '　' + resources.map((r) => `${r.label} ${r.value}`).join('　');
+      return text;
     }
 
     function removeDeathAnim() {
@@ -1282,8 +1407,7 @@
      * 反汇编：win = 当前事件 type == 2；lose 2.8s / win 4.2s（0x377510 两档），
      * 点击可跳过，动画结束回调 show_end。
      */
-    function playDeathAnimation(s) {
-      const win = !!(s.current && s.current.type === 2);
+    function playDeathAnimation(win, year) {
       const duration = win ? 2800 : 4200;
       const overlay = document.createElement('div');
       overlay.id = 'death-anim';
@@ -1297,7 +1421,7 @@
           <div class="death-aura"></div>
           <div class="death-human"></div>
           <div class="death-stele"></div>
-          <div class="death-age">${win ? '' : `享年<br><b>${escapeHtml(String(s.year))}</b>岁`}</div>
+          <div class="death-age">${win ? '' : `享年<br><b>${escapeHtml(String(year))}</b>岁`}</div>
         </div>
         <div class="death-hint">点击继续</div>`;
       const dismiss = () => removeDeathAnim();
@@ -1311,19 +1435,25 @@
 
     function endLife(options) {
       const opts = options || {};
-      const s = state.session;
-      if (!s || state.ending) return;
+      const view = state.view;
+      if (!view || state.ending) return;
       state.ending = true;
       // 反汇编确认：PlayingController.finish_life/show_end 不发经验，
       // localAwardNumber 只有调试入口 debug_trigger_rain 会写入 20–29；
       // 因此一世结束不自动创建经验雨，lifeRecord 的 expGain 保持 0。
       state.runSave = null;
+      const terminal = state.terminal || null;
+      const worldKey = state.worldKey;
+      const rootId = state.rootId;
       const finish = async () => {
         if (!Store) return;
         if (Store.clearRun) {
           try { await Store.clearRun(); } catch (e) { /* 清 run 失败也要继续记人生流水 */ }
         }
-        Store.recordLife(AppRunState.lifeRecord(s, state.worldKey, state.rootId, 0));
+        const record = AppRunState.lifeRecordFromView
+          ? AppRunState.lifeRecordFromView(view, terminal, worldKey, rootId, 0)
+          : null;
+        if (record) Store.recordLife(record);
       };
       if (checkpoint && checkpoint.critical) {
         checkpoint.critical('end-life', finish).catch((error) => {
@@ -1335,35 +1465,43 @@
         finish();
       }
       paintResume();
-      const talents = s.talents.map((t) => t.name).join('、') || '无';
-      const attrDefs = s.attrDefs || ATTRS;
-      let attrText = attrDefs.map((a) => `${a.label} ${s.attrs[a.key]}`).join('　');
-      if (s.resourceDefs && s.resourceDefs.length) {
-        attrText += '　' + s.resourceDefs.map((r) => `${r.label} ${s.resources[r.key]}`).join('　');
-      }
-      const summaryText = deathSummaryText(s, talents, attrText);
+      const talentNames = terminal && Array.isArray(terminal.talents) ? terminal.talents : [];
+      const talents = talentNames.length ? talentNames.join('、') : '无';
+      const attrText = attrTextFromView(view);
+      const log = Array.isArray(view.log) ? view.log : [];
+      const lastContent = log.length ? String(log[log.length - 1].content || '') : '';
+      const reason = view.reason || (terminal && terminal.reason) || '终';
+      const year = Number(view.year) || 0;
+      const eventsPlayed = Number(view.eventsPlayed) || 0;
+      const seed = terminal && terminal.seed !== undefined ? terminal.seed : '';
+      const summaryText = (terminal && terminal.summaryText) || [
+        lastContent,
+        `享年 ${year} 岁（${reason}）`,
+        attrText,
+        `天赋：${talents}`,
+        `经历事件 ${eventsPlayed} 条 · 种子 ${seed}`,
+      ].filter((line) => line !== '').join('\n');
       state.lastSummary = summaryText;
-      const lastContent = s.history.length ? s.history[s.history.length - 1].content : '';
       deathShareStatus = '';
       if (deathView) {
         // 组件模式：结算页整屏更新（app/ui/play-screen.js DeathScreen）。
         deathView.update({
           lastContent,
-          year: s.year,
-          reason: s.reason || '终',
+          year,
+          reason,
           attrText,
           talents,
-          eventsPlayed: s.eventsPlayed,
-          seed: s.seed,
+          eventsPlayed,
+          seed,
           shareStatus: '',
         });
       } else {
         $('#death-summary').innerHTML = `
           <p>${escapeHtml(lastContent)}</p>
-          <p>享年 <b>${s.year}</b> 岁（${escapeHtml(s.reason || '终')}）</p>
-          <p>${attrText}</p>
+          <p>享年 <b>${year}</b> 岁（${escapeHtml(reason)}）</p>
+          <p>${escapeHtml(attrText)}</p>
           <p>天赋：<b>${escapeHtml(talents)}</b></p>
-          <p>经历事件 <b>${s.eventsPlayed}</b> 条 · 种子 ${s.seed}</p>`;
+          <p>经历事件 <b>${eventsPlayed}</b> 条 · 种子 ${escapeHtml(String(seed))}</p>`;
         const shareStatus = $('#death-share-status');
         if (shareStatus) shareStatus.textContent = '';
       }
@@ -1371,7 +1509,7 @@
       if (window.GameAudio) window.GameAudio.sfx('back');
       show('death');
       removeDeathAnim();
-      if (opts.animate) playDeathAnimation(s);
+      if (opts.animate) playDeathAnimation(!!state.lastDeathWin, year);
     }
 
     function setDeathShareStatus(text) {
@@ -1404,30 +1542,60 @@
       }
     }
 
-    function handleProceedClick() {
-      const session = state.session;
-      if (!session || session.finished) return;
+    async function handleProceedClick() {
+      const runtime = state.runtime;
+      const view = state.view;
+      if (!runtime || !view || view.finished || state.commandPending) return;
       // PlayingController.advance: current.has_choice / next_advance_time 闸门。
-      if (session.current && session.current.hasChoice) return;
+      if (!view.controls || !view.controls.canProceed) return;
       if (!advanceAllowed()) return;
-      const historyFrom = session.history.length;
-      session.proceed();
+      const historyFrom = nextLogSeq();
+      state.commandPending = true;
+      let result;
+      try {
+        result = await runtime.dispatch({ type: 'proceed' });
+      } catch (error) {
+        if (window.console && console.error) console.error('[app] proceed failed:', runtimeErrorText(error));
+        return;
+      } finally {
+        state.commandPending = false;
+      }
+      if (!applyRuntimeResult(runtime, result)) return;
       armAdvanceDelay();
       renderCurrent(false, historyFrom);
     }
 
-    function handleGiveUpClick() {
-      if (state.session) state.session.finish('主动重开');
+    async function handleGiveUpClick() {
+      const runtime = state.runtime;
+      const view = state.view;
+      if (!runtime || !view || view.finished || state.commandPending) return;
+      state.commandPending = true;
+      let result;
+      try {
+        result = await runtime.dispatch({ type: 'giveUp' });
+      } catch (error) {
+        if (window.console && console.error) console.error('[app] giveUp failed:', runtimeErrorText(error));
+        return;
+      } finally {
+        state.commandPending = false;
+      }
+      if (!applyRuntimeResult(runtime, result)) return;
       endLife({ animate: false });
     }
 
     function playAgain() {
       removeDeathAnim();
       detachChoices();
+      const oldRuntime = state.runtime;
+      if (oldRuntime && typeof oldRuntime.dispose === 'function') oldRuntime.dispose();
       state.ending = false;
       state.nextAdvanceAt = 0;
       state.lastRow = null;
       state.session = null;
+      state.runtime = null;
+      state.view = null;
+      state.terminal = null;
+      state.lastDeathWin = false;
       state.shownTalents = [];
       state.chosenTalents = [];
       state.needsRoll = true;

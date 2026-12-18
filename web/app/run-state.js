@@ -41,9 +41,43 @@
     return rec;
   }
 
+  /**
+   * ADR-0125 E5: life record built from a StateView (+ optional FinishSummary).
+   * Used by the play controller after the runtime reports a finished life; keeps
+   * the same columns/fields as lifeRecord for core/content worlds.
+   */
+  function lifeRecordFromView(view, terminal, worldKey, rootId, expGain) {
+    if (!view) return null;
+    const attrs = {};
+    for (const a of view.attrs || []) attrs[a.key] = Number(a.value) || 0;
+    const resources = {};
+    for (const r of view.resources || []) resources[r.key] = Number(r.value) || 0;
+    const rec = {
+      world: worldKey || (view.world && view.world.id) || '',
+      seed: terminal && terminal.seed !== undefined ? terminal.seed : undefined,
+      rootId: rootId,
+      years: Number(view.year) || 0,
+      eventsPlayed: Number(view.eventsPlayed) || 0,
+      reason: view.reason || (terminal && terminal.reason) || '终',
+      expGain: expGain || 0,
+      attrs: attrs,
+      talents: terminal && Array.isArray(terminal.talents) ? terminal.talents.slice() : [],
+      events: (view.log || []).map((h) => ({
+        year: h.year,
+        id: String(h.eventId),
+        eventId: String(h.eventId),
+        content: h.content == null ? '' : h.content,
+        delta: h.delta == null ? '' : h.delta,
+      })),
+    };
+    if ((view.resources || []).length) rec.resources = resources;
+    return rec;
+  }
+
   window.AppRunState = {
     buildRun,
     restoreSession,
     lifeRecord,
+    lifeRecordFromView,
   };
 })();

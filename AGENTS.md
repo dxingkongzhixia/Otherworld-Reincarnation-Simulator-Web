@@ -3,7 +3,7 @@
 > 本项目是「异世界转生模拟器」APK 的逆向工程 + 网页复刻。
 > **任何新会话 / 接手的人，先读这份，再读 `docs/HANDOVER.md`（现状 + 下一步），最后按需查 `docs/INDEX.md`。**
 
-> **2026-12-19 插件平台路线（ADR-0125：M0 已完成；M1 进行中——`LocalCoreRuntime`/`StateView` 运行时层已落地，`play.js` 解耦待做；M2–M5 待实施）**：旧插件平台（`web/plugins/*`、EventPack、v1 manifest、旧 `plugin_state`/源码库与旧测试）整体退役——**全部放弃、不兼容、不迁移、不双轨**。M0 已落地契约/限制/错误码/退役清单/行为护栏，**先读 `docs/PLUGIN-WORLDS.md`**（再读 `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`）。新平台按 ADR-0125 实施：E5 引擎运行时化（`WorldRuntime`/`StateView`）+ 沙箱世界运行时 + `web/extensions/` 新安装库/目录/包。下文旧 E4/旧插件规则仅描述尚未移除的遗留代码，不得作为新平台设计或兼容依据；旧 `test_plugin_*.mjs` 已删除，`web/plugins/*` 与 index 尾部旧插件标签待 M2/M5 删除。
+> **2026-12-19 插件平台路线（ADR-0125：M0、M1 已完成；下一步 M2）**：旧插件平台（`web/plugins/*`、EventPack、v1 manifest、旧 `plugin_state`/源码库与旧测试）整体退役——**全部放弃、不兼容、不迁移、不双轨**。M0 已落地契约/限制/错误码/退役清单/行为护栏；M1 已落地 `LocalCoreRuntime`/`StateView`、`play.js`/setup 接入与 SDK 同源内核 bundle（`web/extensions/sdk/`，改动固定四内核源文件后必须重跑 `node tools/build_sdk_kernel.mjs`）。**先读 `docs/PLUGIN-WORLDS.md`**（再读 `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`）。新平台按 ADR-0125 实施：E5 引擎运行时化 + 沙箱世界运行时 + `web/extensions/` 新安装库/目录/包。下文旧 E4/旧插件规则仅描述尚未移除的遗留代码，不得作为新平台设计或兼容依据；旧 `test_plugin_*.mjs` 已删除，`web/plugins/*` 与 index 尾部旧插件标签待 M2/M5 删除。
 
 ---
 
@@ -97,8 +97,8 @@
 
 ```powershell
 cd D:\dshWork\isekai-rebirth-simulator-full-20261214
-node tools/check.mjs --json     # fast 总门禁（选中 36 步：31 pass / 5 skip）
-node tools/check.mjs --all --json  # 全量门禁（选中 58 步：53 pass / 5 skip，含浏览器/hosted）
+node tools/check.mjs --json     # fast 总门禁（选中 37 步：32 pass / 5 skip）
+node tools/check.mjs --all --json  # 全量门禁（选中 59 步：54 pass / 5 skip，含浏览器/hosted）
 node tools/simulate.mjs 60      # 引擎无头模拟（不需要浏览器）
 node tools/e2e.mjs xiuxian      # 主流程（Chrome 真实点击）
 node tools/e2e_meta.mjs         # 灵魂强化 + 灵魂羁绊
@@ -134,6 +134,7 @@ node tools/test_mechanics_script.mjs      # 引擎 E3 机制脚本加载/白名�
 node tools/test_extension_contracts.mjs   # ADR-0125 M0：v2 manifest/package/world-entry/WRP/StateView/plugin-run 契约正反例与常量一致性
 node tools/test_m0_baseline.mjs           # ADR-0125 M0：核心事件流 digest、旧核心 run 恢复、标准 UI DOM/文案护栏
 node tools/test_local_core_runtime.mjs    # ADR-0125 M1：LocalCoreRuntime 与 Session 逐步一致性/恢复/错误/schema
+node tools/test_sdk_kernel.mjs            # ADR-0125 M1：SDK 同源内核 bundle 未过期 + 隔离 VM 实跑（改内核固定四文件后先跑 node tools/build_sdk_kernel.mjs）
 node tools/test_designer_core.mjs         # 事件设计器核心（overlay/lint/布局/预览）
 node tools/test_app_flow.mjs           # run 序列化/恢复/人生流水
 node tools/test_app_boot.mjs           # 启动/存档探测
