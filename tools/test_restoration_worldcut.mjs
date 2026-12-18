@@ -1,4 +1,5 @@
 import { CHROME, E2E_DEPS } from './paths.mjs';
+import { startLocalStore } from './lib/test-local-store.mjs';
 /**
  * M4: WorldCutTo 世界切换过渡（ADR-0081）。
  * 反汇编：PropertyController.enter_life 调 WorldCutTo.play(world, callback→SetState(5))；
@@ -19,10 +20,11 @@ const puppeteer = require('puppeteer-core');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
 const BASE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href;
+const localStore = await startLocalStore({ name: 'restoration-worldcut' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function enterPlay(page, world) {
-  await page.goto(BASE + '?store=browser&intro=0', { waitUntil: 'load' });
+  await page.goto(BASE + '?' + localStore.query('intro=0'), { waitUntil: 'load' });
   await page.waitForFunction(() => window.GameAudio && window.Meta && window.Store, { timeout: 20000 });
   await sleep(120);
   await page.click('#btn-enter');
@@ -154,7 +156,7 @@ try {
   assert.equal(await overlayState(page), null, 'xiuxian overlay removed after hold+total');
 
   // ?fast=1 跳过过渡层（既有浏览器测试钩子）
-  await page.goto(BASE + '?store=browser&intro=0&fast=1', { waitUntil: 'load' });
+  await page.goto(BASE + '?' + localStore.query('intro=0&fast=1'), { waitUntil: 'load' });
   await page.waitForFunction(() => window.GameAudio && window.Meta && window.Store, { timeout: 20000 });
   await sleep(120);
   await page.click('#btn-enter');

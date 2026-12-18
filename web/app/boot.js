@@ -1,20 +1,43 @@
 /**
  * P5 app boot helper: probe the storage backend, hydrate Meta, load run.
- * No DOM; the app decides badge/labels after the result.
+ * No DOM; the app decides badge/labels after the result. A failed Store.init()
+ * is returned as ok:false with a structured error so the app can show an
+ * explicit retry state (the old silent offline fallback is gone).
  */
 (() => {
   async function bootPersistence(input) {
     const store = input && input.store;
     const meta = input && input.meta;
     if (!store) {
-      return { ok: false, backend: 'local', adopted: 0, livesPlayed: 0, run: null, loadRunSupported: false, detail: '' };
+      return {
+        ok: false,
+        backend: 'error',
+        adopted: 0,
+        livesPlayed: 0,
+        run: null,
+        loadRunSupported: false,
+        detail: '',
+        error: { code: 'NOT_OPEN', message: 'storage store is unavailable' },
+      };
     }
 
-    let backend = 'local';
+    let backend = 'sqlite';
     try {
       backend = await store.init();
     } catch (e) {
-      backend = 'local';
+      return {
+        ok: false,
+        backend: 'error',
+        adopted: 0,
+        livesPlayed: 0,
+        run: null,
+        loadRunSupported: false,
+        detail: store.detail || '',
+        error: {
+          code: (e && e.code) || 'STORE_INIT_FAILED',
+          message: (e && e.message) || String(e),
+        },
+      };
     }
 
     let adopted = 0;

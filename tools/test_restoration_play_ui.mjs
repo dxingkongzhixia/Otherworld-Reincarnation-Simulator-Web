@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CHROME, E2E_DEPS } from './paths.mjs';
+import { startLocalStore } from './lib/test-local-store.mjs';
 
 /**
  * 游玩 UI 复原专项（ADR-0072）：PlayingController 行卡、作者面板、行内选项、
@@ -14,7 +15,8 @@ const require = createRequire(path.join(E2E_DEPS, 'package.json'));
 const puppeteer = require('puppeteer-core');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
-const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=browser&fast=1';
+const localStore = await startLocalStore({ name: 'restoration-play-ui' });
+const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?' + localStore.query('fast=1');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function waitFor(fn, timeout = 8000, step = 40) {
@@ -292,8 +294,8 @@ try {
   );
   const storedVote = await page.evaluate(async (id) => {
     await window.Store.flush();
-    const snap = await window.__browserStore.loadSnapshot();
-    const stats = await window.__browserStore.getEventStats({ world: 'xiuxian', eventIds: [id] });
+    const snap = await window.__localStore.loadSnapshot();
+    const stats = await window.__localStore.getEventStats({ world: 'xiuxian', eventIds: [id] });
     return {
       hasProfileVotes: Object.prototype.hasOwnProperty.call(snap.profile, 'eventVotes'),
       stats: stats[id] || null,

@@ -211,16 +211,7 @@ try {
   const count401 = () => statusNoise.filter((c) => c === 401).length;
   const client = await page.createCDPSession();
 
-  // v5: clean browser guest state; there is no v1 localStorage save to seed.
-  await page.goto(DEFAULT_PAGE + '?store=browser&fast=1', { waitUntil: 'load' });
-  await page.waitForFunction(() => window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
-  await page.evaluate(() => {
-    localStorage.removeItem('isekai.remote.session.v1');
-    localStorage.removeItem('isekai.remote.ui.v1');
-    localStorage.removeItem('isekai.meta.v1');
-    localStorage.removeItem('isekai.run.v1');
-  });
-
+  // Fresh Puppeteer profile has no localStorage/cookies; no browser guest store exists.
   const boot401Before = count401();
   await page.goto(REMOTE_PAGE, { waitUntil: 'load' });
   // The hint gate means a fresh profile has NO prior session, so boot sets the
@@ -255,14 +246,19 @@ try {
   const guestBoot = await page.evaluate(() => ({
     dual: typeof window.__dualWrite,
     storeBackend: window.__storePort && window.__storePort.getStatus ? window.__storePort.getStatus().backend : null,
+    storeStatus: window.Store && window.Store.getStatus ? window.Store.getStatus().status : null,
+    hasBrowserStore: typeof window.BrowserSqliteStore !== 'undefined' || typeof window.__browserStore !== 'undefined',
+    localButton: Boolean(document.getElementById('remote-local')),
     legacyMeta: localStorage.getItem('isekai.meta.v1'),
     legacyRun: localStorage.getItem('isekai.run.v1'),
   }));
   assert.equal(guestBoot.dual, 'undefined', 'dual-write port must be removed');
-  assert.equal(guestBoot.storeBackend, 'browser-sqlite', 'unauthenticated remote mode uses the offline browser guest store');
+  assert.equal(guestBoot.storeBackend, 'remote-sqlite', 'unauthenticated remote mode stays on RemoteSqliteStore (no browser guest fallback)');
+  assert.equal(guestBoot.storeStatus, 'closed', 'remote store stays closed until login/bind');
+  assert.equal(guestBoot.hasBrowserStore, false, 'browser/IndexedDB fallback store must be removed');
+  assert.equal(guestBoot.localButton, false, 'the old "use local" escape hatch must be removed');
   assert.equal(guestBoot.legacyMeta, null, 'v1 meta localStorage must not be written');
   assert.equal(guestBoot.legacyRun, null, 'v1 run localStorage must not be written');
-  await page.waitForFunction(() => window.Store && window.Store.getStatus().status === 'open', { timeout: 20000 });
   {
     const { cookies } = await client.send('Network.getAllCookies');
     assert.ok(!cookies.some((c) => c.name === 'isekai_at'), 'no session cookie before bind');
@@ -297,7 +293,7 @@ try {
       legacyRun: localStorage.getItem('isekai.run.v1'),
     };
   });
-  assert.equal(afterBind.fellBack, false);
+  assert.equal(afterBind.fellBack, undefined, 'no FallbackStorePort wrapper remains');
   assert.equal(afterBind.backend, 'sqlite');
   assert.equal(afterBind.portBackend, 'remote-sqlite');
   assert.equal(afterBind.auth.authMode, 'cookie');
@@ -374,7 +370,7 @@ try {
     rain: window.Meta.awardRainState(),
     rainId: window.Meta.awardRain && window.Meta.awardRain.id,
   }));
-  assert.equal(reload.fellBack, false);
+  assert.equal(reload.fellBack, undefined, 'no FallbackStorePort wrapper remains');
   assert.equal(reload.level, 6);
   assert.ok(reload.usedCodes.includes('NEXT'));
   assert.ok(reload.rain);
@@ -452,11 +448,13 @@ try {
     ui: JSON.parse(localStorage.getItem('isekai.remote.ui.v1') || 'null'),
     dual: typeof window.__dualWrite,
     storeBackend: window.__storePort && window.__storePort.getStatus ? window.__storePort.getStatus().backend : null,
+    storeStatus: window.Store && window.Store.getStatus ? window.Store.getStatus().status : null,
     chipHidden: document.getElementById('remote-account').hidden,
   }));
   assert.equal(chipBoot.required, true, 'chip logout must bring the overlay back');
   assert.equal(chipBoot.dual, 'undefined', 'legacy dual-write port remains removed');
-  assert.equal(chipBoot.storeBackend, 'browser-sqlite', 'signed-out remote mode uses the browser guest store');
+  assert.equal(chipBoot.storeBackend, 'remote-sqlite', 'signed-out remote mode stays on RemoteSqliteStore');
+  assert.equal(chipBoot.storeStatus, 'closed', 'signed-out remote store stays closed at the login overlay');
   assert.equal(chipBoot.ui && chipBoot.ui.sessionId, null, 'logout must clear the sessionId hint');
   assert.equal(chipBoot.chipHidden, true, 'the chip must hide again once signed out');
   assert.equal(count401() - chip401Before, 0, 'boot after a proper logout must fire no credential probes');

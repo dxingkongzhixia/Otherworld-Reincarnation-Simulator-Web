@@ -78,7 +78,6 @@ try {
     mode: window.IsekaiStoreMode.resolve(),
     base: window.__localBase,
     backend: window.Store.backend,
-    fellBack: window.__storePort && window.__storePort.fellBack,
     hasLocal: typeof window.LocalSqliteStore !== 'undefined',
     hasFallback: typeof window.BrowserSqliteStore !== 'undefined',
     screen: document.querySelector('.screen.active') && document.querySelector('.screen.active').id,
@@ -86,9 +85,8 @@ try {
   assert.equal(boot.mode, 'local', 'a bare served page must default to local');
   assert.equal(boot.base, RPC, 'http default local must target the same-origin RPC');
   assert.equal(boot.backend, 'sqlite');
-  assert.equal(boot.fellBack, false);
   assert.equal(boot.hasLocal, true);
-  assert.equal(boot.hasFallback, true, 'offline browser fallback adapter is loaded');
+  assert.equal(boot.hasFallback, false, 'offline browser/fallback adapters must stay removed');
   assert.equal(boot.screen, 'screen-home');
 
   const active = async () => page.$eval('.screen.active', (el) => el.id).catch(() => 'none');
@@ -147,7 +145,6 @@ try {
     return {
       backend: window.Store.backend,
       formatVersion: snap.formatVersion,
-      fellBack: window.__storePort.fellBack,
       activeRun: snap.activeRun,
       lives: lives.length,
       lifeWorld: lives[0] && lives[0].world,
@@ -160,7 +157,6 @@ try {
   });
   assert.equal(result.backend, 'sqlite');
   assert.equal(result.formatVersion, 6);
-  assert.equal(result.fellBack, false);
   assert.equal(result.activeRun, null);
   assert.ok(result.lives >= 1, 'life history missing from the v5 database');
   assert.equal(result.lifeWorld, world);

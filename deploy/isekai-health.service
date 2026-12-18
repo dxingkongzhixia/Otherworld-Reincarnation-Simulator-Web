@@ -11,9 +11,13 @@ Type=oneshot
 User=isekai
 Group=isekai
 WorkingDirectory=/opt/isekai
-ExecStart=/opt/isekai/.venv/bin/python /opt/isekai/tools/hosted_healthcheck.py --base-url http://127.0.0.1:8896 --timeout 5 --max-latency-ms 2000 --check-session --json
+Environment=ISEKAI_RUNTIME_ROOT=/var/lib/isekai/runtime
+ExecStart=/bin/sh /opt/isekai/deploy/run-tool.sh tools/hosted_healthcheck.py --base-url http://127.0.0.1:8896 --timeout 5 --max-latency-ms 2000 --check-session --json
 TimeoutStartSec=30
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
+# The runtime is auto-extracted under this state dir if the API service has not
+# started yet; binaries/code under /opt/isekai remain read-only.
+ReadWritePaths=/var/lib/isekai

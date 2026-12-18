@@ -20,15 +20,15 @@
       "method": "game_session$$proceed",
       "methodRequired": true,
       "expectedFiles": ["docs/SAVE-FORMAT.md", "web/app/run-state.js"],
-      "searchFiles": ["docs/SAVE-FORMAT.md", "web/app/run-state.js", "web/adapters/store/sqlite-core.js"],
+      "searchFiles": ["docs/SAVE-FORMAT.md", "web/app/run-state.js", "tools/store_server.py"],
       "resultPolicy": "pass"
     },
     {
       "id": "record-life-atomic",
-      "statement": "recordLife 在事务中写 lives / life_events 并递增 revision",
-      "queries": ["recordLife", "tx("],
-      "expectedFiles": ["web/adapters/store/sqlite-core.js"],
-      "searchFiles": ["web/adapters/store/sqlite-core.js"],
+      "statement": "record_life 在事务中写 lives / life_events 并递增 revision（Python Store）",
+      "queries": ["record_life", "BEGIN IMMEDIATE"],
+      "expectedFiles": ["tools/store_server.py"],
+      "searchFiles": ["tools/store_server.py"],
       "resultPolicy": "pass"
     },
     {

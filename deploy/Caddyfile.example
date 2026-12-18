@@ -18,6 +18,8 @@ example.com {
   }
 
   root * /opt/isekai/web
+  # Server mode entry: hosted static page must select RemoteSqliteStore.
+  redir / /index.html?store=remote 302
   file_server
 
   # reverse_proxy sets X-Forwarded-For to the real client IP by default; the API

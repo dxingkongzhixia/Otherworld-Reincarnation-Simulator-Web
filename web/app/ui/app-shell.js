@@ -59,7 +59,6 @@
       <div class="remote-auth-actions">
         <button class="btn primary" type="submit" id="remote-login">登录</button>
         <button class="btn small" type="button" id="remote-bind">绑定新账号</button>
-        <button class="btn small ghost" type="button" id="remote-local">先用本地</button>
         <button class="btn small ghost" type="button" id="remote-logout" hidden=${true}>退出云端</button>
       </div>
     </form>`;

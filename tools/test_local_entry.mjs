@@ -1,11 +1,11 @@
 /**
- * v5 local entry test:
- *   Part A: explicit `?store=local&localBase=...` targets tools/store_server.py,
- *           persists profile/run in v5 SQLite, and an unreachable local RPC falls
- *           back to BrowserSqliteStore (offline IndexedDB), not removed v1.
- *   Part B: `python tools/serve.py` serves the page and mounts the same v5
- *           StorePort RPC on the same origin; bare http:// loads with `local`
- *           and writes only to the v5 database (v1 /api/* endpoints are gone).
+ * v6 local entry test (two-mode architecture; browser/fallback removed):
+ *   Part A: explicit `?localBase=...` targets tools/store_server.py, persists
+ *           profile/run in v6 SQLite, and an unreachable local RPC shows an
+ *           explicit retry error state instead of falling back to IndexedDB.
+ *   Part B: `python tools/serve.py` serves the page and mounts the same v6
+ *           StorePort RPC on the same origin; bare http:// loads `local`
+ *           and writes only to the v6 database (v1 /api/* endpoints are gone).
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -110,7 +110,6 @@ try {
       mode: window.IsekaiStoreMode.resolve(),
       base: window.__localBase,
       backend: window.Store.backend,
-      fellBack: window.__storePort.fellBack,
       formatVersion: snap.formatVersion,
       revision: snap.revision,
       screen: document.querySelector('.screen.active') && document.querySelector('.screen.active').id,
@@ -119,7 +118,6 @@ try {
   assert.equal(initial.mode, 'local');
   assert.equal(initial.base, RPC);
   assert.equal(initial.backend, 'sqlite');
-  assert.equal(initial.fellBack, false);
   assert.equal(initial.formatVersion, 6);
   assert.ok(Number.isInteger(initial.revision) && initial.revision >= 0);
   assert.equal(initial.screen, 'screen-home');
@@ -173,31 +171,30 @@ try {
   assert.equal(reloaded.legacyMeta, null);
   assert.equal(errors.length, 0, errors.join(' | '));
 
-  // Unreachable local RPC falls back to BrowserSqliteStore (offline v5).
-  const fallbackPage = await browser.newPage();
-  await fallbackPage.setViewport({ width: 480, height: 900, deviceScaleFactor: 1 });
-  const fallbackErrors = [];
-  fallbackPage.on('pageerror', (e) => fallbackErrors.push('pageerror: ' + e.message));
-  await fallbackPage.goto(DEFAULT_PAGE + '?store=local&localBase=' + encodeURIComponent('http://127.0.0.1:1/api/v1/store/rpc') + '&fast=1', { waitUntil: 'load' });
-  await fallbackPage.waitForFunction(() => window.__storePort && window.__storePort.fellBack === true && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
-  const fallback = await fallbackPage.evaluate(async () => {
-    const snap = await window.Store.adapter.port.loadSnapshot();
-    return {
-      fellBack: window.__storePort.fellBack,
-      lastErrorCode: window.__storePort.lastError && window.__storePort.lastError.code,
-      backend: window.Store.getStatus().backend,
-      formatVersion: snap.formatVersion,
-      screen: document.querySelector('.screen.active') && document.querySelector('.screen.active').id,
-      legacyMeta: localStorage.getItem('isekai.meta.v1'),
-    };
-  });
-  assert.equal(fallback.fellBack, true, 'unreachable local RPC must fall back to browser storage');
-  assert.equal(fallback.backend, 'browser-sqlite');
-  assert.equal(fallback.formatVersion, 6);
-  assert.equal(fallback.screen, 'screen-home');
-  assert.equal(fallback.legacyMeta, null);
-  assert.equal(fallbackErrors.length, 0, fallbackErrors.join(' | '));
-  await fallbackPage.close();
+  // Unreachable local RPC now shows an explicit retry state (no IndexedDB fallback).
+  const errorPage = await browser.newPage();
+  await errorPage.setViewport({ width: 480, height: 900, deviceScaleFactor: 1 });
+  const errorPageErrors = [];
+  errorPage.on('pageerror', (e) => errorPageErrors.push('pageerror: ' + e.message));
+  await errorPage.goto(DEFAULT_PAGE + '?localBase=' + encodeURIComponent('http://127.0.0.1:1/api/v1/store/rpc') + '&fast=1', { waitUntil: 'load' });
+  await errorPage.waitForFunction(() => {
+    const el = document.getElementById('boot-error');
+    return Boolean(el && el.textContent.includes('无法连接本地存档服务'));
+  }, { timeout: 30000 });
+  const bootError = await errorPage.evaluate(() => ({
+    backend: window.__storageBackend,
+    badge: document.getElementById('storage-badge') && document.getElementById('storage-badge').textContent,
+    retry: Boolean(document.getElementById('boot-error-retry')),
+    hasBrowserStore: typeof window.BrowserSqliteStore !== 'undefined' || typeof window.__browserStore !== 'undefined',
+    hasFallback: Boolean(window.__storePort && typeof window.__storePort.fellBack !== 'undefined'),
+  }));
+  assert.equal(bootError.backend, 'error');
+  assert.ok(bootError.badge && bootError.badge.includes('本地服务连接失败'), bootError.badge);
+  assert.equal(bootError.retry, true, 'boot error must offer a retry button');
+  assert.equal(bootError.hasBrowserStore, false, 'browser/IndexedDB store must be removed');
+  assert.equal(bootError.hasFallback, false, 'FallbackStorePort must be removed');
+  assert.equal(errorPageErrors.length, 0, 'boot error must not throw page errors: ' + errorPageErrors.join(' | '));
+  await errorPage.close();
   await page.close();
 
   /* ---------------- Part B: bare http default via serve.py ---------------- */
@@ -220,7 +217,6 @@ try {
       mode: window.IsekaiStoreMode.resolve(),
       base: window.__localBase,
       backend: window.Store.backend,
-      fellBack: window.__storePort.fellBack,
       formatVersion: snap.formatVersion,
       screen: document.querySelector('.screen.active') && document.querySelector('.screen.active').id,
       legacyMeta: localStorage.getItem('isekai.meta.v1'),
@@ -229,7 +225,6 @@ try {
   assert.equal(serveBoot.mode, 'local');
   assert.equal(serveBoot.base, SERVE_RPC);
   assert.equal(serveBoot.backend, 'sqlite');
-  assert.equal(serveBoot.fellBack, false);
   assert.equal(serveBoot.formatVersion, 6);
   assert.equal(serveBoot.screen, 'screen-home');
   assert.equal(serveBoot.legacyMeta, null);

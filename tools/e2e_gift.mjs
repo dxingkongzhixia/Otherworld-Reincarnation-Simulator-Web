@@ -1,4 +1,5 @@
 import { CHROME, E2E_DEPS } from './paths.mjs';
+import { startLocalStore } from './lib/test-local-store.mjs';
 /**
  * 礼包码端到端测试。
  * 用法： node tools/e2e_gift.mjs
@@ -13,7 +14,8 @@ const puppeteer = require('puppeteer-core');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
-const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=browser';
+const localStore = await startLocalStore({ name: 'e2e-gift' });
+const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?' + localStore.query('');
 const shotDir = path.join(PROJECT, 'docs', 'shots', 'web');
 fs.mkdirSync(shotDir, { recursive: true });
 

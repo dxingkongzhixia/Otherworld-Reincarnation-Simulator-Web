@@ -63,6 +63,10 @@
     this.lastError = null;
     this.conflict = null;
     this.blocked = false;
+    // Remote mode with no session hint: do not let init-time Meta.save() auto-open
+    // the hosted store before the user logs in (that would fire 401 probes and
+    // mark the adapter as errored behind the auth overlay).
+    this.suspended = !!this.options.suspended;
     this.queue = [];
     this.running = false;
     this.dirty = {};
@@ -117,6 +121,7 @@
   };
 
   StoreCompatAdapter.prototype.ready = async function ready() {
+    if (this.suspended) throw { code: 'AUTH_REQUIRED', message: 'login is required before opening the remote store' };
     if (this.status === 'open') return this.snapshot;
     await this.open(this.options.openOptions);
     return this.snapshot;
@@ -223,6 +228,7 @@
     if (this.blocked) return Promise.reject(this.conflict || { code: 'REVISION_CONFLICT' });
     const dirty = this.dirty;
     this.dirty = {};
+    if (this.suspended) return Promise.resolve(null);
     if (!dirty.profile && dirty.activeRun === undefined && dirty.awardRain === undefined && !dirty.pluginState) return Promise.resolve(null);
     const input = {
       reason: dirty.reason || 'compat-checkpoint',

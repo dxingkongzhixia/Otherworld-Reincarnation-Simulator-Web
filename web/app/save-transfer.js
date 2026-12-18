@@ -23,9 +23,7 @@
 
   function primaryPort() {
     const store = currentStore();
-    let port = store && store.adapter ? store.adapter.port : null;
-    while (port && port.primary) port = port.primary;
-    return port;
+    return store && store.adapter ? store.adapter.port : null;
   }
 
   function supportsBundle() {
@@ -37,7 +35,6 @@
     const status = currentStatus();
     if (!supportsBundle()) return '当前存储';
     if (status.mode === 'hosted' || status.backend === 'remote-sqlite') return '云端 SQLite';
-    if (status.backend === 'browser-sqlite') return '浏览器 v6（IndexedDB）';
     if (status.backend === 'local-sqlite') return '本地 SQLite 服务';
     return status.backend || 'SQLite';
   }
@@ -205,8 +202,8 @@
         : '当前存储不支持 SQLite 存档包。',
       supported
         ? '导入会替换当前数据；确认前会先下载一份当前存档备份。'
-        : '要使用导入/导出，请切到 browser、local 或 remote SQLite 存档。',
-    ], supported ? '不会上传文件到第三方；remote 模式由你自己的服务器接收。' : '双击 index.html 时请使用浏览器离线存档模式。');
+        : '要使用导入/导出，请先连接本地或云端 SQLite 服务。',
+    ], supported ? '不会上传文件到第三方；remote 模式由你自己的服务器接收。' : '请通过 start-local.bat / start-local.sh 启动本地版，或登录服务器模式后再试。');
     if (modal) modal.hidden = false;
   }
 

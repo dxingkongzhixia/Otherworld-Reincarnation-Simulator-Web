@@ -1,4 +1,5 @@
 import { CHROME, E2E_DEPS } from './paths.mjs';
+import { startLocalStore } from './lib/test-local-store.mjs';
 /**
  * M4: 原版启动流程（AdvicePage 3.0s → LoadingPage 0.4s + 2.0s + 0.3s → StartPage）
  * 浏览器回归。适龄提示（12+ 按钮/弹层）已按用户要求移除（ADR-0085）。
@@ -17,6 +18,7 @@ const puppeteer = require('puppeteer-core');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
 const BASE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href;
+const localStore = await startLocalStore({ name: 'restoration-intro-ui' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const errors = [];
 
@@ -29,7 +31,7 @@ try {
   // 1. Default headless/webdriver skips intro so existing e2e stay fast.
   const fastPage = await browser.newPage();
   await fastPage.setViewport({ width: 480, height: 900 });
-  await fastPage.goto(BASE + '?store=browser', { waitUntil: 'load' });
+  await fastPage.goto(BASE + '?' + localStore.query(''), { waitUntil: 'load' });
   await sleep(250);
   assert.equal(await fastPage.$eval('.screen.active', (el) => el.id), 'screen-home',
     'default webdriver run should skip boot intro');
@@ -41,7 +43,7 @@ try {
   // 2. ?intro=0 explicitly skips.
   const skipPage = await browser.newPage();
   await skipPage.setViewport({ width: 480, height: 900 });
-  await skipPage.goto(BASE + '?store=browser&intro=0', { waitUntil: 'load' });
+  await skipPage.goto(BASE + '?' + localStore.query('intro=0'), { waitUntil: 'load' });
   await sleep(200);
   assert.equal(await skipPage.$eval('.screen.active', (el) => el.id), 'screen-home', '?intro=0 skips intro');
   await skipPage.close();
@@ -50,7 +52,7 @@ try {
   const page = await browser.newPage();
   await page.setViewport({ width: 480, height: 900 });
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(BASE + '?store=browser&intro=1', { waitUntil: 'load' });
+  await page.goto(BASE + '?' + localStore.query('intro=1'), { waitUntil: 'load' });
   const t0 = Date.now();
   await page.waitForFunction(() => document.querySelector('.screen.active')?.id === 'screen-advice', { timeout: 2000 });
   const advice = await page.evaluate(() => {

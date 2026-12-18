@@ -60,17 +60,21 @@ function meta() {
   assert.equal(m.refreshed, 0);
 }
 
-// init throws -> local
+// init throws -> explicit error result (no silent offline fallback)
 {
   const m = meta();
   const store = {
-    async init() { throw new Error('offline'); },
+    async init() { const e = new Error('offline'); e.code = 'NETWORK_ERROR'; throw e; },
     hydrate() { return 1; },
     async loadRun() { return null; },
   };
   const r = await AppBoot.bootPersistence({ store, meta: m });
-  assert.equal(r.backend, 'local');
+  assert.equal(r.ok, false);
+  assert.equal(r.backend, 'error');
+  assert.equal(r.error.code, 'NETWORK_ERROR');
+  assert.equal(r.error.message, 'offline');
   assert.equal(r.adopted, 0);
+  assert.equal(m.refreshed, 0);
 }
 
 // loadRun throws -> null run
@@ -90,7 +94,8 @@ function meta() {
 {
   const r = await AppBoot.bootPersistence({ store: null, meta: meta() });
   assert.equal(r.ok, false);
-  assert.equal(r.backend, 'local');
+  assert.equal(r.backend, 'error');
+  assert.equal(r.error.code, 'NOT_OPEN');
   assert.equal(r.run, null);
 }
 

@@ -1,4 +1,5 @@
 import { CHROME, E2E_DEPS } from './paths.mjs';
+import { startLocalStore } from './lib/test-local-store.mjs';
 /**
  * M4: 原版音频触发点对齐（ADR-0079）。
  *
@@ -26,6 +27,7 @@ const puppeteer = require('puppeteer-core');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
 const BASE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href;
+const localStore = await startLocalStore({ name: 'restoration-audio-triggers' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 源码级锚点（死亡/加载音效不在本测试的短路径里，但必须保持接线）
@@ -77,7 +79,7 @@ try {
   await page.setViewport({ width: 480, height: 900 });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(BASE + '?store=browser&intro=0', { waitUntil: 'load' });
+  await page.goto(BASE + '?' + localStore.query('intro=0'), { waitUntil: 'load' });
   await page.waitForFunction(() => window.GameAudio && window.Meta && window.Store, { timeout: 20000 });
   await page.waitForFunction(() => document.querySelector('.screen.active')?.id === 'screen-home', { timeout: 5000 });
   await page.waitForFunction(() => document.documentElement.classList.contains('ui-art-ready'), { timeout: 15000 });
@@ -207,7 +209,7 @@ try {
 
   // ---- send_gift（失败也先 click）与礼包按钮不额外出声 ----
   // 当前刚进入游玩；用主菜单重载回首页测试礼物点击路径（保持同一页脚本 spy 需重装）。
-  await page.goto(BASE + '?store=browser&intro=0', { waitUntil: 'load' });
+  await page.goto(BASE + '?' + localStore.query('intro=0'), { waitUntil: 'load' });
   await page.waitForFunction(() => window.GameAudio && window.Meta && window.Store, { timeout: 20000 });
   await sleep(200);
   await installSpy(page);

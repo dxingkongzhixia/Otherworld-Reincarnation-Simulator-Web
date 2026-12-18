@@ -260,7 +260,7 @@
     const payload = data.payload || {};
     if (method === 'runtime.getContext') {
       return {
-        mode: this.context.mode || 'standalone',
+        mode: this.context.mode || 'local',
         apiVersion: this.context.apiVersion || 1,
         clientVersion: this.context.clientVersion || '0.2.0',
         capabilities: Object.assign({}, this.context.capabilities || {}),

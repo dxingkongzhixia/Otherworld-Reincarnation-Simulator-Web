@@ -40,9 +40,9 @@ const ui = window.AppUI.create({ state });
 /**
  * run checkpoint 的唯一调度者：
  *  - markRun 在所有后端都 eager（0ms）：当前这一世必须扛得住立刻刷新/关页。
- *    实测 v5 一次 checkpoint 约 2–4ms；若设 400ms，事件后 400ms 内刷新会回退到
- *    上一条事件（pagehide 的 async flush 赶不上 IndexedDB 在 unload 前完成）。
- *  - 普通 profile/plugin checkpoint 按后端防抖：v5 的 browser·local·remote 统一 400ms。
+ *    实测 v6 一次 checkpoint 约 2–4ms；若设 400ms，事件后 400ms 内刷新会回退到
+ *    上一条事件。
+ *  - 普通 profile/plugin checkpoint 按后端防抖：v6 的 local·remote 统一 400ms。
  *  - pagehide / visibilitychange 作为同一 tick 的兜底 flush；endLife 用 critical
  *    保证先 flush 再 clearRun / recordLife。
  */
@@ -99,12 +99,82 @@ window.__isekai = {
 
 /* ---------------- 启动：探测存档后端 ---------------- */
 /**
- * 启动存档：Store.init() 打开当前 v6 StorePort（file:// 为 BrowserSqliteStore，
- * http(s) 为 LocalSqliteStore，失败时回退 BrowserSqliteStore），再用快照覆盖内存档案。
+ * 启动存档：Store.init() 打开当前 v6 StorePort（只有 local 本地服务 / remote 云端两种模式）。
+ * 失败不再静默回退浏览器离线库：需要登录时交给 remote-auth 浮层，其余错误显示
+ * 可重试的错误层，避免“看似保存、实际写进另一个库”。
  */
+function setStorageBadge(text, ok) {
+  const badge = document.querySelector('#storage-badge');
+  if (!badge) return;
+  badge.textContent = text;
+  badge.classList.toggle('is-sqlite', !!ok);
+}
+
+function showBootError(title, message, detail) {
+  let overlay = document.getElementById('boot-error');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'boot-error';
+    overlay.className = 'boot-error';
+    overlay.setAttribute('role', 'alertdialog');
+    overlay.setAttribute('aria-modal', 'true');
+    const card = document.createElement('div');
+    card.className = 'boot-error-card';
+    const h = document.createElement('h2');
+    h.id = 'boot-error-title';
+    const p = document.createElement('p');
+    p.id = 'boot-error-message';
+    const extra = document.createElement('p');
+    extra.id = 'boot-error-detail';
+    extra.className = 'boot-error-detail';
+    const actions = document.createElement('div');
+    actions.className = 'boot-error-actions';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn primary';
+    retry.id = 'boot-error-retry';
+    retry.textContent = '重试';
+    retry.addEventListener('click', () => location.reload());
+    actions.appendChild(retry);
+    card.appendChild(h);
+    card.appendChild(p);
+    card.appendChild(extra);
+    card.appendChild(actions);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+  }
+  document.getElementById('boot-error-title').textContent = title;
+  document.getElementById('boot-error-message').textContent = message;
+  document.getElementById('boot-error-detail').textContent = detail || '';
+}
+
 async function boot() {
+  if (window.__remoteAuthRequired || window.__storeBootMissing) {
+    setStorageBadge(window.__storeBootMissing ? '存档：模式未就绪' : '存档：需要登录云端账号', false);
+    window.__storageBackend = 'error';
+    document.documentElement.dataset.storage = 'error';
+    return;
+  }
   const result = await AppBoot.bootPersistence({ store: Store, meta: Meta });
-  if (!result.ok) return;
+  if (!result.ok) {
+    const err = result.error || {};
+    const code = err.code || 'STORE_INIT_FAILED';
+    if (code === 'AUTH_REQUIRED' || code === 'AUTH_EXPIRED' || code === 'ORIGIN_DENIED') {
+      window.__remoteAuthRequired = true;
+      setStorageBadge('存档：需要登录云端账号', false);
+    } else {
+      const local = window.__storageMode === 'local' || !window.__storageMode;
+      const title = local ? '无法连接本地存档服务' : '无法连接云端存档服务';
+      const message = local
+        ? '请通过项目根目录的 start-local.bat（Windows）或 start-local.sh（Linux/macOS）启动本地版，然后重试。'
+        : '请检查网络连接和服务器地址后重试；如果尚未登录，请先登录或绑定账号。';
+      setStorageBadge(local ? '存档：本地服务连接失败' : '存档：云端连接失败', false);
+      showBootError(title, message, code + (err.message ? ' · ' + err.message : ''));
+    }
+    window.__storageBackend = 'error';
+    document.documentElement.dataset.storage = 'error';
+    return;
+  }
   const backend = result.backend;
 
   if (result.livesPlayed) {
@@ -118,13 +188,9 @@ async function boot() {
     Meta.adoptAwardRain(result.awardRain);
   }
 
-  const badge = document.querySelector('#storage-badge');
-  if (badge) {
-    badge.textContent = '存档：' + (backend === 'sqlite'
-      ? 'SQLite v6（' + Store.detail + '）'
-      : '离线存储不可用');
-    badge.classList.toggle('is-sqlite', backend === 'sqlite');
-  }
+  setStorageBadge('存档：' + (backend === 'sqlite'
+    ? 'SQLite v6（' + Store.detail + '）'
+    : '存储不可用'), backend === 'sqlite');
   window.__storageBackend = backend;
   document.documentElement.dataset.storage = backend;
   metaUi.renderLifeHistory();

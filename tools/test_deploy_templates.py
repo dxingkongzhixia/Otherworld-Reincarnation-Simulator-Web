@@ -83,6 +83,7 @@ def test_caddyfile():
     assert 'handle /api/*' in caddy
     assert 'handle /health' in caddy
     assert caddy.count('reverse_proxy 127.0.0.1:8896') == 2, 'expected /api/* and /health to both proxy to 8896'
+    assert 'redir / /index.html?store=remote' in caddy, 'Caddy root must enter server mode'
     # Balanced blocks and no database/source path leaked into the web root config.
     assert caddy.count('{') == caddy.count('}'), 'unbalanced braces in Caddyfile'
     for banned in ('/var/lib/isekai', 'hosted.db', 'api.env', 'source/'):
@@ -103,11 +104,13 @@ def test_api_service():
     assert svc['WorkingDirectory'] == '/opt/isekai'
     assert svc['EnvironmentFile'] == '/etc/isekai/api.env'
     exec_start = svc['ExecStart']
-    for token in ('/opt/isekai/.venv/bin/python', '/opt/isekai/server/api_v1.py',
+    for token in ('/bin/sh /opt/isekai/deploy/run-hosted.sh',
                   '--db /var/lib/isekai/hosted.db', '--port 8896',
                   '--allow-origin ${ISEKAI_ORIGIN}', '--cookie-secure on',
                   '--trusted-proxy 127.0.0.1/32,::1/128'):
         assert token in exec_start, 'api ExecStart missing %r' % token
+    assert 'ISEKAI_RUNTIME_ROOT=/var/lib/isekai/runtime' in svc.get('Environment', ''), \
+        'api service must extract the bundled runtime under ReadWritePaths'
     assert svc['Restart'] == 'on-failure'
     assert int(svc['RestartSec']) >= 1
     assert_unit_safety(svc, 'isekai-api.service')
@@ -125,10 +128,11 @@ def test_backup_units():
     assert svc['Type'] == 'oneshot'
     assert svc['User'] == 'isekai'
     exec_start = svc['ExecStart']
-    for token in ('/opt/isekai/.venv/bin/python', '/opt/isekai/tools/backup_hosted.py',
+    for token in ('/bin/sh /opt/isekai/deploy/run-tool.sh tools/backup_hosted.py',
                   '--db /var/lib/isekai/hosted.db', '--out-dir /var/backups/isekai',
                   '--keep 14'):
         assert token in exec_start, 'backup ExecStart missing %r' % token
+    assert svc.get('Environment') == 'ISEKAI_RUNTIME_ROOT=/var/lib/isekai/runtime'
     write_paths = svc['ReadWritePaths']
     assert '/var/lib/isekai' in write_paths and '/var/backups/isekai' in write_paths
     assert (ROOT / 'tools' / 'backup_hosted.py').is_file()
@@ -153,12 +157,13 @@ def test_health_units():
     assert svc['User'] == 'isekai' and svc['Group'] == 'isekai'
     assert svc['WorkingDirectory'] == '/opt/isekai'
     exec_start = svc['ExecStart']
-    for token in ('/opt/isekai/.venv/bin/python', '/opt/isekai/tools/hosted_healthcheck.py',
+    for token in ('/bin/sh /opt/isekai/deploy/run-tool.sh tools/hosted_healthcheck.py',
                   '--base-url http://127.0.0.1:8896', '--timeout 5',
                   '--max-latency-ms 2000', '--check-session', '--json'):
         assert token in exec_start, 'health ExecStart missing %r' % token
+    assert svc.get('Environment') == 'ISEKAI_RUNTIME_ROOT=/var/lib/isekai/runtime'
     assert_unit_safety(svc, 'isekai-health.service')
-    assert 'ReadWritePaths' not in svc, 'health probe is read-only and needs no writable path'
+    assert svc.get('ReadWritePaths') == '/var/lib/isekai', 'health probe may only extract the runtime under /var/lib/isekai'
     assert (ROOT / 'tools' / 'hosted_healthcheck.py').is_file()
 
     timer = parse_unit('isekai-health.timer')

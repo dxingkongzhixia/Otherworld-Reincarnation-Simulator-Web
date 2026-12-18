@@ -1,4 +1,5 @@
 import { CHROME, E2E_DEPS } from './paths.mjs';
+import { startLocalStore } from './lib/test-local-store.mjs';
 /**
  * 真实浏览器端到端测试：用 Chrome 打开 file:// 的网页版，点完整一条命。
  * 依赖 puppeteer-core（装在 _tmp/e2e，不进项目）。
@@ -15,7 +16,8 @@ const puppeteer = require('puppeteer-core');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
-const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=browser&fast=1';
+const localStore = await startLocalStore({ name: 'e2e' });
+const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?' + localStore.query('fast=1');
 const world = process.argv[2] || 'xiuxian';
 const shotDir = process.argv[3] || path.join(PROJECT, 'docs', 'shots', 'web');
 

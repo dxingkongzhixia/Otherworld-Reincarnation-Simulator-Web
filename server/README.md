@@ -4,6 +4,12 @@ P6 hosted API v1 原型。**独立进程，不修改 v1 游戏入口、`tools/se
 
 ## 运行
 
+服务器模式（ADR-0109）只保留 hosted API；Linux 部署模板通过 `deploy/run-hosted.sh` 自动优先 `.venv`，
+否则使用 `vendor/python/linux-x64/python-runtime.tar.gz` 内置 Python（已含 sqlite3 + argon2-cffi），
+主机不需要预装 Python。页面入口为 `?store=remote`（`deploy/Caddyfile.example` 会把 `/` 重定向过去）。
+
+本机开发也可以显式使用系统 Python（需先安装 argon2-cffi）：
+
 ```powershell
 python -m pip install -r server\requirements.txt
 python server\api_v1.py --db _tmp\api-v1\api.db --port 8896

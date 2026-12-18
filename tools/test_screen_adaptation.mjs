@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { CHROME, E2E_DEPS } from './paths.mjs';
+import { startLocalStore } from './lib/test-local-store.mjs';
 
 /**
  * M6/M7 屏幕适配专项（ADR-0084 / ADR-0085）：
@@ -48,7 +49,8 @@ const server = await new Promise((resolve) => {
   });
   s.listen(0, '127.0.0.1', () => resolve(s));
 });
-const PAGE_URL = `http://127.0.0.1:${server.address().port}/index.html?store=browser&intro=0&fast=1`;
+const localStore = await startLocalStore({ name: 'screen-adaptation' });
+const PAGE_URL = `http://127.0.0.1:${server.address().port}/index.html?${localStore.query('intro=0&fast=1')}`;
 
 const results = [];
 function check(name, ok, detail = '') {

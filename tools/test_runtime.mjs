@@ -1,17 +1,11 @@
-import { SQL_DEPS } from './paths.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DEPS = SQL_DEPS;
-const req = createRequire(path.join(DEPS, 'package.json'));
-const initSqlJs = req('sql.js').default || req('sql.js');
-const fake = req('fake-indexeddb');
-const indexedDB = fake.indexedDB || fake.default.indexedDB;
 
 function makeLocalStorage() {
   const data = new Map();
@@ -32,8 +26,9 @@ function loadSandbox() {
     clearTimeout,
     atob,
     btoa,
+    fetch,
+    AbortController,
     crypto: globalThis.crypto,
-    indexedDB,
     localStorage,
     Date,
     Math,
@@ -55,10 +50,8 @@ function loadSandbox() {
     'web/core/engine/engine-entry.js',
     'web/core/meta/meta-core.js',
     'web/core/meta/meta-entry.js',
-    'web/adapters/store/sqlite-core.js',
-    'web/adapters/store/browser-sqlite-store.js',
+    'web/adapters/store/local-sqlite-store.js',
     'web/compat/store-compat.js',
-    'web/compat/fallback-store-port.js',
     'web/runtime/runtime-context.js',
     'web/app/checkpoint-coordinator.js',
   ];
@@ -66,17 +59,6 @@ function loadSandbox() {
     vm.runInContext(fs.readFileSync(path.join(ROOT, file), 'utf8'), context, { filename: file });
   }
   return context;
-}
-
-function loadWasmBase64() {
-  const context = { window: {} };
-  vm.createContext(context);
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'web', 'vendor', 'sql.js', 'sql-wasm-base64.js'), 'utf8'), context);
-  return context.window.__ISEKAI_SQL_WASM_BASE64__;
-}
-
-function base64ToU8(b64) {
-  return Uint8Array.from(Buffer.from(b64, 'base64'));
 }
 
 function runPayload(session, world, seed) {
@@ -115,50 +97,53 @@ function fakeWindow() {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function main() {
-  const SQL = await initSqlJs({ wasmBinary: base64ToU8(loadWasmBase64()).buffer });
-  const schemaSql = fs.readFileSync(path.join(ROOT, 'db', 'schema-v6.sql'), 'utf8');
+  const tmp = path.join(ROOT, '_tmp', 'runtime-test');
+  fs.mkdirSync(tmp, { recursive: true });
+  const dbPath = path.join(tmp, 'runtime.db');
+  for (const suffix of ['', '-wal', '-shm']) {
+    try { fs.unlinkSync(dbPath + suffix); } catch (e) { /* ignore */ }
+  }
+  const port = 8892;
+  const url = `http://127.0.0.1:${port}/api/v1/store/rpc`;
+  const child = spawn('python', [path.join(ROOT, 'tools', 'store_server.py'), '--db', dbPath, '--port', String(port)], {
+    cwd: ROOT, stdio: 'ignore',
+  });
+  child.unref();
+  process.on('exit', () => { try { child.kill(); } catch (e) { /* ignore */ } });
+  let ready = false;
+  for (let i = 0; i < 60; i++) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ method: 'status', params: {} }),
+      });
+      if (res.ok) { ready = true; break; }
+    } catch (e) { /* retry */ }
+    await sleep(100);
+  }
+  assert.equal(ready, true, 'runtime local store server did not start');
+
   const ctx = loadSandbox();
   const window = ctx.window;
   const Runtime = window.IsekaiRuntime;
-  const BrowserSqliteStore = window.BrowserSqliteStore;
+  const LocalSqliteStore = window.LocalSqliteStore;
   const CheckpointCoordinator = window.CheckpointCoordinator;
   const Meta = window.Meta;
   const { World, Session } = window.Isekai;
 
   assert.ok(Runtime, 'Runtime missing');
-  assert.ok(BrowserSqliteStore, 'BrowserSqliteStore missing');
+  assert.ok(LocalSqliteStore, 'LocalSqliteStore missing');
   assert.ok(CheckpointCoordinator, 'CheckpointCoordinator missing');
   assert.ok(Meta && World && Session, 'core globals missing');
 
-  // FallbackStorePort: primary failure switches to the offline port.
-  {
-    const events = [];
-    const make = (name, fail) => ({
-      async open() { events.push(name + ':open'); if (fail) throw { code: 'NETWORK_ERROR', message: 'offline' }; return { backend: name + '-sqlite' }; },
-      async loadSnapshot() { return { from: name }; },
-      async commitCheckpoint() { return { from: name }; },
-      getStatus() { return { backend: name + '-sqlite', status: 'open' }; },
-      capabilities() { return { persistentStore: true }; },
-      async close() {},
-    });
-    const port = window.FallbackStorePort.create({ primary: make('primary', true), fallback: make('browser', false) });
-    const status = await port.open();
-    assert.equal(port.fellBack, true);
-    assert.equal(status.fallback, true);
-    assert.equal((await port.loadSnapshot()).from, 'browser');
-    assert.equal(port.getStatus().backend, 'browser-sqlite');
-    assert.ok(events.includes('primary:open') && events.includes('browser:open'));
-    console.log('PASS FallbackStorePort primary failure -> offline browser port');
-  }
-
-  const store = BrowserSqliteStore.create({ sqlJs: SQL, schemaSql, profileId: 'local:main' });
+  const store = LocalSqliteStore.create({ baseUrl: url });
   const runtime = Runtime.create({
     store,
-    mode: 'standalone',
+    mode: 'local',
     identity: { kind: 'local-guest', guestId: 'local-guest:main' },
   });
   const booted = await runtime.boot({ replace: true });
-  assert.equal(booted.context.mode, 'standalone');
+  assert.equal(booted.context.mode, 'local');
   assert.equal(booted.context.saveFormatVersion, 6);
   assert.equal(booted.context.capabilities.persistentStore, true);
   assert.equal(booted.context.identity.guestId, 'local-guest:main');
@@ -214,17 +199,16 @@ async function main() {
 
   /* ---------------- debounce policy + eager run checkpoints ---------------- */
   const debounceFor = CheckpointCoordinator.debounceFor;
-  assert.equal(debounceFor('browser-sqlite'), 400, 'v5 browser backend debounces ordinary checkpoints');
-  assert.equal(debounceFor('local-sqlite'), 400, 'v5 local backend debounces ordinary checkpoints');
-  assert.equal(debounceFor('remote-sqlite'), 400, 'v5 remote backend debounces ordinary checkpoints');
+  assert.equal(debounceFor('local-sqlite'), 400, 'v6 local backend debounces ordinary checkpoints');
+  assert.equal(debounceFor('remote-sqlite'), 400, 'v6 remote backend debounces ordinary checkpoints');
   assert.equal(debounceFor(''), 0, 'unknown backend (not open yet) stays eager');
   assert.equal(CheckpointCoordinator.DEFAULT_DEBOUNCE_MS, 400);
 
-  // Real BrowserSqliteStore adapter: ordinary checkpoints get 400ms, but run
-  // checkpoints stay eager and land well inside 50ms (refresh-safe).
-  const v5Default = CheckpointCoordinator.create(adapter);
-  assert.equal(v5Default.debounceWindow(), 400, 'v5 browser backend must debounce ordinary checkpoints at 400ms');
-  assert.equal(v5Default.runWindow(), 0, 'v5 browser run checkpoints must stay eager');
+  // Real LocalSqliteStore adapter: ordinary checkpoints get 400ms, but run
+  // checkpoints stay eager and land well inside 60ms (refresh-safe).
+  const v6Default = CheckpointCoordinator.create(adapter);
+  assert.equal(v6Default.debounceWindow(), 400, 'v6 local backend must debounce ordinary checkpoints at 400ms');
+  assert.equal(v6Default.runWindow(), 0, 'v6 run checkpoints must stay eager');
   const eagerRun = {
     world: 'magic',
     rootId: 1000001,
@@ -232,9 +216,9 @@ async function main() {
     save: Object.assign({}, run.save, { eventId: 1000002, year: 3 }),
     extras: run.extras,
   };
-  v5Default.markRun(eagerRun, 'event');
+  v6Default.markRun(eagerRun, 'event');
   await sleep(60);
-  assert.equal((await legacy.loadRun()).save.eventId, 1000002, 'v5 run must be committed eagerly (no flush call, <60ms)');
+  assert.equal((await legacy.loadRun()).save.eventId, 1000002, 'v6 run must be committed eagerly (no flush call, <60ms)');
   assert.equal(legacy.snapshot.activeRun.save.eventId, 1000002);
   assert.equal(CheckpointCoordinator.create(adapter, { runDebounceMs: 25 }).runWindow(), 25);
   assert.equal(CheckpointCoordinator.create(adapter, { debounceMs: 30 }).runWindow(), 30);
@@ -281,12 +265,12 @@ async function main() {
   assert.equal(await legacy.loadRun(), null, 'pending run must be flushed before clearRun and never resurrected after it');
 
   const status = store.getStatus();
-  assert.equal(status.backend, 'browser-sqlite');
+  assert.equal(status.backend, 'local-sqlite');
   assert.ok(status.revision >= 3);
   await runtime.close();
   assert.equal(store.status, 'closed');
-  console.log('PASS CheckpointCoordinator eager run + profile debounce (v5 400ms) + pagehide/visibilitychange + endLife order');
-  console.log('PASS RuntimeContext + CheckpointCoordinator + v5 engine/meta/Store bridge');
+  console.log('PASS CheckpointCoordinator eager run + profile debounce (v6 400ms) + pagehide/visibilitychange + endLife order');
+  console.log('PASS RuntimeContext + CheckpointCoordinator + v6 engine/meta/Store bridge');
 }
 
 main().catch((error) => {

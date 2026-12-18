@@ -1,6 +1,6 @@
 # ADR-0108：事件投票独立关系表 + hosted 跨用户统计（每设备/IP 一票）
 
-- 状态：已接受（取代 ADR-0105 的“profile.eventVotes 本地个人投票”存储与计数口径）
+- 状态：已接受（取代 ADR-0105 的“profile.eventVotes 本地个人投票”存储与计数口径）；其中 `browser` 模式/IndexedDB 与 `sqlite-core.js` 迁移实现已由 ADR-0109 删除，Schema v6 与投票语义继续有效
 - 日期：2026-12-18
 - 关联：`db/schema-v6.sql`、`web/adapters/store/schema-v6.js`、`web/adapters/store/sqlite-core.js`、`web/adapters/store/*-sqlite-store.js`、`web/app/event-votes.js`、`web/app/ui/log-view.js`、`web/app/play.js`、`web/compat/store-compat.js`、`web/compat/fallback-store-port.js`、`web/core/meta/meta-core.js`、`tools/store_server.py`、`server/api_v1.py`、`tools/serve.py`、`tools/backup_hosted.py`、`tools/restore_hosted.py`、`tools/hosted_healthcheck.py`、`deploy/isekai-api.service`、`docs/HANDOVER.md`
 

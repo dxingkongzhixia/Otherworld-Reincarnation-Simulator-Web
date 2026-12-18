@@ -10,28 +10,25 @@
  * Two kinds of marks, two debounce rules:
  *   - run checkpoints (`markRun`) are EAGER (0 ms) on every backend. The active
  *     run is the user's current progress and must survive an immediate
- *     refresh/close. Measured on v5 BrowserSqliteStore: one checkpoint takes
- *     ~2-4 ms; a 400 ms window loses the last event on refresh (pagehide's
- *     async flush cannot finish an IndexedDB write before unload), which is a
- *     behavior regression against the pre-coordinator per-event commit. So the
+ *     refresh/close. A 400 ms window loses the last event on refresh, so the
  *     run mark goes through the same Coordinator/StoreCompat commit path, just
  *     on the next macrotask; pagehide/visibilitychange flush covers the
  *     same-tick race where the timer has not fired yet.
  *   - ordinary profile / plugin checkpoints (`markProfile` / `markPlugin`) are
  *     backend-aware:
- *       v5 browser / local / remote (`browser-sqlite` / `local-sqlite` /
- *         `remote-sqlite`): 400 ms — these do real SQLite / IndexedDB / network
- *         work per checkpoint, so ordinary checkpoints are coalesced;
+ *       v6 local / remote (`local-sqlite` / `remote-sqlite`): 400 ms — these do
+ *         real SQLite / network work per checkpoint, so ordinary checkpoints
+ *         are coalesced;
  *       unknown (adapter not open yet): 0 ms — eager, so a click before boot
  *         never waits on a debounce timer.
- *     (The removed v1 legacy localStorage/SQLite backend no longer exists.)
+ *     (The removed browser/IndexedDB and v1 localStorage backends no longer exist.)
  * Explicit `options.debounceMs` (number/function) overrides both windows;
  * explicit `options.runDebounceMs` overrides only the run window (tests use it
  * to force a pending run mark).
  */
 (() => {
   const DEFAULT_DEBOUNCE_MS = 400;
-  const DEBOUNCED_BACKENDS = ['browser-sqlite', 'local-sqlite', 'remote-sqlite'];
+  const DEBOUNCED_BACKENDS = ['local-sqlite', 'remote-sqlite'];
 
   /** App-level debounce window for an ordinary checkpoint on a backend, in ms. */
   function debounceFor(backend) {

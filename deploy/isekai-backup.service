@@ -8,5 +8,6 @@ Type=oneshot
 User=isekai
 Group=isekai
 WorkingDirectory=/opt/isekai
-ExecStart=/opt/isekai/.venv/bin/python /opt/isekai/tools/backup_hosted.py --db /var/lib/isekai/hosted.db --out-dir /var/backups/isekai --keep 14
+Environment=ISEKAI_RUNTIME_ROOT=/var/lib/isekai/runtime
+ExecStart=/bin/sh /opt/isekai/deploy/run-tool.sh tools/backup_hosted.py --db /var/lib/isekai/hosted.db --out-dir /var/backups/isekai --keep 14
 ReadWritePaths=/var/lib/isekai /var/backups/isekai

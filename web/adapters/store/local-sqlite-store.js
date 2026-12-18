@@ -1,6 +1,6 @@
 /**
  * LocalSqliteStore: StorePort client for tools/store_server.py (v6 JSON-RPC).
- * Classic script; loaded by web/index.html only for `?store=local`.
+ * Classic script; local mode is served same-origin by tools/serve.py.
  */
 (() => {
   function err(code, message, details) {
@@ -63,7 +63,11 @@
       const info = (body && body.error) || {};
       throw err(info.code || 'SERVER_UNAVAILABLE', info.message || ('HTTP ' + response.status), info.details);
     }
-    return body.data;
+    const data = body.data;
+    if (typeof body.revision === 'number') this.revision = body.revision;
+    else if (data && data.snapshot && typeof data.snapshot.revision === 'number') this.revision = data.snapshot.revision;
+    else if (data && typeof data.revision === 'number') this.revision = data.revision;
+    return data;
   };
 
   LocalSqliteStore.prototype.open = async function open() {
@@ -140,8 +144,11 @@
     return Object.assign({
       status: this.status,
       backend: this.detail || 'local-sqlite',
+    }, this.statusInfo || {}, {
+      status: this.status,
+      backend: this.detail || 'local-sqlite',
       revision: this.revision,
-    }, this.statusInfo || {});
+    });
   };
 
   LocalSqliteStore.prototype.capabilities = async function capabilities() {

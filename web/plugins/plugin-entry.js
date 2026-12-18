@@ -215,8 +215,8 @@
 
   /**
    * Describes whether plugin_state survives a reload under the current store
-   * mode. Used only for an honest hint in the panel; all v5 StorePort backends
-   * (including the BrowserSqliteStore fallback) persist pluginState.
+   * mode. Used only for an honest hint in the panel; all v6 StorePort backends
+   * (local SQLite service / hosted remote) persist pluginState.
    */
   function pluginStatePersistence() {
     if (!resolvePluginStateStore()) {
@@ -284,7 +284,7 @@
     // facade is not reachable from plugins (ADR-0003 / ADR-0060).
     const capabilities = Object.assign({}, base.capabilities || {}, { plugins: true, ai: false });
     return {
-      mode: base.mode || 'standalone',
+      mode: base.mode || 'local',
       apiVersion: base.apiVersion || 1,
       clientVersion: base.clientVersion || '0.2.0',
       capabilities,
@@ -576,10 +576,9 @@
     window.PluginEntry = api;
 
     /**
-     * Re-evaluate persistence after restore: an open failure (IndexedDB blocked,
-     * local RPC unreachable, remote session invalid) only flips
-     * `FallbackStorePort.fellBack` while the store is being opened, so the
-     * hint computed at mount time can be stale.
+     * Re-evaluate persistence after restore: an open failure (local RPC
+     * unreachable, remote session invalid / auth overlay up) makes the restore
+     * fail, so the hint computed at mount time can be stale.
      */
     function refreshPersistenceHint() {
       const next = pluginStatePersistence();

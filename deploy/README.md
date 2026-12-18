@@ -6,11 +6,13 @@ Linux 单实例部署模板：**Caddy :443 → 127.0.0.1:8896 Python API → SQL
 ## 1. 目录约定
 
 ```text
-/opt/isekai/                代码根目录（本仓库）
-/opt/isekai/.venv/          Python venv（argon2-cffi）
+/opt/isekai/                代码根目录（本仓库，含 vendor/python/ 内置运行库）
+/opt/isekai/.venv/          可选：已有系统 Python venv（存在时优先，普通新部署不需要）
+/opt/isekai/vendor/python/  内置 Windows/Linux Python 运行库压缩包 + manifest
 /opt/isekai/web/            静态页面
-/opt/isekai/deploy/         本目录模板与 alert-hook.sh
+/opt/isekai/deploy/         本目录模板、run-hosted.sh、run-tool.sh 与 alert-hook.sh
 /var/lib/isekai/hosted.db   v6 SQLite 存档库（v5 库启动时自动迁移）
+/var/lib/isekai/runtime/    首启解压出的内置 Python（ISEKAI_RUNTIME_ROOT）
 /var/backups/isekai/        每日备份
 /etc/isekai/api.env         ISEKAI_ORIGIN
 /etc/isekai/alert.env       可选：ISEKAI_ALERT_WEBHOOK（不设则只写 journal）
@@ -22,12 +24,16 @@ Linux 单实例部署模板：**Caddy :443 → 127.0.0.1:8896 Python API → SQL
 ```bash
 sudo useradd --system --home /var/lib/isekai --shell /usr/sbin/nologin isekai
 sudo mkdir -p /opt/isekai /var/lib/isekai /var/backups/isekai /etc/isekai
-# 复制仓库到 /opt/isekai，然后：
-python3 -m venv /opt/isekai/.venv
-/opt/isekai/.venv/bin/pip install -r /opt/isekai/server/requirements.txt argon2-cffi
-sudo apt-get install -y sqlite3 curl    # 演练查询用 sqlite3；alert-hook 的 webhook 用 curl（可选）
+# 复制仓库到 /opt/isekai（包含 vendor/python/ 内置运行库），然后：
+sudo apt-get install -y sqlite3 curl tar   # sqlite3 演练查询用；curl 给可选 webhook；tar 用于首启解压
 sudo chown -R isekai:isekai /var/lib/isekai /var/backups/isekai
 ```
+
+目标主机**不需要预装 Python 或创建 venv**：`deploy/isekai-api.service` 调用 `deploy/run-hosted.sh`，
+它优先使用 `/opt/isekai/.venv/bin/python`（兼容已有部署），否则自动调用
+`tools/embedded-python.sh linux-x64` 校验并解压 `vendor/python/linux-x64/python-runtime.tar.gz`
+（内含 sqlite3 + argon2-cffi）到 `/var/lib/isekai/runtime/python/linux-x64`，再运行 `server/api_v1.py`。
+首次启动会多花几秒解压，后续直接复用。
 
 `server/api_v1.py` 首次启动会创建 v6 schema（含 `event_votes` / `event_stats`）和 auth 表；
 已有 v5 库首次启动自动迁移到 v6（`profile.eventVotes` 搬入关系表并汇总 `event_stats`），
@@ -69,7 +75,8 @@ journalctl -u 'isekai-alert@isekai-health.service' -n 50
 手动跑一次健康巡检（等价于 timer 触发）：
 
 ```bash
-sudo -u isekai /opt/isekai/.venv/bin/python /opt/isekai/tools/hosted_healthcheck.py \
+sudo -u isekai env ISEKAI_RUNTIME_ROOT=/var/lib/isekai/runtime \
+  /bin/sh /opt/isekai/deploy/run-tool.sh tools/hosted_healthcheck.py \
   --base-url http://127.0.0.1:8896 --timeout 5 --max-latency-ms 2000 --check-session --json
 ```
 
@@ -82,7 +89,8 @@ sudo systemctl reload caddy
 ```
 
 Caddy 只反代 `/api/*` 和 `/health`，不会暴露 SQLite 文件目录。
-页面与 API 同源时，`?store=remote` 会自动使用 `location.origin + '/api/v1'`。
+服务器模式入口：Caddyfile 把 `/` 重定向到 `/index.html?store=remote`，页面据此选择 `RemoteSqliteStore`
+（未登录显示登录/绑定浮层）；`/index.html` 直接访问时请保留 `?store=remote` 参数。
 Caddyfile 已带 HSTS（`max-age=31536000; includeSubDomains`）、`X-Content-Type-Options`、
 `Referrer-Policy`、`X-Frame-Options`，并去掉 `Server` 头。
 
@@ -91,7 +99,8 @@ Caddyfile 已带 HSTS（`max-age=31536000; includeSubDomains`）、`X-Content-Ty
 在线备份使用 SQLite backup API，不会直接复制正在写入的 `-wal` 组合：
 
 ```bash
-sudo -u isekai /opt/isekai/.venv/bin/python /opt/isekai/tools/backup_hosted.py \
+sudo -u isekai env ISEKAI_RUNTIME_ROOT=/var/lib/isekai/runtime \
+  /bin/sh /opt/isekai/deploy/run-tool.sh tools/backup_hosted.py \
   --db /var/lib/isekai/hosted.db \
   --out-dir /var/backups/isekai \
   --keep 14
@@ -119,7 +128,8 @@ hosted-YYYYmmdd-HHMMSS.db.sha256
 date -u
 sudo systemctl is-active isekai-api isekai-backup.timer isekai-health.timer
 curl -sS https://你的域名/health
-/opt/isekai/.venv/bin/python /opt/isekai/tools/hosted_healthcheck.py \
+sudo -u isekai env ISEKAI_RUNTIME_ROOT=/var/lib/isekai/runtime \
+  /bin/sh /opt/isekai/deploy/run-tool.sh tools/hosted_healthcheck.py \
   --base-url http://127.0.0.1:8896 --json
 sudo -u isekai sqlite3 /var/lib/isekai/hosted.db \
   "SELECT (SELECT COUNT(*) FROM profiles) AS profiles,
@@ -150,7 +160,8 @@ cd /var/backups/isekai && sudo sha256sum -c "$(ls -t hosted-*.db.sha256 | head -
 
 ```bash
 sudo systemctl stop isekai-api
-sudo -u isekai /opt/isekai/.venv/bin/python /opt/isekai/tools/restore_hosted.py \
+sudo -u isekai env ISEKAI_RUNTIME_ROOT=/var/lib/isekai/runtime \
+  /bin/sh /opt/isekai/deploy/run-tool.sh tools/restore_hosted.py \
   --backup /var/backups/isekai/hosted-YYYYmmdd-HHMMSS.db \
   --db /var/lib/isekai/hosted.db \
   --force
@@ -172,7 +183,8 @@ sudo systemctl start isekai-api
 ```bash
 sudo systemctl is-active isekai-api
 curl -sS https://你的域名/health
-/opt/isekai/.venv/bin/python /opt/isekai/tools/hosted_healthcheck.py \
+sudo -u isekai env ISEKAI_RUNTIME_ROOT=/var/lib/isekai/runtime \
+  /bin/sh /opt/isekai/deploy/run-tool.sh tools/hosted_healthcheck.py \
   --base-url http://127.0.0.1:8896 --timeout 5 --max-latency-ms 2000 --json
 sudo -u isekai sqlite3 /var/lib/isekai/hosted.db \
   "SELECT (SELECT COUNT(*) FROM profiles) AS profiles,

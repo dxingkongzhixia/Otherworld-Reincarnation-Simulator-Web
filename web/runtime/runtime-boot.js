@@ -1,17 +1,16 @@
 /**
  * v6 entry bridge: install RuntimeContext + StoreCompat over a StorePort.
  *
- * Modes (v6 schema; v5 databases auto-migrate in place; v1 and v4 storage are gone):
- *   (file://)       BrowserSqliteStore (sql.js + IndexedDB), v6 schema
- *   (http(s))       LocalSqliteStore (same-origin /api/v1/store/rpc)
- *   ?store=browser  BrowserSqliteStore forced
- *   ?store=local    LocalSqliteStore forced (file:// defaults to store_server.py 8794)
- *   ?store=remote   RemoteSqliteStore (hosted API), login overlay
+ * Two supported modes only (v6 schema; v5 databases auto-migrate in place):
+ *   local   local one-click launcher (`serve.py`) -> LocalSqliteStore over the
+ *           same-origin /api/v1/store/rpc. `?localBase=` remains a test hook.
+ *   remote  hosted server mode (`?store=remote`) -> RemoteSqliteStore + login
+ *           overlay; the hosted Caddy template redirects `/` to index.html?store=remote.
  *
- * Local/remote open failures fall back to BrowserSqliteStore (offline
- * IndexedDB), never to removed legacy storage. Old v1 localStorage keys
- * (isekai.meta.v1 / isekai.run.v1) and old v4 IndexedDB (isekai-wasm-v2)
- * are neither read nor written. Classic script + IIFE.
+ * The old offline `browser` mode, IndexedDB fallback and `FallbackStorePort`
+ * are gone: a failed local RPC shows an explicit error/retry state, and an
+ * unauthenticated remote session stays at the login overlay instead of silently
+ * writing local guest saves. Classic script + IIFE.
  */
 (() => {
   if (!window.IsekaiRuntime || !window.StoreCompat) {
@@ -20,13 +19,10 @@
     }
     return;
   }
-  const mode = location.protocol === 'http:' || location.protocol === 'https:' ? 'local' : 'standalone';
   const params = new URLSearchParams(location.search);
   const storeMode = window.IsekaiStoreMode
     ? window.IsekaiStoreMode.resolve(location.search)
-    : ((params.get('store') === 'remote') ? 'remote'
-      : ((params.get('store') === 'browser') ? 'browser'
-        : (location.protocol === 'file:' ? 'browser' : 'local')));
+    : (params.get('store') === 'remote' ? 'remote' : 'local');
 
   const UI_KEY = 'isekai.remote.ui.v1';
   const readRemoteUi = () => {
@@ -54,13 +50,11 @@
     ? location.origin + '/api/v1'
     : 'http://127.0.0.1:8896/api/v1';
 
-  function browserPort() {
-    if (!window.BrowserSqliteStore) return null;
-    return window.BrowserSqliteStore.create({ profileId: 'local:main' });
-  }
-
   let port = null;
   let detail = '';
+  let runtimeMode = storeMode === 'remote' ? 'hosted' : 'local';
+  let suspended = false;
+
   if (storeMode === 'remote' && window.RemoteSqliteStore) {
     const ui = readRemoteUi() || {};
     const baseUrl = params.get('remoteBase') || ui.baseUrl || defaultRemoteBase;
@@ -74,18 +68,12 @@
     });
     window.__remoteStore = target;
     window.__remoteAuthConfig = { baseUrl };
+    port = target;
+    detail = 'remote v6';
     // ADR-0058: the credential is an HttpOnly cookie, so only the server can say
     // whether a session lives. The non-secret UI hint gates the probe so a page
     // with no session never fires an unauthenticated request on first paint.
     if (ui.sessionId) {
-      port = window.FallbackStorePort
-        ? window.FallbackStorePort.create({
-          primary: target,
-          fallback: browserPort(),
-          onFallback: () => { window.__storeFallback = true; },
-        })
-        : target;
-      detail = 'remote v6';
       target.open().catch((e) => {
         const code = e && e.code;
         if (code === 'AUTH_REQUIRED' || code === 'AUTH_EXPIRED' || code === 'ORIGIN_DENIED') {
@@ -94,8 +82,7 @@
       });
     } else {
       window.__remoteAuthRequired = true;
-      port = browserPort();
-      detail = 'browser v6 (remote guest)';
+      suspended = true;
     }
   } else if (storeMode === 'local' && window.LocalSqliteStore) {
     const localOptions = {};
@@ -108,26 +95,11 @@
     const target = window.LocalSqliteStore.create(localOptions);
     window.__localStore = target;
     window.__localBase = target.baseUrl;
-    port = window.FallbackStorePort
-      ? window.FallbackStorePort.create({
-        primary: target,
-        fallback: browserPort(),
-        onFallback: () => { window.__storeFallback = true; },
-      })
-      : target;
+    port = target;
     detail = 'local v6';
-  } else if (storeMode === 'browser' && window.BrowserSqliteStore) {
-    const target = browserPort();
-    window.__browserStore = target;
-    port = target;
-    detail = 'v6 IndexedDB (isekai-wasm-v5)';
-  } else if (window.BrowserSqliteStore) {
-    const target = browserPort();
-    window.__browserStore = target;
-    port = target;
-    detail = 'v6 IndexedDB (isekai-wasm-v5)';
   }
   if (!port) {
+    window.__storeBootMissing = true;
     if (typeof console !== 'undefined' && console.warn) console.warn('[runtime-boot] no storage adapter available');
     return;
   }
@@ -136,17 +108,20 @@
 
   const runtime = window.IsekaiRuntime.create({
     store: port,
-    mode,
-    identity: { kind: mode === 'local' ? 'remote-guest' : 'local-guest', guestId: 'local-guest:main' },
+    mode: runtimeMode,
+    identity: {
+      kind: runtimeMode === 'hosted' ? 'remote-guest' : 'local-guest',
+      guestId: runtimeMode === 'hosted' ? 'remote-guest:main' : 'local-guest:main',
+    },
     capabilities: {
       persistentStore: true,
-      remoteStore: false,
+      remoteStore: runtimeMode === 'hosted',
       importExport: true,
       plugins: true,
-      account: mode === 'local',
+      account: runtimeMode === 'hosted',
       ai: false,
     },
   });
-  runtime.installLegacy({ replace: true, detail });
+  runtime.installLegacy({ replace: true, detail, suspended });
   window.__isekaiRuntime = runtime;
 })();

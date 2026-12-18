@@ -21,6 +21,7 @@
  * Temporary artifacts live under web/_tmp/p8-plugin-entry (git-ignored).
  */
 import { CHROME, E2E_DEPS } from './paths.mjs';
+import { startLocalStore } from './lib/test-local-store.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -134,13 +135,8 @@ function harnessHtml() {
 </head><body>
 <div id="app"><section class="screen active" id="screen-home"><div class="menu"></div></section></div>
 <script src="runtime/store-default.js"></script>
-<script src="vendor/sql.js/sql-wasm.js"></script>
-<script src="vendor/sql.js/sql-wasm-base64.js"></script>
-<script src="adapters/store/schema-v6.js"></script>
-<script src="adapters/store/sqlite-core.js"></script>
-<script src="adapters/store/browser-sqlite-store.js"></script>
+<script src="adapters/store/local-sqlite-store.js"></script>
 <script src="compat/store-compat.js"></script>
-<script src="compat/fallback-store-port.js"></script>
 <script src="runtime/runtime-context.js"></script>
 <script src="runtime/runtime-boot.js"></script>
 <script>
@@ -316,7 +312,7 @@ async function lastEventPayload(page, pluginId) {
 
 /* ---------------------------------------------------------------- phase A */
 
-async function runPhaseA() {
+async function runPhaseA(localStore) {
   const harness = path.join(TMP, 'entry-harness.html');
   fs.writeFileSync(harness, harnessHtml(), 'utf8');
 
@@ -329,7 +325,7 @@ async function runPhaseA() {
   await page.setViewport({ width: 480, height: 900, deviceScaleFactor: 1 });
   const errors = collectErrors(page);
   try {
-    await page.goto(pathToFileURL(harness).href, { waitUntil: 'load', timeout: 60000 });
+    await page.goto(pathToFileURL(harness).href + '?' + localStore.query(''), { waitUntil: 'load', timeout: 60000 });
     await waitEntry(page);
 
     /* 1. auto-mount + closed-by-default panel */
@@ -370,10 +366,10 @@ async function runPhaseA() {
     assert.equal(mount.stateStoreIsCompatAdapter, true, 'plugin_state should go through window.Store.adapter');
     assert.equal(mount.sourceStore, true);
     assert.equal(mount.persistence.persistent, true, JSON.stringify(mount.persistence));
-    assert.equal(mount.hintHidden, true, 'no non-persistent hint expected on v5');
+    assert.equal(mount.hintHidden, true, 'no non-persistent hint expected on v6 local mode');
     assert.equal(mount.contextAi, false, 'AI must stay off for plugins');
     assert.equal(mount.contextPlugins, true);
-    assert.equal(mount.runtimeMode, 'standalone');
+    assert.equal(mount.runtimeMode, 'local');
     assert.equal(mount.runtimePlugins, true, 'runtime capabilities.plugins should reflect the loaded entry');
 
     await openPanel(page);
@@ -457,7 +453,7 @@ async function runPhaseA() {
     const resultEvent = await lastEventPayload(page, 'example.plugin');
     assert.equal(resultEvent.method, 'plugin.result', 'plugin failed: ' + JSON.stringify(resultEvent));
     const payload = resultEvent.payload;
-    assert.equal(payload.ctx.mode, 'standalone');
+    assert.equal(payload.ctx.mode, 'local');
     assert.equal(payload.ctx.capabilities.plugins, true);
     assert.equal(payload.ctx.capabilities.ai, false, 'plugins must not get the AI facade');
     assert.equal(payload.ctx.apiVersion, 1);
@@ -555,10 +551,10 @@ async function runPhaseA() {
     assert.equal(snap.list.length, 0);
     assert.equal(snap.sourceCount, 0);
 
-    /* 10. stale ?store=v1 resolves to browser; plugin_state has no legacy fallback */
+    /* 10. stale ?store=v1 resolves to local; plugin_state has no legacy fallback */
     const v1Page = await browser.newPage();
     const v1Errors = collectErrors(v1Page);
-    await v1Page.goto(pathToFileURL(harness).href + '?store=v1', { waitUntil: 'load', timeout: 60000 });
+    await v1Page.goto(pathToFileURL(harness).href + '?' + localStore.query('store=v1'), { waitUntil: 'load', timeout: 60000 });
     await waitEntry(v1Page);
     const v1State = await v1Page.evaluate(() => {
       const hint = document.getElementById('isekai-plugin-store-hint');
@@ -571,9 +567,9 @@ async function runPhaseA() {
         resolved: window.IsekaiStoreMode.resolve(),
       };
     });
-    assert.equal(v1State.resolved, 'browser', '?store=v1 must resolve to the browser protocol default');
-    assert.equal(v1State.mode, 'standalone', 'stale v1 harness runs on the standalone v5 runtime');
-    assert.equal(v1State.persistent, true, 'v5 BrowserSqliteStore persists plugin_state');
+    assert.equal(v1State.resolved, 'local', '?store=v1 must resolve to local mode');
+    assert.equal(v1State.mode, 'local', 'stale v1 harness runs on the local v6 runtime');
+    assert.equal(v1State.persistent, true, 'v6 LocalSqliteStore persists plugin_state');
     assert.equal(v1State.hint, null, 'no legacy non-persistent hint should appear');
     assert.equal(v1State.cards, 0, 'uninstalled plugin_state remains empty');
     assert.equal(v1Errors.length, 0, 'Phase A (?store=v1) page errors: ' + v1Errors.join(' | '));
@@ -608,7 +604,7 @@ async function runPhaseA() {
 
 /* ---------------------------------------------------------------- phase B */
 
-async function runPhaseB() {
+async function runPhaseB(localStore) {
   const realDir = path.join(TMP, 'real-entry');
   fs.mkdirSync(realDir, { recursive: true });
   const realEntry = path.join(realDir, 'index.html');
@@ -628,7 +624,7 @@ async function runPhaseB() {
   await page.setViewport({ width: 480, height: 900, deviceScaleFactor: 1 });
   const errors = collectErrors(page);
   try {
-    await page.goto(pathToFileURL(realEntry).href, { waitUntil: 'load', timeout: 60000 });
+    await page.goto(pathToFileURL(realEntry).href + '?' + localStore.query(''), { waitUntil: 'load', timeout: 60000 });
     await waitEntry(page, 90000);
 
     /* 1. auto-mount on the real page, without blocking the existing UI */
@@ -707,7 +703,7 @@ async function runPhaseB() {
     await waitNotice(page, '真实入口插件已就绪');
     const realResult = await lastEventPayload(page, 'real.entry.plugin');
     assert.equal(realResult.method, 'plugin.result', 'real-entry plugin failed: ' + JSON.stringify(realResult));
-    assert.equal(realResult.payload.ctx.mode, 'standalone');
+    assert.equal(realResult.payload.ctx.mode, 'local');
     assert.equal(realResult.payload.ctx.capabilities.plugins, true);
     assert.equal(realResult.payload.ctx.capabilities.ai, false);
     assert.equal(realResult.payload.session.active, false, 'no life is active before starting a game');
@@ -819,8 +815,9 @@ async function runPhaseB() {
 async function main() {
   fs.mkdirSync(TMP, { recursive: true });
   writeFixtures();
-  await runPhaseA();
-  await runPhaseB();
+  const localStore = await startLocalStore({ name: 'plugin-entry' });
+  await runPhaseA(localStore);
+  await runPhaseB(localStore);
   console.log('PLUGIN ENTRY TEST PASS');
 }
 

@@ -15,7 +15,6 @@
   const passwordEl = document.getElementById('remote-password');
   const loginBtn = document.getElementById('remote-login');
   const bindBtn = document.getElementById('remote-bind');
-  const localBtn = document.getElementById('remote-local');
   const logoutBtn = document.getElementById('remote-logout');
   const chip = document.getElementById('remote-account');
   const chipName = document.getElementById('remote-account-name');
@@ -180,12 +179,6 @@
   if (bindBtn) bindBtn.addEventListener('click', doBind);
   if (logoutBtn) logoutBtn.addEventListener('click', doLogout);
   if (chipLogout) chipLogout.addEventListener('click', doLogout);
-  if (localBtn) {
-    localBtn.addEventListener('click', () => {
-      panel.hidden = true;
-      if (statusEl) statusEl.textContent = '已使用本地模式';
-    });
-  }
 
   window.__remoteAuth = {
     uiKey: UI_KEY,
@@ -199,10 +192,8 @@
 
   // runtime-boot is synchronous, but RemoteSqliteStore.open() is async: it probes
   // the session, then loads a snapshot that can be megabytes over a WAN link.
-  // Give up on *waiting* after 10s (say so, and offer local), but keep observing
-  // for a minute, because a slow-but-successful open has to hide this panel and
-  // put the sign-out affordance on screen - stopping the watch there would leave
-  // the user locked into a session they can no longer reach a control for.
+  // Say so after 10s, but keep observing for a minute: a slow-but-successful
+  // open has to hide this panel and put the sign-out affordance on screen.
   let attempts = 0;
   const HINT_AFTER = 50;
   const WATCH_UNTIL = 300;
@@ -213,18 +204,13 @@
       clearInterval(timer);
       return;
     }
-    if (window.__storePort && window.__storePort.fellBack) {
-      show('云端不可用，已回退本地；可重新登录');
-      clearInterval(timer);
-      return;
-    }
     if (window.__storePort && window.Store && window.Store.getStatus && window.Store.getStatus().status === 'open') {
       panel.hidden = true;
       renderChip(true);
       clearInterval(timer);
       return;
     }
-    if (attempts === HINT_AFTER) show('云端连接超时，可重试或使用本地');
+    if (attempts === HINT_AFTER) show('云端连接超时，请检查网络后重试');
     if (attempts > WATCH_UNTIL) {
       renderChip(false);
       clearInterval(timer);

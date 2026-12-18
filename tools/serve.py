@@ -2,13 +2,14 @@
 """异世界转生模拟器 · 网页复刻版本地服务（v6 存储）
 
 做两件事：
-  1. 静态托管 web/（支持 file:// 之外的 http:// 打开方式）
+  1. 静态托管 web/ 并自动打开浏览器（本地一键启动入口）
   2. 同源挂载 v6 StorePort RPC：POST /api/v1/store/rpc
      （复用 tools/store_server.py 的 Store/dispatch；库文件名默认沿用 saves/isekai-v5.db，内部 schema 自动为 v6）
 
-页面默认规则：
-  - 双击 index.html（file://）→ BrowserSqliteStore（sql.js + IndexedDB）
-  - 运行本脚本（http://）→ LocalSqliteStore（同源 RPC，落磁盘 SQLite）
+页面规则（v6 两模式）：
+  - 运行本脚本（http://）→ local 模式：LocalSqliteStore（同源 RPC，落磁盘 SQLite）
+  - 直接双击 file:// 已不再支持离线浏览器模式；请用 start-local.bat / start-local.sh
+  - 服务器模式见 server/api_v1.py + deploy/，页面用 ?store=remote 选择 RemoteSqliteStore
 
 已废弃的 v1 本地 API（/api/save、/api/run、/api/life 等）不再提供。
 仅标准库，兼容 Python 3.8。

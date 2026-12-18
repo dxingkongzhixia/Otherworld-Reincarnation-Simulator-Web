@@ -230,8 +230,8 @@ const schemaV6 = fs.readFileSync(path.join(ROOT, 'db', 'schema-v6.sql'), 'utf8')
 assert.ok(/CREATE TABLE IF NOT EXISTS save_state/.test(schemaV6), 'v6 schema has save_state');
 assert.ok(/CREATE TABLE IF NOT EXISTS event_votes/.test(schemaV6), 'v6 schema has event_votes');
 assert.ok(/CREATE TABLE IF NOT EXISTS event_stats/.test(schemaV6), 'v6 schema has event_stats');
-const schemaEmbed = fs.readFileSync(path.join(ROOT, 'web', 'adapters', 'store', 'schema-v6.js'), 'utf8');
-assert.ok(schemaEmbed.includes('CREATE TABLE IF NOT EXISTS save_state'), 'embedded v6 schema matches');
+assert.equal(fs.existsSync(path.join(ROOT, 'web', 'adapters', 'store', 'schema-v6.js')), false,
+  'browser/JS schema embed must stay removed (Python store owns the schema)');
 
 // keep tamper-evident hash of the meta-data source this test was written against
 const metaDataHash = crypto.createHash('sha256')

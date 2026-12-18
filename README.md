@@ -5,7 +5,7 @@
 > **开源仓库资源边界**：APK、解包产物、原始素材、`web/assets`、Spine 运行资源、存档和截图不提交；事件/天赋/礼物等文字数据可以直接提交。  
 > 缺少图片/音频时页面会自动进入程序化“简易模式”，不会白屏。详见 [docs/OPEN-SOURCE-ASSETS.md](docs/OPEN-SOURCE-ASSETS.md)。
 
-**本地完整工程直接开始玩**：双击 `web/index.html`（无构建、无服务器、无网络依赖）。
+**本地开始玩（一键启动）**：Windows 双击 `start-local.bat`，Linux/macOS 运行 `./start-local.sh`。启动器优先使用系统 Python 3.8+；系统没有 Python 时会自动解压并调用内置的 Windows/Linux x64 Python 运行库（`vendor/python/`，含 sqlite3 与 argon2-cffi），然后启动 `tools/serve.py` 并打开浏览器。直接双击 `web/index.html`（`file://`）不再支持，旧浏览器 IndexedDB 存档按 ADR-0109 不再读取。
 
 **开源仓库 clone 后**：事件文字可直接提交；如果 `web/assets` 或 `web/data/spine.js` 缺失，页面会进入程序化“简易模式”（占位图、静音、简易事件），不会白屏。恢复完整资源：
 
@@ -17,23 +17,19 @@ python tools/restore_assets.py --auto --relay-base $env:ISEKAI_ASSET_RELAY
 # 方式 B：本地有 APK，从 APK 重建
 python tools/restore_assets.py --from-apk
 
-# 校验后再双击 web/index.html
+# 校验资源（然后再运行 start-local.bat / start-local.sh）
 python tools/restore_assets.py --verify
 ```
 
 详细边界见 [docs/OPEN-SOURCE-ASSETS.md](docs/OPEN-SOURCE-ASSETS.md)。
 
-**想要 SQLite 存档**：`python tools/serve.py`，自动开浏览器，存档进库、还能回看每一世的流水。
-两种打开方式功能一致，只差存档后端 —— 页面会自动探测并在页脚显示当前用的是哪个。
-自 **ADR-0108** 起，当前唯一 Schema 是 **v6**（`db/schema-v6.sql`）：`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}`，`lives`/`life_events` 保留关系表，`event_votes`/`event_stats` 存事件投票与跨用户聚合增量。v1 与 v4 存储已全盘废弃（ADR-0106 / ADR-0107），v5 库首次打开会自动迁移到 v6，v4 及更早直接拒绝。
-
-**存储入口**（模式判定集中在 `web/runtime/store-default.js`，优先级 `显式 ?store=browser|local|remote > 记忆 > 协议默认`）：
-
-- 双击 `web/index.html`（`file://`）→ 默认 `browser`：`BrowserSqliteStore`（sql.js + IndexedDB，库名沿用 `isekai-wasm-v5` 以原地迁移 v5 存档），无构建、无服务器、无网络依赖；页脚显示当前存储。旧 `isekai.meta.v1` / `isekai.run.v1` localStorage 存档不再读取。
-- `python tools/serve.py`（`http://`）→ 默认 `local`：同源 `POST /api/v1/store/rpc`，落 `saves/isekai-v5.db`（文件名沿用，schema 自动为 v6；`--db` 可换）；本地 RPC 不可达时回退 `BrowserSqliteStore`。
-- `?store=browser` / `?store=local` 可强制对应模式（`file://` 的 `?store=local` 连 `tools/store_server.py`，也可 `?localBase=`）；`?store=v1` / `?store=v4` / `?dualwrite=1` 已移除并回落协议默认。
-- `web/index.html?store=remote` 使用 `python server/api_v1.py` 的 hosted 云端库，并在页面里登录或绑定账号；会话凭证是服务端下发的 `HttpOnly` cookie，页面读不到 token，登录后主页会有常驻的「云端 · 退出云端」状态条。部署/局域网使用时请加 `--allow-origin http://你的页面源`，默认 `*` 只用于本地测试（`file://` 的回显仅在 `Host` 为回环地址时成立）。
-- 事件点赞/点踩：`browser`/`local` 按当前档案保存在本地 SQLite；hosted 跨用户聚合、按客户端 IP 哈希每设备每事件一票（`deploy/isekai-api.service` 配 `--trusted-proxy 127.0.0.1/32,::1/128` 以信任本机 Caddy 的 `X-Forwarded-For`），页面显示 = 事件静态基数 + 聚合增量。
+**存储模式（ADR-0109，仅两种）**：
+- **本地一键启动（local）**：`start-local.bat` / `start-local.sh` → `tools/serve.py`，自动打开浏览器；同源 `POST /api/v1/store/rpc`，落 `saves/isekai-v5.db`（文件名沿用，schema 自动为 v6；`--db` 可换），后端不可达时显示明确的重试错误层，不回退浏览器离线库。
+- **服务器模式（remote）**：`python server/api_v1.py` + Caddy（部署模板见 `deploy/`）；访问页面使用 `?store=remote`（Caddy 会把 `/` 重定向到 `/index.html?store=remote`），在页面里登录或绑定账号；会话凭证是服务端下发的 `HttpOnly` cookie，页面读不到 token，登录后主页有常驻的「云端 · 退出云端」状态条。部署/局域网使用时请加 `--allow-origin http://你的页面源`，默认 `*` 只用于本地测试（`file://` 的回显仅在 `Host` 为回环地址时成立）。
+- **内置 Python**：`vendor/python/` 内置 Windows x64（Python 3.12.10 embeddable）与 Linux x64（python-build-standalone 3.12.16）运行库压缩包及 `argon2-cffi`，首启校验 SHA-256 后解压到 `.runtime/`（systemd 用 `/var/lib/isekai/runtime`）；详见 `vendor/python/README.md`。服务器启动器 `deploy/run-hosted.sh` 优先 `.venv`，否则自动使用内置 Linux 运行库。
+- `?store=local` 等同本地默认；`?store=browser` / `?store=v1` / `?store=v4` / `?dualwrite=1` 均回落 local；直接 `file://` 打开不再支持，旧浏览器 IndexedDB 存档不再读取。
+- 当前唯一 Schema 是 **v6**（`db/schema-v6.sql`）：`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}`，`lives`/`life_events` 保留关系表，`event_votes`/`event_stats` 存事件投票与跨用户聚合增量。v1/v4 存储与 browser 模式已废弃（ADR-0106 / ADR-0107 / ADR-0109），v5 库首次打开自动迁移到 v6，v4 及更早直接拒绝。
+- 事件点赞/点踩：本地模式按当前档案保存在本地 SQLite；服务器模式跨用户聚合、按客户端 IP 哈希每设备每事件一票（`deploy/isekai-api.service` 配 `--trusted-proxy 127.0.0.1/32,::1/128` 以信任本机 Caddy 的 `X-Forwarded-For`），页面显示 = 事件静态基数 + 聚合增量。
 
 ## 这个项目做到了什么
 
@@ -50,8 +46,8 @@ python tools/restore_assets.py --verify
 | 美术 | ✅ 218 张纹理已导出；15 张已接入界面 |
 | 音频 | ✅ 8 段已导出并接入：3 首 BGM + 5 类音效 + 静音开关 |
 | Spine 立绘 | ✅ 3.8.99 骨架（78 骨 / 5 段动画）用 pixi-spine 跑起来 |
-| 架构 | ✅ v6：`file://` browser、`http` local、hosted API + Cookie/CSRF/登录锁定、事件投票跨用户统计、插件正式入口、reverse-kit/运维模板（详见 `docs/HANDOVER.md`） |
-| 存档 | ✅ SQLite v6（browser/local/hosted）；v1 localStorage 与 v4 存档已废弃，v5 自动迁移到 v6 |
+| 架构 | ✅ v6 两模式：本地一键启动（serve.py + 内置 Python）与服务器模式（hosted API + Cookie/CSRF/登录锁定）、事件投票跨用户统计、插件正式入口、reverse-kit/运维模板（详见 `docs/HANDOVER.md`） |
+| 存档 | ✅ SQLite v6（local/hosted）；browser/IndexedDB、v1 localStorage 与 v4 存档已废弃，v5 自动迁移到 v6 |
 | 插件 | ✅ 页面右上角插件面板：导入 manifest+js、权限确认、启用/禁用/卸载、刷新恢复 |
 | 真实浏览器 E2E | ✅ 六套，全绿 |
 
@@ -96,13 +92,12 @@ node tools/e2e_meta.mjs         # 灵魂强化 / 羁绊
 node tools/e2e_gift.mjs         # 礼包码
 node tools/contract-check.mjs --all  # v2 契约门禁（依赖在 _tmp/contract-check）
 node tools/test_store_compat.mjs    # StorePort 兼容层（已接入入口）
-node tools/test_store_ports.mjs     # Browser/Local StorePort 适配器 + v5→v6 投票迁移
+node tools/test_store_ports.mjs     # Local StorePort ?????? store_server?+ ??/????
 node tools/test_runtime.mjs         # Runtime/Coordinator（已接入入口）
-node tools/test_browser_entry.mjs   # browser 离线主存储：v6 持久化 + 刷新 + 投票
-node tools/e2e_browser.mjs          # browser 主存储：真实 Chrome 走完一生
-node tools/test_local_entry.mjs     # local store server：导入/写入/fallback
-node tools/e2e_local.mjs            # local store server：真实 Chrome 走完一生
-node tools/test_remote_entry.mjs    # remote hosted：登录/绑定/导入/写入
+python tools/test_embedded_python.py # ?? Windows/Linux Python ????? + ??????/import
+node tools/test_local_entry.mjs     # local ????????/?? + ?????
+node tools/e2e_local.mjs            # local store server??? Chrome ????
+node tools/test_remote_entry.mjs    # remote hosted???/??/??/??????????? browser guest?
 node tools/test_hosted_votes.mjs    # hosted 跨用户投票统计 + 每 IP 一票
 python tools/test_backup_restore.py  # hosted SQLite 备份/恢复（schema v6）
 python tools/test_resource_guard.py  # 开源资源守卫/relay/APK dry-run

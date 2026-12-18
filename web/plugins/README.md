@@ -104,9 +104,9 @@ type:'event', method:'...', payload:{...}}, '*')`；宿主收到后记入
 - 刷新时 `restore()` 从 `plugin_state` 重建列表、按 id 从 source store 取回 code；
   上次处于「已启用」的插件会自动重新启用（`autoResume`），失败只标记该插件错误，
   不影响其它插件与游戏本身。
-- **v5 三种落盘位置都持久化 `plugin_state`**：`file://` 默认 BrowserSqliteStore（IndexedDB）、
-  local store、remote hosted；local/remote 打开失败或云端未登录时的 `BrowserSqliteStore`
-  离线回退也会把 `pluginState` 存进 `save_state.data_json`。只有在 StorePort 不可用时才提示不持久化。
+- **v6 两种模式都持久化 `plugin_state`**：local 本地服务（`LocalSqliteStore`）与 remote hosted
+  （`RemoteSqliteStore`）都把 `pluginState` 存进 `save_state.data_json`。本地断连显示错误层、服务器未登录显示登录浮层，
+  remote 无会话时 `StoreCompatAdapter.suspended` 阻止初始化期间自动打开远程 store；登录后重载恢复。只有在 StorePort 不可用时才提示不持久化。
 
 ## 写一个插件（最小示例）
 
@@ -157,11 +157,11 @@ node tools\test_plugin_entry.mjs        # 正式入口 E2E：harness + 真实 in
 
 `test_plugin_entry.mjs` 依赖 `D:\dshWork\_tmp\e2e` 的 puppeteer-core 与本机 Chrome，分两段：
 
-1. **entry harness**：加载真实 v5 存储栈（`BrowserSqliteStore` + StoreCompat + `fallback-store-port.js` +
-   `runtime-boot.js`）和四个插件脚本（含 `window.__isekai` 会话替身），走完整 UI：
+1. **entry harness**：通过测试夹具临时 `store_server.py` + `?localBase=` 加载真实 v6 local 存储栈
+   （`LocalSqliteStore` + StoreCompat + `runtime-boot.js`）和四个插件脚本（含 `window.__isekai` 会话替身），走完整 UI：
    坏 manifest / 坏 JSON 不安装、权限取消不安装、安装→启用→禁用→重新启用→刷新自动恢复→
    卸载→刷新仍为空；并验证 session/history/storage/notify 与未声明 origin 被拒。
-   最后用遗留参数 `?store=v1` 打开同一 harness，确认其回落到 `browser` 且插件持久化正常。
+   最后用遗留参数 `?store=v1` 打开同一 harness，确认其回落到 `local` 且插件持久化正常。
 2. **真实入口**：把当前 `web/index.html` 复制到 `_tmp/p8-plugin-entry/real-entry/`，加
    `<base href>` 与插件 `<script>`（已存在则不重复插入），在真实 app 页面上安装并启用插件、
    开一世后验证 `session.get` 返回活跃会话、刷新后自动恢复、卸载，并确认主菜单/选世界仍在

@@ -1,42 +1,33 @@
 /**
- * Store mode resolver (v6 schema; v5 stores migrate in place; v1 and v4 storage are gone).
+ * Store mode resolver (v6; two supported modes only).
  *
- * The double-click entry (`file://`) defaults to `browser` (BrowserSqliteStore:
- * sql.js + IndexedDB); a served page (`http(s)`) defaults to `local` (same-origin
- * /api/v1/store/rpc mounted by tools/serve.py). `?store=browser|local|remote`
- * overrides; a remembered browser/local choice beats the protocol default.
+ * - `local`: served by the local one-click launcher (`serve.py`) using the
+ *   same-origin `/api/v1/store/rpc` (LocalSqliteStore).
+ * - `remote`: hosted server mode, explicitly selected with `?store=remote`
+ *   (RemoteSqliteStore + login overlay). The deployed Caddy template redirects
+ *   `/` to `/index.html?store=remote`.
  *
- * Legacy query/memory values (`v1`, `v4`, `dualwrite`) are ignored and fall
- * back to the protocol default. Classic script + IIFE so file:// works.
+ * The old `browser` (file:// IndexedDB) mode and remembered `isekai.store.mode`
+ * choices are gone. Any unknown/legacy `?store=` value falls back to `local`.
+ * Classic script + IIFE so the file stays a plain script.
  */
 (() => {
-  const KEY = 'isekai.store.mode';
-  const VALID = ['browser', 'local', 'remote'];
-  const REMEMBERED = ['browser', 'local'];
+  const VALID = ['local', 'remote'];
 
-  function readRemembered() {
-    try { return localStorage.getItem(KEY); } catch (e) { return null; }
-  }
-
-  function defaultMode() {
-    return location.protocol === 'file:' ? 'browser' : 'local';
-  }
-
-  function resolve(search, remembered) {
+  function resolve(search) {
     const q = search === undefined ? location.search : search;
     const params = new URLSearchParams(q);
     const explicit = params.get('store');
-    if (explicit && VALID.indexOf(explicit) >= 0) return explicit;
-    const mode = remembered === undefined ? readRemembered() : remembered;
-    if (REMEMBERED.indexOf(mode) >= 0) return mode;
-    return defaultMode();
+    return explicit === 'remote' ? 'remote' : 'local';
+  }
+
+  function defaultMode() {
+    return 'local';
   }
 
   window.IsekaiStoreMode = {
-    KEY,
     VALID,
     resolve,
     defaultMode,
-    readRemembered,
   };
 })();

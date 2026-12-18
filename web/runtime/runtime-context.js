@@ -18,19 +18,17 @@
     if (typeof window !== 'undefined') {
       if (window.RemoteSqliteStore && store instanceof window.RemoteSqliteStore) return 'hosted';
       if (window.LocalSqliteStore && store instanceof window.LocalSqliteStore) return 'local';
-      if (window.BrowserSqliteStore && store instanceof window.BrowserSqliteStore) return 'standalone';
     }
     if (store && store.constructor && /Remote/i.test(store.constructor.name)) return 'hosted';
     if (store && store.constructor && /Local/i.test(store.constructor.name)) return 'local';
-    if (store && store.constructor && /Browser/i.test(store.constructor.name)) return 'standalone';
-    return 'standalone';
+    return 'local';
   }
 
   function defaultCapabilities(mode) {
     return {
       persistentStore: true,
       remoteStore: mode === 'hosted',
-      account: mode !== 'standalone',
+      account: mode !== 'local',
       importExport: true,
       plugins: true,
       ai: false,
@@ -48,8 +46,8 @@
     this.saveFormatVersion = SAVE_FORMAT_VERSION;
     this.capabilities = Object.assign(defaultCapabilities(this.mode), opts.capabilities || {});
     this.identity = Object.assign({
-      kind: this.mode === 'standalone' ? 'local-guest' : 'remote-guest',
-      guestId: 'local-guest:main',
+      kind: this.mode === 'local' ? 'local-guest' : 'remote-guest',
+      guestId: this.mode === 'local' ? 'local-guest:main' : 'remote-guest:main',
     }, opts.identity || {});
     this.logger = opts.logger || { info() {}, warn() {}, error() {} };
     this.status = 'closed';
@@ -75,7 +73,7 @@
     if (!window.StoreCompat) throw err('NOT_OPEN', 'StoreCompat is not loaded');
     this.legacy = window.StoreCompat.installLegacy(this.store, Object.assign({
       replace: false,
-      detail: this.mode === 'local' ? 'local StorePort' : 'browser StorePort',
+      detail: this.mode === 'local' ? 'local StorePort' : 'hosted StorePort',
     }, options || {}));
     return this.legacy;
   };
@@ -113,10 +111,6 @@
   }
 
   function selectStore(mode, options) {
-    if (mode === 'standalone') {
-      if (!window.BrowserSqliteStore) throw err('NOT_OPEN', 'BrowserSqliteStore is not loaded');
-      return window.BrowserSqliteStore.create(options || {});
-    }
     if (mode === 'local') {
       if (!window.LocalSqliteStore) throw err('NOT_OPEN', 'LocalSqliteStore is not loaded');
       return window.LocalSqliteStore.create(options || {});

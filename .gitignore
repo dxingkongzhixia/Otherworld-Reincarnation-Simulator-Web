@@ -12,6 +12,7 @@
 # runtime saves
 /saves/
 /_tmp/
+/.runtime/
 /web/assets/
 
 # screenshots of game art
