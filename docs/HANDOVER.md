@@ -6,6 +6,7 @@
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
 > **2026-12-18 最新交接（ADR-0121：天赋页底部按钮按贴图原生像素显示，修复模糊）：**
+> - **GitHub 同步**：内容世界 + E1–E4 + 事件设计器 + 按钮修复已推送 `dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web` `main`：功能 commit `e45c310e`，CI 修复 commit `91855a71`（build_web_data 统一 LF 换行 + content-world 测试只强制 committed JS）；CI `fast-gate` 与 `embedded-python-windows` 均 success。
 > - 用户反馈天赋选择页底部按钮（获取所有天赋/刷新天赋/分配属性）发糊：贴图仅 330×68（Talent_btn/HaveAllTalent_is）与 262×68（isAttribute/unAttribute），CSS 却按参考布局 470×102 与 393×102 放大约 1.42–1.5 倍。
 > - `web/style.css`：`#screen-talents .play-footer` 最大宽 960→680px，顶部按钮 `aspect-ratio:330/68`（桌面 330×68 原生 1:1），提交按钮 `min(262px,41%)` + 262/68（原生 262×68）；窄屏等比缩小。不改贴图/资源清单/其他页面（`UI-SPEC.md` 为生成的 APK 参考布局文档，保持原样）。
 > - `tools/test_screen_adaptation.mjs` 更新按钮比例/原生尺寸断言；`screen-adaptation` 146/146 通过；文档 `docs/decisions/ADR-0121-talent-buttons-native-size.md`；fast 37 / full 63 保持通过。
@@ -40,7 +41,7 @@
 > - **EventPack v1**：`web/plugins/event-pack.js`（`window.PluginEventPack`）实现 `isekai-eventpack` v1（`{format,version:1,world,add}`，add-only，无 patch/remove/钩子/脚本/根事件）；新增事件 `id` 必须 `900000000–999999999`、`pid` 必须指向基础已有事件或同包新增事件、不得与基础/其他启用插件冲突、E2 effects/gates key 必须已声明；单包 ≤100 事件/≤256 KiB/content ≤4000 字符；同插件再次 set 覆盖自己，失败不改旧包。
 > - **注入/生命周期**：`registry.js` 新增 `rawPayload(id)`，`payload(id)` 在有生效插件包时返回合并事件行的浅拷贝（无包返回原对象；base payload 不变）；应用下次选择世界/续玩构建 `World` 时生效，不写存档 schema；刷新后插件 autoResume 重新注册；禁用/卸载后新 `World` 不再注入；存档停在已移除插件事件时续玩走既有失败清理路径。
 > - **测试**：新增 fast `plugin-eventpack`（`tools/test_plugin_eventpack.mjs`）与 full browser `plugin-eventpack-browser`（`tools/test_plugin_eventpack_browser.mjs`：真实 index + sandbox iframe 插件、确认框权限说明、注入/合并、无权限拒绝、真实魔幻世界含插件事件、刷新 re-inject、禁用移除）；`fast 36/36`、`full 61/61`。文档见 `docs/PLUGIN-EVENTPACK.md`、`docs/decisions/ADR-0115-plugin-eventpack.md`。
-> - **收尾**：E1–E4 引擎/插件路线已齐；剩余为本地改动推送 GitHub / 同步远端文档（尚未推送）。
+> - **收尾**：E1–E4 引擎/插件路线已齐；已推送 GitHub `main`（`91855a71`，CI fast-gate + embedded-python-windows success；详见顶部最新交接）。
 
 > **2026-12-18 交接（ADR-0114：引擎 E3 机制脚本加载与版本/权限边界）：**
 > - **世界包绑定**：`mechanics` 对象新增可选 `script`（仅 `^mechanics/[a-z0-9][a-z0-9_-]{0,63}\.js$`，文件在 `web/mechanics/`）与 `minVersion`（正整数默认 1）；构建校验并透传 payload/`__WORLDS__`，内置世界字节不变。
