@@ -57,6 +57,8 @@
       giftsToday: Number(base.giftsToday || 0),
       giftDay: base.giftDay || '',
       unUsedTime: base.unUsedTime || '',
+      eventVotes: (base.eventVotes && typeof base.eventVotes === 'object' && !Array.isArray(base.eventVotes))
+        ? Object.assign({}, base.eventVotes) : {},
       usedCodes: usedCodes.slice(),
       roles: roles.map((r) => Object.assign({}, r)),
     };

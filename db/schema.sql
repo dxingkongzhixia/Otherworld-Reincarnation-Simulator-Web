@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS player_state (
   gifts_today     INTEGER NOT NULL DEFAULT 0,
   gift_day        TEXT    NOT NULL DEFAULT '',
   un_used_time    TEXT    NOT NULL DEFAULT '',
+  event_votes_json TEXT   NOT NULL DEFAULT '{}',
   updated_at      TEXT    NOT NULL
 );
 

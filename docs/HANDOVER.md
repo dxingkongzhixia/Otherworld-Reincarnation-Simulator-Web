@@ -16,6 +16,9 @@
 >   resource_guard 均 PASS。证据与取舍见 `docs/decisions/ADR-0103-ai-upscaled-playing-art-and-row-layout.md`。
 > - 行卡作者开关按 APK 反汇编修正（ADR-0104）：移除网页独立「作者」文字按钮，改为行底整行居中的小三角本身
 >   作为 Button；仅作者非空显示，点击旋转 180° 并在三角下方展开作者/赞/踩（默认隐藏、撑高行卡）。
+> - 事件点赞/点踩上线（ADR-0105）：`Meta.data.eventVotes` 以 `<world>:<eventId>` 绑定 ±1 投票，展示=事件基数+本人投票；
+>   v1 `player_state.event_votes_json` / v4 `profile_state.event_votes_json` + localStorage + StorePort/local/remote 全链路持久化
+>   （增量 ALTER 补列，不改 schema_version=4；导出/导入随 profile_state 自动携带）；桌面三角缩至 22×14。
 > **美术优化交接（历史入口）：** 先读 **`docs/HANDOVER-ART.md`**（美术分层、资源工具链、各屏现状/门禁）。
 
 > **2026-12-16 最新交接（ADR-0077～0092 已提交 GitHub main，下一会话先看这里）：**

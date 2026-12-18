@@ -92,6 +92,7 @@
     if (Number(profile.giftsToday || 0) !== 0) return false;
     if (Number(profile.resetUnmber == null ? 1 : profile.resetUnmber) !== 1) return false;
     if (Array.isArray(profile.usedCodes) && profile.usedCodes.length) return false;
+    if (profile.eventVotes && typeof profile.eventVotes === 'object' && Object.keys(profile.eventVotes).length) return false;
     if (Array.isArray(profile.roles)) {
       for (const role of profile.roles) {
         if (Number(role.level || 0) !== 0 || Number(role.exp || 0) !== 0) return false;

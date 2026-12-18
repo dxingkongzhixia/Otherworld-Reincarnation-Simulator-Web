@@ -261,6 +261,9 @@
       if (pcols.length && pcols.indexOf('un_used_time') < 0) {
         this.db.exec("ALTER TABLE profile_state ADD COLUMN un_used_time TEXT NOT NULL DEFAULT ''");
       }
+      if (pcols.length && pcols.indexOf('event_votes_json') < 0) {
+        this.db.exec("ALTER TABLE profile_state ADD COLUMN event_votes_json TEXT NOT NULL DEFAULT '{}'");
+      }
     } catch (e) { /* schema already migrated or table missing */ }
   };
 

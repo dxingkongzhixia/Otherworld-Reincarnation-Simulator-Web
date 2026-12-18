@@ -123,6 +123,8 @@ class Store(object):
             prof_cols = [r['name'] for r in q(con, 'PRAGMA table_info(profile_state)')]
             if prof_cols and 'un_used_time' not in prof_cols:
                 con.execute("ALTER TABLE profile_state ADD COLUMN un_used_time TEXT NOT NULL DEFAULT ''")
+            if prof_cols and 'event_votes_json' not in prof_cols:
+                con.execute("ALTER TABLE profile_state ADD COLUMN event_votes_json TEXT NOT NULL DEFAULT '{}'")
             self.ensure_profile(con)
             con.commit()
         finally:
@@ -198,6 +200,7 @@ class Store(object):
             'giftsToday': to_int(row['gifts_today']),
             'giftDay': text_of(row['gift_day']),
             'unUsedTime': text_of(row['un_used_time']),
+            'eventVotes': parse_json(row['event_votes_json'], {}) if 'event_votes_json' in row.keys() else {},
             'usedCodes': codes,
             'roles': roles,
         }
@@ -255,17 +258,21 @@ class Store(object):
             raise StoreError('NOT_FOUND', 'profile state not found', 404)
         def pick(key, column):
             return profile[key] if key in profile else current[column]
+        votes = profile.get('eventVotes') if 'eventVotes' in profile else parse_json(current['event_votes_json'], {})
+        if not isinstance(votes, dict):
+            votes = {}
         con.execute(
             'UPDATE profile_state SET level=?, un_experience=?, use_progress_exp=?, attribute=?, reset_unmber=?, '
             'power_att=?, wisdom_att=?, physique_att=?, family_att=?, gift_talents=?, gifts_today=?, gift_day=?, '
-            'un_used_time=?, updated_at=? WHERE profile_id=?',
+            'un_used_time=?, event_votes_json=?, updated_at=? WHERE profile_id=?',
             (to_int(pick('level', 'level')), to_int(pick('unExperience', 'un_experience')),
              to_int(pick('useProgressExp', 'use_progress_exp')), to_int(pick('attribute', 'attribute')),
              to_int(pick('resetUnmber', 'reset_unmber'), 1), to_int(pick('powerAtt', 'power_att')),
              to_int(pick('wisdomAtt', 'wisdom_att')), to_int(pick('physiqueAtt', 'physique_att')),
              to_int(pick('familyAtt', 'family_att')), to_int(pick('giftTalents', 'gift_talents')),
              to_int(pick('giftsToday', 'gifts_today')), text_of(pick('giftDay', 'gift_day')),
-             text_of(pick('unUsedTime', 'un_used_time')), now(), self.profile_id),
+             text_of(pick('unUsedTime', 'un_used_time')), json.dumps(votes, ensure_ascii=False, separators=(',', ':')),
+             now(), self.profile_id),
         )
         if isinstance(profile.get('roles'), list):
             con.execute('DELETE FROM bond_roles WHERE profile_id = ?', (self.profile_id,))

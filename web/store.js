@@ -22,7 +22,7 @@
   const STATE_KEYS = [
     'level', 'unExperience', 'useProgressExp', 'attribute', 'resetUnmber',
     'powerAtt', 'wisdomAtt', 'physiqueAtt', 'familyAtt',
-    'giftTalents', 'giftsToday', 'giftDay', 'unUsedTime',
+    'giftTalents', 'giftsToday', 'giftDay', 'unUsedTime', 'eventVotes',
   ];
 
   let pushTimer = null;
@@ -112,7 +112,9 @@
       if (snap.player) {
         for (const key of STATE_KEYS) {
           if (snap.player[key] !== undefined && snap.player[key] !== null) {
-            data[key] = snap.player[key];
+            data[key] = key === 'eventVotes'
+              ? Object.assign({}, snap.player[key])
+              : snap.player[key];
             adopted++;
           }
         }

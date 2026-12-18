@@ -1035,6 +1035,23 @@ body.gift-panel-open { overflow: hidden; }
   text-align: left;
 }
 .row-author-panel[hidden] { display: none; }
+.author-gap { white-space: pre; }
+.event-vote {
+  padding: 0 2px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.event-vote:hover { background: rgba(217, 180, 106, .12); }
+.event-vote.vote-like.is-active { color: #ffd48a; }
+.event-vote.vote-dislike.is-active { color: #c7b7ff; }
+.event-vote:focus-visible { outline: 1px solid var(--gold); outline-offset: 1px; }
+.vote-count { font-weight: 700; font-variant-numeric: tabular-nums; }
 .event-row .entry.delta {
   margin-top: 8px;
   padding: 4px 0 4px 10px;
@@ -3283,12 +3300,44 @@ html.ui-art-ready #screen-play .row-author-panel {
 }
 html.ui-art-ready #screen-play .row-triangle {
   margin: 0;
-  border-left: clamp(8px, 1.25vw, 15px) solid transparent;
-  border-right: clamp(8px, 1.25vw, 15px) solid transparent;
-  border-top: clamp(11px, 1.6vw, 19px) solid #8a6339;
+  border-left: clamp(8px, 1vw, 11px) solid transparent;
+  border-right: clamp(8px, 1vw, 11px) solid transparent;
+  border-top: clamp(11px, 1.3vw, 14px) solid #8a6339;
   opacity: .9;
 }
 html.ui-art-ready #screen-play .event-row.is-current .row-triangle { border-top-color: #8a6339; opacity: 1; }
+html.ui-art-ready #screen-play .row-author-panel .event-vote {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border: 1px solid rgba(138, 99, 57, .32);
+  border-radius: 999px;
+  background: rgba(255, 250, 235, .62);
+  color: #7b5735;
+  font: inherit;
+  line-height: 1.55;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+html.ui-art-ready #screen-play .row-author-panel .event-vote:hover {
+  background: rgba(138, 99, 57, .13);
+  color: #6f4c2c;
+}
+html.ui-art-ready #screen-play .row-author-panel .event-vote:focus-visible {
+  outline: 1px solid #8a6339;
+  outline-offset: 1px;
+}
+html.ui-art-ready #screen-play .row-author-panel .vote-like.is-active {
+  border-color: rgba(138, 75, 37, .72);
+  background: rgba(196, 132, 74, .2);
+  color: #8a4b25;
+}
+html.ui-art-ready #screen-play .row-author-panel .vote-dislike.is-active {
+  border-color: rgba(92, 88, 120, .7);
+  background: rgba(118, 112, 150, .16);
+  color: #5c5878;
+}
 html.ui-art-ready #screen-play .row-chosen {
   margin-top: 4px;
   padding: 0;

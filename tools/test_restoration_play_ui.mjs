@@ -190,6 +190,60 @@ try {
   const triangleOpen = await page.$eval('.author-toggle .row-triangle', (el) => getComputedStyle(el).transform);
   assert.notEqual(triangleOpen, 'none', 'expanded triangle should rotate 180 degrees');
 
+  /* Event votes are bound to world:event and persisted through Meta.data.eventVotes. */
+  const voteState = () => page.evaluate(() => {
+    const like = document.querySelector('.row-author-panel .vote-like');
+    const dislike = document.querySelector('.row-author-panel .vote-dislike');
+    return {
+      like: like && like.querySelector('.vote-count').textContent,
+      dislike: dislike && dislike.querySelector('.vote-count').textContent,
+      likePressed: like && like.getAttribute('aria-pressed'),
+      dislikePressed: dislike && dislike.getAttribute('aria-pressed'),
+      likeActive: !!(like && like.classList.contains('is-active')),
+      dislikeActive: !!(dislike && dislike.classList.contains('is-active')),
+    };
+  });
+  const baseLike = Number(choiceEvent.like);
+  const baseDislike = Number(choiceEvent.dislike);
+  let votes = await voteState();
+  assert.deepEqual(
+    [votes.like, votes.dislike, votes.likePressed, votes.dislikePressed],
+    [String(baseLike), String(baseDislike), 'false', 'false'],
+    'vote counts should start from event base counts'
+  );
+  await page.click('.row-author-panel .vote-like');
+  votes = await voteState();
+  assert.deepEqual(
+    [votes.like, votes.dislike, votes.likePressed, votes.likeActive],
+    [String(baseLike + 1), String(baseDislike), 'true', true],
+    'like should add one to this event only'
+  );
+  const storedVote = await page.evaluate((id) => {
+    let vote = window.Meta && window.Meta.getEventVote ? window.Meta.getEventVote('xiuxian', id) : null;
+    let stored = null;
+    try {
+      const raw = JSON.parse(localStorage.getItem('isekai.meta.v1') || '{}');
+      stored = raw.eventVotes ? raw.eventVotes['xiuxian:' + id] : null;
+    } catch (e) { stored = 'parse-error'; }
+    return { vote, stored };
+  }, String(choiceEvent.id));
+  assert.equal(storedVote.vote, 1, 'Meta should keep the vote for world:event');
+  assert.equal(storedVote.stored, 1, 'vote should be persisted in Meta local data');
+  await page.click('.row-author-panel .vote-dislike');
+  votes = await voteState();
+  assert.deepEqual(
+    [votes.like, votes.dislike, votes.likePressed, votes.dislikePressed, votes.dislikeActive],
+    [String(baseLike), String(baseDislike + 1), 'false', 'true', true],
+    'dislike should switch the vote and adjust both counts'
+  );
+  await page.click('.row-author-panel .vote-dislike');
+  votes = await voteState();
+  assert.deepEqual(
+    [votes.like, votes.dislike, votes.likePressed, votes.dislikePressed],
+    [String(baseLike), String(baseDislike), 'false', 'false'],
+    'clicking the active vote again should cancel it'
+  );
+
   const firstChoiceText = await page.$eval('#choices button', (b) => b.textContent);
   await page.click('#choices button');
   const answered = await waitFor(() => page.evaluate((picked) => {

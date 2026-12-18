@@ -170,12 +170,17 @@
       const session = state.session;
       const delta = h.delta || ((session && session.current &&
         String(session.current.id) === String(h.id) && session.lastDeltaText) ? session.lastDeltaText : '');
+      const authorName = rec && rec.author ? String(rec.author).trim() : '';
       return {
         key: 'r' + (++logRowSeq),
         eventId: String(h.id),
+        worldKey: state.worldKey || '',
         year: h.year !== undefined && h.year !== null ? h.year : null,
         content: h.content == null ? '' : String(h.content),
-        author: rec && rec.author ? authorPanelText(rec) : '',
+        author: authorName,
+        authorName,
+        baseLike: rec ? Math.max(0, Math.trunc(Number(rec.like) || 0)) : 0,
+        baseDislike: rec ? Math.max(0, Math.trunc(Number(rec.dislike) || 0)) : 0,
         delta: delta || '',
         chosen: '',
       };
@@ -351,7 +356,7 @@
 
       const rec = state.world && state.world.get ? state.world.get(String(h.id)) : null;
       let authorBar = null;
-      if (rec && rec.author) {
+      if (rec && rec.author && String(rec.author).trim()) {
         authorBar = document.createElement('div');
         authorBar.className = 'row-author-bar';
         const toggle = document.createElement('button');
@@ -367,7 +372,66 @@
         const panel = document.createElement('div');
         panel.className = 'row-author-panel';
         panel.hidden = true;
-        panel.textContent = authorPanelText(rec);
+
+        const worldKey = state.worldKey || '';
+        const eventId = String(h.id);
+        const meta = window.Meta;
+        const baseLike = Math.max(0, Math.trunc(Number(rec.like) || 0));
+        const baseDislike = Math.max(0, Math.trunc(Number(rec.dislike) || 0));
+        let vote = meta && typeof meta.getEventVote === 'function'
+          ? meta.getEventVote(worldKey, eventId) : 0;
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'author-name';
+        nameSpan.textContent = '作者：' + (String(rec.author).trim() || '佚名');
+        const gap = () => {
+          const s = document.createElement('span');
+          s.className = 'author-gap';
+          s.setAttribute('aria-hidden', 'true');
+          s.textContent = '    ';
+          return s;
+        };
+        const makeVoteButton = (kind, label, title) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'event-vote ' + (kind === 'like' ? 'vote-like' : 'vote-dislike');
+          btn.dataset.vote = kind;
+          btn.title = title;
+          btn.appendChild(document.createTextNode(label + ' '));
+          const count = document.createElement('span');
+          count.className = 'vote-count';
+          btn.appendChild(count);
+          return { btn, count };
+        };
+        const like = makeVoteButton('like', '赞', '点赞');
+        const dislike = makeVoteButton('dislike', '踩', '点踩');
+        const syncVotes = () => {
+          like.count.textContent = String(baseLike + (vote === 1 ? 1 : 0));
+          dislike.count.textContent = String(baseDislike + (vote === -1 ? 1 : 0));
+          like.btn.classList.toggle('is-active', vote === 1);
+          dislike.btn.classList.toggle('is-active', vote === -1);
+          like.btn.setAttribute('aria-pressed', vote === 1 ? 'true' : 'false');
+          dislike.btn.setAttribute('aria-pressed', vote === -1 ? 'true' : 'false');
+        };
+        const castVote = (kind, ev) => {
+          if (ev) ev.stopPropagation();
+          if (meta && typeof meta.toggleEventVote === 'function') {
+            vote = meta.toggleEventVote(worldKey, eventId, kind);
+          } else {
+            const wanted = kind === 'dislike' ? -1 : 1;
+            vote = vote === wanted ? 0 : wanted;
+          }
+          syncVotes();
+        };
+        like.btn.addEventListener('click', (ev) => castVote('like', ev));
+        dislike.btn.addEventListener('click', (ev) => castVote('dislike', ev));
+        syncVotes();
+        panel.appendChild(nameSpan);
+        panel.appendChild(gap());
+        panel.appendChild(like.btn);
+        panel.appendChild(gap());
+        panel.appendChild(dislike.btn);
+
         toggle.addEventListener('click', (ev) => {
           ev.stopPropagation();
           panel.hidden = !panel.hidden;

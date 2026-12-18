@@ -190,6 +190,9 @@
       familyAtt: 0,
       // 灵魂羁绊
       usedCodes: [],
+      // 事件点赞/点踩：按 "<world>:<eventId>" 保存当前档案的投票（1=赞，-1=踩，无记录=0）；
+      // 事件静态 like/dislike 为原版基数，展示 = 基数 + 当前投票，避免改写共享事件数据。
+      eventVotes: {},
       // 礼包码 talents 写在原版 PlayerSaveData.upDateTalentsCount（0x4C），
       // 网页沿用已有 v2 列名 giftTalents 承载同一个值。
       giftTalents: 0,
@@ -233,6 +236,14 @@
         });
       }
       if (typeof d.unUsedTime !== 'string') d.unUsedTime = d.unUsedTime == null ? '' : String(d.unUsedTime);
+      const votes = (d.eventVotes && typeof d.eventVotes === 'object' && !Array.isArray(d.eventVotes))
+        ? d.eventVotes : {};
+      const cleanVotes = {};
+      Object.keys(votes).forEach((key) => {
+        const v = Number(votes[key]);
+        if ((v === 1 || v === -1) && key) cleanVotes[String(key)] = v;
+      });
+      d.eventVotes = cleanVotes;
       d.roles.forEach((role, idx) => {
         if (!role || typeof role !== 'object') { d.roles[idx] = blankRole(idx, idx === 0 ? 'SR' : 'SSR'); return; }
         const max = Number(role.giftNumberMax !== undefined ? role.giftNumberMax : role.giftMax);
@@ -767,6 +778,46 @@
         whichAwardNumber: 1,
       };
       return true;
+    },
+
+    /* ---------- 事件点赞/点踩（按事件绑定到当前档案） ---------- */
+    eventVoteKey(worldKey, eventId) {
+      return String(worldKey || '') + ':' + String(eventId == null ? '' : eventId);
+    },
+
+    getEventVote(worldKey, eventId) {
+      const votes = (this.data && this.data.eventVotes && typeof this.data.eventVotes === 'object')
+        ? this.data.eventVotes : {};
+      const v = Number(votes[this.eventVoteKey(worldKey, eventId)]);
+      return v === 1 || v === -1 ? v : 0;
+    },
+
+    /** 点赞/点踩切换：同向再点取消；赞↔踩互斥；返回新投票值。 */
+    toggleEventVote(worldKey, eventId, kind) {
+      const data = this.data || (this.data = blank());
+      if (!data.eventVotes || typeof data.eventVotes !== 'object' || Array.isArray(data.eventVotes)) {
+        data.eventVotes = {};
+      }
+      const key = this.eventVoteKey(worldKey, eventId);
+      const wanted = (kind === 'dislike' || kind === 'down' || kind === -1) ? -1 : 1;
+      const prev = Number(data.eventVotes[key]);
+      const current = prev === 1 || prev === -1 ? prev : 0;
+      const next = current === wanted ? 0 : wanted;
+      if (next === 0) delete data.eventVotes[key];
+      else data.eventVotes[key] = next;
+      this.save();
+      return next;
+    },
+
+    eventVoteCounts(worldKey, eventId, baseLike, baseDislike) {
+      const likeBase = Math.max(0, Math.trunc(Number(baseLike) || 0));
+      const dislikeBase = Math.max(0, Math.trunc(Number(baseDislike) || 0));
+      const vote = this.getEventVote(worldKey, eventId);
+      return {
+        like: likeBase + (vote === 1 ? 1 : 0),
+        dislike: dislikeBase + (vote === -1 ? 1 : 0),
+        vote,
+      };
     },
 
     expForLevel,

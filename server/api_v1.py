@@ -668,6 +668,8 @@ class Api(object):
                 con.execute('ALTER TABLE bond_roles ADD COLUMN gift_number INTEGER NOT NULL DEFAULT 5')
             if 'un_used_time' not in table_columns(con, 'profile_state'):
                 con.execute("ALTER TABLE profile_state ADD COLUMN un_used_time TEXT NOT NULL DEFAULT ''")
+            if 'event_votes_json' not in table_columns(con, 'profile_state'):
+                con.execute("ALTER TABLE profile_state ADD COLUMN event_votes_json TEXT NOT NULL DEFAULT '{}'")
             con.execute('UPDATE auth_sessions SET csrf_token = ? WHERE csrf_token IS NULL',
                         (new_token(24),))
             con.commit()

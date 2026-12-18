@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS profile_state (
   gifts_today       INTEGER NOT NULL DEFAULT 0,
   gift_day          TEXT NOT NULL DEFAULT '',
   un_used_time      TEXT NOT NULL DEFAULT '',
+  event_votes_json  TEXT NOT NULL DEFAULT '{}',
   play_event_number INTEGER NOT NULL DEFAULT 0,
   local_award_number INTEGER NOT NULL DEFAULT 0,
   award_frequency   INTEGER NOT NULL DEFAULT 0,

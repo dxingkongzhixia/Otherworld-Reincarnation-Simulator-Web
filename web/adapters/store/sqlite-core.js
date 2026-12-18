@@ -164,6 +164,7 @@
         giftsToday: toInt(row.gifts_today),
         giftDay: row.gift_day == null ? '' : String(row.gift_day),
         unUsedTime: row.un_used_time == null ? '' : String(row.un_used_time),
+        eventVotes: parseJson(row.event_votes_json, {}),
         usedCodes,
         roles,
       },
@@ -245,13 +246,16 @@
     for (const [key, column] of Object.entries(PROFILE_FIELDS)) {
       merged[key] = profile[key] !== undefined ? profile[key] : current[column];
     }
+    const votes = profile.eventVotes !== undefined
+      ? profile.eventVotes
+      : parseJson(current.event_votes_json, {});
     run(db,
-      'UPDATE profile_state SET level=?, un_experience=?, use_progress_exp=?, attribute=?, reset_unmber=?, power_att=?, wisdom_att=?, physique_att=?, family_att=?, gift_talents=?, gifts_today=?, gift_day=?, un_used_time=?, updated_at=? WHERE profile_id=?',
+      'UPDATE profile_state SET level=?, un_experience=?, use_progress_exp=?, attribute=?, reset_unmber=?, power_att=?, wisdom_att=?, physique_att=?, family_att=?, gift_talents=?, gifts_today=?, gift_day=?, un_used_time=?, event_votes_json=?, updated_at=? WHERE profile_id=?',
       [
         toInt(merged.level), toInt(merged.unExperience), toInt(merged.useProgressExp), toInt(merged.attribute),
         toInt(merged.resetUnmber, 1), toInt(merged.powerAtt), toInt(merged.wisdomAtt), toInt(merged.physiqueAtt),
         toInt(merged.familyAtt), toInt(merged.giftTalents), toInt(merged.giftsToday), String(merged.giftDay || ''),
-        String(merged.unUsedTime || ''), now(), profileId,
+        String(merged.unUsedTime || ''), toJson(votes, {}), now(), profileId,
       ]);
     if (Array.isArray(profile.roles)) {
       run(db, 'DELETE FROM bond_roles WHERE profile_id = ?', [profileId]);

@@ -73,12 +73,14 @@ PLAYER_COLS = [
     ('gifts_today', 'giftsToday'),
     ('gift_day', 'giftDay'),
     ('un_used_time', 'unUsedTime'),
+    ('event_votes_json', 'eventVotes'),
 ]
 
 DEFAULTS = {
     'level': 0, 'unExperience': 0, 'useProgressExp': 0, 'attribute': 0,
     'resetUnmber': 1, 'powerAtt': 0, 'wisdomAtt': 0, 'physiqueAtt': 0,
     'familyAtt': 0, 'giftTalents': 0, 'giftsToday': 0, 'giftDay': '', 'unUsedTime': '',
+    'eventVotes': {},
 }
 
 now = lambda: datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -107,6 +109,7 @@ def init_db(db_path):
         # ?????v3 bond_roles ???? gift_number????????????? 5?
         ensure_column(conn, 'bond_roles', 'gift_number', 'INTEGER NOT NULL DEFAULT 5')
         ensure_column(conn, 'player_state', 'un_used_time', "TEXT NOT NULL DEFAULT ''")
+        ensure_column(conn, 'player_state', 'event_votes_json', "TEXT NOT NULL DEFAULT '{}'")
         conn.commit()
     finally:
         conn.close()
@@ -132,7 +135,14 @@ def read_save(conn, slot):
     prow = conn.execute('SELECT * FROM player_state WHERE slot_id = ?', (slot_id,)).fetchone()
     if prow:
         for col, key in PLAYER_COLS:
-            player[key] = prow[col]
+            if key == 'eventVotes':
+                try:
+                    parsed = json.loads(prow[col] or '{}')
+                    player[key] = parsed if isinstance(parsed, dict) else {}
+                except Exception:
+                    player[key] = {}
+            else:
+                player[key] = prow[col]
     roles = [
         {'id': r['role_id'], 'name': r['name'], 'rank': r['rank'],
          'level': r['level'], 'exp': r['exp'], 'giftMax': r['gift_max'],
@@ -164,7 +174,14 @@ def write_save(conn, slot, payload):
         slot_id = ensure_slot(conn, slot)
         conn.execute('UPDATE slots SET updated_at = ? WHERE id = ?', (stamp, slot_id))
 
-        vals = [player.get(key, DEFAULTS[key]) for _col, key in PLAYER_COLS]
+        vals = []
+        for _col, key in PLAYER_COLS:
+            value = player.get(key, DEFAULTS[key])
+            if key == 'eventVotes':
+                if not isinstance(value, dict):
+                    value = {}
+                value = json.dumps(value, ensure_ascii=False, separators=(',', ':'))
+            vals.append(value)
         cols = [c for c, _k in PLAYER_COLS]
         placeholders = ', '.join('?' * (len(cols) + 2))
         conn.execute(

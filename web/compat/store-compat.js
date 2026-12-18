@@ -16,7 +16,7 @@
   const PROFILE_KEYS = [
     'level', 'unExperience', 'useProgressExp', 'attribute', 'resetUnmber',
     'powerAtt', 'wisdomAtt', 'physiqueAtt', 'familyAtt',
-    'giftTalents', 'giftsToday', 'giftDay', 'unUsedTime',
+    'giftTalents', 'giftsToday', 'giftDay', 'unUsedTime', 'eventVotes',
   ];
 
   function errorInfo(error) {
@@ -391,7 +391,9 @@
     let adopted = 0;
     for (const key of PROFILE_KEYS) {
       if (snapshot.profile[key] !== undefined && snapshot.profile[key] !== null) {
-        data[key] = snapshot.profile[key];
+        data[key] = key === 'eventVotes'
+          ? Object.assign({}, snapshot.profile[key])
+          : snapshot.profile[key];
         adopted++;
       }
     }
