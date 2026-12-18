@@ -1,0 +1,610 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://isekai-rebirth.local/contracts/wrp-message.schema.json",
+  "title": "Isekai WRP v2 world-runtime message",
+  "description": "World Runtime Protocol between the trusted host and a sandboxed (opaque-origin) world/slot iframe. The host checks event.source, nonce, channel, version, shape, size and rate limits on every message.",
+  "definitions": {
+    "nonce": {
+      "type": "string",
+      "minLength": 16,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9._:-]+$"
+    },
+    "envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "channel", "type", "surfaceId", "nonce", "payload"],
+      "properties": {
+        "v": { "type": "integer", "const": 2 },
+        "channel": { "const": "isekai-wrp" },
+        "type": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)+$"
+        },
+        "surfaceId": {
+          "type": "string",
+          "maxLength": 160,
+          "pattern": "^(world|slot):[A-Za-z0-9._:-]+$"
+        },
+        "nonce": { "$ref": "#/definitions/nonce" },
+        "id": { "$ref": "#/definitions/requestId" },
+        "replyTo": { "$ref": "#/definitions/requestId" },
+        "payload": { "type": "object", "additionalProperties": true }
+      }
+    },
+    "flow": { "type": "string", "enum": ["standard", "custom"] },
+    "uiMode": { "type": "string", "enum": ["host", "custom"] },
+    "initPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "apiVersion", "sdkVersion", "worldId", "pluginId", "pluginVersion",
+        "flow", "uiMode", "permissions", "locale", "themeTokens"
+      ],
+      "properties": {
+        "apiVersion": { "type": "integer", "const": 2 },
+        "sdkVersion": { "$ref": "world-entry.schema.json#/definitions/semver" },
+        "worldId": { "$ref": "world-entry.schema.json#/definitions/worldId" },
+        "pluginId": { "$ref": "world-entry.schema.json#/definitions/pluginId" },
+        "pluginVersion": { "$ref": "world-entry.schema.json#/definitions/semver" },
+        "flow": { "$ref": "#/definitions/flow" },
+        "uiMode": { "$ref": "#/definitions/uiMode" },
+        "permissions": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 9,
+          "items": { "$ref": "world-entry.schema.json#/definitions/permission" }
+        },
+        "locale": { "type": "string", "maxLength": 32 },
+        "themeTokens": { "type": "object", "additionalProperties": true },
+        "storageQuotaBytes": { "type": "integer", "minimum": 0, "maximum": 10485760 },
+        "network": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "domains": {
+              "type": "array",
+              "maxItems": 32,
+              "items": { "type": "string", "pattern": "^https://[^/?#@\\s]+$", "maxLength": 256 }
+            },
+            "methods": {
+              "type": "array",
+              "maxItems": 2,
+              "items": { "type": "string", "enum": ["GET", "POST"] }
+            }
+          }
+        }
+      }
+    },
+    "caps": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "standard": { "type": "boolean" },
+        "custom": { "type": "boolean" },
+        "checkpoint": { "type": "boolean" },
+        "storage": { "type": "boolean" },
+        "network": { "type": "boolean" },
+        "commands": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 32,
+          "items": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9._:-]{0,63}$" }
+        }
+      }
+    },
+    "readyPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["worldId", "runtimeVersion", "saveSchemaVersion", "capabilities"],
+      "properties": {
+        "worldId": { "$ref": "world-entry.schema.json#/definitions/worldId" },
+        "runtimeVersion": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]{0,63}$"
+        },
+        "saveSchemaVersion": { "type": "integer", "minimum": 0 },
+        "capabilities": { "$ref": "#/definitions/caps" }
+      }
+    },
+    "startPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seed"],
+      "properties": {
+        "seed": { "type": "integer" },
+        "context": { "$ref": "world-runtime.schema.json#/definitions/runContext" }
+      }
+    },
+    "restorePayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["snapshot", "summary", "pluginVersion"],
+      "properties": {
+        "snapshot": { "$ref": "world-runtime.schema.json#/definitions/runSnapshot" },
+        "summary": { "$ref": "world-runtime.schema.json#/definitions/checkpointSummary" },
+        "pluginVersion": { "$ref": "world-entry.schema.json#/definitions/semver" },
+        "snapshotVersion": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "dispatchPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command"],
+      "properties": {
+        "command": { "$ref": "world-runtime.schema.json#/definitions/runtimeCommand" }
+      }
+    },
+    "emptyPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "disposePayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reason": { "type": "string", "maxLength": 64 }
+      }
+    },
+    "wireResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "view": { "$ref": "world-runtime.schema.json#/definitions/stateView" },
+        "snapshot": { "$ref": "world-runtime.schema.json#/definitions/runSnapshot" },
+        "terminal": { "$ref": "world-runtime.schema.json#/definitions/finishSummary" },
+        "summary": { "$ref": "world-runtime.schema.json#/definitions/checkpointSummary" }
+      },
+      "anyOf": [
+        { "required": ["view"] },
+        { "required": ["snapshot"] }
+      ]
+    },
+    "runtimeOkResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok", "result"],
+      "properties": {
+        "ok": { "const": true },
+        "result": { "$ref": "#/definitions/wireResult" }
+      }
+    },
+    "runtimeErrResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok", "error"],
+      "properties": {
+        "ok": { "const": false },
+        "error": { "$ref": "world-runtime.schema.json#/definitions/runtimeError" }
+      }
+    },
+    "hostOkResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok"],
+      "properties": {
+        "ok": { "const": true },
+        "result": {}
+      }
+    },
+    "hostErrResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok", "error"],
+      "properties": {
+        "ok": { "const": false },
+        "error": { "$ref": "world-runtime.schema.json#/definitions/runtimeError" }
+      }
+    },
+    "resizePayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1, "maximum": 16384 },
+        "height": { "type": "integer", "minimum": 1, "maximum": 16384 },
+        "dpr": { "type": "number", "minimum": 0.1, "maximum": 10 }
+      }
+    },
+    "visibilityPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["visible"],
+      "properties": { "visible": { "type": "boolean" } }
+    },
+    "updatePayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "view": { "$ref": "world-runtime.schema.json#/definitions/stateView" },
+        "summary": { "$ref": "world-runtime.schema.json#/definitions/checkpointSummary" },
+        "snapshot": { "$ref": "world-runtime.schema.json#/definitions/runSnapshot" }
+      },
+      "anyOf": [
+        { "required": ["view"] },
+        { "required": ["summary"] },
+        { "required": ["snapshot"] }
+      ]
+    },
+    "checkpointPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["snapshot"],
+      "properties": {
+        "snapshot": { "$ref": "world-runtime.schema.json#/definitions/runSnapshot" },
+        "summary": { "$ref": "world-runtime.schema.json#/definitions/checkpointSummary" }
+      }
+    },
+    "finishPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary"],
+      "properties": {
+        "summary": { "$ref": "world-runtime.schema.json#/definitions/finishSummary" }
+      }
+    },
+    "exitPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason"],
+      "properties": {
+        "reason": { "type": "string", "enum": ["home", "give-up", "error"] },
+        "message": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "storageKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9._-]+$"
+    },
+    "storageGetPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key"],
+      "properties": { "key": { "$ref": "#/definitions/storageKey" } }
+    },
+    "storageSetPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "value"],
+      "properties": {
+        "key": { "$ref": "#/definitions/storageKey" },
+        "value": {}
+      }
+    },
+    "netRequestPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "method"],
+      "properties": {
+        "url": { "type": "string", "maxLength": 2048, "pattern": "^https://[^\\s]+$" },
+        "method": { "type": "string", "enum": ["GET", "POST"] },
+        "headers": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Za-z-]+$" },
+          "additionalProperties": { "type": "string", "maxLength": 1024 }
+        },
+        "body": { "type": "string", "maxLength": 262144 },
+        "timeoutMs": { "type": "integer", "minimum": 1000, "maximum": 10000 }
+      }
+    },
+    "notifyPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": { "text": { "type": "string", "maxLength": 500 } }
+    },
+    "runtimeInit": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "id"],
+          "properties": {
+            "type": { "const": "runtime.init" },
+            "payload": { "$ref": "#/definitions/initPayload" }
+          }
+        }
+      ]
+    },
+    "runtimeReady": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "replyTo"],
+          "properties": {
+            "type": { "const": "runtime.ready" },
+            "payload": { "$ref": "#/definitions/readyPayload" }
+          }
+        }
+      ]
+    },
+    "runtimeDispose": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload"],
+          "not": { "required": ["id"] },
+          "properties": {
+            "type": { "const": "runtime.dispose" },
+            "payload": { "$ref": "#/definitions/disposePayload" }
+          }
+        }
+      ]
+    },
+    "runtimeStart": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "id"],
+          "properties": {
+            "type": { "const": "runtime.start" },
+            "payload": { "$ref": "#/definitions/startPayload" }
+          }
+        }
+      ]
+    },
+    "runtimeRestore": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "id"],
+          "properties": {
+            "type": { "const": "runtime.restore" },
+            "payload": { "$ref": "#/definitions/restorePayload" }
+          }
+        }
+      ]
+    },
+    "runtimeSerialize": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "id"],
+          "properties": {
+            "type": { "const": "runtime.serialize" },
+            "payload": { "$ref": "#/definitions/emptyPayload" }
+          }
+        }
+      ]
+    },
+    "runtimeDispatch": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "id"],
+          "properties": {
+            "type": { "const": "runtime.dispatch" },
+            "payload": { "$ref": "#/definitions/dispatchPayload" }
+          }
+        }
+      ]
+    },
+    "runtimeResult": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "replyTo"],
+          "properties": {
+            "type": { "const": "runtime.result" },
+            "payload": {
+              "oneOf": [
+                { "$ref": "#/definitions/runtimeOkResult" },
+                { "$ref": "#/definitions/runtimeErrResult" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "hostResize": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload"],
+          "not": { "required": ["id"] },
+          "properties": {
+            "type": { "const": "host.resize" },
+            "payload": { "$ref": "#/definitions/resizePayload" }
+          }
+        }
+      ]
+    },
+    "hostVisibility": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload"],
+          "not": { "required": ["id"] },
+          "properties": {
+            "type": { "const": "host.visibility" },
+            "payload": { "$ref": "#/definitions/visibilityPayload" }
+          }
+        }
+      ]
+    },
+    "hostResult": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "replyTo"],
+          "properties": {
+            "type": { "const": "host.result" },
+            "payload": {
+              "oneOf": [
+                { "$ref": "#/definitions/hostOkResult" },
+                { "$ref": "#/definitions/hostErrResult" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "runUpdate": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload"],
+          "not": { "required": ["id"] },
+          "properties": {
+            "type": { "const": "run.update" },
+            "payload": { "$ref": "#/definitions/updatePayload" }
+          }
+        }
+      ]
+    },
+    "runCheckpoint": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "id"],
+          "properties": {
+            "type": { "const": "run.checkpoint" },
+            "payload": { "$ref": "#/definitions/checkpointPayload" }
+          }
+        }
+      ]
+    },
+    "runFinish": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "id"],
+          "properties": {
+            "type": { "const": "run.finish" },
+            "payload": { "$ref": "#/definitions/finishPayload" }
+          }
+        }
+      ]
+    },
+    "runExit": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "id"],
+          "properties": {
+            "type": { "const": "run.exit" },
+            "payload": { "$ref": "#/definitions/exitPayload" }
+          }
+        }
+      ]
+    },
+    "hostStorageGet": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "id"],
+          "properties": {
+            "type": { "const": "host.storage.get" },
+            "payload": { "$ref": "#/definitions/storageGetPayload" }
+          }
+        }
+      ]
+    },
+    "hostStorageSet": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "id"],
+          "properties": {
+            "type": { "const": "host.storage.set" },
+            "payload": { "$ref": "#/definitions/storageSetPayload" }
+          }
+        }
+      ]
+    },
+    "hostNetRequest": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "id"],
+          "properties": {
+            "type": { "const": "host.net.request" },
+            "payload": { "$ref": "#/definitions/netRequestPayload" }
+          }
+        }
+      ]
+    },
+    "hostNotify": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "id"],
+          "properties": {
+            "type": { "const": "host.notify" },
+            "payload": { "$ref": "#/definitions/notifyPayload" }
+          }
+        }
+      ]
+    },
+    "hostMetaSummary": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "id"],
+          "properties": {
+            "type": { "const": "host.metaSummary" },
+            "payload": { "$ref": "#/definitions/emptyPayload" }
+          }
+        }
+      ]
+    },
+    "hostTalentPool": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "id"],
+          "properties": {
+            "type": { "const": "host.talentPool" },
+            "payload": { "$ref": "#/definitions/emptyPayload" }
+          }
+        }
+      ]
+    },
+    "hostBondTalentIds": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload", "id"],
+          "properties": {
+            "type": { "const": "host.bondTalentIds" },
+            "payload": { "$ref": "#/definitions/emptyPayload" }
+          }
+        }
+      ]
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/definitions/runtimeInit" },
+    { "$ref": "#/definitions/runtimeReady" },
+    { "$ref": "#/definitions/runtimeDispose" },
+    { "$ref": "#/definitions/runtimeStart" },
+    { "$ref": "#/definitions/runtimeRestore" },
+    { "$ref": "#/definitions/runtimeSerialize" },
+    { "$ref": "#/definitions/runtimeDispatch" },
+    { "$ref": "#/definitions/runtimeResult" },
+    { "$ref": "#/definitions/hostResize" },
+    { "$ref": "#/definitions/hostVisibility" },
+    { "$ref": "#/definitions/hostResult" },
+    { "$ref": "#/definitions/runUpdate" },
+    { "$ref": "#/definitions/runCheckpoint" },
+    { "$ref": "#/definitions/runFinish" },
+    { "$ref": "#/definitions/runExit" },
+    { "$ref": "#/definitions/hostStorageGet" },
+    { "$ref": "#/definitions/hostStorageSet" },
+    { "$ref": "#/definitions/hostNetRequest" },
+    { "$ref": "#/definitions/hostNotify" },
+    { "$ref": "#/definitions/hostMetaSummary" },
+    { "$ref": "#/definitions/hostTalentPool" },
+    { "$ref": "#/definitions/hostBondTalentIds" }
+  ]
+}

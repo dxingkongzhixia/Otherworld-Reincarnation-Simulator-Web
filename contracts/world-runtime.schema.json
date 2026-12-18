@@ -1,0 +1,435 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://isekai-rebirth.local/contracts/world-runtime.schema.json",
+  "title": "Isekai E5 WorldRuntime / StateView",
+  "description": "Root schema is RuntimeResult. WorldRuntime methods are documented in docs/PLUGIN-WORLDS.md; the data crossing the boundary is frozen here.",
+  "definitions": {
+    "attrKey": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,31}$"
+    },
+    "extensionErrorCode": {
+      "type": "string",
+      "enum": [
+        "WORLD_UNAVAILABLE",
+        "RUNTIME_HANDSHAKE_TIMEOUT",
+        "RUNTIME_TIMEOUT",
+        "RUNTIME_PROTOCOL_ERROR",
+        "RUNTIME_CRASHED",
+        "RUNTIME_DISPOSED",
+        "RUNTIME_MESSAGE_TOO_LARGE",
+        "RUNTIME_RATE_LIMITED",
+        "RUN_SNAPSHOT_TOO_LARGE",
+        "RUN_SNAPSHOT_INVALID",
+        "RUN_RESTORE_FAILED",
+        "RUN_SNAPSHOT_VERSION_UNSUPPORTED",
+        "PLUGIN_NOT_INSTALLED",
+        "PLUGIN_DISABLED",
+        "PLUGIN_VERSION_INCOMPATIBLE",
+        "PLUGIN_API_INCOMPATIBLE",
+        "SDK_VERSION_INCOMPATIBLE",
+        "PLUGIN_WORLD_NOT_FOUND",
+        "PLUGIN_PERMISSION_DENIED",
+        "PLUGIN_STORAGE_QUOTA_EXCEEDED",
+        "PLUGIN_STORAGE_INVALID",
+        "PLUGIN_STORAGE_ERROR",
+        "PLUGIN_NETWORK_DENIED",
+        "PLUGIN_NETWORK_TIMEOUT",
+        "PLUGIN_NETWORK_ERROR",
+        "PLUGIN_PACKAGE_INVALID",
+        "PLUGIN_PACKAGE_TOO_LARGE",
+        "PLUGIN_PACKAGE_TOO_MANY_FILES",
+        "PLUGIN_PACKAGE_RATIO_EXCEEDED",
+        "PLUGIN_PACKAGE_PATH_INVALID",
+        "PLUGIN_PACKAGE_TYPE_DENIED",
+        "PLUGIN_PACKAGE_HASH_MISMATCH",
+        "PLUGIN_PACKAGE_ENTRY_MISSING",
+        "PLUGIN_PACKAGE_DUPLICATE_ENTRY",
+        "PLUGIN_PACKAGE_CONFLICT",
+        "PLUGIN_MANIFEST_INVALID",
+        "PLUGIN_WORLD_CONFLICT",
+        "PLUGIN_LIBRARY_ERROR",
+        "UNKNOWN_METHOD",
+        "CAPABILITY_NOT_GRANTED",
+        "CHECKPOINT_REJECTED"
+      ]
+    },
+    "runtimeError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "retryable"],
+      "properties": {
+        "code": { "$ref": "#/definitions/extensionErrorCode" },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "retryable": { "type": "boolean" },
+        "details": { "type": "object", "additionalProperties": true }
+      }
+    },
+    "errorView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "$ref": "#/definitions/extensionErrorCode" },
+        "message": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "attrView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "value"],
+      "properties": {
+        "key": { "$ref": "#/definitions/attrKey" },
+        "label": { "type": "string", "maxLength": 64 },
+        "value": { "type": "integer" },
+        "initial": { "type": "integer" },
+        "min": { "type": ["integer", "null"] },
+        "max": { "type": ["integer", "null"] },
+        "generic": { "type": "boolean" }
+      }
+    },
+    "resourceView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "value"],
+      "properties": {
+        "key": { "$ref": "#/definitions/attrKey" },
+        "label": { "type": "string", "maxLength": 64 },
+        "value": { "type": "integer" },
+        "initial": { "type": "integer" },
+        "min": { "type": ["integer", "null"] },
+        "max": { "type": ["integer", "null"] }
+      }
+    },
+    "hudView": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "attrs": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 64,
+          "items": { "$ref": "#/definitions/attrKey" }
+        },
+        "resources": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 64,
+          "items": { "$ref": "#/definitions/attrKey" }
+        }
+      }
+    },
+    "choiceView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "yes": { "type": "boolean" }
+      }
+    },
+    "logEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["content"],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 0 },
+        "year": { "type": "integer" },
+        "eventId": {
+          "anyOf": [
+            { "$ref": "common.schema.json#/definitions/id" },
+            { "type": "integer" }
+          ]
+        },
+        "content": { "type": "string", "maxLength": 20000 },
+        "delta": { "type": "string", "maxLength": 2000 },
+        "current": { "type": "boolean" },
+        "choices": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "$ref": "#/definitions/choiceView" }
+        }
+      }
+    },
+    "controls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canProceed", "choices", "canGiveUp"],
+      "properties": {
+        "canProceed": { "type": "boolean" },
+        "choices": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "$ref": "#/definitions/choiceView" }
+        },
+        "canGiveUp": { "type": "boolean" }
+      }
+    },
+    "setupTalent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "integer", "minimum": 0 },
+        "name": { "type": "string", "maxLength": 128 },
+        "content": { "type": "string", "maxLength": 1000 },
+        "rarity": { "type": "integer", "minimum": 0, "maximum": 3 }
+      }
+    },
+    "setupAttrRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "value"],
+      "properties": {
+        "key": { "$ref": "#/definitions/attrKey" },
+        "label": { "type": "string", "maxLength": 64 },
+        "value": { "type": "integer" },
+        "generic": { "type": "boolean" },
+        "minusDisabled": { "type": "boolean" },
+        "plusDisabled": { "type": "boolean" }
+      }
+    },
+    "setupView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step"],
+      "properties": {
+        "step": { "type": "string", "enum": ["talents", "attrs", "custom"] },
+        "statusText": { "type": "string", "maxLength": 500 },
+        "talents": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["shown", "chosenIds", "canSubmit"],
+          "properties": {
+            "shown": {
+              "type": "array",
+              "maxItems": 32,
+              "items": { "$ref": "#/definitions/setupTalent" }
+            },
+            "chosenIds": {
+              "type": "array",
+              "maxItems": 32,
+              "items": { "type": "integer", "minimum": 0 }
+            },
+            "canSubmit": { "type": "boolean" },
+            "canRefresh": { "type": "boolean" },
+            "canSelectAll": { "type": "boolean" }
+          }
+        },
+        "attrs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["points", "rows"],
+          "properties": {
+            "points": { "type": "integer", "minimum": 0 },
+            "rows": {
+              "type": "array",
+              "maxItems": 64,
+              "items": { "$ref": "#/definitions/setupAttrRow" }
+            },
+            "chosenTalents": {
+              "type": "array",
+              "maxItems": 32,
+              "items": { "$ref": "#/definitions/setupTalent" }
+            },
+            "canRoll": { "type": "boolean" },
+            "canSubmit": { "type": "boolean" }
+          }
+        },
+        "custom": { "type": "object", "additionalProperties": true }
+      }
+    },
+    "worldRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "$ref": "world-entry.schema.json#/definitions/worldId" },
+        "name": { "type": "string", "maxLength": 128 }
+      }
+    },
+    "stateView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "phase", "world", "year", "eventsPlayed", "finished", "reason",
+        "attrs", "resources", "log", "controls", "uiMode"
+      ],
+      "properties": {
+        "phase": { "type": "string", "enum": ["setup", "playing", "ended", "error"] },
+        "world": { "$ref": "#/definitions/worldRef" },
+        "year": { "type": "integer", "minimum": 0 },
+        "eventsPlayed": { "type": "integer", "minimum": 0 },
+        "finished": { "type": "boolean" },
+        "reason": { "type": "string", "maxLength": 500 },
+        "attrs": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/definitions/attrView" }
+        },
+        "resources": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/definitions/resourceView" }
+        },
+        "hud": { "$ref": "#/definitions/hudView" },
+        "log": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": { "$ref": "#/definitions/logEntry" }
+        },
+        "controls": { "$ref": "#/definitions/controls" },
+        "setup": { "$ref": "#/definitions/setupView" },
+        "uiMode": { "type": "string", "enum": ["host", "custom"] },
+        "error": { "$ref": "#/definitions/errorView" }
+      }
+    },
+    "finishSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["worldId", "year", "eventsPlayed", "reason"],
+      "properties": {
+        "worldId": { "$ref": "world-entry.schema.json#/definitions/worldId" },
+        "label": { "type": "string", "maxLength": 200 },
+        "year": { "type": "integer", "minimum": 0 },
+        "eventsPlayed": { "type": "integer", "minimum": 0 },
+        "reason": { "type": "string", "maxLength": 200 },
+        "seed": { "type": "integer" },
+        "attrs": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+          "additionalProperties": { "type": "integer" }
+        },
+        "resources": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+          "additionalProperties": { "type": "integer" }
+        },
+        "talents": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "type": "string", "maxLength": 128 }
+        },
+        "lastContent": { "type": "string", "maxLength": 20000 },
+        "summaryText": { "type": "string", "maxLength": 40000 }
+      }
+    },
+    "runSnapshot": {
+      "description": "Opaque JSON object owned by the runtime. Host only JSON round-trips it and enforces the 512 KiB serialized limit.",
+      "type": "object",
+      "additionalProperties": true
+    },
+    "checkpointSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["year", "eventsPlayed", "reason"],
+      "properties": {
+        "year": { "type": "integer", "minimum": 0 },
+        "eventsPlayed": { "type": "integer", "minimum": 0 },
+        "reason": { "type": "string", "maxLength": 200 },
+        "label": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "runtimeCommand": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "yes"],
+          "properties": {
+            "type": { "const": "choose" },
+            "yes": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": { "type": { "const": "proceed" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": { "type": { "const": "giveUp" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "step", "action"],
+          "properties": {
+            "type": { "const": "setup" },
+            "step": { "type": "string", "enum": ["talents", "attrs", "custom"] },
+            "action": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "payload": { "type": "object", "additionalProperties": true }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "name"],
+          "properties": {
+            "type": { "const": "custom" },
+            "name": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9._:-]{0,63}$" },
+            "args": { "type": "object", "additionalProperties": true }
+          }
+        }
+      ]
+    },
+    "runContext": {
+      "description": "Optional sanitized host context for runtime.start. Fields are present only when declared and granted.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "locale": { "type": "string", "maxLength": 32 },
+        "themeTokens": { "type": "object", "additionalProperties": true },
+        "host": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "metaSummary": { "type": "object", "additionalProperties": true },
+            "talentPool": {
+              "type": "array",
+              "maxItems": 32,
+              "items": { "$ref": "#/definitions/setupTalent" }
+            },
+            "bondTalentIds": {
+              "type": "array",
+              "maxItems": 64,
+              "items": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    },
+    "runtimeResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["view"],
+      "properties": {
+        "view": { "$ref": "#/definitions/stateView" },
+        "terminal": { "$ref": "#/definitions/finishSummary" },
+        "snapshot": { "$ref": "#/definitions/runSnapshot" },
+        "raw": {
+          "description": "LocalCoreRuntime-only escape hatch for host-internal code. Never crosses WRP and is never handed to plugins.",
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["view"],
+  "properties": {
+    "view": { "$ref": "#/definitions/stateView" },
+    "terminal": { "$ref": "#/definitions/finishSummary" },
+    "snapshot": { "$ref": "#/definitions/runSnapshot" },
+    "raw": {
+      "description": "LocalCoreRuntime-only escape hatch for host-internal code. Never crosses WRP and is never handed to plugins.",
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}

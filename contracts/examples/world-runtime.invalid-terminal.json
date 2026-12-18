@@ -1,0 +1,16 @@
+{
+  "view": {
+    "phase": "ended",
+    "world": { "id": "magic", "name": "魔幻世界" },
+    "year": 18,
+    "eventsPlayed": 7,
+    "finished": true,
+    "reason": "寿终正寝",
+    "attrs": [],
+    "resources": [],
+    "log": [],
+    "controls": { "canProceed": false, "choices": [], "canGiveUp": false },
+    "uiMode": "host"
+  },
+  "terminal": { "label": "魔幻世界", "year": 18, "eventsPlayed": 7, "reason": "寿终正寝" }
+}

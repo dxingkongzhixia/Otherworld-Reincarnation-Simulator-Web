@@ -16,6 +16,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -34,7 +35,40 @@ const SECRET_KEYS = new Set([
   'providerkey', 'provider_key', 'openaikey', 'openai_api_key',
   'authorization', 'bearer',
 ]);
-const ALLOWED_WORLDS = new Set(['magic', 'xiuxian', 'city']);
+// ADR-0125 M0: activeRun.world is any registered world id (core/content/plugin canonical).
+const WORLD_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const PLUGIN_WORLD_ID_RE = /^px-[0-9a-f]{8}-[a-z0-9][a-z0-9_-]{0,51}$/;
+const PACKAGE_PATH_RE = /^[A-Za-z0-9_](?:[A-Za-z0-9._-]|\/(?=[A-Za-z0-9_]))*$/;
+const PACKAGE_LIMITS = {
+  maxPackageBytes: 8388608,
+  maxTotalBytes: 16777216,
+  maxFileBytes: 4194304,
+  maxFiles: 256,
+  maxCompressionRatio: 100,
+};
+const RUN_SNAPSHOT_MAX_BYTES = 524288;
+const WRP_MESSAGE_MAX_BYTES = 262144;
+const MIME_BY_EXT = {
+  '.json': 'application/json',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav',
+  '.webm': 'audio/webm',
+};
+const EXTENSION_SCHEMAS = new Set([
+  'plugin-manifest.schema.json', 'plugin-package.schema.json', 'world-entry.schema.json',
+  'world-runtime.schema.json', 'wrp-message.schema.json', 'plugin-run.schema.json',
+]);
+const LEGACY_EXTENSION_KEYS = new Set([
+  'eventpack', 'event_pack', 'packsready', 'plugin_state', 'packsready',
+]);
 const ALLOWED_SECTIONS = new Set([
   'profile', 'active_run', 'lives', 'life_events',
   'award_rains', 'award_balls', 'plugin_state',
@@ -47,6 +81,18 @@ const EXPECTED_INVALID_KEYWORD = {
   url: 'pattern',
   task: 'enum',
   oversize: 'maxLength',
+  api: 'const',
+  'data-mode': 'const',
+  'too-big': 'maximum',
+  path: 'pattern',
+  mime: 'enum',
+  phase: 'enum',
+  terminal: 'required',
+  extra: 'additionalProperties',
+  'world-permission': 'contains',
+  version: 'const',
+  nonce: 'minLength',
+  result: 'enum',
 };
 
 // ADR-0060: the AI boundary is text in / text out, and the credential stays
@@ -309,10 +355,229 @@ function checkPluginManifest(manifest, phaseErrors) {
   if (manifest.storage && manifest.storage.quotaBytes > 10 * 1024 * 1024) {
     phaseErrors.push(fail('storage.quotaBytes exceeds 10 MiB', { path: '/storage/quotaBytes' }));
   }
-  const entry = String(manifest.entry || '');
-  if (entry.includes('..') || entry.includes('/') || entry.includes('\\')) {
-    phaseErrors.push(fail('plugin entry must be a basename without traversal', { path: '/entry' }));
+  const worlds = Array.isArray(manifest.worlds) ? manifest.worlds : [];
+  const ui = Array.isArray(manifest.ui) ? manifest.ui : [];
+  if (worlds.length && !perms.includes('content:worlds')) {
+    phaseErrors.push(fail('worlds require content:worlds', { path: '/permissions' }));
   }
+  if (perms.includes('content:worlds') && !worlds.length) {
+    phaseErrors.push(fail('content:worlds requires at least one world', { path: '/worlds' }));
+  }
+  const hasRuntimeWorld = worlds.some((w) => w && typeof w.runtime === 'string');
+  if (hasRuntimeWorld && !perms.includes('world:runtime')) {
+    phaseErrors.push(fail('a runtime world requires world:runtime', { path: '/permissions' }));
+  }
+  if (perms.includes('world:runtime') && !hasRuntimeWorld) {
+    phaseErrors.push(fail('world:runtime requires at least one runtime world', { path: '/worlds' }));
+  }
+  if (ui.length && !perms.includes('ui:slots')) {
+    phaseErrors.push(fail('ui contributions require ui:slots', { path: '/permissions' }));
+  }
+  if (perms.includes('ui:slots') && !ui.length) {
+    phaseErrors.push(fail('ui:slots requires at least one ui contribution', { path: '/ui' }));
+  }
+  const localIds = new Set();
+  const canonicalIds = new Set();
+  const hash8 = crypto.createHash('sha256').update(String(manifest.id || '')).digest('hex').slice(0, 8);
+  for (const [i, world] of worlds.entries()) {
+    const at = `/worlds/${i}`;
+    if (!world || typeof world !== 'object') continue;
+    if (localIds.has(world.id)) {
+      phaseErrors.push(fail(`duplicate local world id: ${world.id}`, { path: `${at}/id` }));
+    }
+    localIds.add(world.id);
+    const canonical = `px-${hash8}-${String(world.id || '')}`.slice(0, 64);
+    if (canonicalIds.has(canonical)) {
+      phaseErrors.push(fail(`canonical world id collision after truncation: ${canonical}`, { path: `${at}/id` }));
+    }
+    canonicalIds.add(canonical);
+    for (const field of ['runtime', 'data', 'icon']) {
+      if (typeof world[field] === 'string' && !PACKAGE_PATH_RE.test(world[field])) {
+        phaseErrors.push(fail(`unsafe package path in worlds[${i}].${field}`, { path: `${at}/${field}` }));
+      }
+    }
+    if (typeof world.data === 'string') {
+      if (world.flow !== undefined && world.flow !== 'standard') {
+        phaseErrors.push(fail('declarative worlds must use flow=standard', { path: `${at}/flow` }));
+      }
+      if (world.uiMode !== undefined && world.uiMode !== 'host') {
+        phaseErrors.push(fail('declarative worlds must use uiMode=host', { path: `${at}/uiMode` }));
+      }
+      if (world.runtime !== undefined) {
+        phaseErrors.push(fail('a world cannot declare both runtime and data', { path: at }));
+      }
+    }
+  }
+  const slotIds = new Set();
+  for (const [i, item] of ui.entries()) {
+    const at = `/ui/${i}`;
+    if (!item || typeof item !== 'object') continue;
+    if (slotIds.has(item.id)) {
+      phaseErrors.push(fail(`duplicate ui contribution id: ${item.id}`, { path: `${at}/id` }));
+    }
+    slotIds.add(item.id);
+    if (typeof item.entry === 'string' && !PACKAGE_PATH_RE.test(item.entry)) {
+      phaseErrors.push(fail(`unsafe package path in ui[${i}].entry`, { path: `${at}/entry` }));
+    }
+  }
+}
+
+function mimeForPath(file) {
+  const lower = String(file || '').toLowerCase();
+  const dot = lower.lastIndexOf('.');
+  return dot >= 0 ? MIME_BY_EXT[lower.slice(dot)] || null : null;
+}
+
+function checkPackagePath(p, at, phaseErrors) {
+  if (typeof p !== 'string') return;
+  if (!PACKAGE_PATH_RE.test(p) || p.length > 200) {
+    phaseErrors.push(fail(`${at}: unsafe or invalid package path`, { path: at }));
+  }
+}
+
+function checkPluginPackage(pkg, phaseErrors) {
+  const files = Array.isArray(pkg.files) ? pkg.files : [];
+  if (files.length > PACKAGE_LIMITS.maxFiles) {
+    phaseErrors.push(fail(`too many package files (max ${PACKAGE_LIMITS.maxFiles})`, { path: '/files' }));
+  }
+  const seen = new Set();
+  let total = 0;
+  for (const [i, file] of files.entries()) {
+    const at = `/files/${i}`;
+    if (!file || typeof file !== 'object') continue;
+    checkPackagePath(file.path, `${at}/path`, phaseErrors);
+    if (seen.has(file.path)) {
+      phaseErrors.push(fail(`duplicate package entry: ${file.path}`, { path: `${at}/path` }));
+    }
+    seen.add(file.path);
+    total += Number(file.bytes) || 0;
+    if (file.bytes > PACKAGE_LIMITS.maxFileBytes) {
+      phaseErrors.push(fail(`file exceeds ${PACKAGE_LIMITS.maxFileBytes} bytes`, { path: `${at}/bytes` }));
+    }
+    const expectedMime = mimeForPath(file.path);
+    if (!expectedMime || file.mime !== expectedMime) {
+      phaseErrors.push(fail(`mime does not match extension for ${file.path}`, { path: `${at}/mime` }));
+    }
+  }
+  if (!seen.has('manifest.json')) {
+    phaseErrors.push(fail('package must contain root manifest.json', { path: '/files' }));
+  }
+  const manifestEntry = files.find((f) => f && f.path === 'manifest.json');
+  if (manifestEntry && manifestEntry.mime !== 'application/json') {
+    phaseErrors.push(fail('manifest.json must be application/json', { path: '/files' }));
+  }
+  if (total !== pkg.totalBytes) {
+    phaseErrors.push(fail(`totalBytes ${pkg.totalBytes} must equal sum of file bytes ${total}`, { path: '/totalBytes' }));
+  }
+  if (pkg.totalBytes > PACKAGE_LIMITS.maxTotalBytes) {
+    phaseErrors.push(fail(`totalBytes exceeds ${PACKAGE_LIMITS.maxTotalBytes}`, { path: '/totalBytes' }));
+  }
+  if (pkg.packageBytes > PACKAGE_LIMITS.maxPackageBytes) {
+    phaseErrors.push(fail(`packageBytes exceeds ${PACKAGE_LIMITS.maxPackageBytes}`, { path: '/packageBytes' }));
+  }
+  if (pkg.packageBytes > 0 && pkg.totalBytes > pkg.packageBytes * PACKAGE_LIMITS.maxCompressionRatio) {
+    phaseErrors.push(fail(`compression ratio exceeds ${PACKAGE_LIMITS.maxCompressionRatio}:1`, { path: '/totalBytes' }));
+  }
+  const manifest = pkg.manifest || {};
+  const referenced = new Set();
+  for (const world of manifest.worlds || []) {
+    for (const field of ['runtime', 'data', 'icon']) {
+      if (world && typeof world[field] === 'string') referenced.add(world[field]);
+    }
+  }
+  for (const item of manifest.ui || []) {
+    if (item && typeof item.entry === 'string') referenced.add(item.entry);
+  }
+  for (const ref of referenced) {
+    if (!seen.has(ref)) {
+      phaseErrors.push(fail(`manifest references a file missing from package: ${ref}`, { path: '/files' }));
+    }
+  }
+}
+
+function checkRunSnapshot(snapshot, at, phaseErrors) {
+  if (snapshot === undefined) return;
+  let bytes;
+  try {
+    bytes = Buffer.byteLength(JSON.stringify(snapshot), 'utf8');
+  } catch {
+    phaseErrors.push(fail(`${at}: snapshot is not JSON serializable`, { path: at }));
+    return;
+  }
+  if (bytes > RUN_SNAPSHOT_MAX_BYTES) {
+    phaseErrors.push(fail(`${at}: snapshot exceeds ${RUN_SNAPSHOT_MAX_BYTES} bytes`, { path: at }));
+  }
+}
+
+function checkRuntimeResult(result, phaseErrors) {
+  checkRunSnapshot(result.snapshot, '/snapshot', phaseErrors);
+  const view = result.view;
+  if (!view || typeof view !== 'object') return;
+  if ((view.phase === 'ended') !== (view.finished === true)) {
+    phaseErrors.push(fail('view.finished must be true exactly when phase=ended', { path: '/view/finished' }));
+  }
+  if (view.phase !== 'playing' && view.phase !== 'setup' && view.phase !== 'error') {
+    // enum failures are reported by schema validation
+  }
+  if (result.terminal) {
+    if (result.terminal.worldId !== view.world?.id) {
+      phaseErrors.push(fail('terminal.worldId must equal view.world.id', { path: '/terminal/worldId' }));
+    }
+    if (view.phase !== 'ended' || !view.finished) {
+      phaseErrors.push(fail('terminal is only valid for an ended view', { path: '/terminal' }));
+    }
+  }
+  if (view.phase === 'playing') {
+    const current = (view.log || []).filter((e) => e && e.current === true);
+    if (current.length > 1) {
+      phaseErrors.push(fail('at most one log entry may be current', { path: '/view/log' }));
+    }
+  }
+}
+
+function checkWrpMessage(msg, phaseErrors) {
+  let bytes;
+  try {
+    bytes = Buffer.byteLength(JSON.stringify(msg), 'utf8');
+  } catch {
+    phaseErrors.push(fail('WRP message is not JSON serializable', { path: '/' }));
+    return;
+  }
+  if (bytes > WRP_MESSAGE_MAX_BYTES) {
+    phaseErrors.push(fail(`WRP message exceeds ${WRP_MESSAGE_MAX_BYTES} bytes`, { path: '/' }));
+  }
+  const payload = msg.payload || {};
+  checkRunSnapshot(payload.snapshot, '/payload/snapshot', phaseErrors);
+  if (payload.result && typeof payload.result === 'object') {
+    checkRunSnapshot(payload.result.snapshot, '/payload/result/snapshot', phaseErrors);
+  }
+  if (msg.type === 'runtime.ready' && payload.worldId !== undefined) {
+    // schema validates the id shape
+  }
+  if (msg.type === 'run.finish' && payload.summary && payload.summary.worldId === undefined) {
+    phaseErrors.push(fail('run.finish summary.worldId is required', { path: '/payload/summary' }));
+  }
+}
+
+function checkLegacyFree(base, data, phaseErrors, file) {
+  const visit = (value, at) => {
+    if (!value || typeof value !== 'object') return;
+    if (Array.isArray(value)) {
+      value.forEach((v, i) => visit(v, `${at}/${i}`));
+      return;
+    }
+    for (const [key, child] of Object.entries(value)) {
+      const lower = key.toLowerCase();
+      if (LEGACY_EXTENSION_KEYS.has(lower) || lower.startsWith('eventpack')) {
+        phaseErrors.push(fail(`${file}: legacy E4 field is not allowed in the v2 extension contract`, { file, path: `${at}/${key}` }));
+      }
+      if (typeof child === 'string' && /^(eventpack|packsready)(\.|$)/i.test(child)) {
+        phaseErrors.push(fail(`${file}: legacy E4 method is not allowed in the v2 extension contract`, { file, path: `${at}/${key}` }));
+      }
+      visit(child, `${at}/${key}`);
+    }
+  };
+  visit(data, '');
 }
 
 function checkLifeComplete(body, phaseErrors) {
@@ -663,13 +928,27 @@ function runBusiness(exampleFiles, schemas) {
       .sort((a, b) => b.length - a.length));
     if (schemaFile === 'save-snapshot.schema.json') {
       checkAwardRain(data.awardRain, '/awardRain', phaseErrors);
-      if (data.activeRun && !ALLOWED_WORLDS.has(data.activeRun.world)) {
-        phaseErrors.push(fail(`examples/${file}: invalid activeRun.world`, { file, path: '/activeRun/world' }));
-      }
-      if (data.activeRun && Array.isArray(data.activeRun.extras?.consumed)) {
-        for (const [i, id] of data.activeRun.extras.consumed.entries()) {
-          if (typeof id !== 'string') {
-            phaseErrors.push(fail(`examples/${file}: consumed[${i}] must be a string`, { file, path: `/activeRun/extras/consumed/${i}` }));
+      const run = data.activeRun;
+      if (run) {
+        const isPlugin = run.kind === 'plugin';
+        const worldRe = isPlugin ? PLUGIN_WORLD_ID_RE : WORLD_ID_RE;
+        if (!worldRe.test(run.world)) {
+          phaseErrors.push(fail(`examples/${file}: invalid activeRun.world`, { file, path: '/activeRun/world' }));
+        }
+        if (isPlugin) {
+          if (!run.pluginRun || run.pluginRun.snapshot === undefined) {
+            phaseErrors.push(fail(`examples/${file}: plugin run requires pluginRun.snapshot`, { file, path: '/activeRun/pluginRun' }));
+          } else {
+            checkRunSnapshot(run.pluginRun.snapshot, '/activeRun/pluginRun/snapshot', phaseErrors);
+          }
+        } else if (run.pluginRun !== undefined) {
+          phaseErrors.push(fail(`examples/${file}: non-plugin run cannot carry pluginRun`, { file, path: '/activeRun/pluginRun' }));
+        }
+        if (Array.isArray(run.extras?.consumed)) {
+          for (const [i, id] of run.extras.consumed.entries()) {
+            if (typeof id !== 'string') {
+              phaseErrors.push(fail(`examples/${file}: consumed[${i}] must be a string`, { file, path: `/activeRun/extras/consumed/${i}` }));
+            }
           }
         }
       }
@@ -700,6 +979,28 @@ function runBusiness(exampleFiles, schemas) {
     }
     if (schemaFile === 'ai-response.schema.json') {
       checkAiResponse(data, phaseErrors);
+    }
+    if (schemaFile === 'plugin-package.schema.json') {
+      checkPluginPackage(data, phaseErrors);
+      checkPluginManifest(data.manifest || {}, phaseErrors);
+    }
+    if (schemaFile === 'world-entry.schema.json') {
+      for (const field of ['runtime', 'data', 'icon']) {
+        if (typeof data[field] === 'string') checkPackagePath(data[field], `/${field}`, phaseErrors);
+      }
+    }
+    if (schemaFile === 'plugin-run.schema.json') {
+      checkRunSnapshot(data.snapshot, '/snapshot', phaseErrors);
+    }
+    if (schemaFile === 'world-runtime.schema.json') {
+      checkRuntimeResult(data, phaseErrors);
+    }
+    if (schemaFile === 'wrp-message.schema.json') {
+      checkWrpMessage(data, phaseErrors);
+    }
+    const baseName = path.basename(schemaFile, '.schema.json');
+    if (EXTENSION_SCHEMAS.has(schemaFile) && /^(plugin-|world-|wrp-)/.test(baseName)) {
+      checkLegacyFree(baseName, data, phaseErrors, `examples/${file}`);
     }
   }
   addPhase('business', {

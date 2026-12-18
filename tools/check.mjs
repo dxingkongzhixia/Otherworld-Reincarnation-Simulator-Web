@@ -43,10 +43,8 @@ const STEPS = [
   { id: 'store-runtime', category: 'storage', fast: true, cmd: 'node', args: ['tools/test_runtime.mjs'] },
   { id: 'store-ports', category: 'storage', fast: true, cmd: 'node', args: ['tools/test_store_ports.mjs'] },
   { id: 'embedded-python', category: 'ops', fast: true, cmd: 'python', args: ['tools/test_embedded_python.py'] },
-  { id: 'plugin-manifest', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_plugin_manifest.mjs'] },
-  { id: 'plugin-eventpack', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_plugin_eventpack.mjs'] },
-  { id: 'plugin-manager', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_plugin_manager.mjs'] },
-  { id: 'plugin-source', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_plugin_source.mjs'], requires: [SQL_DEPS] },
+  { id: 'extension-contracts', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_extension_contracts.mjs'] },
+  { id: 'm0-baseline', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_m0_baseline.mjs'] },
   { id: 'ai-policy', category: 'ai', fast: true, cmd: 'python', args: ['tools/test_ai_policy.py'] },
   { id: 'ai-service', category: 'ai', fast: true, cmd: 'node', args: ['tools/test_ai_service.mjs'] },
   { id: 'reverse-kit', category: 'reverse', fast: true, requiresSource: true, cmd: 'python', args: ['tools/test_reverse_kit.py'] },
@@ -83,10 +81,6 @@ const STEPS = [
   { id: 'local-entry', category: 'browser', fast: false, cmd: 'node', args: ['tools/test_local_entry.mjs'], requires: [CHROME, E2E_DEPS] },
   { id: 'remote-entry', category: 'browser', fast: false, cmd: 'node', args: ['tools/test_remote_entry.mjs'], requires: [CHROME, E2E_DEPS, API_LIBS] },
   { id: 'hosted-browser', category: 'browser', fast: false, cmd: 'node', args: ['tools/test_hosted_browser.mjs'], requires: [CHROME, E2E_DEPS, API_LIBS] },
-  { id: 'plugin-host', category: 'plugin', fast: false, cmd: 'node', args: ['tools/test_plugin_host.mjs'], requires: [CHROME, E2E_DEPS] },
-  { id: 'plugin-manager-ui', category: 'plugin', fast: false, cmd: 'node', args: ['tools/test_plugin_manager_ui.mjs'], requires: [CHROME, E2E_DEPS] },
-  { id: 'plugin-entry', category: 'plugin', fast: false, cmd: 'node', args: ['tools/test_plugin_entry.mjs'], requires: [CHROME, E2E_DEPS] },
-  { id: 'plugin-eventpack-browser', category: 'plugin', fast: false, cmd: 'node', args: ['tools/test_plugin_eventpack_browser.mjs'], requires: [CHROME, E2E_DEPS] },
 ];
 
 function parseArgs(argv) {

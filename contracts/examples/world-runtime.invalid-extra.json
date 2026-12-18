@@ -1,0 +1,16 @@
+{
+  "view": {
+    "phase": "playing",
+    "world": { "id": "magic", "name": "魔幻世界" },
+    "year": 0,
+    "eventsPlayed": 0,
+    "finished": false,
+    "reason": "",
+    "attrs": [],
+    "resources": [],
+    "log": [],
+    "controls": { "canProceed": true, "choices": [], "canGiveUp": true },
+    "uiMode": "host",
+    "unknown": true
+  }
+}

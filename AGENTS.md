@@ -3,7 +3,7 @@
 > 本项目是「异世界转生模拟器」APK 的逆向工程 + 网页复刻。
 > **任何新会话 / 接手的人，先读这份，再读 `docs/HANDOVER.md`（现状 + 下一步），最后按需查 `docs/INDEX.md`。**
 
-> **2026-12-19 插件平台路线（ADR-0125，已接受、待实施）**：旧插件平台（`web/plugins/*`、EventPack、v1 manifest、旧 `plugin_state`/源码库与旧测试）整体退役——**全部放弃、不兼容、不迁移、不双轨**。新平台按 `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md` 实施：E5 引擎运行时化（`WorldRuntime`/`StateView`）+ 沙箱世界运行时 + `web/extensions/` 新安装库/目录/包。下文旧 E4 规则仅约束尚未移除的遗留代码，不得作为新平台设计或兼容依据；新会话先读交接单顶部。
+> **2026-12-19 插件平台路线（ADR-0125：M0 已完成，M1–M5 待实施）**：旧插件平台（`web/plugins/*`、EventPack、v1 manifest、旧 `plugin_state`/源码库与旧测试）整体退役——**全部放弃、不兼容、不迁移、不双轨**。M0 已落地契约/限制/错误码/退役清单/行为护栏，**先读 `docs/PLUGIN-WORLDS.md`**（再读 `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`）。新平台按 ADR-0125 实施：E5 引擎运行时化（`WorldRuntime`/`StateView`）+ 沙箱世界运行时 + `web/extensions/` 新安装库/目录/包。下文旧 E4/旧插件规则仅描述尚未移除的遗留代码，不得作为新平台设计或兼容依据；旧 `test_plugin_*.mjs` 已删除，`web/plugins/*` 与 index 尾部旧插件标签待 M2/M5 删除。
 
 ---
 
@@ -97,8 +97,8 @@
 
 ```powershell
 cd D:\dshWork\isekai-rebirth-simulator-full-20261214
-node tools/check.mjs --json     # fast 总门禁（37 步）
-node tools/check.mjs --all --json  # 全量门禁（63 步，含浏览器/hosted）
+node tools/check.mjs --json     # fast 总门禁（选中 35 步：30 pass / 5 skip）
+node tools/check.mjs --all --json  # 全量门禁（选中 57 步：52 pass / 5 skip，含浏览器/hosted）
 node tools/simulate.mjs 60      # 引擎无头模拟（不需要浏览器）
 node tools/e2e.mjs xiuxian      # 主流程（Chrome 真实点击）
 node tools/e2e_meta.mjs         # 灵魂强化 + 灵魂羁绊
@@ -131,7 +131,8 @@ node tools/test_core_equivalence.mjs   # engine+meta 行为摘要
 node tools/test_engine_mechanics.mjs    # 引擎 E1 Mechanics 注册表与钩子
 node tools/test_engine_attributes.mjs   # 引擎 E2 属性/资源/HUD/事件通用字段
 node tools/test_mechanics_script.mjs      # 引擎 E3 机制脚本加载/白名单/版本校验
-node tools/test_plugin_eventpack.mjs      # 插件 E4 EventPack 校验/注入/权限/清理
+node tools/test_extension_contracts.mjs   # ADR-0125 M0：v2 manifest/package/world-entry/WRP/StateView/plugin-run 契约正反例与常量一致性
+node tools/test_m0_baseline.mjs           # ADR-0125 M0：核心事件流 digest、旧核心 run 恢复、标准 UI DOM/文案护栏
 node tools/test_designer_core.mjs         # 事件设计器核心（overlay/lint/布局/预览）
 node tools/test_app_flow.mjs           # run 序列化/恢复/人生流水
 node tools/test_app_boot.mjs           # 启动/存档探测
@@ -141,12 +142,6 @@ node tools/test_remote_store.mjs       # RemoteSqliteStore + hosted API
 node tools/test_hosted_browser.mjs     # 真实浏览器 + hosted API E2E
 node tools/test_export_import.mjs      # hosted 按用户 export/import
 node tools/test_hosted_votes.mjs       # hosted 跨用户投票统计 + 每 IP 一票 + XFF 信任边界
-node tools/test_plugin_manifest.mjs    # 插件 manifest 校验
-node tools/test_plugin_host.mjs        # 插件 sandbox/postMessage
-node tools/test_plugin_manager.mjs     # 插件安装/启用/状态
-node tools/test_plugin_manager_ui.mjs  # 插件管理 UI
-node tools/test_plugin_source.mjs      # 独立插件 source 存储
-node tools/test_plugin_entry.mjs       # 插件正式入口（真实 index.html，浏览器）
 python tools/test_deploy_templates.py  # 部署模板静态检查 + 健康巡检单测（fast gate）
 ```
 

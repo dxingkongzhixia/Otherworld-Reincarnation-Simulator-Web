@@ -33,6 +33,53 @@
         "status": { "type": "string", "enum": ["pending", "active", "completed", "cancelled"] },
         "balls": { "type": "array", "maxItems": 64, "items": { "$ref": "#/definitions/awardBall" } }
       }
+    },
+    "rootId": {
+      "anyOf": [
+        { "$ref": "common.schema.json#/definitions/id" },
+        { "type": "integer", "minimum": 0 }
+      ]
+    },
+    "runExtras": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["talentIds", "consumed", "eventsPlayed", "history"],
+      "properties": {
+        "talentIds": { "$ref": "common.schema.json#/definitions/integerArray" },
+        "consumed": { "$ref": "common.schema.json#/definitions/stringArray" },
+        "eventsPlayed": { "type": "integer", "minimum": 0 },
+        "history": { "type": "array", "maxItems": 10000, "items": { "type": "object", "additionalProperties": true } },
+        "mechanicsState": { "type": "object", "additionalProperties": true }
+      }
+    },
+    "engineActiveRun": {
+      "description": "ADR-0125: core/content run. kind may be absent (legacy) or 'engine'; structure is unchanged from pre-E5.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["world", "rootId", "seed", "save", "extras"],
+      "properties": {
+        "kind": { "const": "engine" },
+        "world": { "$ref": "world-entry.schema.json#/definitions/worldId" },
+        "rootId": { "$ref": "#/definitions/rootId" },
+        "seed": { "type": "integer" },
+        "save": { "type": "object", "additionalProperties": true },
+        "extras": { "$ref": "#/definitions/runExtras" }
+      }
+    },
+    "pluginActiveRun": {
+      "description": "ADR-0125: plugin world run. The host owns world/kind/extras; pluginRun.snapshot is an opaque, bounded JSON blob.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "world", "rootId", "seed", "save", "extras", "pluginRun"],
+      "properties": {
+        "kind": { "const": "plugin" },
+        "world": { "$ref": "world-entry.schema.json#/definitions/pluginWorldId" },
+        "rootId": { "$ref": "#/definitions/rootId" },
+        "seed": { "type": "integer" },
+        "save": { "type": "object", "additionalProperties": true },
+        "extras": { "$ref": "#/definitions/runExtras" },
+        "pluginRun": { "$ref": "plugin-run.schema.json" }
+      }
     }
   },
   "type": "object",
@@ -83,29 +130,8 @@
     "activeRun": {
       "anyOf": [
         { "type": "null" },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["world", "rootId", "seed", "save", "extras"],
-          "properties": {
-            "world": { "type": "string", "enum": ["magic", "xiuxian", "city"] },
-            "rootId": { "$ref": "common.schema.json#/definitions/id" },
-            "seed": { "type": "integer" },
-            "save": { "type": "object", "additionalProperties": true },
-            "extras": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["talentIds", "consumed", "eventsPlayed", "history"],
-              "properties": {
-                "talentIds": { "$ref": "common.schema.json#/definitions/integerArray" },
-                "consumed": { "$ref": "common.schema.json#/definitions/stringArray" },
-                "eventsPlayed": { "type": "integer", "minimum": 0 },
-                "history": { "type": "array", "maxItems": 10000, "items": { "type": "object", "additionalProperties": true } },
-                "mechanicsState": { "type": "object", "additionalProperties": true }
-              }
-            }
-          }
-        }
+        { "$ref": "#/definitions/engineActiveRun" },
+        { "$ref": "#/definitions/pluginActiveRun" }
       ]
     },
     "awardRain": {

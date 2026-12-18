@@ -1,0 +1,11 @@
+{
+  "format": "isekai-plugin",
+  "apiVersion": 2,
+  "id": "example.badmode",
+  "name": "数据世界声明自绘",
+  "version": "1.0.0",
+  "permissions": ["content:worlds"],
+  "worlds": [
+    { "id": "tiny", "name": "纸片小镇", "data": "worlds/tiny.json", "flow": "custom", "uiMode": "host" }
+  ]
+}

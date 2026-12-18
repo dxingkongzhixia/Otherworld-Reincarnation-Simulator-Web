@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://isekai-rebirth.local/contracts/plugin-run.schema.json",
+  "title": "Isekai v2 PluginRun checkpoint record",
+  "description": "The pluginRun field of an activeRun with kind=plugin. Snapshot is opaque, untrusted JSON owned by the runtime; summary is display-only untrusted data.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pluginId", "pluginVersion", "apiVersion", "runtimeVersion",
+    "snapshotVersion", "snapshot", "summary"
+  ],
+  "properties": {
+    "pluginId": { "$ref": "world-entry.schema.json#/definitions/pluginId" },
+    "pluginVersion": { "$ref": "world-entry.schema.json#/definitions/semver" },
+    "apiVersion": { "type": "integer", "const": 2 },
+    "runtimeVersion": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]{0,63}$"
+    },
+    "snapshotVersion": { "type": "integer", "minimum": 0 },
+    "snapshot": { "$ref": "world-runtime.schema.json#/definitions/runSnapshot" },
+    "summary": { "$ref": "world-runtime.schema.json#/definitions/checkpointSummary" }
+  }
+}

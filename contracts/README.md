@@ -1,6 +1,6 @@
 # v2 Contracts
 
-> JSON Schema 契约目录。当前口径：Schema v6 / 两模式（local、remote），ADR-0108 / ADR-0109；契约与 `contract-check` 已接入门禁。
+> JSON Schema 契约目录。当前口径：Schema v6 / 两模式（local、remote），ADR-0108 / ADR-0109；插件世界/扩展契约 v2 按 ADR-0125 M0 固化（见 `docs/PLUGIN-WORLDS.md`）。契约与 `contract-check` 已接入门禁。
 
 ## Schema
 
@@ -8,10 +8,15 @@
 |---|---|
 | `common.schema.json` | 通用 ID、时间、版本、能力定义 |
 | `runtime-context.schema.json` | Runtime 的环境信息（现行仅 local / remote 两模式） |
-| `save-snapshot.schema.json` | StorePort 的核心存档快照 |
+| `save-snapshot.schema.json` | v6 核心存档快照；`activeRun` 支持 core/content 旧结构与 plugin 分支（ADR-0125） |
 | `save-bundle.schema.json` | SQLite 导入导出的外层元信息 |
 | `store-error.schema.json` | 统一失败响应（`ok:false`、`requestId`、`error`、`meta`） |
-| `plugin-manifest.schema.json` | 玩家插件清单和权限 |
+| `plugin-manifest.schema.json` | **v2 插件 manifest**（`apiVersion: 2`，`format:"isekai-plugin"`；旧 v1 已退役） |
+| `world-entry.schema.json` | 世界条目（runtime/data 恰好一个、flow/uiMode、权限枚举、包内路径、规范世界 id、slot contribution） |
+| `plugin-package.schema.json` | 校验/解包后的不可变插件包描述符（manifest + files/hash/MIME + 字节限制） |
+| `world-runtime.schema.json` | E5 `RuntimeResult` / `StateView` / `RunContext` / `FinishSummary` / `RunSnapshot` / 命令 / 统一错误码 |
+| `wrp-message.schema.json` | WRP v2 宿主↔沙箱运行时消息（envelope、请求/应答约束、各消息 payload） |
+| `plugin-run.schema.json` | 插件世界 `activeRun.pluginRun`（opaque snapshot + summary + 版本） |
 | `api-v1.schema.json` | API v1 统一成功/失败响应封套 |
 | `api-life-complete.schema.json` | `/lives/complete` 请求体（含 `awardRain`） |
 | `ai-capability.schema.json` | 预留 AI 能力描述（provider 清单、task、styleTag、限额；不含 Key），ADR-0060 |
@@ -29,6 +34,7 @@
 - 时间统一使用 UTC ISO 8601；
 - 旧 v1/v4 存档已废弃、不迁移（ADR-0106/0107/0109）；当前只接受 v6（v5 库首开自动迁 v6，见 `docs/SAVE-FORMAT.md`）；
 - 修改 schema 必须同时新增 ADR、迁移说明和契约测试。
+- ADR-0125 M0 起：旧插件 v1 manifest/EventPack 不再接受；新的 `plugin-manifest` / `world-entry` / `plugin-package` / `world-runtime` / `wrp-message` / `plugin-run` 由 `tools/test_extension_contracts.mjs` 锁定常量/限制/旧协议拒绝，逐条 valid/invalid 样例由 `tools/contract-check.mjs --all` 校验。
 
 ### AI 边界（ADR-0060）
 

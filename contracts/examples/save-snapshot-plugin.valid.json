@@ -1,0 +1,95 @@
+{
+  "format": "isekai-save-snapshot",
+  "formatVersion": 6,
+  "revision": 18,
+  "updatedAt": "2026-12-13T15:00:00Z",
+  "profile": {
+    "level": 2,
+    "unExperience": 1200,
+    "useProgressExp": 36,
+    "attribute": 1,
+    "resetUnmber": 1,
+    "powerAtt": 8,
+    "wisdomAtt": 0,
+    "physiqueAtt": 8,
+    "familyAtt": 4,
+    "giftTalents": 0,
+    "giftsToday": 0,
+    "giftDay": "2026-12-13",
+    "usedCodes": [
+      "test"
+    ],
+    "roles": [
+      {
+        "id": 0,
+        "name": "白洛竹",
+        "rank": "SR",
+        "level": 2,
+        "exp": 40,
+        "giftMax": 10
+      },
+      {
+        "id": 1,
+        "name": "白洛竹",
+        "rank": "SSR",
+        "level": 0,
+        "exp": 0,
+        "giftMax": 10
+      }
+    ]
+  },
+  "activeRun": {
+    "kind": "plugin",
+    "world": "px-1a2b3c4d-arcadia",
+    "rootId": 0,
+    "seed": 123456,
+    "save": {},
+    "extras": {
+      "talentIds": [],
+      "consumed": [],
+      "eventsPlayed": 7,
+      "history": []
+    },
+    "pluginRun": {
+      "pluginId": "author.arcadia",
+      "pluginVersion": "1.2.0",
+      "apiVersion": 2,
+      "runtimeVersion": "arcadia-2026-12",
+      "snapshotVersion": 3,
+      "snapshot": {
+        "opaque": "plugin state JSON"
+      },
+      "summary": {
+        "year": 19,
+        "eventsPlayed": 7,
+        "reason": "",
+        "label": "第 19 年 · 酒馆"
+      }
+    }
+  },
+  "awardRain": {
+    "id": "rain-0001",
+    "seed": 12345,
+    "level": 2,
+    "totalExp": 20,
+    "collectedExp": 8,
+    "status": "active",
+    "balls": [
+      {
+        "id": 0,
+        "value": 8,
+        "kind": "white",
+        "side": "left",
+        "collectedAt": "2026-12-13T15:00:00Z"
+      },
+      {
+        "id": 1,
+        "value": 12,
+        "kind": "gold",
+        "side": "right",
+        "collectedAt": null
+      }
+    ]
+  },
+  "pluginState": {}
+}

@@ -1,0 +1,51 @@
+{
+  "view": {
+    "phase": "playing",
+    "world": { "id": "magic", "name": "魔幻世界" },
+    "year": 18,
+    "eventsPlayed": 7,
+    "finished": false,
+    "reason": "",
+    "attrs": [
+      { "key": "str", "label": "力量", "value": 12, "generic": true, "min": 0, "max": 100 },
+      { "key": "wit", "label": "智慧", "value": 8, "generic": true, "min": 0, "max": 100 },
+      { "key": "mag", "label": "体质", "value": 10, "generic": true, "min": 0, "max": 100 },
+      { "key": "fam", "label": "家境", "value": 4, "generic": true, "min": 0, "max": 100 }
+    ],
+    "resources": [
+      { "key": "gold", "label": "金币", "value": 30, "min": 0, "max": 999999 }
+    ],
+    "hud": { "attrs": ["str", "wit", "mag", "fam"], "resources": ["gold"] },
+    "log": [
+      {
+        "seq": 6,
+        "year": 17,
+        "eventId": "1000011",
+        "content": "你在集市上遇到一位老人。",
+        "delta": "属性 力量+1"
+      },
+      {
+        "seq": 7,
+        "year": 18,
+        "eventId": "1000012",
+        "content": "老人递给你两枚金币，要收下吗？",
+        "delta": "资源 金币+2",
+        "current": true,
+        "choices": [
+          { "id": "yes", "label": "收下", "yes": true },
+          { "id": "no", "label": "拒绝", "yes": false }
+        ]
+      }
+    ],
+    "controls": {
+      "canProceed": false,
+      "choices": [
+        { "id": "yes", "label": "收下", "yes": true },
+        { "id": "no", "label": "拒绝", "yes": false }
+      ],
+      "canGiveUp": true
+    },
+    "uiMode": "host"
+  },
+  "snapshot": { "version": 1, "eventId": "1000012", "year": 18 }
+}

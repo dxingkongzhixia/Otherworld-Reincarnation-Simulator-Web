@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://isekai-rebirth.local/contracts/plugin-package.schema.json",
+  "title": "Isekai v2 PluginPackageDescriptor",
+  "description": "Immutable descriptor produced after a plugin ZIP has been fully verified and unpacked in memory. Raw ZIP bytes are not stored as JSON; this record (plus the immutable file blobs keyed by packageSha256) is what PluginLibrary keeps.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format", "formatVersion", "apiVersion", "manifest", "files",
+    "packageBytes", "totalBytes", "packageSha256"
+  ],
+  "properties": {
+    "format": { "const": "isekai-plugin-package" },
+    "formatVersion": { "type": "integer", "const": 1 },
+    "apiVersion": { "type": "integer", "const": 2 },
+    "manifest": { "$ref": "plugin-manifest.schema.json" },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "bytes", "sha256", "mime"],
+        "properties": {
+          "path": { "$ref": "world-entry.schema.json#/definitions/packagePath" },
+          "bytes": { "type": "integer", "minimum": 0, "maximum": 4194304 },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "mime": {
+            "type": "string",
+            "enum": [
+              "application/json",
+              "text/javascript",
+              "text/css",
+              "image/png",
+              "image/jpeg",
+              "image/webp",
+              "image/gif",
+              "audio/mpeg",
+              "audio/ogg",
+              "audio/wav",
+              "audio/webm"
+            ]
+          }
+        }
+      }
+    },
+    "packageBytes": { "type": "integer", "minimum": 1, "maximum": 8388608 },
+    "totalBytes": { "type": "integer", "minimum": 1, "maximum": 16777216 },
+    "packageSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

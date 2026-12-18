@@ -1,0 +1,26 @@
+{
+  "v": 2,
+  "channel": "isekai-wrp",
+  "type": "runtime.result",
+  "surfaceId": "world:px-1a2b3c4d-arcadia",
+  "nonce": "hQ7n0J6m3rA9xY2B",
+  "replyTo": "req-2",
+  "payload": {
+    "ok": true,
+    "result": {
+      "view": {
+        "phase": "broken",
+        "world": { "id": "px-1a2b3c4d-arcadia", "name": "阿卡迪亚" },
+        "year": 1,
+        "eventsPlayed": 1,
+        "finished": false,
+        "reason": "",
+        "attrs": [],
+        "resources": [],
+        "log": [],
+        "controls": { "canProceed": true, "choices": [], "canGiveUp": true },
+        "uiMode": "host"
+      }
+    }
+  }
+}

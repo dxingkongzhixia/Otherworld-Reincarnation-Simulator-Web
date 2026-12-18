@@ -1,0 +1,11 @@
+{
+  "format": "isekai-plugin",
+  "apiVersion": 2,
+  "id": "example.both",
+  "name": "同时声明脚本与数据",
+  "version": "1.0.0",
+  "permissions": ["content:worlds", "world:runtime"],
+  "worlds": [
+    { "id": "tiny", "name": "纸片小镇", "data": "worlds/tiny.json", "runtime": "runtime/world.js" }
+  ]
+}

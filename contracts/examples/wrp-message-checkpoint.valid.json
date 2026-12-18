@@ -1,0 +1,12 @@
+{
+  "v": 2,
+  "channel": "isekai-wrp",
+  "type": "run.checkpoint",
+  "surfaceId": "world:px-1a2b3c4d-arcadia",
+  "nonce": "hQ7n0J6m3rA9xY2B",
+  "id": "cp-1",
+  "payload": {
+    "snapshot": { "hp": 12, "chapter": 2 },
+    "summary": { "year": 3, "eventsPlayed": 4, "reason": "", "label": "第 3 年 · 工坊" }
+  }
+}

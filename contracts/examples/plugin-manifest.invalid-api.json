@@ -1,0 +1,9 @@
+{
+  "format": "isekai-plugin",
+  "apiVersion": 1,
+  "id": "example.old",
+  "name": "旧版插件",
+  "version": "1.0.0",
+  "permissions": ["read:session", "content:worlds"],
+  "worlds": [{ "id": "old", "name": "旧世界", "data": "worlds/old.json" }]
+}

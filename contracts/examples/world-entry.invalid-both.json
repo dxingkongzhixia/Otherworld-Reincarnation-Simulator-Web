@@ -1,0 +1,6 @@
+{
+  "id": "tiny",
+  "name": "纸片小镇",
+  "data": "worlds/tiny.json",
+  "runtime": "runtime/world.js"
+}

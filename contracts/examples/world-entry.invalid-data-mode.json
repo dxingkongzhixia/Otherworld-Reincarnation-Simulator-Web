@@ -1,0 +1,7 @@
+{
+  "id": "tiny",
+  "name": "纸片小镇",
+  "data": "worlds/tiny.json",
+  "flow": "custom",
+  "uiMode": "host"
+}

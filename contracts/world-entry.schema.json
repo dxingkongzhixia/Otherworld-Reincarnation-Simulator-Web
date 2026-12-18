@@ -1,0 +1,136 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://isekai-rebirth.local/contracts/world-entry.schema.json",
+  "title": "Isekai v2 WorldEntry",
+  "definitions": {
+    "pluginId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{1,127}$"
+    },
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$"
+    },
+    "worldId": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "pluginWorldId": {
+      "description": "Canonical plugin world id: px-<first 8 hex of sha256(pluginId)>-<localWorldId truncated to 52 chars>.",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^px-[0-9a-f]{8}-[a-z0-9][a-z0-9_-]{0,51}$"
+    },
+    "localWorldId": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "packagePath": {
+      "description": "POSIX-style relative path inside the plugin ZIP. No leading slash, dot segment, backslash, empty segment or trailing slash.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9_](?:[A-Za-z0-9._-]|/(?=[A-Za-z0-9_]))*$"
+    },
+    "runtimePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^runtime/[A-Za-z0-9_](?:[A-Za-z0-9._-]|/(?=[A-Za-z0-9_]))*\\.js$"
+    },
+    "dataPath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^worlds/[A-Za-z0-9_](?:[A-Za-z0-9._-]|/(?=[A-Za-z0-9_]))*\\.json$"
+    },
+    "iconPath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^assets/[A-Za-z0-9_](?:[A-Za-z0-9._-]|/(?=[A-Za-z0-9_]))*\\.(png|jpg|jpeg|webp|gif)$"
+    },
+    "uiEntryPath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^ui/[A-Za-z0-9_](?:[A-Za-z0-9._-]|/(?=[A-Za-z0-9_]))*\\.html$"
+    },
+    "permission": {
+      "type": "string",
+      "enum": [
+        "read:session",
+        "read:history",
+        "write:ui",
+        "storage",
+        "network",
+        "content:events",
+        "content:worlds",
+        "world:runtime",
+        "ui:slots"
+      ]
+    },
+    "flow": { "type": "string", "enum": ["standard", "custom"] },
+    "uiMode": { "type": "string", "enum": ["host", "custom"] },
+    "worldEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "$ref": "#/definitions/localWorldId" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "description": { "type": "string", "maxLength": 500 },
+        "icon": { "$ref": "#/definitions/iconPath" },
+        "runtime": { "$ref": "#/definitions/runtimePath" },
+        "data": { "$ref": "#/definitions/dataPath" },
+        "flow": { "$ref": "#/definitions/flow" },
+        "uiMode": { "$ref": "#/definitions/uiMode" },
+        "minSdkVersion": { "$ref": "#/definitions/semver" },
+        "minApiVersion": { "type": "integer", "minimum": 2, "maximum": 999 },
+        "randomSelectable": { "type": "boolean" },
+        "order": { "type": "integer", "minimum": -10000, "maximum": 10000 }
+      },
+      "oneOf": [
+        { "required": ["runtime"] },
+        { "required": ["data"] }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": ["data"],
+            "properties": { "data": { "type": "string" } }
+          },
+          "then": {
+            "properties": {
+              "flow": { "const": "standard" },
+              "uiMode": { "const": "host" }
+            }
+          }
+        }
+      ]
+    },
+    "slotContribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "slot", "entry", "mode", "title"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 48,
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$"
+        },
+        "slot": {
+          "type": "string",
+          "enum": ["home.panel", "world.afterList", "play.sidebar", "death.afterSummary"]
+        },
+        "entry": { "$ref": "#/definitions/uiEntryPath" },
+        "mode": { "type": "string", "enum": ["inline", "card", "drawer"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "minSdkVersion": { "$ref": "#/definitions/semver" }
+      }
+    }
+  },
+  "$ref": "#/definitions/worldEntry"
+}

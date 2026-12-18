@@ -1,0 +1,13 @@
+{
+  "id": "arcadia",
+  "name": "阿卡迪亚",
+  "description": "蒸汽与魔法",
+  "icon": "assets/arcadia.png",
+  "runtime": "runtime/arcadia.js",
+  "flow": "custom",
+  "uiMode": "custom",
+  "minSdkVersion": "2.0.0",
+  "minApiVersion": 2,
+  "randomSelectable": true,
+  "order": 10
+}

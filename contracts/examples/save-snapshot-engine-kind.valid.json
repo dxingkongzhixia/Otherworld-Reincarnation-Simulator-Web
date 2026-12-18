@@ -1,0 +1,84 @@
+{
+  "format": "isekai-save-snapshot",
+  "formatVersion": 6,
+  "revision": 18,
+  "updatedAt": "2026-12-13T15:00:00Z",
+  "profile": {
+    "level": 2,
+    "unExperience": 1200,
+    "useProgressExp": 36,
+    "attribute": 1,
+    "resetUnmber": 1,
+    "powerAtt": 8,
+    "wisdomAtt": 0,
+    "physiqueAtt": 8,
+    "familyAtt": 4,
+    "giftTalents": 0,
+    "giftsToday": 0,
+    "giftDay": "2026-12-13",
+    "usedCodes": [
+      "test"
+    ],
+    "roles": [
+      {
+        "id": 0,
+        "name": "白洛竹",
+        "rank": "SR",
+        "level": 2,
+        "exp": 40,
+        "giftMax": 10
+      },
+      {
+        "id": 1,
+        "name": "白洛竹",
+        "rank": "SSR",
+        "level": 0,
+        "exp": 0,
+        "giftMax": 10
+      }
+    ]
+  },
+  "activeRun": {
+    "kind": "engine",
+    "world": "demo",
+    "rootId": 0,
+    "seed": 99,
+    "save": {
+      "version": 1,
+      "eventId": "1",
+      "year": 1,
+      "ended": false
+    },
+    "extras": {
+      "talentIds": [],
+      "consumed": [],
+      "eventsPlayed": 1,
+      "history": []
+    }
+  },
+  "awardRain": {
+    "id": "rain-0001",
+    "seed": 12345,
+    "level": 2,
+    "totalExp": 20,
+    "collectedExp": 8,
+    "status": "active",
+    "balls": [
+      {
+        "id": 0,
+        "value": 8,
+        "kind": "white",
+        "side": "left",
+        "collectedAt": "2026-12-13T15:00:00Z"
+      },
+      {
+        "id": 1,
+        "value": 12,
+        "kind": "gold",
+        "side": "right",
+        "collectedAt": null
+      }
+    ]
+  },
+  "pluginState": {}
+}

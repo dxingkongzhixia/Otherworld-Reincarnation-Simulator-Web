@@ -1,0 +1,22 @@
+{
+  "format": "isekai-plugin-package",
+  "formatVersion": 1,
+  "apiVersion": 2,
+  "manifest": {
+    "format": "isekai-plugin",
+    "apiVersion": 2,
+    "id": "example.pack",
+    "name": "示例包",
+    "version": "1.0.0",
+    "permissions": ["content:worlds", "world:runtime"],
+    "worlds": [{ "id": "demo", "name": "示例世界", "runtime": "runtime/world.js" }]
+  },
+  "files": [
+    { "path": "assets/../evil.png", "bytes": 1024, "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "mime": "image/png" },
+    { "path": "manifest.json", "bytes": 512, "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "mime": "application/json" },
+    { "path": "runtime/world.js", "bytes": 2048, "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "mime": "text/javascript" }
+  ],
+  "packageBytes": 2048,
+  "totalBytes": 3584,
+  "packageSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+}

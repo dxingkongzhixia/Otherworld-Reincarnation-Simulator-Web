@@ -1,0 +1,32 @@
+{
+  "view": {
+    "phase": "setup",
+    "world": { "id": "magic", "name": "魔幻世界" },
+    "year": 0,
+    "eventsPlayed": 0,
+    "finished": false,
+    "reason": "",
+    "attrs": [
+      { "key": "str", "label": "力量", "value": 0, "initial": 0 },
+      { "key": "wit", "label": "智慧", "value": 0, "initial": 0 }
+    ],
+    "resources": [],
+    "log": [],
+    "controls": { "canProceed": false, "choices": [], "canGiveUp": true },
+    "setup": {
+      "step": "talents",
+      "statusText": "请选择天赋",
+      "talents": {
+        "shown": [
+          { "id": 89, "name": "剑心", "content": "力量+2", "rarity": 3 },
+          { "id": 10, "name": "书虫", "content": "智慧+1", "rarity": 1 }
+        ],
+        "chosenIds": [89],
+        "canSubmit": true,
+        "canRefresh": true,
+        "canSelectAll": true
+      }
+    },
+    "uiMode": "host"
+  }
+}

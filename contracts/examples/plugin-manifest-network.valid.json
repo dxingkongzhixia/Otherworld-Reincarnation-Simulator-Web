@@ -1,10 +1,19 @@
 {
+  "format": "isekai-plugin",
+  "apiVersion": 2,
   "id": "example.plugin",
   "name": "示例联网插件",
   "version": "1.0.0",
-  "apiVersion": 1,
-  "entry": "plugin.js",
-  "permissions": ["read:session", "read:history", "write:ui", "storage", "network"],
+  "permissions": ["read:session", "read:history", "write:ui", "storage", "network", "content:worlds", "world:runtime"],
   "network": { "domains": ["https://example.com"], "methods": ["GET"] },
-  "storage": { "quotaBytes": 262144 }
+  "storage": { "quotaBytes": 262144 },
+  "worlds": [
+    {
+      "id": "demo",
+      "name": "示例世界",
+      "runtime": "runtime/world.js",
+      "flow": "standard",
+      "uiMode": "host"
+    }
+  ]
 }

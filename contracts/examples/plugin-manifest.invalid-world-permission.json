@@ -1,0 +1,11 @@
+{
+  "format": "isekai-plugin",
+  "apiVersion": 2,
+  "id": "example.noruntime",
+  "name": "无运行时权限",
+  "version": "1.0.0",
+  "permissions": ["content:worlds"],
+  "worlds": [
+    { "id": "scripted", "name": "脚本世界", "runtime": "runtime/world.js" }
+  ]
+}

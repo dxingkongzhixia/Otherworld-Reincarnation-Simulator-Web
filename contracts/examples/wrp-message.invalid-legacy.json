@@ -1,0 +1,9 @@
+{
+  "v": 2,
+  "channel": "isekai-wrp",
+  "type": "eventpack.set",
+  "surfaceId": "world:px-1a2b3c4d-arcadia",
+  "nonce": "hQ7n0J6m3rA9xY2B",
+  "id": "req-old",
+  "payload": { "events": [] }
+}

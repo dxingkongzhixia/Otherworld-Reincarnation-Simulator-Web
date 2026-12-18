@@ -1,0 +1,5 @@
+{
+  "id": "evil",
+  "name": "坏世界",
+  "runtime": "../evil.js"
+}

@@ -1,0 +1,9 @@
+{
+  "v": 2,
+  "channel": "isekai-wrp",
+  "type": "host.storage.get",
+  "surfaceId": "world:px-1a2b3c4d-arcadia",
+  "nonce": "hQ7n0J6m3rA9xY2B",
+  "id": "req-s1",
+  "payload": { "key": "save.slot" }
+}

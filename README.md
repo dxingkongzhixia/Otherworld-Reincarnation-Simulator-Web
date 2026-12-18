@@ -88,9 +88,11 @@ isekai-rebirth-simulator\
 
 世界包 `mechanics` 可声明 `script`（仅 `mechanics/<name>.js`，对应 `web/mechanics/<name>.js`）与 `minVersion`；`IsekaiMechanicsLoader` 在选择世界/续玩前按白名单加载经典脚本并校验注册 id/版本，`tools/simulate.mjs` 对机制世界同样自动加载。机制脚本是随 `web/` 分发的一方可信代码；不可信插件仍在 sandbox iframe 内，E3 不开放插件注册机制（EventPack 注入留待 E4）。详见 [docs/ENGINE-SCRIPTS.md](docs/ENGINE-SCRIPTS.md)。
 
-## 插件声明式事件包（E4 · ADR-0115）
+## 插件世界与扩展平台（ADR-0125 · M0 契约基线已完成）
 
-插件 manifest 可申请 `content:events` 权限，在 sandbox iframe 内调用 `eventpack.set` 提交 `isekai-eventpack` v1 声明式事件包（仅 `add`，ID 保留段 `900000000–999999999`，`pid` 必须指向已有事件或同包事件，不能改删基础事件/根事件）；宿主校验冲突/E2 key 后由 `IsekaiContent.payload()` 在下次构建 `World` 时注入合并，原始 payload 不变；禁用/卸载自动清除，刷新由插件 autoResume 重新注册。详见 [docs/PLUGIN-EVENTPACK.md](docs/PLUGIN-EVENTPACK.md)。
+新平台按 ADR-0125 实施：E5 引擎运行时化（`WorldRuntime` / `StateView`）+ 沙箱世界运行时（iframe/WRP v2）+ `PluginLibrary` / `WorldDirectory` / v2 插件包。**M0 已落地**契约与护栏：`contracts/` 下 `plugin-manifest` 已换为 v2，并新增 `world-entry` / `plugin-package` / `world-runtime` / `wrp-message` / `plugin-run`；实现进度、限制/错误码、旧插件退役清单与验证命令见 [docs/PLUGIN-WORLDS.md](docs/PLUGIN-WORLDS.md)。M1–M5 尚未实现；旧插件平台（v1 manifest / EventPack / `web/plugins/*` / 旧 `plugin_state` / 旧源码库）整体退役、不兼容不迁移，旧 `test_plugin_*.mjs` 已删除并从门禁摘除（`web/plugins/*` 与旧入口标签待 M2/M5 移除）。
+
+> 旧文档 [docs/PLUGIN-EVENTPACK.md](docs/PLUGIN-EVENTPACK.md) 仅作历史参考（已废弃）。
 
 ## 事件设计器（Event Studio · ADR-0116）
 
@@ -108,7 +110,8 @@ isekai-rebirth-simulator\
 | 改造引擎 / 注册机制钩子（E1） | [ENGINE-MECHANICS.md](docs/ENGINE-MECHANICS.md) |
 | 自定义属性 / 资源 / HUD（E2） | [ENGINE-ATTRIBUTES.md](docs/ENGINE-ATTRIBUTES.md) |
 | 机制脚本加载 / 版本与权限边界（E3） | [ENGINE-SCRIPTS.md](docs/ENGINE-SCRIPTS.md) |
-| 插件声明式事件包（E4） | [PLUGIN-EVENTPACK.md](docs/PLUGIN-EVENTPACK.md) |
+| 插件世界/扩展平台（ADR-0125 · M0 已完成） | [PLUGIN-WORLDS.md](docs/PLUGIN-WORLDS.md) |
+| 旧插件声明式事件包（E4，已废弃） | [PLUGIN-EVENTPACK.md](docs/PLUGIN-EVENTPACK.md) |
 | 事件设计器 / 可视化编辑事件 | [EVENT-DESIGNER.md](docs/EVENT-DESIGNER.md) |
 | 存档格式 / v6 数据模型 | [SAVE-FORMAT.md](docs/SAVE-FORMAT.md) |
 | 跑测试 / 门禁 | [TESTING.md](docs/TESTING.md) |
@@ -121,8 +124,8 @@ isekai-rebirth-simulator\
 ## 快速命令
 
 ```powershell
-node tools/check.mjs --json          # fast 总门禁（37 步，2026-12-18 实测 37/37 PASS）
-node tools/check.mjs --all --json    # 全量门禁（63 步，含浏览器/hosted，2026-12-18 实测 63/63 PASS）
+node tools/check.mjs --json          # fast 总门禁（选中 35 步：30 pass / 5 skip；2026-12-19 M0 实测 ok=true）
+node tools/check.mjs --all --json    # 全量门禁（选中 57 步：52 pass / 5 skip，含浏览器/hosted；M0 实测 ok=true）
 node tools/simulate.mjs 60           # 引擎无头模拟（120 世）
 node tools/e2e.mjs xiuxian           # 主流程 E2E（真实 Chrome）
 node tools/e2e_meta.mjs              # 灵魂强化 / 灵魂羁绊
@@ -132,8 +135,8 @@ python tools/test_content_world.py   # 内容型新世界：世界包/overlay/�
 node tools/test_engine_mechanics.mjs  # 引擎 E1：Mechanics 注册表/钩子门禁
 node tools/test_engine_attributes.mjs # 引擎 E2：属性/资源/HUD/事件通用字段
 node tools/test_mechanics_script.mjs    # 引擎 E3：机制脚本加载/版本校验/权限边界
-node tools/test_plugin_eventpack.mjs    # 插件 E4：EventPack 校验/注入/权限/清理
-node tools/test_plugin_eventpack_browser.mjs  # 插件 E4：真实页面 + sandbox iframe EventPack E2E
+node tools/test_extension_contracts.mjs  # ADR-0125 M0：v2 manifest/package/world-entry/WRP/StateView/plugin-run 契约与常量
+node tools/test_m0_baseline.mjs        # ADR-0125 M0：核心事件流 digest、旧核心 run 恢复、标准 UI DOM/文案护栏
 node tools/test_designer_core.mjs      # 事件设计器核心：转换/overlay/lint/布局/预览
 node tools/test_event_designer_browser.mjs  # 事件设计器真实浏览器 E2E
 node tools/test_content_world_browser.mjs  # 内容型新世界浏览器 E2E

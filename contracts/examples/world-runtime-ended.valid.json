@@ -1,0 +1,36 @@
+{
+  "view": {
+    "phase": "ended",
+    "world": { "id": "magic", "name": "魔幻世界" },
+    "year": 18,
+    "eventsPlayed": 7,
+    "finished": true,
+    "reason": "寿终正寝",
+    "attrs": [
+      { "key": "str", "label": "力量", "value": 12 },
+      { "key": "wit", "label": "智慧", "value": 8 }
+    ],
+    "resources": [
+      { "key": "gold", "label": "金币", "value": 30 }
+    ],
+    "log": [
+      { "seq": 6, "year": 18, "eventId": "1000012", "content": "你安详地闭上了眼睛。", "delta": "" }
+    ],
+    "controls": { "canProceed": false, "choices": [], "canGiveUp": false },
+    "uiMode": "host"
+  },
+  "terminal": {
+    "worldId": "magic",
+    "label": "魔幻世界",
+    "year": 18,
+    "eventsPlayed": 7,
+    "reason": "寿终正寝",
+    "seed": 12345,
+    "attrs": { "str": 12, "wit": 8 },
+    "resources": { "gold": 30 },
+    "talents": ["剑心"],
+    "lastContent": "你安详地闭上了眼睛。",
+    "summaryText": "你安详地闭上了眼睛。\n享年 18 岁（寿终正寝）"
+  },
+  "snapshot": { "version": 1, "eventId": "1000012", "year": 18, "ended": true }
+}

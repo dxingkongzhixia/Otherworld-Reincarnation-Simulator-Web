@@ -1,0 +1,14 @@
+{
+  "format": "isekai-plugin",
+  "apiVersion": 2,
+  "id": "example.widgets",
+  "name": "侧栏小部件合集",
+  "version": "0.1.0",
+  "permissions": ["content:worlds", "ui:slots"],
+  "worlds": [
+    { "id": "paper-town", "name": "纸片小镇", "data": "worlds/paper-town.json", "flow": "standard", "uiMode": "host" }
+  ],
+  "ui": [
+    { "id": "about", "slot": "world.afterList", "entry": "ui/about.html", "mode": "card", "title": "关于本包" }
+  ]
+}

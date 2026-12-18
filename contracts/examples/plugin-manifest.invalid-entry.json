@@ -1,8 +1,11 @@
 {
-  "id": "example.plugin",
+  "format": "isekai-plugin",
+  "apiVersion": 2,
+  "id": "example.traversal",
   "name": "目录穿越示例",
   "version": "1.0.0",
-  "apiVersion": 1,
-  "entry": "../evil.js",
-  "permissions": ["read:session"]
+  "permissions": ["content:worlds", "world:runtime"],
+  "worlds": [
+    { "id": "evil", "name": "坏世界", "runtime": "../evil.js" }
+  ]
 }

@@ -1,0 +1,9 @@
+{
+  "pluginId": "author.arcadia",
+  "pluginVersion": "1.2.0",
+  "apiVersion": 1,
+  "runtimeVersion": "arcadia-2026-12",
+  "snapshotVersion": 3,
+  "snapshot": { "opaque": "plugin state JSON" },
+  "summary": { "year": 19, "eventsPlayed": 7, "reason": "" }
+}

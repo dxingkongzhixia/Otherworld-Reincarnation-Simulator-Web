@@ -5,7 +5,18 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
-> **2026-12-19 最新交接（ADR-0125 已接受：插件世界包 + 自定义玩法/界面；旧插件平台整体废弃，待实施）**
+> **2026-12-19 最新交接（ADR-0125 M0 已完成：引擎/扩展契约 + 旧插件退役清单 + 行为护栏）**
+> - **现在在哪**：M0 已落地，**M1–M5 尚未写实现代码**；路线不再讨论。M0 总入口是 **`docs/PLUGIN-WORLDS.md`**（引擎 WorldRuntime/StateView 契约、manifest/package v2、WRP v2、plugin-run、默认限制/错误码、退役清单、验证命令与下一步）。
+> - **M0 交付**：`contracts/` 新增 `world-entry` / `plugin-package` / `world-runtime` / `wrp-message` / `plugin-run` schema与正反例；`plugin-manifest.schema.json` **已替换为 v2**（旧 v1 `entry` 移除）；`save-snapshot.schema.json` 的 `activeRun` 支持 core/content 旧结构（`kind` 可省略/engine）与 plugin 分支、`world` 不再限制三世界 enum；`plugin-run` 固化 opaque snapshot（≤512 KiB）与 summary。新增 `web/core/engine/runtime-contract.js`（已加载到 `web/index.html`，E5/WRP 常量与错误码）与 `web/extensions/contract.js`（v2 权限/限制/规范世界 id/SemVer 纯函数）。`contract-check` 新增 manifest v2/package/world-entry/StateView/WRP/plugin-run 业务校验。
+> - **旧插件退役进度**：旧 8 个 `tools/test_plugin_*.mjs` **已删除并从 `check.mjs` 摘除**（不再作为兼容验收）。`web/plugins/*`、`index.html` 尾部 5 个旧插件脚本标签、`play.js` 的 `packsReady`/EventPack 等待、`docs/PLUGIN-EVENTPACK.md` 仍作为**待移除遗留**留在仓库，M2/M5 删除；旧 `plugin_state` 记录/旧源码库不读不迁不嗅探，新 `PluginLibrary` 独立（M2）。**不要修旧插件、不要恢复 EventPack/双轨。**
+> - **测试/护栏**：新增 fast `extension-contracts`（`tools/test_extension_contracts.mjs`：v2 正反例、常量和 schema 一致、规范世界 id、旧 v1/旧 EventPack 消息拒绝、旧 `test_plugin_*.mjs` 必须不存在）与 `m0-baseline`（`tools/test_m0_baseline.mjs`：锁定 magic/xiuxian 固定种子事件流 digest、旧核心 run 恢复语义、标准 UI DOM/文案）；`EXPECTED_ENGINE_DIGEST = 61a4dd4c…`、`EXPECTED_XIUXIAN_DIGEST = 036b51e2…`、`EXPECTED_META_DIGEST = b2ff63d9…` 均未变。**fast：30 pass / 5 skip（ok=true）；full：52 pass / 5 skip（ok=true）**（skip 仍为缺 `source/*.apk` 的 reverse 步骤；full 新增契约步骤已通过）。文档改动后如再跑以实际报告为准。
+> - **下一步（M1/M2 可并行，M3 依赖二者）**：
+>   1. **M1**：实现 `LocalCoreRuntime`（内部继续用 `World/Session`，输出 `StateView`）与 `WorldRuntime` 结果映射；`play.js` 改为经运行时命令/视图驱动，标准天赋/属性/游玩/结算组件改吃 `StateView`（保留 DOM/文案）；补运行时一致性测试（start/dispatch/serialize/restore/finish 对比旧 `Session`），`test_m0_baseline`、core/content E2E 全绿。
+>   2. **M2**：新 `PluginLibrary`（独立 IndexedDB、scope、ZIP 导入/校验/解包、hash/版本/启用/回滚/配额）+ `WorldDirectory` 合并 core/content 与插件世界、动态世界卡/续玩缺失插件提示、新管理面板；删除 `web/plugins/*` 与旧入口标签/旧 `packsReady`。
+>   3. **M3**：`SandboxWorldRuntime`/WRP 主机（`sandbox="allow-scripts"`、nonce/来源/schema/限长/限频/超时/`runtime.dispose`）+ standard/custom 舞台 + `activeRun.pluginRun` checkpoint/续玩/结算/人生流水接入 + SDK alpha 与两个示例；再 M4 Declarative/标准流程、M5 UI slots/加固/彻底删除旧体系。
+> - **规则**：继续经典脚本 + IIFE、无构建/ESM；不改 `source/`、不提交游戏资源/`saves/`、不手改 `web/data/*.js`；提交前 `python tools/repo_guard.py --staged`。M0 的具体文件/限制/错误码/消息表以 `docs/PLUGIN-WORLDS.md` 为准，ADR-0125 为决策依据。
+
+> **2026-12-19 历史交接（ADR-0125 已接受：插件世界包 + 自定义玩法/界面；旧插件平台整体废弃，待实施）**
 > - **新会话从这里开始**：读 `AGENTS.md` → `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`（已接受，本文件以下为其落地交接；**仅定案与交接，尚未写实现代码**）→ 直接做 ADR-0125 的 M0，随后 M1→M5。不要再重新讨论路线，不要恢复旧插件方案。
 > - **已确认路线**：E5 引擎运行时化（`WorldRuntime` 异步接口、`StateView` 视图、`LocalCoreRuntime` 包装现有 `World/Session`、`play.js`/组件解耦）+ `SandboxWorldRuntime`（iframe RPC）；插件世界支持 `flow:"standard"|"custom"`、`uiMode:"host"|"custom"`、Declarative 数据世界；新 `PluginLibrary`/`WorldDirectory`/WRP/SDK/UI slot。详见 ADR-0125 §3.1、§5、§7。
 > - **重大边界决定：旧插件体系全部放弃，不做适配/迁移/双轨**：旧 v1 manifest/entry、EventPack v1、旧 `plugin_state` 插件记录、旧 IndexedDB 源码、旧 `web/plugins/*`、旧 `docs/PLUGIN-EVENTPACK.md`、旧 `contracts/plugin-manifest.schema.json`、旧 `test_plugin_*.mjs` 随新平台落地直接删除/替换；不保留兼容层、不修旧插件测试、不迁旧插件数据。**保留并必须守住的是**核心游戏、内容世界、E1–E3 引擎机制/机制脚本、v6 存储与核心旧存档兼容。

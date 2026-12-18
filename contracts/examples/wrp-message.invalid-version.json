@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "channel": "isekai-wrp",
+  "type": "runtime.init",
+  "surfaceId": "world:px-1a2b3c4d-arcadia",
+  "nonce": "hQ7n0J6m3rA9xY2B",
+  "id": "req-1",
+  "payload": {
+    "apiVersion": 2,
+    "sdkVersion": "2.0.0",
+    "worldId": "px-1a2b3c4d-arcadia",
+    "pluginId": "author.arcadia",
+    "pluginVersion": "1.2.0",
+    "flow": "custom",
+    "uiMode": "custom",
+    "permissions": ["content:worlds", "world:runtime"],
+    "locale": "zh-CN",
+    "themeTokens": {}
+  }
+}
