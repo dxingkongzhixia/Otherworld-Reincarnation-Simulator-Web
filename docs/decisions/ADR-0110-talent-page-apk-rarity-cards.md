@@ -46,5 +46,5 @@
 ## 后果
 
 - 手机端天赋页与用户提供的 APK 截图主体一致（除锁定卡/剩余次数）；桌面端保持单行稀有度样式 + 两列自适应；无 `ui-art-ready` 的兜底模式保持原两行卡片与文字按钮不变。
-- **relay 待办**：relay 当前已镜像 202 个资源；新增的 `Border_2.png` / `Border_4.png` 在 manifest 中但尚未上传 relay（本机无 SSH 凭据）。本地 `restore_assets.py --verify` 与 `--from-apk` 均可恢复 204 文件；干净 clone 走 relay 恢复后会缺这两张，需要维护者补传后再跑云端 full-gate。
+- **relay 同步**：`Border_2.png` / `Border_4.png` 与更新后的 `resource-manifest.json` 已补传到 relay（`/srv/sp/public/isekai/`），204 个文件全量镜像，HTTP 及远端逐文件大小校验通过；本地 `restore_assets.py --verify` 与 `--from-apk` 也可恢复 204 文件。
 - 既有 DOM 契约保持：`.talent-card` / `.selected` / `data-talent-id` / `--shine-offset` / 全部按钮 id 不变；无 Preact 回退同步更新。

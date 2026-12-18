@@ -80,7 +80,7 @@
 ## 10. 开源与资源边界
 
 - `repo_guard` + `.gitignore`：APK、解包物、`reverse/`、`assets/`、`web/assets/`、`web/data/spine.js`、存档、截图、`_tmp/`、`vendor/pylibs/` 不入库；文字数据与 `vendor/python/` 运行库压缩包允许提交。
-- `restore_assets.py`：本地/relay/APK/fallback 资源链；relay `https://relay.strongholdprotocolcsym.top:51695` 由项目开发者 d星空之下长期提供，已镜像既有 202 文件；2026-12-18 新增的 `Border_2.png` / `Border_4.png` 已入 manifest 并可由 `--from-apk` 恢复，relay 同步待维护者补传；缺资源自动进入程序化简易模式，不白屏。
+- `restore_assets.py`：本地/relay/APK/fallback 资源链；relay `https://relay.strongholdprotocolcsym.top:51695` 由项目开发者 d星空之下长期提供，已镜像全部 204 文件（含 2026-12-18 补传的 `Border_2.png` / `Border_4.png` 与更新后的 `resource-manifest.json`）；缺资源自动进入程序化简易模式，不白屏。
 
 ---
 

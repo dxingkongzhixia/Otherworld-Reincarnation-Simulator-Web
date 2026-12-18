@@ -104,7 +104,7 @@ python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db
 ### 3.4 资源与资产工具
 
 - 本地美术资源在 `web/assets/`（**ignored，不提交**）：157 张原版 PNG（含 2026-12-18 天赋稀有度边框 `Border_2/Border_4`）+ 34 个 `ai-hq/` 超分变体（33 PNG + `xiuxian_paper.webp`）+ 字体 + 8 音频 + 3 个 Spine 文件。
-- `resource-manifest.json` 当前 **204 文件**（1 `web/data/spine.js` + 157 PNG + 34 `ai-hq` 超分变体 + 1 字体 + 8 音频 + 3 spine；`ai-hq` 为 `source=generated:ai-hq-upscale`、无 `apkSource`，仅 relay 恢复；ADR-0103）；relay 已镜像既有 202 个，`Border_2/Border_4` 待维护者补传。
+- `resource-manifest.json` 当前 **204 文件**（1 `web/data/spine.js` + 157 PNG + 34 `ai-hq` 超分变体 + 1 字体 + 8 音频 + 3 spine；`ai-hq` 为 `source=generated:ai-hq-upscale`、无 `apkSource`，仅 relay 恢复；ADR-0103）；relay 已镜像全部 204 个（含 2026-12-18 补传的 `Border_2/Border_4` 与更新后的 manifest）。
 - `tools/ui_textures.py`：显式贴图映射（12 组：`common(8), home(9), world(16), attrs(22), talents(16), play(36), strengthen(23), bond(34), giftcode(7), loading(5), worldcut(3), xiu_hud(8)`，唯一 157 张）：
   - `python tools/ui_textures.py --list`
   - `python tools/ui_textures.py --check`
@@ -119,7 +119,7 @@ python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db
   - `python tools/restore_assets.py --verify`
   - `python tools/restore_assets.py --from-apk [--apk ...]`（离线自包含恢复）
   - 清单重建：`python tools/restore_assets.py --write-manifest`（**仅当资源已在本地且已同步 relay/APK 后**）
-  - relay 基址：`https://relay.strongholdprotocolcsym.top:51695`（已镜像既有 202 文件；`Border_2.png` / `Border_4.png` 2026-12-18 新增，需维护者补传）；上传/镜像操作请参考 ADR-0080/0082/0103 与维护者约定，不要随便覆盖。
+  - relay 基址：`https://relay.strongholdprotocolcsym.top:51695`（已镜像全部 204 文件，含 2026-12-18 补传的 `Border_2.png` / `Border_4.png` 与更新后的 `resource-manifest.json`）；上传/镜像操作请参考 ADR-0080/0082/0103 与维护者约定，不要随便覆盖。
 - 原始纹理清单：`assets/textures/manifest.tsv`（219 条）；原始实机截图 `docs/shots/*.png`（1440×2560 竖屏）；当前网页截图参考 `docs/shots/web/*.png`。
 
 ---

@@ -72,7 +72,7 @@ python tools/repo_guard.py
 path / bytes / sha256 / source
 ```
 
-当前 204 个文件（2026-12-18 天赋页还原新增 `Border_2.png` / `Border_4.png` 后由 `--write-manifest` 生成；relay 已镜像既有 202 个，这两个新文件待维护者补传）：
+当前 204 个文件（2026-12-18 天赋页还原新增 `Border_2.png` / `Border_4.png` 后由 `--write-manifest` 生成；relay 已全量镜像 204 个文件）：
 
 - `web/data/spine.js`（1）
 - `web/assets/*.png`（157：原 15 张 + M4 场景/礼物/动态新贴图 129 张 + WorldCutTo 3 张 + 原版
@@ -181,27 +181,28 @@ ISEKAI_ASSET_RELAY
 
 - 当前 relay（`https://relay.strongholdprotocolcsym.top:51695`，对外映射到服务器 nginx
   `/srv/sp/public/isekai`）由**项目开发者 d星空之下**长期提供，用于方便玩家部署与干净 checkout 自动恢复；
-  已镜像**全部 202 个资源文件**：155 张 UI/WorldCutTo/xiu_hud 贴图、34 个 `web/assets/ai-hq/` 游玩/结算
+  已镜像**全部 204 个资源文件**：157 张 UI/WorldCutTo/xiu_hud 贴图（含 `Border_2/Border_4`）、34 个 `web/assets/ai-hq/` 游玩/结算
   AI 超分变体、8 段音频、3 个 Spine 文件、`web/data/spine.js` 与 `web/assets/fonts/pingfang_bold.ttf`；
   `resource-manifest.json` 与 relay 内容同步。`ai-hq` 条目标记为 `generated:ai-hq-upscale` 且不带
-  `apkSource`：它只能由 relay 恢复，离线 `--from-apk` 只恢复原 168 文件，缺失 ai-hq 时页面按 CSS 回退原图。
+  `apkSource`：它只能由 relay 恢复，离线 `--from-apk` 只恢复原 170 文件，缺失 ai-hq 时页面按 CSS 回退原图。
 - 项目同时保留完整的 **APK 解析恢复路径**（`python tools/restore_assets.py --from-apk --apk <APK>`）：
   本地已有 `source/*.apk` 或外部 APK 时无需 relay，`apk_restore` 会执行 `extract_font.py` 提取
-  `pingfang_bold.ttf`，并按 manifest 的 `apkSource` 复制 147 张 PNG 与字体，产物与 relay 路径一致。
+  `pingfang_bold.ttf`，并按 manifest 的 `apkSource` 复制 157 张 PNG 与字体，产物与 relay 路径一致。
 - 2026-12-16 已将 M4/WorldCutTo/字体/xiu_hud 资源上传到 relay 并重新运行
   `python tools/restore_assets.py --write-manifest`（27 → 156 → 160 → 168 条）；2026-12-17 再把
-  34 个 `ai-hq` 超分变体上传 relay，manifest 扩至 **202 条**（ADR-0103）。`web/assets/YanZhi.png`、
+  34 个 `ai-hq` 超分变体上传 relay，manifest 扩至 **202 条**（ADR-0103）；2026-12-18 天赋页还原补传
+  `Border_2.png` / `Border_4.png` 与更新后的 `resource-manifest.json`，manifest 扩至 **204 条**。`web/assets/YanZhi.png`、
   `absorb.png`、`exp_ball.png`、`ProgressHeart.png`、`Level5.png`、`健康游戏文案.png`、
   `mofazhen.png`、`xuixian1.png`、`xuixian2.png`、`xiu_str.png`、`web/assets/fonts/pingfang_bold.ttf`
   等均已同步。
 - `tools/restore_assets.py` 的 relay 下载会对 manifest 路径做 URL 百分号编码（`urllib.parse.quote`），
   以支持非 ASCII 文件名（如 `健康游戏文案.png`）；`tools/test_resource_guard.py` 已补该路径回归。
 - 验证：`python tools/restore_assets.py --root <临时目录> --manifest resource-manifest.json
-  --relay-base https://relay.strongholdprotocolcsym.top:51695 --json` 下载 202 文件并逐项 SHA-256 通过（含字体/xiu_hud/ai-hq）。
+  --relay-base https://relay.strongholdprotocolcsym.top:51695 --json` 下载 204 文件并逐项 SHA-256 通过（含字体/xiu_hud/ai-hq/Border_2/Border_4）。
 - `web/data/magic.js` 等文字数据仍直接提交，不放 relay。后续新增贴图的顺序：先上传/镜像到 relay，
   再 `python tools/restore_assets.py --write-manifest` + `--verify`；不要清单先于镜像导致 full-gate 失败。
 - `--from-apk --apk <APK>` 仍支持外部 APK（会重跑生成链并重建 `web/data/*.js`，需单独评估 diff），
-  且已接入 `tools/extract_font.py` 提取原版字体；APK 路径恢复 168 个有 `apkSource` 的文件，34 个 `ai-hq`
+  且已接入 `tools/extract_font.py` 提取原版字体；APK 路径恢复 170 个有 `apkSource` 的文件，34 个 `ai-hq`
   超分变体只能由 relay 恢复。`--server` 模式不请求 relay，缺资源直接走简易模式。
 - 不要把研究参考目录（`D:\dshWork\isekai-rebirth-simulator`）里的贴图直接复制进主线
   `web/assets/`；`web/assets/` 在 `.gitignore` 中，只用于本机运行/测试。
@@ -218,7 +219,7 @@ ISEKAI_ASSET_RELAY
 - CSS 中的全部新贴图都叠在渐变/深色底上，且隐藏文字/图片文字规则只在 `html.ui-art-ready`
   （`resource-loader.js` 探测 21 张关键贴图成功）时启用；资源缺失/简易模式下按钮文字仍可读可点。
 - `resource-manifest.json` 现列 **204 个文件**（1 个 `spine.js` + 157 PNG + 34 个 `ai-hq` 超分变体 + 1 字体 + 8 audio + 3 spine），
-  relay 已镜像既有 202 个文件，2026-12-18 新增的 `Border_2.png` / `Border_4.png` 待维护者同步（同步前请走 `--from-apk` 或本地已有文件）；本地 `web/assets/` 仍只是本机副本，继续由 `.gitignore` 排除、不入库。
+  relay 已全量镜像 204 个文件（含 2026-12-18 补传的 `Border_2.png` / `Border_4.png`）；本地 `web/assets/` 仍只是本机副本，继续由 `.gitignore` 排除、不入库。
   `tools/test_m4_ui.py` 校验 157 个映射贴图全部在 manifest 中、字体 CSS/WorldCutTo/xiu_hud 接线并通过 `--verify`；
   `tools/extract_ui_variants.py` 从 `sharedassets0.assets` 按 path_id 提取 8 张 150×58 修仙 HUD 同名重复贴图
   （ADR-0083）；relay 恢复回归见 §6.1。

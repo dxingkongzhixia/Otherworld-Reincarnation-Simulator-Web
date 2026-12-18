@@ -9,7 +9,7 @@
 **开源仓库 clone 后**：事件文字可直接提交；如果 `web/assets` 或 `web/data/spine.js` 缺失，页面会进入程序化「简易模式」（占位图、静音、简易事件），不会白屏。恢复完整资源：
 
 ```powershell
-# 方式 A：从项目长期 relay 恢复（当前已镜像 202 个；2026-12-18 新增的 Border_2/Border_4 待同步，或走方式 B）
+# 方式 A：从项目长期 relay 恢复（204 个文件，已全量镜像）
 $env:ISEKAI_ASSET_RELAY = "https://relay.strongholdprotocolcsym.top:51695"
 python tools/restore_assets.py --auto --relay-base $env:ISEKAI_ASSET_RELAY
 

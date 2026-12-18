@@ -8,7 +8,7 @@
 > **2026-12-18 最新交接（ADR-0110：天赋选择页按 APK `TalentPage` 还原）：**
 > - **页面**：单行 `名称(描述)` 卡片；`weight → rarity = clamp(weight, 0, 3)` 对应 `Border_1..4`（银蓝菱形 / 青绿星 / 紫格菱形 / 橙红皇冠）；选中 `Border_selsected` + 白字；未选中 rarity 0/1 黑字、2/3 白字（`TalentController.refresh_views` @ `0xA9A22C`）；`TalentData.get_display_name` = `name(content)`（`0xA7CFD0`），`get_rarity` @ `0xA7D05C`；文字居中 BestFit（`render_list` @ `0xA998A4`）。
 > - **按钮/布局**：左「获取所有天赋」`HaveAllTalent_is.png`、右「刷新天赋」`Talent_btn.png`+`Shua/Xin/Tian/Fu`、下方居中「分配属性」`isAttribute.png`（禁用 `unAttribute.png`）；返回改为左上角 `ReturnUpBtn.png`；手机单列、桌面两列单行卡（保持一屏内）；ART 模式隐藏网页额外状态行（节点保留 aria-live）；无 Preact 回退同步更新。
-> - **资源**：`Border_2.png` / `Border_4.png` 纳入 `tools/ui_textures.py`（155→157）、`web/assets/`、`resource-manifest.json`（202→204）、`docs/UI-SPEC.md`。**relay 仍只有 202 个，Border_2/Border_4 待维护者补传**；本地 `--verify` 与 `--from-apk` 通过。
+> - **资源**：`Border_2.png` / `Border_4.png` 纳入 `tools/ui_textures.py`（155→157）、`web/assets/`、`resource-manifest.json`（202→204）、`docs/UI-SPEC.md`。relay 已补传 `Border_2.png` / `Border_4.png` 与新的 `resource-manifest.json`，204 个文件全部镜像；本地 `--verify` 与 `--from-apk` 通过。
 > - **截图差异**：用户截图中的「锁定卡（白发立绘+挂锁）」与「刷新天赋(剩余 N 次)」不在本 APK v0.1.0 的贴图/代码里（`sharedassets0` 无挂锁贴图，`TalentItemView` 仅 data/border/label，metadata 无“锁定”），需截图对应的新版 APK 再挖。
 > - **测试**：`test_screen_adaptation` 137→**146/146 PASS**（新增稀有度/黑白字色/按钮布局/返回/选中态断言），`test_m4_ui` 155→157，`fast 31/31`、`full 54/54` 通过；详见 `docs/decisions/ADR-0110-talent-page-apk-rarity-cards.md`。
 
