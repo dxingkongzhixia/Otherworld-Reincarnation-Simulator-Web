@@ -1,10 +1,23 @@
-> **2026-12-18 存储口径（ADR-0106 / ADR-0107，优先于下文历史描述）**：v1 与 v4 存储均已全盘废弃，旧 `isekai.meta.v1` / `isekai.run.v1` localStorage、v3/v4 SQLite、旧 v4 IndexedDB（`isekai-wasm-v2`）与 v4 导出包不再读写/迁移；当前只有唯一 `db/schema-v5.sql`（`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}`，`lives`/`life_events` 保留关系表），非 v5 库直接拒绝 `MIGRATION_REQUIRED`。`file://` 默认模式 `browser` → `BrowserSqliteStore`（sql.js + IndexedDB `isekai-wasm-v5`）；`http(s)` → `LocalSqliteStore`（`serve.py` 同源 `/api/v1/store/rpc`，默认 `saves/isekai-v5.db`）；`?store=remote` → hosted API；local/remote 失败回退 `BrowserSqliteStore`。`?store=v1` / `?store=v4` / `?dualwrite=1`、`LegacyStorePort`、`DualWriteStorePort`、`store-mode.js` 均已移除。详见 `docs/decisions/ADR-0106-remove-v1-and-v5-document-state.md` 与 `ADR-0107-discard-v4-and-browser-mode.md`。
+> **2026-12-18 存储口径（ADR-0108 取代上一条的 v5 口径；优先于下文历史描述）**：v1 与 v4 仍全盘废弃；当前唯一 `db/schema-v6.sql`（`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}`，`lives`/`life_events`/`save_revisions` 保留；新增 `event_votes`/`event_stats`）。v5 库首次打开自动迁到 v6（`profile.eventVotes` 搬入关系表），v4 及更早直接拒绝 `MIGRATION_REQUIRED`。`file://` 默认 `browser` → `BrowserSqliteStore`（IndexedDB 名沿用 `isekai-wasm-v5`）；`http(s)` → `LocalSqliteStore`（`serve.py` 同源 RPC，默认库 `saves/isekai-v5.db`，内部 schema 自动为 v6）；`?store=remote` → hosted API；`?store=v1` / `?store=v4` / `?dualwrite=1` 与旧存储均已移除。事件投票（ADR-0108）：`browser`/`local` 按 profile，hosted 按 IP 哈希每设备一票，`event_stats` 跨账号聚合；hosted 仅对 `--trusted-proxy` 读取 `X-Forwarded-For`。详见 `docs/decisions/ADR-0106-remove-v1-and-v5-document-state.md`、`ADR-0107-discard-v4-and-browser-mode.md`、`ADR-0108-event-votes-relational-and-ip-limit.md`。
 
 # 存档格式与数据存储
 
 > 这份文档回答两件事：
 > 1. **原版 APK 怎么存盘**（反汇编 + dump.cs 实证，不是猜的）
 > 2. **网页复刻版为什么用 SQLite、怎么用**，以及两边的字段怎么对应
+
+---
+
+## 当前 v6 存储口径（ADR-0108，优先于下文历史 SQLite 设计）
+
+- 唯一 Schema 是 `db/schema-v6.sql`；`schema_version = 6`，快照 `formatVersion = 6`。
+- `save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}`；`profile.eventVotes` 已废弃并迁出，profile JSON 不再含投票。
+- `lives` / `life_events` 存人生流水；`profiles.revision` + `save_revisions` 存乐观锁/审计。
+- `event_votes(voter_key, world, event_id, value, updated_at)`：每 voter 每事件一行，`value ∈ {-1,1}`，取消即删行；`event_stats(world, event_id, like_delta, dislike_delta, updated_at)`：聚合增量。页面显示 = 静态 `like/dislike` + delta。
+- voter_key：`browser`/`local` 为 `profile:<profileId>`；hosted 为 `ip:<sha256('isekai-event-vote-v1:' + 规范化IP)>`（不存原始 IP），同一 IP 每事件一票，跨账号共享。hosted 写入在同事务内更新 `event_votes` 与 `event_stats`；投票不 bump profile revision。
+- v5 库首次打开自动迁移到 v6：把每个 profile 的 `eventVotes` 搬进 `event_votes` 并按当前库内所有 profile 汇总 `event_stats`，然后从 JSON 删除字段；v4 及更早拒绝 `MIGRATION_REQUIRED`。
+- 导出/导入：browser/local 整库 bundle 保留投票表；hosted export 只含当前账号存档与人生历史，不含全局投票/统计，hosted import 也不覆盖它们。备份/恢复脚本与健康巡检默认期望 schema 6。
+- 旧 `db/schema-v5.sql` 已移除；`tools/fixtures/schema-v5.sql` 仅用于迁移回归测试。下文 §2 之后关于 v3/v4 表名和旧字段映射的内容是历史记录，以本节为准。
 
 ---
 

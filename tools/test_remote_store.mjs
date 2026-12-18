@@ -172,6 +172,23 @@ async function main() {
     assert.equal(plugin.revision, 4);
     assert.equal((await remote.loadPluginState('example.plugin')).state.theme, 'light');
 
+    // v6 event votes over the hosted HTTP API (adapter object-input shape).
+    let voteStats = await remote.getEventStats({ world: 'xiuxian', eventIds: ['2000001', '2999999'] });
+    assert.deepEqual(
+      [voteStats['2000001'].likeDelta, voteStats['2000001'].dislikeDelta, voteStats['2000001'].myVote],
+      [0, 0, 0], 'new hosted event vote starts at zero'
+    );
+    assert.deepEqual([voteStats['2999999'].likeDelta, voteStats['2999999'].myVote], [0, 0]);
+    let voteResult = await remote.setEventVote({ world: 'xiuxian', eventId: '2000001', value: 1 });
+    assert.deepEqual([voteResult.likeDelta, voteResult.dislikeDelta, voteResult.myVote, voteResult.value], [1, 0, 1, 1]);
+    voteResult = await remote.setEventVote({ world: 'xiuxian', eventId: '2000001', value: -1 });
+    assert.deepEqual([voteResult.likeDelta, voteResult.dislikeDelta, voteResult.myVote], [0, 1, -1]);
+    voteStats = await remote.getEventStats({ world: 'xiuxian', eventIds: ['2000001'] });
+    assert.deepEqual([voteStats['2000001'].likeDelta, voteStats['2000001'].dislikeDelta, voteStats['2000001'].myVote], [0, 1, -1]);
+    voteResult = await remote.setEventVote({ world: 'xiuxian', eventId: '2000001', value: 0 });
+    assert.deepEqual([voteResult.likeDelta, voteResult.dislikeDelta, voteResult.myVote], [0, 0, 0], 'remote cancel clears the vote');
+    assert.equal((await remote.loadSnapshot()).revision, 4, 'voting must not touch save revision');
+
     await assert.rejects(
       remote.commitCheckpoint({ expectedRevision: 0, profile }),
       (e) => e.code === 'REVISION_CONFLICT'

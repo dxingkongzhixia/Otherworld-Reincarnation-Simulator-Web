@@ -7,7 +7,7 @@ Usage:
   python tools/restore_hosted.py --backup /var/backups/isekai/hosted-....db --db /var/lib/isekai/hosted.db --force
 
 Verifies the optional .sha256 sidecar, integrity_check, foreign_key_check and
-schema_version=5, then writes atomically and keeps a pre-restore safety copy.
+schema_version=6, then writes atomically and keeps a pre-restore safety copy.
 """
 from __future__ import print_function
 
@@ -43,8 +43,8 @@ def check_db(path):
         if fk:
             raise RuntimeError('foreign_key_check failed: %d rows' % len(fk))
         version = con.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()
-        if not version or str(version[0]) != '5':
-            raise RuntimeError('schema_version is not 5: %s' % (version,))
+        if not version or str(version[0]) != '6':
+            raise RuntimeError('schema_version is not 6: %s' % (version,))
     finally:
         con.close()
 

@@ -25,7 +25,7 @@ function clone(value) {
 function baseSnapshot() {
   return {
     format: 'isekai-save-snapshot',
-    formatVersion: 4,
+    formatVersion: 6,
     revision: 5,
     updatedAt: '2026-12-14T00:00:00Z',
     profile: {
@@ -139,6 +139,20 @@ class MockPort {
     this.snapshot.revision += 1;
     return { ok: true, revision: this.snapshot.revision, snapshot: clone(this.snapshot) };
   }
+
+  async getEventStats(input) {
+    this.log.push(['getEventStats', clone(input)]);
+    const eventId = (input.eventIds || [])[0] || '';
+    return { [eventId]: { world: input.world, eventId, likeDelta: 2, dislikeDelta: 1, myVote: 1 } };
+  }
+
+  async setEventVote(input) {
+    this.log.push(['setEventVote', clone(input)]);
+    return {
+      ok: true, world: input.world, eventId: input.eventId, value: input.value,
+      myVote: input.value, likeDelta: input.value === 1 ? 3 : 2, dislikeDelta: input.value === -1 ? 2 : 1,
+    };
+  }
 }
 
 const tests = [];
@@ -237,6 +251,28 @@ test('revision conflict stops queue and can be reset', async () => {
   assert.equal(adapter.blocked, false);
   assert.equal(adapter.conflict, null);
   pass('revision conflict stops queue and can be reset');
+});
+
+test('event vote facade methods convert positional calls for the StorePort', async () => {
+  const port = new MockPort();
+  const { store } = StoreCompat.installLegacy(port, { replace: false });
+  await store.init();
+  assert.equal(typeof store.getEventStats, 'function');
+  assert.equal(typeof store.setEventVote, 'function');
+  const stats = await store.getEventStats('xiuxian', ['2000001']);
+  assert.deepEqual(stats['2000001'], { world: 'xiuxian', eventId: '2000001', likeDelta: 2, dislikeDelta: 1, myVote: 1 });
+  assert.deepEqual(port.log.find((x) => x[0] === 'getEventStats')[1], { world: 'xiuxian', eventIds: ['2000001'] });
+  const result = await store.setEventVote('xiuxian', '2000001', -1);
+  assert.deepEqual([result.likeDelta, result.dislikeDelta, result.myVote], [2, 2, -1]);
+  assert.deepEqual(port.log.find((x) => x[0] === 'setEventVote')[1], { world: 'xiuxian', eventId: '2000001', value: -1 });
+  const noVotePort = new MockPort();
+  noVotePort.getEventStats = null;
+  noVotePort.setEventVote = null;
+  const noVotes = StoreCompat.create(noVotePort);
+  await noVotes.open();
+  await assert.rejects(noVotes.getEventStats('xiuxian', ['1']), (e) => e.code === 'SCHEMA_UNSUPPORTED');
+  await assert.rejects(noVotes.setEventVote('xiuxian', '1', 1), (e) => e.code === 'SCHEMA_UNSUPPORTED');
+  pass('event vote facade methods convert positional calls for the StorePort');
 });
 
 test('export/import bundle delegates to the StorePort', async () => {

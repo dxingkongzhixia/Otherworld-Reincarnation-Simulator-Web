@@ -24,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DEPLOY = ROOT / 'deploy'
 HEALTHCHECK = 'tools/hosted_healthcheck.py'
-HEALTH_OK = {'ok': True, 'backend': 'hosted-sqlite', 'schema': '4'}
+HEALTH_OK = {'ok': True, 'backend': 'hosted-sqlite', 'schema': '6'}
 SESSION_401 = {'ok': False, 'error': {'code': 'AUTH_REQUIRED'}}
 
 WINDOWS_PATH_RE = re.compile(r'[A-Za-z]:\\')
@@ -105,7 +105,8 @@ def test_api_service():
     exec_start = svc['ExecStart']
     for token in ('/opt/isekai/.venv/bin/python', '/opt/isekai/server/api_v1.py',
                   '--db /var/lib/isekai/hosted.db', '--port 8896',
-                  '--allow-origin ${ISEKAI_ORIGIN}', '--cookie-secure on'):
+                  '--allow-origin ${ISEKAI_ORIGIN}', '--cookie-secure on',
+                  '--trusted-proxy 127.0.0.1/32,::1/128'):
         assert token in exec_start, 'api ExecStart missing %r' % token
     assert svc['Restart'] == 'on-failure'
     assert int(svc['RestartSec']) >= 1
@@ -288,7 +289,7 @@ def test_healthcheck():
         assert [c['name'] for c in payload['checks']] == ['health', 'auth-session']
         health, session = payload['checks']
         assert health['status'] == 'pass' and health['httpStatus'] == 200
-        assert health['backend'] == 'hosted-sqlite' and health['schema'] == '4'
+        assert health['backend'] == 'hosted-sqlite' and health['schema'] == '6'
         assert health['problems'] == [] and health['durationMs'] >= 0
         assert health['maxLatencyMs'] == 2000
         assert session['status'] == 'pass' and session['httpStatus'] == 401

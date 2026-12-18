@@ -56,6 +56,7 @@ const STEPS = [
   { id: 'hosted-policy', category: 'api', fast: true, cmd: 'python', args: ['tools/test_hosted_policy.py'] },
   { id: 'remote-store', category: 'api', fast: false, cmd: 'node', args: ['tools/test_remote_store.mjs'], requires: [API_LIBS] },
   { id: 'export-import', category: 'api', fast: false, cmd: 'node', args: ['tools/test_export_import.mjs'], requires: [API_LIBS] },
+  { id: 'hosted-votes', category: 'api', fast: false, cmd: 'node', args: ['tools/test_hosted_votes.mjs'], requires: [API_LIBS] },
 
   { id: 'e2e', category: 'browser', fast: false, cmd: 'node', args: ['tools/e2e.mjs', 'xiuxian'], requires: [CHROME, E2E_DEPS] },
   { id: 'screen-adaptation', category: 'browser', fast: false, cmd: 'node', args: ['tools/test_screen_adaptation.mjs'], requires: [CHROME, E2E_DEPS] },

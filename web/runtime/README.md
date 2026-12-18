@@ -10,15 +10,15 @@ P5 Runtime / Application 入口。`runtime-context.js` + `runtime-boot.js` 接�
 - `runtime-context.js`：`create`、`boot`、`selectStore`、`toJSON`、`flush/close`。
 - `../app/checkpoint-coordinator.js`：`window.CheckpointCoordinator`（app-level checkpoint 防抖、pagehide/visibilitychange flush、critical 先 flush）。
 
-## 入口链（v5）
+## 入口链（v6）
 
 ```text
-web/core/engine/engine-core.js + web/core/meta/meta-core.js
+web/core/engine/engine-core.js + web/core/meta/meta-core.js + web/app/event-votes.js
         │
    window.Store (StoreCompat facade)
-        │ StoreCompat（串行队列 / revision / hydrate 整份 profile）
+        │ StoreCompat（串行队列 / revision / hydrate 整份 profile / getEventStats,setEventVote）
         ▼
-   StorePort（v5 schema）
+   StorePort（v6 schema）
         ├─ file://        → BrowserSqliteStore（sql.js + IndexedDB `isekai-wasm-v5`）
         ├─ http(s)        → LocalSqliteStore（同源 /api/v1/store/rpc，serve.py 挂载）
         │                   └─ 打开失败 → FallbackStorePort → BrowserSqliteStore

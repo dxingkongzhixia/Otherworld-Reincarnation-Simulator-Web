@@ -120,7 +120,7 @@ try {
   assert.equal(initial.base, RPC);
   assert.equal(initial.backend, 'sqlite');
   assert.equal(initial.fellBack, false);
-  assert.equal(initial.formatVersion, 5);
+  assert.equal(initial.formatVersion, 6);
   assert.ok(Number.isInteger(initial.revision) && initial.revision >= 0);
   assert.equal(initial.screen, 'screen-home');
 
@@ -169,7 +169,7 @@ try {
   assert.equal(reloaded.snapLevel, 5);
   assert.ok(reloaded.codes.includes('SEED'));
   assert.equal(reloaded.activeWorld, 'magic');
-  assert.equal(reloaded.formatVersion, 5);
+  assert.equal(reloaded.formatVersion, 6);
   assert.equal(reloaded.legacyMeta, null);
   assert.equal(errors.length, 0, errors.join(' | '));
 
@@ -193,7 +193,7 @@ try {
   });
   assert.equal(fallback.fellBack, true, 'unreachable local RPC must fall back to browser storage');
   assert.equal(fallback.backend, 'browser-sqlite');
-  assert.equal(fallback.formatVersion, 5);
+  assert.equal(fallback.formatVersion, 6);
   assert.equal(fallback.screen, 'screen-home');
   assert.equal(fallback.legacyMeta, null);
   assert.equal(fallbackErrors.length, 0, fallbackErrors.join(' | '));
@@ -230,7 +230,7 @@ try {
   assert.equal(serveBoot.base, SERVE_RPC);
   assert.equal(serveBoot.backend, 'sqlite');
   assert.equal(serveBoot.fellBack, false);
-  assert.equal(serveBoot.formatVersion, 5);
+  assert.equal(serveBoot.formatVersion, 6);
   assert.equal(serveBoot.screen, 'screen-home');
   assert.equal(serveBoot.legacyMeta, null);
 
@@ -278,7 +278,7 @@ try {
   assert.equal(serveReload.level, 7);
   assert.ok(serveReload.codes.includes('LOCALONLY'));
   assert.equal(serveReload.localLevel, 7);
-  assert.equal(serveReload.formatVersion, 5);
+  assert.equal(serveReload.formatVersion, 6);
   assert.equal(serveReload.legacyMeta, null);
   assert.equal(serveErrors.length, 0, serveErrors.join(' | '));
   await servePage.close();

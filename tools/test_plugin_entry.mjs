@@ -136,7 +136,7 @@ function harnessHtml() {
 <script src="runtime/store-default.js"></script>
 <script src="vendor/sql.js/sql-wasm.js"></script>
 <script src="vendor/sql.js/sql-wasm-base64.js"></script>
-<script src="adapters/store/schema-v5.js"></script>
+<script src="adapters/store/schema-v6.js"></script>
 <script src="adapters/store/sqlite-core.js"></script>
 <script src="adapters/store/browser-sqlite-store.js"></script>
 <script src="compat/store-compat.js"></script>

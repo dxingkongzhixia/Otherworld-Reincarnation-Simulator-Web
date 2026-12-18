@@ -1,5 +1,5 @@
 /**
- * StorePort SQLite core (schema v5).
+ * StorePort SQLite core (schema v6).
  * Classic script, no DOM, no network, no localStorage.
  *
  * All mutable player state (profile / activeRun / awardRain / pluginState) is
@@ -8,8 +8,8 @@
  * persistence; mutating functions bump profiles.revision in the same tx.
  */
 (() => {
-  const SCHEMA_VERSION = '5';
-  const SAVE_FORMAT_VERSION = 5;
+  const SCHEMA_VERSION = '6';
+  const SAVE_FORMAT_VERSION = 6;
 
   function now() {
     return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -91,7 +91,6 @@
       giftsToday: 0,
       giftDay: '',
       unUsedTime: '',
-      eventVotes: {},
       usedCodes: [],
       roles: [blankRole(0, 'SR'), blankRole(1, 'SSR')],
     };
@@ -108,7 +107,6 @@
   function normalizeState(value) {
     const state = isObject(value) ? value : {};
     if (!isObject(state.profile)) state.profile = blankProfile();
-    if (!isObject(state.profile.eventVotes)) state.profile.eventVotes = {};
     if (!Array.isArray(state.profile.roles)) state.profile.roles = blankProfile().roles;
     if (!Array.isArray(state.profile.usedCodes)) state.profile.usedCodes = [];
     state.activeRun = isObject(state.activeRun) ? state.activeRun : null;
@@ -120,7 +118,6 @@
   function mergeProfile(current, incoming) {
     if (!isObject(incoming)) return current;
     const out = Object.assign({}, current, incoming);
-    if (!isObject(out.eventVotes)) out.eventVotes = {};
     if (!Array.isArray(out.roles)) out.roles = blankProfile().roles;
     if (!Array.isArray(out.usedCodes)) out.usedCodes = [];
     return out;
@@ -398,6 +395,111 @@
     });
   }
 
+  /* ---------- v6: per-event votes and aggregate statistics ---------- */
+  const VOTE_WORLDS = { magic: true, xiuxian: true, city: true };
+
+  function voteVoterKey(profileId) {
+    return 'profile:' + String(profileId || 'local:main');
+  }
+
+  function normalizeVoteWorld(world) {
+    const w = String(world || '').trim();
+    if (!VOTE_WORLDS[w]) throw err('VALIDATION_FAILED', 'invalid event world: ' + w);
+    return w;
+  }
+
+  function normalizeEventId(eventId) {
+    const id = String(eventId == null ? '' : eventId).trim();
+    if (!id || id.length > 128) throw err('VALIDATION_FAILED', 'invalid eventId');
+    return id;
+  }
+
+  function normalizeVoterKey(voterKey) {
+    const key = String(voterKey || '').trim();
+    if (!key) throw err('VALIDATION_FAILED', 'voterKey is required');
+    return key;
+  }
+
+  function normalizeVoteValue(value) {
+    const v = Number(value);
+    if (v === 1 || v === -1) return v;
+    if (v === 0) return 0;
+    throw err('VALIDATION_FAILED', 'vote value must be 1, -1 or 0');
+  }
+
+  function getEventStats(db, world, eventIds, voterKey) {
+    const w = normalizeVoteWorld(world);
+    const voter = normalizeVoterKey(voterKey);
+    const ids = [];
+    const seen = {};
+    for (const raw of (Array.isArray(eventIds) ? eventIds : [])) {
+      const id = String(raw == null ? '' : raw).trim();
+      if (!id || seen[id]) continue;
+      seen[id] = true;
+      ids.push(id);
+      if (ids.length >= 500) break;
+    }
+    const out = {};
+    for (const id of ids) out[id] = { world: w, eventId: id, likeDelta: 0, dislikeDelta: 0, myVote: 0 };
+    if (!ids.length) return out;
+    const placeholders = ids.map(() => '?').join(',');
+    const statRows = q(db,
+      'SELECT event_id, like_delta, dislike_delta FROM event_stats WHERE world = ? AND event_id IN (' + placeholders + ')',
+      [w].concat(ids));
+    for (const row of statRows) {
+      const id = String(row.event_id);
+      if (out[id]) {
+        out[id].likeDelta = toInt(row.like_delta);
+        out[id].dislikeDelta = toInt(row.dislike_delta);
+      }
+    }
+    const voteRows = q(db,
+      'SELECT event_id, value FROM event_votes WHERE voter_key = ? AND world = ? AND event_id IN (' + placeholders + ')',
+      [voter, w].concat(ids));
+    for (const row of voteRows) {
+      const id = String(row.event_id);
+      const v = toInt(row.value);
+      if (out[id] && (v === 1 || v === -1)) out[id].myVote = v;
+    }
+    return out;
+  }
+
+  function applyEventVote(db, voterKey, world, eventId, value) {
+    const w = normalizeVoteWorld(world);
+    const id = normalizeEventId(eventId);
+    const voter = normalizeVoterKey(voterKey);
+    const next = normalizeVoteValue(value);
+    const oldRow = q1(db,
+      'SELECT value FROM event_votes WHERE voter_key = ? AND world = ? AND event_id = ?',
+      [voter, w, id]);
+    const old = oldRow && (toInt(oldRow.value) === 1 || toInt(oldRow.value) === -1) ? toInt(oldRow.value) : 0;
+    const stat = q1(db, 'SELECT like_delta, dislike_delta FROM event_stats WHERE world = ? AND event_id = ?', [w, id]);
+    let like = stat ? toInt(stat.like_delta) : 0;
+    let dislike = stat ? toInt(stat.dislike_delta) : 0;
+    if (old !== next) {
+      like = Math.max(0, like + (next === 1 ? 1 : 0) - (old === 1 ? 1 : 0));
+      dislike = Math.max(0, dislike + (next === -1 ? 1 : 0) - (old === -1 ? 1 : 0));
+      const ts = now();
+      if (next === 0) {
+        run(db, 'DELETE FROM event_votes WHERE voter_key = ? AND world = ? AND event_id = ?', [voter, w, id]);
+      } else {
+        run(db,
+          'INSERT INTO event_votes(voter_key, world, event_id, value, updated_at) VALUES (?, ?, ?, ?, ?) ' +
+          'ON CONFLICT(voter_key, world, event_id) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at',
+          [voter, w, id, next, ts]);
+      }
+      run(db,
+        'INSERT INTO event_stats(world, event_id, like_delta, dislike_delta, updated_at) VALUES (?, ?, ?, ?, ?) ' +
+        'ON CONFLICT(world, event_id) DO UPDATE SET like_delta=excluded.like_delta, dislike_delta=excluded.dislike_delta, updated_at=excluded.updated_at',
+        [w, id, like, dislike, ts]);
+    }
+    return { ok: true, world: w, eventId: id, value: next, myVote: next, likeDelta: like, dislikeDelta: dislike };
+  }
+
+  function setEventVote(db, world, eventId, value, voterKey) {
+    return tx(db, () => applyEventVote(db, voterKey, world, eventId, value));
+  }
+
   function getStatus(db, profileId) {
     const version = q1(db, "SELECT value FROM schema_meta WHERE key = 'schema_version'");
     return {
@@ -415,16 +517,48 @@
     run(db, "INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('store_kind', ?)", [storeKind || 'browser']);
     run(db, "INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('created_at', ?)", [ts]);
     run(db, "INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('updated_at', ?)", [ts]);
-    run(db, "INSERT OR REPLACE INTO schema_migrations(version, name, checksum, applied_at) VALUES (5, 'schema-v5', 'inline', ?)", [ts]);
+    run(db, "INSERT OR REPLACE INTO schema_migrations(version, name, checksum, applied_at) VALUES (6, 'schema-v6', 'inline', ?)", [ts]);
+  }
+
+  function migrateV5(db) {
+    tx(db, () => {
+      run(db,
+        'CREATE TABLE IF NOT EXISTS event_votes (voter_key TEXT NOT NULL, world TEXT NOT NULL, event_id TEXT NOT NULL, value INTEGER NOT NULL CHECK (value IN (-1, 1)), updated_at TEXT NOT NULL, PRIMARY KEY (voter_key, world, event_id))');
+      run(db, 'CREATE INDEX IF NOT EXISTS idx_event_votes_event ON event_votes(world, event_id, value)');
+      run(db,
+        'CREATE TABLE IF NOT EXISTS event_stats (world TEXT NOT NULL, event_id TEXT NOT NULL, like_delta INTEGER NOT NULL DEFAULT 0, dislike_delta INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, PRIMARY KEY (world, event_id))');
+      const ts = now();
+      for (const row of q(db, 'SELECT profile_id, data_json FROM save_state ORDER BY profile_id')) {
+        const state = normalizeState(parseJson(row.data_json, null));
+        const votes = isObject(state.profile.eventVotes) ? state.profile.eventVotes : {};
+        const voter = voteVoterKey(row.profile_id);
+        for (const key of Object.keys(votes)) {
+          const value = Number(votes[key]);
+          if (value !== 1 && value !== -1) continue;
+          const idx = String(key).indexOf(':');
+          if (idx <= 0 || idx >= String(key).length - 1) continue;
+          const world = String(key).slice(0, idx);
+          const eventId = String(key).slice(idx + 1);
+          if (!VOTE_WORLDS[world] || !eventId || eventId.length > 128) continue;
+          applyEventVote(db, voter, world, eventId, value);
+        }
+        delete state.profile.eventVotes;
+        run(db, 'UPDATE save_state SET data_json = ?, updated_at = ? WHERE profile_id = ?', [JSON.stringify(state), ts, row.profile_id]);
+      }
+      run(db, "INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('schema_version', ?)", [SCHEMA_VERSION]);
+      run(db, "INSERT OR REPLACE INTO schema_migrations(version, name, checksum, applied_at) VALUES (6, 'v5-to-v6-event-votes', 'inline', ?)", [ts]);
+    });
   }
 
   function ensureSchema(db) {
     const version = q1(db, "SELECT value FROM schema_meta WHERE key = 'schema_version'");
     if (!version) throw err('MIGRATION_REQUIRED', 'database has no schema_version');
-    if (version.value !== SCHEMA_VERSION) {
-      throw err('MIGRATION_REQUIRED', 'database schema is not v5: ' + version.value + ' (v4 and older saves are discarded)');
+    if (version.value === SCHEMA_VERSION) return SCHEMA_VERSION;
+    if (version.value === '5') {
+      migrateV5(db);
+      return SCHEMA_VERSION;
     }
-    return SCHEMA_VERSION;
+    throw err('MIGRATION_REQUIRED', 'database schema is not v6: ' + version.value + ' (v4 and older saves are discarded)');
   }
 
   window.IsekaiSqliteCore = {
@@ -454,6 +588,9 @@
     loadLife,
     loadPluginState,
     savePluginState,
+    getEventStats,
+    setEventVote,
+    voteVoterKey,
     getStatus,
   };
 })();

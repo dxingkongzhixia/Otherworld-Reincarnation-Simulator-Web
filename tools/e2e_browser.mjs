@@ -103,7 +103,7 @@ try {
     };
   });
   if (result.backend !== 'sqlite') fail('backend not sqlite: ' + result.backend);
-  if (result.formatVersion !== 5) fail('snapshot is not v5: ' + result.formatVersion);
+  if (result.formatVersion !== 6) fail('snapshot is not v6: ' + result.formatVersion);
   if (result.activeRun) fail('active run was not cleared after death');
   if (result.lives < 1) fail('life history was not written to v5');
   if (!result.awardRain) fail('award rain was not written to v5');

@@ -25,18 +25,15 @@ python tools/restore_assets.py --verify
 
 **想要 SQLite 存档**：`python tools/serve.py`，自动开浏览器，存档进库、还能回看每一世的流水。
 两种打开方式功能一致，只差存档后端 —— 页面会自动探测并在页脚显示当前用的是哪个。
-自 ADR-0057 / ADR-0061 起，双击 `file://` 的默认存档是 **v4（SQLite WASM + IndexedDB）**；
-`http://` 页面默认走 **local v4**（`serve.py` 同源 `/api/v1/store/rpc`，落 `saves/isekai-v4.db`），
-store 不可达时自动回退到 v1 原生 SQLite（`saves/isekai.db`）；`?store=v1` 仍可显式强制旧路。
+自 **ADR-0108** 起，当前唯一 Schema 是 **v6**（`db/schema-v6.sql`）：`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}`，`lives`/`life_events` 保留关系表，`event_votes`/`event_stats` 存事件投票与跨用户聚合增量。v1 与 v4 存储已全盘废弃（ADR-0106 / ADR-0107），v5 库首次打开会自动迁移到 v6，v4 及更早直接拒绝。
 
-**存储入口**（模式判定集中在 `web/runtime/store-default.js`，优先级 `显式 ?store= > ?dualwrite=1 > 记忆 > 协议默认`）：
+**存储入口**（模式判定集中在 `web/runtime/store-default.js`，优先级 `显式 ?store=browser|local|remote > 记忆 > 协议默认`）：
 
-- 双击 `web/index.html`（`file://`）→ 默认 **v4**：sql.js + IndexedDB 主存储，首次打开自动把现有 localStorage 档案导入 v4，并留存 `isekai.store.backup.v1` 备份与一次性迁移报告；经验雨状态也随存档写入 v4，刷新后可继续收集。**ADR-0061（M6）起 v4 主路径不再把写入镜像回 localStorage**；旧 v1 副本只作迁移前回滚备份，v4 期间进度不会出现在 v1 里。
-- `?store=v1` → 强制旧的 localStorage / `serve.py` 路径，并且完全不下载 sql.js/WASM。
-- 主页 `启用 v4 存档 / 回到 v1 存档` 按钮：手动启用会先显示迁移预览；回滚会把选择记进 `isekai.store.mode`，此后长期优先于协议默认。
-- `web/index.html?store=local` → v4 local：`http(s)` 下默认同源 `/api/v1/store/rpc`（`python tools/serve.py --v4-db saves/isekai-v4.db` 已挂载），`file://` 下连 `python tools/store_server.py --db _tmp/local.db --port 8794`；也可用 `?localBase=` 指定 RPC 地址。
-- `web/index.html?store=remote` 使用 `python server/api_v1.py` 的云端库，并在页面里登录或绑定账号；会话凭证是服务端下发的 `HttpOnly` cookie，页面读不到 token，登录后主页会有常驻的「云端 · 退出云端」状态条。部署/局域网使用时请加 `--allow-origin http://你的页面源`，默认 `*` 只用于本地测试（`file://` 的回显仅在 `Host` 为回环地址时成立）。
-- `python tools/serve.py`（`http://`）→ 默认页面为 local v4（`saves/isekai-v4.db`），同时保留 `/api/*` v1 接口与 `--db`（`saves/isekai.db`）；`?store=v1` 仍读写 v1 库。
+- 双击 `web/index.html`（`file://`）→ 默认 `browser`：`BrowserSqliteStore`（sql.js + IndexedDB，库名沿用 `isekai-wasm-v5` 以原地迁移 v5 存档），无构建、无服务器、无网络依赖；页脚显示当前存储。旧 `isekai.meta.v1` / `isekai.run.v1` localStorage 存档不再读取。
+- `python tools/serve.py`（`http://`）→ 默认 `local`：同源 `POST /api/v1/store/rpc`，落 `saves/isekai-v5.db`（文件名沿用，schema 自动为 v6；`--db` 可换）；本地 RPC 不可达时回退 `BrowserSqliteStore`。
+- `?store=browser` / `?store=local` 可强制对应模式（`file://` 的 `?store=local` 连 `tools/store_server.py`，也可 `?localBase=`）；`?store=v1` / `?store=v4` / `?dualwrite=1` 已移除并回落协议默认。
+- `web/index.html?store=remote` 使用 `python server/api_v1.py` 的 hosted 云端库，并在页面里登录或绑定账号；会话凭证是服务端下发的 `HttpOnly` cookie，页面读不到 token，登录后主页会有常驻的「云端 · 退出云端」状态条。部署/局域网使用时请加 `--allow-origin http://你的页面源`，默认 `*` 只用于本地测试（`file://` 的回显仅在 `Host` 为回环地址时成立）。
+- 事件点赞/点踩：`browser`/`local` 按当前档案保存在本地 SQLite；hosted 跨用户聚合、按客户端 IP 哈希每设备每事件一票（`deploy/isekai-api.service` 配 `--trusted-proxy 127.0.0.1/32,::1/128` 以信任本机 Caddy 的 `X-Forwarded-For`），页面显示 = 事件静态基数 + 聚合增量。
 
 ## 这个项目做到了什么
 
@@ -53,8 +50,8 @@ store 不可达时自动回退到 v1 原生 SQLite（`saves/isekai.db`）；`?st
 | 美术 | ✅ 218 张纹理已导出；15 张已接入界面 |
 | 音频 | ✅ 8 段已导出并接入：3 首 BGM + 5 类音效 + 静音开关 |
 | Spine 立绘 | ✅ 3.8.99 骨架（78 骨 / 5 段动画）用 pixi-spine 跑起来 |
-| 架构 | ✅ v2：`file://` v4、`http` local v4、hosted API + Cookie/CSRF/登录锁定、插件正式入口、reverse-kit/运维模板（详见 `docs/HANDOVER-V2.md`） |
-| 存档 | ✅ SQLite（v4/local/hosted）+ localStorage（仅 `?store=v1` 旧路），原版三份存档格式已还原 |
+| 架构 | ✅ v6：`file://` browser、`http` local、hosted API + Cookie/CSRF/登录锁定、事件投票跨用户统计、插件正式入口、reverse-kit/运维模板（详见 `docs/HANDOVER.md`） |
+| 存档 | ✅ SQLite v6（browser/local/hosted）；v1 localStorage 与 v4 存档已废弃，v5 自动迁移到 v6 |
 | 插件 | ✅ 页面右上角插件面板：导入 manifest+js、权限确认、启用/禁用/卸载、刷新恢复 |
 | 真实浏览器 E2E | ✅ 六套，全绿 |
 
@@ -68,7 +65,7 @@ isekai-rebirth-simulator\
 ├─ data\         从 Unity 抠出的原始 JSON
 ├─ assets\       导出的纹理 / 音频 / TextAsset
 ├─ vendor\       项目私有 Pillow 10.4
-├─ db\           SQLite 建表脚本（schema.sql v3 / schema-v4.sql v4）
+├─ db\           SQLite 建表脚本（schema-v6.sql，当前唯一 Schema）
 ├─ saves\        运行期存档库（isekai.db，可删）
 ├─ tools\        全部脚本
 ├─ web\          ★ 网页复刻版（含 vendor\ 里的 pixi 运行时）
@@ -97,24 +94,17 @@ node tools/simulate.mjs 60      # 引擎无头模拟
 node tools/e2e.mjs xiuxian      # 主流程 E2E
 node tools/e2e_meta.mjs         # 灵魂强化 / 羁绊
 node tools/e2e_gift.mjs         # 礼包码
-node tools/e2e_media.mjs        # 音频 + Spine + SQLite（自带服务器）
-node tools/e2e_run.mjs          # 继续上一世 + 羁绊天赋 + 属性变化文案（自带服务器）
-node tools/e2e_award.mjs        # 经验雨逐球收集 + 灵元增量守恒（自带服务器）
 node tools/contract-check.mjs --all  # v2 契约门禁（依赖在 _tmp/contract-check）
-python tools/test_migrate_v3_v4.py  # v3 → v4 迁移回归（不碰正式存档）
 node tools/test_store_compat.mjs    # StorePort 兼容层（已接入入口）
-node tools/test_store_ports.mjs     # Browser/Local StorePort 适配器
+node tools/test_store_ports.mjs     # Browser/Local StorePort 适配器 + v5→v6 投票迁移
 node tools/test_runtime.mjs         # Runtime/Coordinator（已接入入口）
-node tools/test_dual_write.mjs      # 双写观察：内存 + coercion
-node tools/test_dual_write_browser.mjs # 双写观察：Legacy → BrowserSqlite
-node tools/test_dual_write_entry.mjs   # 双写观察：真实 Chrome ?dualwrite=1
-node tools/test_v4_entry.mjs         # v4 主存储：v1 导入 + 刷新
-node tools/e2e_v4.mjs                # v4 主存储：真实 Chrome 走完一生
-node tools/test_local_entry.mjs      # local store server：导入/写入/fallback
-node tools/e2e_local.mjs             # local store server：真实 Chrome 走完一生
-node tools/test_remote_entry.mjs     # remote hosted：登录/绑定/导入/写入
-node tools/test_store_mode.mjs       # 默认 v1/v4 切换与回滚 UI
-python tools/test_backup_restore.py  # hosted SQLite 备份/恢复
+node tools/test_browser_entry.mjs   # browser 离线主存储：v6 持久化 + 刷新 + 投票
+node tools/e2e_browser.mjs          # browser 主存储：真实 Chrome 走完一生
+node tools/test_local_entry.mjs     # local store server：导入/写入/fallback
+node tools/e2e_local.mjs            # local store server：真实 Chrome 走完一生
+node tools/test_remote_entry.mjs    # remote hosted：登录/绑定/导入/写入
+node tools/test_hosted_votes.mjs    # hosted 跨用户投票统计 + 每 IP 一票
+python tools/test_backup_restore.py  # hosted SQLite 备份/恢复（schema v6）
 python tools/test_resource_guard.py  # 开源资源守卫/relay/APK dry-run
 node tools/test_resource_chain.mjs   # 浏览器 local→relay→server→placeholder
 node tools/test_resource_cache_protocols.mjs # http/https 缓存持久化
@@ -126,7 +116,7 @@ python tools/test_method_evidence.py  # reverse-kit method VA/offset
 node tools/test_check.mjs           # 总门禁自测
 node tools/check.mjs                # 默认 fast 总门禁
 node tools/check.mjs --all          # 全量门禁（含浏览器/hosted）
-node tools/test_core_equivalence.mjs # 旧/新 engine+meta 等价性
+node tools/test_core_equivalence.mjs # engine+meta 冻结基线/digest
 node tools/test_app_flow.mjs        # run 序列化/恢复/人生流水
 node tools/test_app_boot.mjs        # 启动/存档探测
 node tools/test_api_v1.mjs          # hosted API v1（游客绑定）
@@ -152,10 +142,9 @@ python tools/serve.py                 # http://127.0.0.1:8787
 python tools/serve.py --port 9000 --no-open --db saves/test.db
 ```
 
-接口：`/api/health`、`/api/save`（GET/PUT/DELETE）、`/api/lives`、`/api/life`、
-`/api/run`（进行中的一世，GET/PUT/DELETE），以及 v4 local store 的同源 RPC
-`POST /api/v1/store/rpc`（`--v4-db` 默认 `saves/isekai-v4.db`）。
-详见 [docs/SAVE-FORMAT.md §8](docs/SAVE-FORMAT.md)。
+接口：`/api/health`（schema/backend 状态）与同源 v6 StorePort RPC
+`POST /api/v1/store/rpc`（默认库 `saves/isekai-v5.db`，`--db` 可换）；旧 v1 `/api/save|run|life|lives` 已删除。
+详见 [docs/SAVE-FORMAT.md](docs/SAVE-FORMAT.md) 与 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
 ## 玩法规则速查（全部反汇编所得）
 

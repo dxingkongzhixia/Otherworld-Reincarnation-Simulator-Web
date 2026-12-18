@@ -30,7 +30,8 @@ const FIXED_NOW = '2026-12-14T04:00:00.000Z';
 const EXPECTED_ENGINE_DIGEST = '61a4dd4cd39bad93f83c1b728c7770d3216fa6fba159d66305b44c9f1aa8588f';
 // ADR-0073: award balls now follow SoulStrengthenController.spawn_award
 // (level_exp formula, RNG order, spawned/delay state) instead of total splitting.
-const EXPECTED_META_DIGEST = 'ef2fbafac1c54d14def1aa65920090dd57340e1cdbd7787848780d43411cf43b';
+// ADR-0108: eventVotes removed from Meta profile JSON (votes live in event_votes table).
+const EXPECTED_META_DIGEST = 'b2ff63d9dbbb2a7623f055dda1082184189074ba8ad74e9150d72cb149beb170';
 
 /** Deterministic clock: meta's daily reset / gift weekday depend on "today". */
 function fixedDate() {
@@ -146,19 +147,7 @@ function exerciseMeta(ctx) {
   const giftBroke = Meta.sendGift(999);
   const giftSsr = Meta.sendGift(1, 1);
   Meta.refreshDaily();
-  const voteLike = Meta.toggleEventVote('xiuxian', 123, 'like');
-  const voteCountsLike = Meta.eventVoteCounts('xiuxian', 123, 10, 5);
-  const voteDislike = Meta.toggleEventVote('xiuxian', 123, 'dislike');
-  const voteCountsDislike = Meta.eventVoteCounts('xiuxian', 123, 10, 5);
-  const voteOther = Meta.toggleEventVote('magic', 123, 'like');
-  const voteCancel = Meta.toggleEventVote('xiuxian', 123, 'dislike');
-  const voteCountsCancel = Meta.eventVoteCounts('xiuxian', 123, 10, 5);
   return {
-    votes: {
-      voteLike, voteCountsLike, voteDislike, voteCountsDislike,
-      voteOther, voteCancel, voteCountsCancel,
-      magic: Meta.getEventVote('magic', 123), xiuxian: Meta.getEventVote('xiuxian', 123),
-    },
     ups,
     add,
     reset,
@@ -245,12 +234,9 @@ function main() {
   assert.ok(meta.talkSsr.length > 0, 'bond talk for SSR level 5 should resolve from meta-data');
   assert.deepEqual(meta.talkStages, [0, 0, 1, 1, 2, 2, 3, 3, 4], 'talk_stage boundaries');
   assert.ok(meta.bonusText.indexOf('今日+20%：') === 0, 'bonus_text should list Wednesday bonus gifts');
-  assert.deepEqual(meta.votes.voteCountsLike, { like: 11, dislike: 5, vote: 1 }, 'like adds one to base like count');
-  assert.deepEqual(meta.votes.voteCountsDislike, { like: 10, dislike: 6, vote: -1 }, 'dislike switches vote and counts');
-  assert.equal(meta.votes.voteOther, 1, 'same event id in another world stays bound separately');
-  assert.deepEqual(meta.votes.voteCountsCancel, { like: 10, dislike: 5, vote: 0 }, 'second click cancels vote');
-  assert.equal(meta.votes.xiuxian, 0);
-  assert.equal(meta.votes.magic, 1);
+  assert.equal('eventVotes' in meta.data, false, 'v6 profile JSON must not carry eventVotes');
+  assert.equal(metaCtx.window.MetaCore.toggleEventVote, undefined, 'event voting moved to EventVotes / event_votes table');
+  assert.equal(metaCtx.window.MetaCore.getEventVote, undefined, 'event voting moved to EventVotes / event_votes table');
   const metaDigest = digest(meta);
   assert.equal(metaDigest, EXPECTED_META_DIGEST,
     'meta-core behavior digest changed; verify the gameplay change is intended, then update EXPECTED_META_DIGEST. actual=' + metaDigest);

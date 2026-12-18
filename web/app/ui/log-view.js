@@ -12,7 +12,8 @@
  *       > .author-toggle[aria-expanded] > .row-triangle[aria-hidden]
  *       + .row-author-panel[hidden] > .author-name + .event-vote[data-vote=like|dislike] > .vote-count
  *   作者开关是行底部居中的小三角（点击展开/收起隐藏的作者、赞、踩），与 APK add_author_toggle 一致；
- *   赞/踩按钮按 "<world>:<eventId>" 绑定到 Meta.data.eventVotes 并持久化，显示=事件基数+当前投票。
+ *   赞/踩按钮通过 EventVotes 服务按 "<world>:<eventId>" 读取/提交，显示=事件基数+聚合增量；
+ *   v6 起投票与统计存于 event_votes / event_stats 表（hosted 按 IP 每设备一票）。
  * 作者面板开关为行内局部状态（useState），文本全部由 Preact 转义。
  */
 (() => {
@@ -22,30 +23,38 @@
     window.IsekaiUI = Object.assign(UI, { createLogView: null, LogView: null, LogRow: null });
     return;
   }
-  const { useState } = hooks;
-
-  function eventVote(worldKey, eventId, kind, current) {
-    const meta = window.Meta;
-    if (meta && typeof meta.toggleEventVote === 'function') {
-      return meta.toggleEventVote(worldKey, eventId, kind);
-    }
-    return current === (kind === 'dislike' ? -1 : 1) ? 0 : (kind === 'dislike' ? -1 : 1);
-  }
+  const { useState, useEffect } = hooks;
 
   function AuthorBar(props) {
     const [open, setOpen] = useState(false);
-    const [vote, setVote] = useState(() => {
-      const meta = window.Meta;
-      return meta && typeof meta.getEventVote === 'function'
-        ? meta.getEventVote(props.worldKey, props.eventId) : 0;
+    const [stats, setStats] = useState(() => {
+      const svc = window.EventVotes;
+      return svc && svc.get
+        ? svc.get(props.worldKey, props.eventId)
+        : { likeDelta: 0, dislikeDelta: 0, myVote: 0 };
     });
+    useEffect(() => {
+      const svc = window.EventVotes;
+      if (!svc || !svc.subscribe) return undefined;
+      const unsubscribe = svc.subscribe(props.worldKey, props.eventId, (next) => setStats(next));
+      if (svc.ensure) svc.ensure(props.worldKey, props.eventId);
+      return unsubscribe;
+    }, [props.worldKey, props.eventId]);
     const likeBase = Math.max(0, Math.trunc(Number(props.baseLike) || 0));
     const dislikeBase = Math.max(0, Math.trunc(Number(props.baseDislike) || 0));
-    const likeCount = likeBase + (vote === 1 ? 1 : 0);
-    const dislikeCount = dislikeBase + (vote === -1 ? 1 : 0);
+    const likeDelta = Math.max(0, Math.trunc(Number(stats && stats.likeDelta) || 0));
+    const dislikeDelta = Math.max(0, Math.trunc(Number(stats && stats.dislikeDelta) || 0));
+    const myVote = stats && (stats.myVote === 1 || stats.myVote === -1) ? stats.myVote : 0;
+    const likeCount = likeBase + likeDelta;
+    const dislikeCount = dislikeBase + dislikeDelta;
     const castVote = (kind, ev) => {
       if (ev && ev.stopPropagation) ev.stopPropagation();
-      setVote(eventVote(props.worldKey, props.eventId, kind, vote));
+      const svc = window.EventVotes;
+      if (svc && svc.toggle) {
+        svc.toggle(props.worldKey, props.eventId, kind).catch((error) => {
+          if (typeof console !== 'undefined' && console.warn) console.warn('[event-vote] failed:', error && (error.message || error));
+        });
+      }
     };
     return html`<div class="row-author-bar">
       <button type="button" class="author-toggle" aria-expanded=${open ? 'true' : 'false'}
@@ -56,12 +65,12 @@
       <div class="row-author-panel" hidden=${!open}>
         <span class="author-name">${'作者：' + (props.authorName || '佚名')}</span>
         <span class="author-gap" aria-hidden="true">    </span>
-        <button type="button" class=${'event-vote vote-like' + (vote === 1 ? ' is-active' : '')}
-          data-vote="like" aria-pressed=${vote === 1 ? 'true' : 'false'} title="点赞"
+        <button type="button" class=${'event-vote vote-like' + (myVote === 1 ? ' is-active' : '')}
+          data-vote="like" aria-pressed=${myVote === 1 ? 'true' : 'false'} title="点赞"
           onClick=${(ev) => castVote('like', ev)}>赞 <span class="vote-count">${String(likeCount)}</span></button>
         <span class="author-gap" aria-hidden="true">    </span>
-        <button type="button" class=${'event-vote vote-dislike' + (vote === -1 ? ' is-active' : '')}
-          data-vote="dislike" aria-pressed=${vote === -1 ? 'true' : 'false'} title="点踩"
+        <button type="button" class=${'event-vote vote-dislike' + (myVote === -1 ? ' is-active' : '')}
+          data-vote="dislike" aria-pressed=${myVote === -1 ? 'true' : 'false'} title="点踩"
           onClick=${(ev) => castVote('dislike', ev)}>踩 <span class="vote-count">${String(dislikeCount)}</span></button>
       </div>
     </div>`;

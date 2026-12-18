@@ -241,7 +241,7 @@
     const data = payload.data || {};
     const snapshot = {
       format: 'isekai-save-snapshot',
-      formatVersion: 5,
+      formatVersion: 6,
       revision: typeof payload.revision === 'number' ? payload.revision : (data.revision || this.revision),
       updatedAt: new Date().toISOString(),
       profile: data.profile,
@@ -317,6 +317,28 @@
     const payload = await this._request('PUT', '/plugins/state/' + encodeURIComponent(pluginId), body);
     this.revision = typeof payload.revision === 'number' ? payload.revision : this.revision;
     return Object.assign({ ok: true, revision: this.revision }, payload.data || {});
+  };
+
+  RemoteSqliteStore.prototype.getEventStats = async function getEventStats(input) {
+    const params = input || {};
+    const ids = Array.isArray(params.eventIds) ? params.eventIds.map((id) => String(id)) : [];
+    if (!ids.length) return {};
+    const query = '?world=' + encodeURIComponent(params.world || '') + '&ids=' + encodeURIComponent(ids.join(','));
+    const payload = await this._request('GET', '/event-stats' + query);
+    const data = payload.data || {};
+    return data.stats || {};
+  };
+
+  RemoteSqliteStore.prototype.setEventVote = async function setEventVote(input) {
+    const params = input || {};
+    const payload = await this._request('PUT', '/event-votes', {
+      requestId: requestId(),
+      clientVersion: this.clientVersion,
+      world: params.world,
+      eventId: String(params.eventId == null ? '' : params.eventId),
+      value: Number(params.value),
+    });
+    return payload.data || {};
   };
 
   RemoteSqliteStore.prototype.exportBundle = async function exportBundle() {

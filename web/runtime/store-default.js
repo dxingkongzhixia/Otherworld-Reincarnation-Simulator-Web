@@ -1,5 +1,5 @@
 /**
- * Store mode resolver (v5 only; v1 and v4 storage are gone).
+ * Store mode resolver (v6 schema; v5 stores migrate in place; v1 and v4 storage are gone).
  *
  * The double-click entry (`file://`) defaults to `browser` (BrowserSqliteStore:
  * sql.js + IndexedDB); a served page (`http(s)`) defaults to `local` (same-origin

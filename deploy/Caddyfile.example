@@ -20,6 +20,8 @@ example.com {
   root * /opt/isekai/web
   file_server
 
+  # reverse_proxy sets X-Forwarded-For to the real client IP by default; the API
+  # trusts it only from loopback (--trusted-proxy) and only for event votes.
   handle /api/* {
     reverse_proxy 127.0.0.1:8896
   }

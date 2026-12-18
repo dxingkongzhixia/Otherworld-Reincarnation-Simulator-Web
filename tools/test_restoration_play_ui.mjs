@@ -255,7 +255,7 @@ try {
   const triangleOpen = await page.$eval('.author-toggle .row-triangle', (el) => getComputedStyle(el).transform);
   assert.notEqual(triangleOpen, 'none', 'expanded triangle should rotate 180 degrees');
 
-  /* Event votes are bound to world:event and persisted through Meta.data.eventVotes. */
+  /* Event votes are bound to world:event and persisted in v6 event_votes/event_stats. */
   const voteState = () => page.evaluate(() => {
     const like = document.querySelector('.row-author-panel .vote-like');
     const dislike = document.querySelector('.row-author-panel .vote-dislike');
@@ -268,6 +268,12 @@ try {
       dislikeActive: !!(dislike && dislike.classList.contains('is-active')),
     };
   });
+  const eventIdStr = String(choiceEvent.id);
+  const waitVote = (myVote) => waitFor(() => page.evaluate((id, expected) => {
+    const stats = window.EventVotes && window.EventVotes.get('xiuxian', id);
+    return stats && stats.loaded && stats.myVote === expected ? stats : null;
+  }, eventIdStr, myVote), 5000);
+  assert.ok(await waitVote(0), 'initial event stats load should settle with no vote');
   const baseLike = Number(choiceEvent.like);
   const baseDislike = Number(choiceEvent.dislike);
   let votes = await voteState();
@@ -277,6 +283,7 @@ try {
     'vote counts should start from event base counts'
   );
   await page.click('.row-author-panel .vote-like');
+  assert.ok(await waitVote(1), 'like vote should be acknowledged by the store');
   votes = await voteState();
   assert.deepEqual(
     [votes.like, votes.dislike, votes.likePressed, votes.likeActive],
@@ -284,15 +291,19 @@ try {
     'like should add one to this event only'
   );
   const storedVote = await page.evaluate(async (id) => {
-    const vote = window.Meta && window.Meta.getEventVote ? window.Meta.getEventVote('xiuxian', id) : null;
     await window.Store.flush();
     const snap = await window.__browserStore.loadSnapshot();
-    const stored = snap.profile && snap.profile.eventVotes ? snap.profile.eventVotes['xiuxian:' + id] : null;
-    return { vote, stored };
-  }, String(choiceEvent.id));
-  assert.equal(storedVote.vote, 1, 'Meta should keep the vote for world:event');
-  assert.equal(storedVote.stored, 1, 'vote should be persisted in the v5 profile snapshot');
+    const stats = await window.__browserStore.getEventStats({ world: 'xiuxian', eventIds: [id] });
+    return {
+      hasProfileVotes: Object.prototype.hasOwnProperty.call(snap.profile, 'eventVotes'),
+      stats: stats[id] || null,
+    };
+  }, eventIdStr);
+  assert.equal(storedVote.hasProfileVotes, false, 'v6 profile JSON must not contain eventVotes');
+  assert.equal(storedVote.stats && storedVote.stats.myVote, 1, 'vote should be stored as this profile vote');
+  assert.equal(storedVote.stats && storedVote.stats.likeDelta, 1, 'aggregate like delta should include the vote');
   await page.click('.row-author-panel .vote-dislike');
+  assert.ok(await waitVote(-1), 'switching to dislike should be acknowledged');
   votes = await voteState();
   assert.deepEqual(
     [votes.like, votes.dislike, votes.likePressed, votes.dislikePressed, votes.dislikeActive],
@@ -300,6 +311,7 @@ try {
     'dislike should switch the vote and adjust both counts'
   );
   await page.click('.row-author-panel .vote-dislike');
+  assert.ok(await waitVote(0), 'cancelling the vote should be acknowledged');
   votes = await voteState();
   assert.deepEqual(
     [votes.like, votes.dislike, votes.likePressed, votes.dislikePressed],

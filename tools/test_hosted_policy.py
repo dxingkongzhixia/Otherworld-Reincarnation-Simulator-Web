@@ -14,6 +14,7 @@ file stays in the fast gate (and therefore in CI on every push).
 from __future__ import print_function
 
 import atexit
+import json
 import os
 import shutil
 import sqlite3
@@ -94,6 +95,40 @@ def main():
     check('mutation with neither', named.origin_allowed(None, None, 'api.example.com') is False)
     check('mutation from file:// off-loopback denied', wildcard.origin_allowed('file://', None, 'api.example.com') is False)
     check('garbage origin does not crash', wildcard.origin_allowed('not a url', None, '127.0.0.1:8896') is False)
+
+    # --- ADR-0108: event-vote client IP only trusts XFF from configured proxies ---
+    direct_votes = api()
+    proxy_votes = api(trusted_proxies='127.0.0.1/32,::1/128')
+    check('without trusted proxies XFF is ignored for votes',
+          direct_votes.vote_client_ip('127.0.0.1', '203.0.113.9') == '127.0.0.1',
+          direct_votes.vote_client_ip('127.0.0.1', '203.0.113.9'))
+    check('a trusted loopback proxy may supply the voter IP',
+          proxy_votes.vote_client_ip('127.0.0.1', '203.0.113.9') == '203.0.113.9',
+          proxy_votes.vote_client_ip('127.0.0.1', '203.0.113.9'))
+    check('a non-trusted peer cannot spoof XFF for votes',
+          proxy_votes.vote_client_ip('198.51.100.7', '203.0.113.9') == '198.51.100.7',
+          proxy_votes.vote_client_ip('198.51.100.7', '203.0.113.9'))
+    check('XFF chain is walked right-to-left so a spoofed left entry is ignored',
+          proxy_votes.vote_client_ip('127.0.0.1', '198.51.100.99, 203.0.113.10') == '203.0.113.10',
+          proxy_votes.vote_client_ip('127.0.0.1', '198.51.100.99, 203.0.113.10'))
+    check('IPv4-mapped peer and XFF entries normalise to IPv4',
+          proxy_votes.vote_client_ip('::ffff:127.0.0.1', '::ffff:203.0.113.11') == '203.0.113.11',
+          proxy_votes.vote_client_ip('::ffff:127.0.0.1', '::ffff:203.0.113.11'))
+    check('malformed XFF falls back to the trusted peer address',
+          proxy_votes.vote_client_ip('127.0.0.1', 'not-an-ip') == '127.0.0.1',
+          proxy_votes.vote_client_ip('127.0.0.1', 'not-an-ip'))
+    vote_key_a = api_v1.vote_ip_key('203.0.113.9')
+    vote_key_b = api_v1.vote_ip_key('203.0.113.10')
+    check('vote key is a stable non-raw-IP digest',
+          vote_key_a.startswith('ip:') and vote_key_a != vote_key_b and '203.0.113.9' not in vote_key_a,
+          vote_key_a)
+    check('vote key normalises IPv4-mapped addresses',
+          api_v1.vote_ip_key('::ffff:203.0.113.9') == vote_key_a)
+    try:
+        api(trusted_proxies='not-a-cidr')
+        check('Api construction rejects a malformed trusted-proxy list', False, 'no error')
+    except ValueError as error:
+        check('Api construction rejects a malformed trusted-proxy list', '--trusted-proxy' in str(error), str(error))
 
     # --- cookie flags ---
     plain_loop = api()
@@ -429,6 +464,49 @@ def main():
     api_v1.reject_forbidden(None)
     api_v1.reject_forbidden([])
     check('non-dict bodies are inert', True)
+
+    # --- ADR-0108: v5 -> v6 migration reads legacy votes before stripping them ---
+    migrate_db = os.path.join(TMP_DIR, 'migrate-v5-v6.db')
+    mcon = sqlite3.connect(migrate_db)
+    try:
+        mcon.executescript((ROOT / 'tools' / 'fixtures' / 'schema-v5.sql').read_text(encoding='utf-8'))
+        mcon.execute("INSERT INTO schema_meta(key, value) VALUES ('schema_version', '5')")
+        mcon.execute("INSERT INTO schema_meta(key, value) VALUES ('store_kind', 'hosted')")
+        ts = '2026-01-01T00:00:00Z'
+        for pid in ('profile_m1', 'profile_m2'):
+            mcon.execute(
+                'INSERT INTO profiles(id, account_id, guest_id, kind, display_name, revision, created_at, updated_at) '
+                'VALUES (?, NULL, ?, ?, NULL, 2, ?, ?)',
+                (pid, 'guest_' + pid, 'local-guest', ts, ts))
+        state1 = {'profile': {'level': 3, 'eventVotes': {'xiuxian:2000001': 1, 'magic:1000002': -1, 'badworld:9': 1, 'xiuxian:': 1}}, 'activeRun': None, 'awardRain': None, 'pluginState': {}}
+        state2 = {'profile': {'level': 1, 'eventVotes': {'xiuxian:2000001': 1, 'xiuxian:2000002': -1}}, 'activeRun': None, 'awardRain': None, 'pluginState': {}}
+        mcon.execute('INSERT INTO save_state(profile_id, data_json, updated_at) VALUES (?, ?, ?)', ('profile_m1', json.dumps(state1), ts))
+        mcon.execute('INSERT INTO save_state(profile_id, data_json, updated_at) VALUES (?, ?, ?)', ('profile_m2', json.dumps(state2), ts))
+        mcon.commit()
+    finally:
+        mcon.close()
+    migrated = api_v1.Api(migrate_db)
+    migrated.init_db()
+    api_v1.Api(migrate_db).init_db()  # second open must be a no-op (no double counting)
+    mcon = sqlite3.connect(migrate_db)
+    try:
+        version = mcon.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[0]
+        votes = mcon.execute('SELECT voter_key, world, event_id, value FROM event_votes ORDER BY world, event_id, voter_key').fetchall()
+        stats = mcon.execute('SELECT world, event_id, like_delta, dislike_delta FROM event_stats ORDER BY world, event_id').fetchall()
+        profiles_json = [json.loads(row[0]) for row in mcon.execute('SELECT data_json FROM save_state ORDER BY profile_id')]
+    finally:
+        mcon.close()
+    check('v5 db migrates to schema 6', version == '6', version)
+    check('legacy profile votes move into event_votes',
+          votes == [('profile:profile_m1', 'magic', '1000002', -1),
+                    ('profile:profile_m1', 'xiuxian', '2000001', 1),
+                    ('profile:profile_m2', 'xiuxian', '2000001', 1),
+                    ('profile:profile_m2', 'xiuxian', '2000002', -1)], votes)
+    check('legacy votes aggregate across profiles',
+          stats == [('magic', '1000002', 0, 1), ('xiuxian', '2000001', 2, 0), ('xiuxian', '2000002', 0, 1)], stats)
+    check('migration strips eventVotes from profile JSON',
+          all('eventVotes' not in p['profile'] and p['profile'].get('level') in (1, 3) for p in profiles_json),
+          profiles_json)
 
     # --- helpers ---
     check('request_host strips port', api_v1.request_host('127.0.0.1:8896') == '127.0.0.1')

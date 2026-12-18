@@ -45,10 +45,16 @@ POST /api/v1/save/import/commit
 
 GET  /api/v1/plugins/state/:pluginId
 PUT  /api/v1/plugins/state/:pluginId
+
+GET  /api/v1/event-stats?world=xiuxian&ids=2000001,2000002   # 聚合增量 + 当前设备(IP)的 myVote
+PUT  /api/v1/event-votes                                     # { world, eventId, value: 1|-1|0 }
 ```
 
-- 单实例 SQLite v4；v4 表 + `auth_sessions` + `request_replays` + `import_tokens` + `auth_audit`，
-  以及 ADR-0064 新增的 `auth_rate`（限速命中行）与 `auth_login_fails`（登录失败/锁定行）。
+- 单实例 SQLite v6（ADR-0108）；`save_state` 文档 + `lives`/`life_events`/`save_revisions` +
+  `event_votes`（hosted 按 IP 哈希每设备每事件一票）+ `event_stats`（跨用户聚合增量），
+  `auth_sessions` + `request_replays` + `import_tokens` + `auth_audit`，
+  以及 ADR-0064 的 `auth_rate`（限速命中行）与 `auth_login_fails`（登录失败/锁定行）。
+  v5 库启动时自动迁移到 v6（`profile.eventVotes` 搬入 `event_votes` 并汇总 `event_stats`），v4 及更早拒绝。
   `init_db` 显式开 `PRAGMA journal_mode=WAL`，每个连接 `foreign_keys=ON`、`busy_timeout=5000`。
 - 游客绑定创建 account/profile；密码 Argon2id。
 - 会话凭证默认是 HttpOnly cookie（ADR-0058）：`isekai_at`（Path=`/api/v1`，15 分钟）、
@@ -90,8 +96,17 @@ PUT  /api/v1/plugins/state/:pluginId
 - `--bind`（默认 `127.0.0.1`）与可选 `--ip-allowlist`（逗号分隔 IP/CIDR；空值不限制，默认行为不变）。
   配置白名单后，非白名单 TCP 对端在最外层就得到 `403 IP_DENIED` 并审计 `ip_denied`；
   **回环地址始终放行**（`127.0.0.0/8`、`::1`，IPv4-mapped 先归一回 IPv4）。非法条目启动即失败。
-  白名单只看 TCP 对端，**不信任 `X-Forwarded-For`**，也没有 `--trusted-proxy`；在反代后面看到的是
-  反代地址，限制终端 IP 要在反代/防火墙做。
+  白名单、鉴权与限流只看 TCP 对端，**不信任 `X-Forwarded-For`**；在反代后面看到的是
+  反代地址，限制终端 IP 要在反代/防火墙做。`--trusted-proxy IP/CIDR,...`（ADR-0108）只作用于
+  **事件投票的 voter IP**：仅当 TCP 对端命中该列表时才解析 `X-Forwarded-For`（从右向左跳过受信代理，
+  取第一个非受信跳），用于生成 `ip:<sha256>` voter key；默认空=只用 TCP 对端。部署模板已配
+  `--trusted-proxy 127.0.0.1/32,::1/128` 配合本机 Caddy。
+- 事件投票（ADR-0108）：`event_votes` 主键 `(voter_key, world, event_id)` 保证同一 IP 每事件只有一票；
+  赞↔踩互斥、同向重复幂等、取消删行；`event_stats` 在同一事务里更新增量，页面显示 =
+  静态 `like/dislike` 基数 + 增量。`GET /event-stats` 需要登录会话（`max 200` ids），
+  `PUT /event-votes` 走 cookie/CSRF/Origin/限流/`requestId` 幂等但不要求 `expectedRevision`，
+  且不 bump `profiles.revision`。同一 IP 后的多个账号共享一票，不同 IP 各一票；这是 IP 级而非
+  账号级/严格设备指纹级限制。`/save/export` 不携带全局投票/统计。
 - `/auth/refresh` 的 CSRF（ADR-0064）：仍先过 Origin/Referer 闸。cookie 模式带匹配的
   `X-CSRF-Token` → **完整旋转**（refresh hash、CSRF token、refresh 过期时间都换，重发两个 cookie）；
   没带 token → **自举路径**：只换 access cookie，refresh hash/CSRF/refresh 过期时间都不动；
@@ -110,6 +125,8 @@ PUT  /api/v1/plugins/state/:pluginId
 
 ```powershell
 node tools\test_api_v1.mjs
+node tools\test_hosted_votes.mjs   # 跨用户聚合、同/不同 IP 一票、XFF 信任边界、导出隔离
+python tools\test_hosted_policy.py # 含 vote_client_ip / trusted-proxy 纯逻辑检查
 ```
 
 覆盖 bind/login/refresh/logout、session、profile/run、recordLife、award、reward、lives、plugin、
@@ -142,7 +159,8 @@ python tools\test_hosted_policy.py
   路由、真实适配器与审计属 P11 后续，边界说明见 `docs/human/V2-AI-PROVIDER.md`。
 - **多节点/分布式**限速与锁定未做：ADR-0064 后速率/锁定/清理状态在同一个 SQLite 文件里，
   只对同一主机、同一数据库文件的实例共享（SQLite 单写者）；跨主机需要外部共享存储。
-- **受信反代 / `X-Forwarded-For`** 未做：`--ip-allowlist` 只看 TCP 对端，不解析代理头。
+- 受信反代用于鉴权/限流/allowlist 的 `X-Forwarded-For` 未做：这些路径仍只看 TCP 对端；
+  `--trusted-proxy` 目前仅用于事件投票的 voter IP（ADR-0108）。
 - **验证码**未做；**设备指纹**未做（协议无设备标识，锁定键只有 `(账号, IP)`）。
 - 自举（无 CSRF）的 `/auth/refresh` 只换 access、不顺延 30 天 refresh 过期；正常游玩由带 CSRF 的
   refresh 顺延。详见 `docs/decisions/ADR-0064-hosted-persistence-and-refresh.md` §决策 3。

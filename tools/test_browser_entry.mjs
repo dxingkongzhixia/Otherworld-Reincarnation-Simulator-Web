@@ -1,7 +1,7 @@
 /**
  * browser offline entry test (file://): BrowserSqliteStore (sql.js + IndexedDB)
- * creates a schema v5 snapshot, persists profile + activeRun across reloads,
- * and never writes the removed v1 localStorage save keys. `?store=v1` now
+ * creates a schema v6 snapshot, persists profile + activeRun + event votes across
+ * reloads, and never writes the removed v1 localStorage save keys. `?store=v1`
  * falls back to the protocol default (browser) instead of a legacy backend.
  */
 import assert from 'node:assert/strict';
@@ -60,7 +60,7 @@ try {
   });
   assert.equal(initial.mode, 'browser');
   assert.equal(initial.backend, 'sqlite');
-  assert.equal(initial.formatVersion, 5);
+  assert.equal(initial.formatVersion, 6);
   assert.ok(Number.isInteger(initial.revision) && initial.revision >= 0);
   assert.equal(initial.level, 0);
   assert.equal(initial.reset, 1);
@@ -79,17 +79,19 @@ try {
     M.data.roles[0].level = 3;
     M.data.roles[0].exp = 20;
     M.data.usedCodes.push('SEED');
-    M.data.eventVotes['xiuxian:2000001'] = 1;
     M.save();
     await window.Store.saveRun(run);
     await window.Store.flush();
+    await window.Store.setEventVote('xiuxian', '2000001', 1);
   }, RUN);
   const written = await page.evaluate(async () => {
     const snap = await window.__browserStore.loadSnapshot();
+    const stats = await window.Store.getEventStats('xiuxian', ['2000001']);
     return {
       level: snap.profile.level,
       codes: snap.profile.usedCodes,
-      votes: snap.profile.eventVotes,
+      hasProfileVotes: Object.prototype.hasOwnProperty.call(snap.profile, 'eventVotes'),
+      stats,
       activeWorld: snap.activeRun && snap.activeRun.world,
       revision: snap.revision,
       legacyMeta: localStorage.getItem('isekai.meta.v1'),
@@ -98,7 +100,9 @@ try {
   });
   assert.equal(written.level, 5);
   assert.ok(written.codes.includes('SEED'));
-  assert.deepEqual(written.votes, { 'xiuxian:2000001': 1 });
+  assert.equal(written.hasProfileVotes, false, 'v6 profile JSON must not contain eventVotes');
+  assert.equal(written.stats['2000001'].myVote, 1);
+  assert.equal(written.stats['2000001'].likeDelta, 1);
   assert.equal(written.activeWorld, 'magic');
   assert.ok(written.revision >= 2);
   assert.equal(written.legacyMeta, null);
@@ -112,10 +116,12 @@ try {
   }, { timeout: 8000 });
   const reloaded = await page.evaluate(async () => {
     const snap = await window.__browserStore.loadSnapshot();
+    const stats = await window.Store.getEventStats('xiuxian', ['2000001']);
     return {
       level: window.Meta.data.level,
       unExperience: window.Meta.data.unExperience,
-      votes: window.Meta.data.eventVotes,
+      hasProfileVotes: Object.prototype.hasOwnProperty.call(window.Meta.data, 'eventVotes'),
+      stats,
       codes: window.Meta.data.usedCodes,
       activeWorld: snap.activeRun && snap.activeRun.world,
       activeYear: snap.activeRun && snap.activeRun.save && snap.activeRun.save.year,
@@ -128,7 +134,9 @@ try {
   assert.equal(reloaded.level, 5);
   assert.equal(reloaded.snapLevel, 5);
   assert.equal(reloaded.unExperience, 50);
-  assert.deepEqual(reloaded.votes, { 'xiuxian:2000001': 1 });
+  assert.equal(reloaded.hasProfileVotes, false);
+  assert.equal(reloaded.stats['2000001'].myVote, 1, 'vote survives browser reload');
+  assert.equal(reloaded.stats['2000001'].likeDelta, 1, 'aggregate delta survives browser reload');
   assert.ok(reloaded.codes.includes('SEED'));
   assert.equal(reloaded.activeWorld, 'magic');
   assert.equal(reloaded.activeYear, 2);

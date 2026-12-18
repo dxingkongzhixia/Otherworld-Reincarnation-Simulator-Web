@@ -40,7 +40,7 @@
   "required": ["format", "formatVersion", "revision", "updatedAt", "profile", "activeRun", "awardRain", "pluginState"],
   "properties": {
     "format": { "const": "isekai-save-snapshot" },
-    "formatVersion": { "type": "integer", "const": 4 },
+    "formatVersion": { "type": "integer", "const": 6 },
     "revision": { "type": "integer", "minimum": 0 },
     "updatedAt": { "$ref": "common.schema.json#/definitions/timestamp" },
     "profile": {

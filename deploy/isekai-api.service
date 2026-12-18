@@ -15,7 +15,10 @@ User=isekai
 Group=isekai
 WorkingDirectory=/opt/isekai
 EnvironmentFile=/etc/isekai/api.env
-ExecStart=/opt/isekai/.venv/bin/python /opt/isekai/server/api_v1.py --db /var/lib/isekai/hosted.db --port 8896 --allow-origin ${ISEKAI_ORIGIN} --cookie-secure on
+# --trusted-proxy: Caddy proxies from loopback and sets X-Forwarded-For; only the
+# event-vote per-device key trusts that header (auth/allowlist/rate limits still
+# use the TCP peer). Keep this list restricted to the local reverse proxy.
+ExecStart=/opt/isekai/.venv/bin/python /opt/isekai/server/api_v1.py --db /var/lib/isekai/hosted.db --port 8896 --allow-origin ${ISEKAI_ORIGIN} --cookie-secure on --trusted-proxy 127.0.0.1/32,::1/128
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true

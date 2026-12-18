@@ -303,7 +303,7 @@ try {
   assert.equal(afterBind.auth.authMode, 'cookie');
   assert.equal(afterBind.auth.authenticated, true);
   assert.ok(afterBind.auth.sessionId, 'open session must expose a sessionId');
-  assert.equal(afterBind.formatVersion, 5, 'hosted snapshot uses v5');
+  assert.equal(afterBind.formatVersion, 6, 'hosted snapshot uses v6');
   assert.equal(afterBind.level, 0, 'new hosted account starts from a blank v5 profile');
   assert.equal(afterBind.activeRun, null);
   assert.equal(afterBind.legacyMeta, null);

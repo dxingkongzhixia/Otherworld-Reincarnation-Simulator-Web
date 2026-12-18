@@ -27,8 +27,8 @@ def sha(path):
 def make_db(path):
     con = sqlite3.connect(str(path))
     try:
-        con.executescript((ROOT / 'db' / 'schema-v5.sql').read_text(encoding='utf-8'))
-        con.execute("INSERT INTO schema_meta(key, value) VALUES ('schema_version', '5')")
+        con.executescript((ROOT / 'db' / 'schema-v6.sql').read_text(encoding='utf-8'))
+        con.execute("INSERT INTO schema_meta(key, value) VALUES ('schema_version', '6')")
         con.execute("INSERT INTO schema_meta(key, value) VALUES ('store_kind', 'hosted')")
         con.execute(
             'INSERT INTO profiles(id, guest_id, kind, display_name, revision, created_at, updated_at) '

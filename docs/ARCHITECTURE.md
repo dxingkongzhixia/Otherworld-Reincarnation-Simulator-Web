@@ -1,8 +1,17 @@
-> **2026-12-18 存储口径（ADR-0106 / ADR-0107，优先于下文历史描述）**：v1 与 v4 存储均已全盘废弃，旧 `isekai.meta.v1` / `isekai.run.v1` localStorage、v3/v4 SQLite、旧 v4 IndexedDB（`isekai-wasm-v2`）与 v4 导出包不再读写/迁移；当前只有唯一 `db/schema-v5.sql`（`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}`，`lives`/`life_events` 保留关系表），非 v5 库直接拒绝 `MIGRATION_REQUIRED`。`file://` 默认模式 `browser` → `BrowserSqliteStore`（sql.js + IndexedDB `isekai-wasm-v5`）；`http(s)` → `LocalSqliteStore`（`serve.py` 同源 `/api/v1/store/rpc`，默认 `saves/isekai-v5.db`）；`?store=remote` → hosted API；local/remote 失败回退 `BrowserSqliteStore`。`?store=v1` / `?store=v4` / `?dualwrite=1`、`LegacyStorePort`、`DualWriteStorePort`、`store-mode.js` 均已移除。详见 `docs/decisions/ADR-0106-remove-v1-and-v5-document-state.md` 与 `ADR-0107-discard-v4-and-browser-mode.md`。
+> **2026-12-18 存储口径（ADR-0108 取代上一条的 v5 口径；优先于下文历史描述）**：v1 与 v4 仍全盘废弃；当前唯一 `db/schema-v6.sql`（`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}`，`lives`/`life_events`/`save_revisions` 保留；新增 `event_votes`/`event_stats`）。v5 库首次打开自动迁到 v6（`profile.eventVotes` 搬入关系表），v4 及更早直接拒绝 `MIGRATION_REQUIRED`。`file://` 默认 `browser` → `BrowserSqliteStore`（IndexedDB 名沿用 `isekai-wasm-v5`）；`http(s)` → `LocalSqliteStore`（`serve.py` 同源 RPC，默认库 `saves/isekai-v5.db`，内部 schema 自动为 v6）；`?store=remote` → hosted API；`?store=v1` / `?store=v4` / `?dualwrite=1` 与旧存储均已移除。事件投票（ADR-0108）：`browser`/`local` 按 profile，hosted 按 IP 哈希每设备一票，`event_stats` 跨账号聚合；hosted 仅对 `--trusted-proxy` 读取 `X-Forwarded-For`。详见 `docs/decisions/ADR-0106-remove-v1-and-v5-document-state.md`、`ADR-0107-discard-v4-and-browser-mode.md`、`ADR-0108-event-votes-relational-and-ip-limit.md`。
 
 # 网页版架构
 
 > 目标：**双击 `web/index.html` 就能玩**。因此没有构建、没有打包器、没有 npm 依赖，全部经典脚本。
+
+## 当前 v6 存储与投票速览（ADR-0106 / 0107 / 0108）
+
+- **Schema**：唯一 `db/schema-v6.sql`（生成 `web/adapters/store/schema-v6.js`）。`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}`；`lives`/`life_events`/`save_revisions` 保留；新增 `event_votes`/`event_stats`。v5 库自动迁移到 v6（`profile.eventVotes` 搬进关系表）；v4 及更早拒绝 `MIGRATION_REQUIRED`。
+- **适配器**：`BrowserSqliteStore`（sql.js + IndexedDB，库名沿用 `isekai-wasm-v5`）、`LocalSqliteStore`（`tools/store_server.py` / `serve.py` 的 `/api/v1/store/rpc`）、`RemoteSqliteStore`（hosted `server/api_v1.py`）。打开失败由 `FallbackStorePort` 回退 `BrowserSqliteStore`。
+- **front-end facade**：`web/compat/store-compat.js` 安装 `window.Store`，除 checkpoint/life/plugin/import-export 外新增 `getEventStats(world, eventIds)` 与 `setEventVote(world, eventId, value)`；`web/app/event-votes.js`（`window.EventVotes`）负责批量读取、订阅、乐观更新、按 key 串行提交与失败回滚。
+- **UI**：`web/app/ui/log-view.js` 的 `AuthorBar` 与 `web/app/play.js` 的无 Preact 回退都把赞/踩接到 `EventVotes`；事件静态 `author/like/dislike` 仍只读，显示 = 静态基数 + `event_stats` 增量。`Meta.data` 不再含 `eventVotes`。
+- **hosted 投票**：`GET /api/v1/event-stats`、`PUT /api/v1/event-votes`；voter key 为 `ip:<sha256>` 每 IP 每事件一票，`event_stats` 跨账号聚合；`--trusted-proxy` 内的反代才可提供 `X-Forwarded-For`（仅投票，部署模板信任本机 Caddy 回环）。
+- **旧文档说明**：下面第 1 节之后仍保留 v1/v4 时代的历史文件列表与加载顺序；`web/store.js`、`legacy-store-port.js`、`dual-write-store-port.js`、`store-mode.js` 等均已删除，以本速览和 `web/index.html` 实际脚本为准。
 
 ## 1. 文件与职责
 

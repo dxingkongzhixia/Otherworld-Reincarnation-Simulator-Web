@@ -1,11 +1,12 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-Local StorePort server (v5 SQLite, JSON-RPC over HTTP).
+Local StorePort server (v6 SQLite, JSON-RPC over HTTP).
 
-Schema v5 stores the four mutable state blocks (profile / activeRun /
+Schema v6 stores the four mutable state blocks (profile / activeRun /
 awardRain / pluginState) as one JSON document in save_state.data_json.
-lives / life_events stay relational for history queries.
+lives / life_events stay relational for history queries; event_votes / event_stats
+store per-voter votes and aggregate deltas.
 
 ADR-0061: tools/serve.py mounts this same Store/dispatch on its own origin at
 the same path, so the http default (`?store=local`) works with just
@@ -13,7 +14,7 @@ the same path, so the http default (`?store=local`) works with just
 for `?store=local` from a file:// page (127.0.0.1:8794) and explicit ?localBase=.
 
 Usage:
-  python tools/store_server.py --db _tmp/local-store-v5.db --port 8794
+  python tools/store_server.py --db _tmp/local-store-v6.db --port 8794
   POST /api/v1/store/rpc  {"method":"snapshot","params":{}}
 """
 from __future__ import print_function
@@ -31,12 +32,12 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-SCHEMA_V5 = PROJECT_ROOT / 'db' / 'schema-v5.sql'
+SCHEMA_V6 = PROJECT_ROOT / 'db' / 'schema-v6.sql'
 PROFILE_ID = 'local:main'
 GUEST_ID = 'local-guest:main'
 ALLOWED_WORLDS = {'magic', 'xiuxian', 'city'}
 STORE_RPC_PATH = '/api/v1/store/rpc'
-SCHEMA_VERSION = '5'
+SCHEMA_VERSION = '6'
 
 
 def now():
@@ -127,7 +128,6 @@ def blank_profile():
         'giftsToday': 0,
         'giftDay': '',
         'unUsedTime': '',
-        'eventVotes': {},
         'usedCodes': [],
         'roles': [blank_role(0, 'SR'), blank_role(1, 'SSR')],
     }
@@ -142,8 +142,7 @@ def normalize_state(value):
     if not is_object(state.get('profile')):
         state['profile'] = blank_profile()
     profile = state['profile']
-    if not is_object(profile.get('eventVotes')):
-        profile['eventVotes'] = {}
+    profile.pop('eventVotes', None)
     if not isinstance(profile.get('roles'), list):
         profile['roles'] = blank_profile()['roles']
     if not isinstance(profile.get('usedCodes'), list):
@@ -162,8 +161,7 @@ def merge_profile(current, incoming):
         return current
     out = dict(current or {})
     out.update(copy.deepcopy(incoming))
-    if not is_object(out.get('eventVotes')):
-        out['eventVotes'] = {}
+    out.pop('eventVotes', None)
     if not isinstance(out.get('roles'), list):
         out['roles'] = blank_profile()['roles']
     if not isinstance(out.get('usedCodes'), list):
@@ -212,6 +210,151 @@ def state_dumps(state):
     return json.dumps(state, ensure_ascii=False, separators=(',', ':'))
 
 
+VOTE_WORLDS = {'magic', 'xiuxian', 'city'}
+
+
+def vote_voter_key(profile_id):
+    return 'profile:' + text_of(profile_id, 'local:main')
+
+
+def normalize_vote_world(world):
+    w = text_of(world).strip()
+    if w not in VOTE_WORLDS:
+        raise StoreError('VALIDATION_FAILED', 'invalid event world: %s' % w, 400)
+    return w
+
+
+def normalize_event_id(event_id):
+    value = text_of(event_id).strip()
+    if not value or len(value) > 128:
+        raise StoreError('VALIDATION_FAILED', 'invalid eventId', 400)
+    return value
+
+
+def normalize_vote_value(value):
+    try:
+        v = int(value)
+    except (TypeError, ValueError):
+        raise StoreError('VALIDATION_FAILED', 'vote value must be 1, -1 or 0', 400)
+    if v not in (-1, 0, 1):
+        raise StoreError('VALIDATION_FAILED', 'vote value must be 1, -1 or 0', 400)
+    return v
+
+
+def normalize_voter_key(voter_key):
+    value = text_of(voter_key).strip()
+    if not value:
+        raise StoreError('VALIDATION_FAILED', 'voterKey is required', 400)
+    return value
+
+
+def get_event_stats(con, world, event_ids, voter_key):
+    w = normalize_vote_world(world)
+    voter = normalize_voter_key(voter_key)
+    ids = []
+    seen = set()
+    for raw in (event_ids if isinstance(event_ids, list) else []):
+        eid = text_of(raw).strip()
+        if not eid or eid in seen:
+            continue
+        seen.add(eid)
+        ids.append(eid)
+        if len(ids) >= 500:
+            break
+    out = {}
+    for eid in ids:
+        out[eid] = {'world': w, 'eventId': eid, 'likeDelta': 0, 'dislikeDelta': 0, 'myVote': 0}
+    if not ids:
+        return out
+    placeholders = ','.join(['?'] * len(ids))
+    for row in q(con, 'SELECT event_id, like_delta, dislike_delta FROM event_stats WHERE world = ? AND event_id IN (' + placeholders + ')', [w] + ids):
+        eid = str(row['event_id'])
+        if eid in out:
+            out[eid]['likeDelta'] = to_int(row['like_delta'])
+            out[eid]['dislikeDelta'] = to_int(row['dislike_delta'])
+    for row in q(con, 'SELECT event_id, value FROM event_votes WHERE voter_key = ? AND world = ? AND event_id IN (' + placeholders + ')', [voter, w] + ids):
+        eid = str(row['event_id'])
+        v = to_int(row['value'])
+        if eid in out and v in (-1, 1):
+            out[eid]['myVote'] = v
+    return out
+
+
+def apply_event_vote(con, voter_key, world, event_id, value):
+    w = normalize_vote_world(world)
+    eid = normalize_event_id(event_id)
+    voter = normalize_voter_key(voter_key)
+    nxt = normalize_vote_value(value)
+    old_row = q1(con, 'SELECT value FROM event_votes WHERE voter_key = ? AND world = ? AND event_id = ?', (voter, w, eid))
+    old = to_int(old_row['value']) if old_row and to_int(old_row['value']) in (-1, 1) else 0
+    stat = q1(con, 'SELECT like_delta, dislike_delta FROM event_stats WHERE world = ? AND event_id = ?', (w, eid))
+    like = to_int(stat['like_delta']) if stat else 0
+    dislike = to_int(stat['dislike_delta']) if stat else 0
+    if old != nxt:
+        like = max(0, like + (1 if nxt == 1 else 0) - (1 if old == 1 else 0))
+        dislike = max(0, dislike + (1 if nxt == -1 else 0) - (1 if old == -1 else 0))
+        ts = now()
+        if nxt == 0:
+            con.execute('DELETE FROM event_votes WHERE voter_key = ? AND world = ? AND event_id = ?', (voter, w, eid))
+        else:
+            con.execute(
+                'INSERT INTO event_votes(voter_key, world, event_id, value, updated_at) VALUES (?, ?, ?, ?, ?) '
+                'ON CONFLICT(voter_key, world, event_id) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at',
+                (voter, w, eid, nxt, ts),
+            )
+        con.execute(
+            'INSERT INTO event_stats(world, event_id, like_delta, dislike_delta, updated_at) VALUES (?, ?, ?, ?, ?) '
+            'ON CONFLICT(world, event_id) DO UPDATE SET like_delta=excluded.like_delta, dislike_delta=excluded.dislike_delta, updated_at=excluded.updated_at',
+            (w, eid, like, dislike, ts),
+        )
+    return {'ok': True, 'world': w, 'eventId': eid, 'value': nxt, 'myVote': nxt, 'likeDelta': like, 'dislikeDelta': dislike}
+
+
+def migrate_v5_to_v6(con):
+    """Migrate an open v5 connection to schema v6 (event_votes/event_stats).
+
+    Reads the legacy ``profile.eventVotes`` map *before* normalize_state strips
+    it, records one row per profile/event and rebuilds aggregate deltas across
+    all profiles stored in this database file.
+    """
+    con.executescript(SCHEMA_V6.read_text(encoding='utf-8'))
+    con.execute('BEGIN IMMEDIATE')
+    try:
+        ts = now()
+        for row in q(con, 'SELECT profile_id, data_json FROM save_state ORDER BY profile_id'):
+            pid = row['profile_id']
+            raw_state = parse_json(row['data_json'], {})
+            raw_profile = raw_state.get('profile') if is_object(raw_state) and is_object(raw_state.get('profile')) else {}
+            votes = raw_profile.get('eventVotes') if is_object(raw_profile.get('eventVotes')) else {}
+            for key, raw in votes.items():
+                try:
+                    val = int(raw)
+                except (TypeError, ValueError):
+                    continue
+                if val not in (-1, 1):
+                    continue
+                text = text_of(key)
+                if ':' not in text:
+                    continue
+                world, eid = text.split(':', 1)
+                if world not in VOTE_WORLDS or not eid or len(eid) > 128:
+                    continue
+                apply_event_vote(con, vote_voter_key(pid), world, eid, val)
+            state = normalize_state(raw_state)
+            con.execute('UPDATE save_state SET data_json = ?, updated_at = ? WHERE profile_id = ?',
+                        (state_dumps(state), ts, pid))
+        con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('schema_version', ?)", (SCHEMA_VERSION,))
+        if not q1(con, 'SELECT 1 FROM schema_migrations WHERE version = 6'):
+            con.execute("INSERT OR REPLACE INTO schema_migrations(version, name, checksum, applied_at) VALUES (6, 'v5-to-v6-event-votes', 'inline', ?)", (ts,))
+        con.commit()
+    except Exception:
+        try:
+            con.rollback()
+        except Exception:
+            pass
+        raise
+
+
 def ensure_database(db_path, store_kind='local'):
     path = Path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -222,18 +365,22 @@ def ensure_database(db_path, store_kind='local'):
         con.execute('PRAGMA busy_timeout = 5000')
         has_meta = q1(con, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_meta'")
         if not has_meta:
-            con.executescript(SCHEMA_V5.read_text(encoding='utf-8'))
+            con.executescript(SCHEMA_V6.read_text(encoding='utf-8'))
             ts = now()
             con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('schema_version', ?)", (SCHEMA_VERSION,))
             con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('store_kind', ?)", (store_kind,))
             con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('created_at', ?)", (ts,))
             con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('updated_at', ?)", (ts,))
-            con.execute("INSERT OR REPLACE INTO schema_migrations(version, name, checksum, applied_at) VALUES (5, 'schema-v5', 'inline', ?)", (ts,))
+            if not q1(con, 'SELECT 1 FROM schema_migrations WHERE version = 6'):
+                con.execute("INSERT OR REPLACE INTO schema_migrations(version, name, checksum, applied_at) VALUES (6, 'schema-v6', 'inline', ?)", (ts,))
             con.commit()
             return
         version = q1(con, "SELECT value FROM schema_meta WHERE key='schema_version'")
         if not version:
             raise StoreError('MIGRATION_REQUIRED', 'schema_version missing', 409)
+        if version['value'] == '5':
+            migrate_v5_to_v6(con)
+            return
         if version['value'] != SCHEMA_VERSION:
             raise StoreError('MIGRATION_REQUIRED', 'database schema is %s, expected %s (v4 and older saves are discarded)' % (version['value'], SCHEMA_VERSION), 409)
     finally:
@@ -335,7 +482,7 @@ class Store(object):
         state, revision, updated_at = self.load_state(con)
         return {
             'format': 'isekai-save-snapshot',
-            'formatVersion': 5,
+            'formatVersion': 6,
             'revision': revision,
             'updatedAt': updated_at,
             'profile': state['profile'],
@@ -343,6 +490,17 @@ class Store(object):
             'awardRain': state['awardRain'],
             'pluginState': state['pluginState'],
         }
+
+    def _voter_key(self, params):
+        if self.store_kind == 'hosted':
+            return normalize_voter_key(params.get('voterKey'))
+        return vote_voter_key(self.profile_id)
+
+    def get_event_stats(self, con, params):
+        return get_event_stats(con, params.get('world'), params.get('eventIds') or [], self._voter_key(params))
+
+    def set_event_vote(self, con, params):
+        return apply_event_vote(con, self._voter_key(params), params.get('world'), params.get('eventId'), params.get('value'))
 
     def checkpoint(self, con, params):
         self.check_revision(con, params.get('expectedRevision'))
@@ -525,8 +683,11 @@ class Store(object):
                 con.close()
                 # Validate/replace using a separate migrate-able connection.
                 version = q1(check, "SELECT value FROM schema_meta WHERE key='schema_version'")
+                if version and version['value'] == '5':
+                    migrate_v5_to_v6(check)
+                    version = q1(check, "SELECT value FROM schema_meta WHERE key='schema_version'")
                 if not version or version['value'] != SCHEMA_VERSION:
-                    raise StoreError('VALIDATION_FAILED', 'import bundle is not schema v5')
+                    raise StoreError('VALIDATION_FAILED', 'import bundle is not schema v6')
                 if q1(check, 'PRAGMA integrity_check')[0] != 'ok':
                     raise StoreError('CORRUPT_DATABASE', 'import integrity_check failed')
             finally:
@@ -547,7 +708,7 @@ class Store(object):
         con = self.connect()
         try:
             self.init_db()
-            if method in ('checkpoint', 'recordLife', 'collectAwardBall', 'clearRun', 'savePluginState', 'importBundle'):
+            if method in ('checkpoint', 'recordLife', 'collectAwardBall', 'clearRun', 'savePluginState', 'importBundle', 'setEventVote'):
                 con.execute('BEGIN IMMEDIATE')
             if method == 'status':
                 return {'status': 'open', 'backend': self.backend, 'profileId': self.profile_id,
@@ -555,6 +716,10 @@ class Store(object):
                         'revision': self.revision(con)}
             if method == 'snapshot':
                 return self.snapshot(con)
+            if method == 'getEventStats':
+                return self.get_event_stats(con, params)
+            if method == 'setEventVote':
+                result = self.set_event_vote(con, params); con.commit(); return result
             if method == 'checkpoint':
                 result = self.checkpoint(con, params); con.commit(); return result
             if method == 'recordLife':
@@ -637,7 +802,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='Local StorePort server (v5)')
+    parser = argparse.ArgumentParser(description='Local StorePort server (v6)')
     parser.add_argument('--db', required=True)
     parser.add_argument('--port', type=int, default=8794)
     args = parser.parse_args(argv)

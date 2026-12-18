@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""异世界转生模拟器 · 网页复刻版本地服务（v5 存储）
+"""异世界转生模拟器 · 网页复刻版本地服务（v6 存储）
 
 做两件事：
   1. 静态托管 web/（支持 file:// 之外的 http:// 打开方式）
-  2. 同源挂载 v5 StorePort RPC：POST /api/v1/store/rpc
-     （复用 tools/store_server.py 的 Store/dispatch，库默认 saves/isekai-v5.db）
+  2. 同源挂载 v6 StorePort RPC：POST /api/v1/store/rpc
+     （复用 tools/store_server.py 的 Store/dispatch；库文件名默认沿用 saves/isekai-v5.db，内部 schema 自动为 v6）
 
 页面默认规则：
   - 双击 index.html（file://）→ BrowserSqliteStore（sql.js + IndexedDB）
@@ -116,7 +116,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(200, {
                     'ok': True,
                     'backend': 'sqlite',
-                    'store': 'v5',
+                    'store': 'v6',
                     'db': os.path.basename(self.db_path),
                     'schema': status.get('schemaVersion'),
                     'revision': status.get('revision'),
@@ -145,7 +145,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='网页复刻版本地服务 + v5 SQLite 存档')
+    parser = argparse.ArgumentParser(description='网页复刻版本地服务 + v6 SQLite 存档')
     parser.add_argument('--port', type=int, default=8787)
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--db', default=os.path.join(PROJECT, 'saves', 'isekai-v5.db'))
@@ -160,7 +160,7 @@ def main():
 
     url = 'http://%s:%d/' % (args.host, args.port)
     print('web dir : %s' % WEB_DIR)
-    print('database: %s  (v5 SQLite, store RPC)' % db_path)
+    print('database: %s  (v6 SQLite, store RPC)' % db_path)
     print('serving : %s' % url)
 
     if not args.no_open:

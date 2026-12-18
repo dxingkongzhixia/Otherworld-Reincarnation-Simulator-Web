@@ -1,5 +1,5 @@
 /**
- * BrowserSqliteStore: StorePort over sql.js + IndexedDB (schema v5).
+ * BrowserSqliteStore: StorePort over sql.js + IndexedDB (schema v6).
  * Classic script; used for the file:// offline entry and fallback.
  *
  * WASM must be supplied as embedded bytes:
@@ -107,6 +107,7 @@
     this.SQL = null;
     this.revision = 0;
     this.lastMeta = null;
+    this._persistChain = Promise.resolve();
   }
 
   BrowserSqliteStore.prototype._initSql = async function _initSql() {
@@ -133,8 +134,8 @@
 
   BrowserSqliteStore.prototype._schemaSql = function _schemaSql() {
     const sql = this.options.schemaSql ||
-      (typeof window !== 'undefined' ? window.__ISEKAI_SCHEMA_V5__ : null);
-    if (!sql) throw err('NOT_OPEN', 'schema-v5 SQL is missing');
+      (typeof window !== 'undefined' ? window.__ISEKAI_SCHEMA_V6__ : null);
+    if (!sql) throw err('NOT_OPEN', 'schema-v6 SQL is missing');
     return sql;
   };
 
@@ -174,12 +175,18 @@
     return { bytes: bytes ? asU8(bytes) : null, meta: meta || null };
   };
 
-  BrowserSqliteStore.prototype._persist = async function _persist() {
+  BrowserSqliteStore.prototype._persist = function _persist() {
+    const run = this._persistChain.catch(() => undefined).then(() => this._persistNow());
+    this._persistChain = run;
+    return run;
+  };
+
+  BrowserSqliteStore.prototype._persistNow = async function _persistNow() {
     this.idb = this.idb || await openIdb();
     const bytes = this.db.export();
     const revision = CORE.getStatus(this.db, this.profileId).revision;
     const meta = {
-      schemaVersion: 5,
+      schemaVersion: 6,
       revision,
       byteLength: bytes.length,
       sha256: await hashBytes(bytes),
@@ -212,13 +219,16 @@
       await this._initSql();
       const stored = await this._loadStored();
       let created = false;
+      let migrated = false;
       if (stored.bytes && stored.bytes.length) {
         try {
           this.db = new this.SQL.Database(stored.bytes);
         } catch (e) {
           throw err('CORRUPT_DATABASE', 'cannot open stored database: ' + e.message);
         }
+        const before = CORE.q1(this.db, "SELECT value FROM schema_meta WHERE key = 'schema_version'");
         CORE.ensureSchema(this.db);
+        migrated = !!(before && before.value === '5');
         created = false;
       } else {
         this.db = new this.SQL.Database();
@@ -228,7 +238,7 @@
       }
       CORE.ensureProfile(this.db, this.profileId, this.guestId, this.options.displayName || 'local');
       this.revision = CORE.getStatus(this.db, this.profileId).revision;
-      if (created) await this._persist();
+      if (created || migrated) await this._persist();
       this.status = 'open';
       return this.getStatus();
     } catch (e) {
@@ -294,6 +304,20 @@
   BrowserSqliteStore.prototype.savePluginState = async function savePluginState(pluginId, state, options) {
     this._core();
     const result = CORE.savePluginState(this.db, this.profileId, pluginId, state, options || {});
+    await this._persist();
+    return result;
+  };
+
+  BrowserSqliteStore.prototype.getEventStats = async function getEventStats(input) {
+    this._core();
+    const params = input || {};
+    return CORE.getEventStats(this.db, params.world, params.eventIds || [], CORE.voteVoterKey(this.profileId));
+  };
+
+  BrowserSqliteStore.prototype.setEventVote = async function setEventVote(input) {
+    this._core();
+    const params = input || {};
+    const result = CORE.setEventVote(this.db, params.world, params.eventId, params.value, CORE.voteVoterKey(this.profileId));
     await this._persist();
     return result;
   };

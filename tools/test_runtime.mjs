@@ -116,7 +116,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function main() {
   const SQL = await initSqlJs({ wasmBinary: base64ToU8(loadWasmBase64()).buffer });
-  const schemaSql = fs.readFileSync(path.join(ROOT, 'db', 'schema-v5.sql'), 'utf8');
+  const schemaSql = fs.readFileSync(path.join(ROOT, 'db', 'schema-v6.sql'), 'utf8');
   const ctx = loadSandbox();
   const window = ctx.window;
   const Runtime = window.IsekaiRuntime;
@@ -159,7 +159,7 @@ async function main() {
   });
   const booted = await runtime.boot({ replace: true });
   assert.equal(booted.context.mode, 'standalone');
-  assert.equal(booted.context.saveFormatVersion, 5);
+  assert.equal(booted.context.saveFormatVersion, 6);
   assert.equal(booted.context.capabilities.persistentStore, true);
   assert.equal(booted.context.identity.guestId, 'local-guest:main');
   assert.equal(window.Store, booted.legacy.store);

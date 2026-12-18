@@ -3,8 +3,9 @@
 > 给下一次会话/接手开发者的入口。
 >
 > 当前项目已经完成 APK 复刻阶段和 v2 架构设计阶段；v2 主体 + P5/P8 收尾 + hosted 持久化加固 + reverse-kit/运维脚本已完成，P11 AI 目前只保留扩展接口（第二部分按用户决定暂缓），见 §0 与文末 §8。
-> 当前已记录至 **ADR-0107**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
-> **2026-12-18：v1 与 v4 存储全部废弃，v5 文档型 Schema 上线（ADR-0106 / ADR-0107）**：`save_state.data_json` 存四种状态块 JSON，`lives/life_events` 关系表保留；v1 `store.js` / `LegacyStorePort` / `DualWriteStorePort` / `?store=v1` / `?dualwrite=1` / `serve.py` v1 `/api/*` / `db/schema.sql` / `db/schema-v4.sql` 已删除；**v4→v5 自动迁移、旧 v4 SQLite/IndexedDB/导出包也全部丢弃**，浏览器 IndexedDB 改名 `isekai-wasm-v5`，模式名 `v4` 改为 `browser`（`?store=v1` / `?store=v4` / `?dualwrite=1` 均被忽略）；本地默认 `saves/isekai-v5.db`。下文涉及 v1/v4 与旧入口的历史记录仅作沿革，以 ADR-0106/0107 与 `docs/HANDOVER.md` 顶部为准。
+> 当前已记录至 **ADR-0108**；主线是 GitHub 远程仓库，工作目录与 CI/依赖口径见 §7 与 §7.1。
+> **2026-12-18（最新，ADR-0108）：Schema v6 上线**：在 v5 文档模型上新增 `event_votes`（每设备/档案每事件一票）与 `event_stats`（跨用户聚合增量），`profile.eventVotes` 从 `Meta.data` / profile JSON 迁出；v5 库自动迁移到 v6，v4 及更早仍拒绝。`browser`/`local` 按 profile 投票，hosted 按 IP 哈希每设备一票并跨账号聚合；hosted 仅对 `--trusted-proxy`（部署模板为本机 Caddy 回环）读取 `X-Forwarded-For`，鉴权/allowlist/限流仍只看 TCP peer。前端投票改走 `web/app/event-votes.js` + `StoreCompat.getEventStats/setEventVote`；备份/恢复/健康巡检/contracts 统一 schema 6。详见 `docs/decisions/ADR-0108-event-votes-relational-and-ip-limit.md` 与 `docs/HANDOVER.md` 顶部。
+> **2026-12-18：v1 与 v4 存储全部废弃，v5 文档型 Schema 上线（ADR-0106 / ADR-0107；现由 ADR-0108 扩展到 v6）**：`save_state.data_json` 存四种状态块 JSON，`lives/life_events` 关系表保留；v1 `store.js` / `LegacyStorePort` / `DualWriteStorePort` / `?store=v1` / `?dualwrite=1` / `serve.py` v1 `/api/*` / `db/schema.sql` / `db/schema-v4.sql` 已删除；**v4→v5 自动迁移、旧 v4 SQLite/IndexedDB/导出包也全部丢弃**，浏览器 IndexedDB 改名 `isekai-wasm-v5`，模式名 `v4` 改为 `browser`（`?store=v1` / `?store=v4` / `?dualwrite=1` 均被忽略）；本地默认 `saves/isekai-v5.db`。下文涉及 v1/v4 与旧入口的历史记录仅作沿革，以 ADR-0106/0107/0108 与 `docs/HANDOVER.md` 顶部为准。
 > 最新交接状态（2026-12-17，ADR-0093～0103 已提交并推送 GitHub main）见 `docs/HANDOVER.md` 顶部；
 > 2026-12-16 ADR-0077～0092 状态见下方「2026-12-16 M4/M5 状态」；更早的 2026-12-15 换会话状态为历史。
 > **美术优化交接（2026-12-17）：** 下一棒 GPT 做视觉/美术优化前先读 **`docs/HANDOVER-ART.md`**

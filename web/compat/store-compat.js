@@ -353,6 +353,22 @@
     });
   };
 
+  StoreCompatAdapter.prototype.getEventStats = async function getEventStats(world, eventIds) {
+    await this.ready();
+    if (!this.port || typeof this.port.getEventStats !== 'function') {
+      throw { code: 'SCHEMA_UNSUPPORTED', message: 'current store has no event vote statistics' };
+    }
+    return this.port.getEventStats({ world, eventIds: Array.isArray(eventIds) ? eventIds : [] });
+  };
+
+  StoreCompatAdapter.prototype.setEventVote = async function setEventVote(world, eventId, value) {
+    await this.ready();
+    if (!this.port || typeof this.port.setEventVote !== 'function') {
+      throw { code: 'SCHEMA_UNSUPPORTED', message: 'current store cannot persist event votes' };
+    }
+    return this.port.setEventVote({ world, eventId, value });
+  };
+
   StoreCompatAdapter.prototype.exportBundle = async function exportBundle(options) {
     await this.ready();
     await this.flush();
@@ -457,6 +473,8 @@
       clearRun() { return legacySafe(adapter.clearRun(), 'clearRun'); },
       load() { return adapter.load(); },
       flush() { return adapter.flush(); },
+      getEventStats(world, eventIds) { return adapter.getEventStats(world, eventIds); },
+      setEventVote(world, eventId, value) { return adapter.setEventVote(world, eventId, value); },
       exportBundle(options) { return adapter.exportBundle(options); },
       previewImport(bundle) { return adapter.previewImport(bundle); },
       importBundle(bundle, options) { return adapter.importBundle(bundle, options); },

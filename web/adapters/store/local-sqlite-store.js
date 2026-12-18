@@ -1,5 +1,5 @@
 /**
- * LocalSqliteStore: StorePort client for tools/store_server.py (v5 JSON-RPC).
+ * LocalSqliteStore: StorePort client for tools/store_server.py (v6 JSON-RPC).
  * Classic script; loaded by web/index.html only for `?store=local`.
  */
 (() => {
@@ -115,6 +115,16 @@
 
   LocalSqliteStore.prototype.savePluginState = function savePluginState(pluginId, state, options) {
     return this._rpc('savePluginState', Object.assign({ pluginId, state }, options || {}));
+  };
+
+  LocalSqliteStore.prototype.getEventStats = function getEventStats(input) {
+    const params = input || {};
+    return this._rpc('getEventStats', { world: params.world, eventIds: params.eventIds || [] });
+  };
+
+  LocalSqliteStore.prototype.setEventVote = function setEventVote(input) {
+    const params = input || {};
+    return this._rpc('setEventVote', { world: params.world, eventId: params.eventId, value: params.value });
   };
 
   LocalSqliteStore.prototype.exportBundle = async function exportBundle() {

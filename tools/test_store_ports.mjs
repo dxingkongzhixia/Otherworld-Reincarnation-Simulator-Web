@@ -85,7 +85,7 @@ function lifePayload() {
 
 async function main() {
   const SQL = await initSqlJs({ wasmBinary: base64ToU8(loadWasmBase64()).buffer });
-  const schemaSql = fs.readFileSync(path.join(ROOT, 'db', 'schema-v5.sql'), 'utf8');
+  const schemaSql = fs.readFileSync(path.join(ROOT, 'db', 'schema-v6.sql'), 'utf8');
   const browserCtx = loadSandbox([
     'web/adapters/store/sqlite-core.js',
     'web/adapters/store/browser-sqlite-store.js',
@@ -155,6 +155,35 @@ async function main() {
   const again = await browser.collectAwardBall({ expectedRevision: collect.revision, rainId: 'rain-1', ballId: 0 });
   assert.equal(again.idempotent, true);
   assert.equal(again.unExperience, 108);
+
+  // v6 event votes: one vote per profile/event, aggregate deltas in event_stats.
+  let vstats = await browser.getEventStats({ world: 'xiuxian', eventIds: ['2000001', '2000002'] });
+  assert.deepEqual(
+    [vstats['2000001'].world, vstats['2000001'].eventId, vstats['2000001'].likeDelta, vstats['2000001'].dislikeDelta, vstats['2000001'].myVote],
+    ['xiuxian', '2000001', 0, 0, 0]
+  );
+  let vote = await browser.setEventVote({ world: 'xiuxian', eventId: '2000001', value: 1 });
+  assert.deepEqual([vote.value, vote.myVote, vote.likeDelta, vote.dislikeDelta], [1, 1, 1, 0]);
+  vote = await browser.setEventVote({ world: 'xiuxian', eventId: '2000001', value: 1 });
+  assert.deepEqual([vote.likeDelta, vote.dislikeDelta], [1, 0], 'same-direction repeat must be idempotent');
+  vote = await browser.setEventVote({ world: 'xiuxian', eventId: '2000001', value: -1 });
+  assert.deepEqual([vote.myVote, vote.likeDelta, vote.dislikeDelta], [-1, 0, 1], 'like -> dislike moves the delta');
+  vote = await browser.setEventVote({ world: 'magic', eventId: '2000001', value: 1 });
+  assert.deepEqual([vote.likeDelta, vote.dislikeDelta], [1, 0], 'same event id in another world is separate');
+  vote = await browser.setEventVote({ world: 'xiuxian', eventId: '2000002', value: 1 });
+  assert.deepEqual([vote.likeDelta, vote.dislikeDelta], [1, 0], 'another event in the same world is separate');
+  vote = await browser.setEventVote({ world: 'xiuxian', eventId: '2000001', value: 0 });
+  assert.deepEqual([vote.myVote, vote.likeDelta, vote.dislikeDelta], [0, 0, 0], 'cancel removes the vote and delta');
+  vote = await browser.setEventVote({ world: 'xiuxian', eventId: '2000001', value: 1 });
+  vstats = await browser.getEventStats({ world: 'xiuxian', eventIds: ['2000001', '2000002', 'missing'] });
+  assert.deepEqual([vstats['2000001'].likeDelta, vstats['2000001'].myVote], [1, 1]);
+  assert.deepEqual([vstats['2000002'].likeDelta, vstats['2000002'].myVote], [1, 1]);
+  assert.deepEqual([vstats.missing.likeDelta, vstats.missing.myVote], [0, 0]);
+  await assert.rejects(browser.setEventVote({ world: 'invalid', eventId: '1', value: 1 }), (e) => e.code === 'VALIDATION_FAILED');
+  await assert.rejects(browser.setEventVote({ world: 'xiuxian', eventId: '1', value: 2 }), (e) => e.code === 'VALIDATION_FAILED');
+  snap = await browser.loadSnapshot();
+  assert.equal(Object.prototype.hasOwnProperty.call(snap.profile, 'eventVotes'), false, 'votes must stay out of profile JSON');
+
   const bundle = await browser.exportBundle();
   assert.ok(bundle.length > 1000);
   await browser.close();
@@ -165,6 +194,9 @@ async function main() {
   assert.equal(persisted.revision, 3);
   assert.equal(persisted.profile.unExperience, 108);
   assert.equal(persisted.awardRain.collectedExp, 8);
+  const persistedVotes = await browser2.getEventStats({ world: 'xiuxian', eventIds: ['2000001', '2000002'] });
+  assert.deepEqual([persistedVotes['2000001'].likeDelta, persistedVotes['2000001'].myVote], [1, 1], 'browser votes survive reopen');
+  assert.deepEqual([persistedVotes['2000002'].likeDelta, persistedVotes['2000002'].myVote], [1, 1]);
   const imported = await browser2.importBundle(bundle);
   assert.equal(imported.snapshot.revision, 3);
   assert.equal(imported.snapshot.profile.unExperience, 108);
@@ -180,6 +212,38 @@ async function main() {
   assert.equal(flatLoaded.events.length, 2);
   await browser2.close();
   console.log('PASS BrowserSqliteStore (sql.js + fake IndexedDB)');
+
+  // v5 -> v6 migration: profile.eventVotes is moved into event_votes / event_stats.
+  {
+    const CORE = browserCtx.window.IsekaiSqliteCore;
+    const db = new SQL.Database();
+    db.exec(fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'schema-v5.sql'), 'utf8'));
+    db.run("INSERT INTO schema_meta(key, value) VALUES ('schema_version', '5')");
+    db.run("INSERT INTO schema_meta(key, value) VALUES ('store_kind', 'browser')");
+    const ts = '2026-01-01T00:00:00Z';
+    db.run("INSERT INTO profiles(id, account_id, guest_id, kind, display_name, revision, created_at, updated_at) VALUES ('local:main', NULL, 'local-guest:main', 'local-guest', 'local', 4, ?, ?)", [ts, ts]);
+    const legacyState = {
+      profile: { level: 2, eventVotes: { 'xiuxian:2000001': 1, 'magic:1000002': -1, 'badworld:1': 1, 'xiuxian:': 1 } },
+      activeRun: null, awardRain: null, pluginState: {},
+    };
+    db.run('INSERT INTO save_state(profile_id, data_json, updated_at) VALUES (?, ?, ?)', ['local:main', JSON.stringify(legacyState), ts]);
+    assert.equal(CORE.ensureSchema(db), '6');
+    const row = CORE.q1(db, "SELECT value FROM schema_meta WHERE key = 'schema_version'");
+    assert.equal(row.value, '6');
+    const migratedState = JSON.parse(CORE.q1(db, 'SELECT data_json FROM save_state WHERE profile_id = ?', ['local:main']).data_json);
+    assert.equal('eventVotes' in migratedState.profile, false, 'migration strips legacy eventVotes');
+    assert.equal(migratedState.profile.level, 2, 'migration keeps other profile fields');
+    const xiuxian = CORE.getEventStats(db, 'xiuxian', ['2000001'], 'profile:local:main');
+    assert.deepEqual([xiuxian['2000001'].likeDelta, xiuxian['2000001'].myVote], [1, 1]);
+    const magic = CORE.getEventStats(db, 'magic', ['1000002'], 'profile:local:main');
+    assert.deepEqual([magic['1000002'].dislikeDelta, magic['1000002'].myVote], [1, -1]);
+    const otherVoter = CORE.getEventStats(db, 'xiuxian', ['2000001'], 'profile:someone-else');
+    assert.deepEqual([otherVoter['2000001'].likeDelta, otherVoter['2000001'].myVote], [1, 0], 'another voter sees aggregate but no personal vote');
+    const badCount = CORE.q1(db, 'SELECT count(*) AS c FROM event_votes');
+    assert.equal(badCount.c, 2, 'malformed keys are skipped during migration');
+    db.close();
+    console.log('PASS v5 -> v6 event vote migration');
+  }
 
   // LocalSqliteStore against tools/store_server.py.
   const tmp = path.join(ROOT, '_tmp', 'storeport-p4');
@@ -260,10 +324,26 @@ async function main() {
     assert.equal(lcollect.unExperience, 58);
     assert.equal((await local.listLives()).length, 1);
     assert.equal((await local.loadPluginState('example.plugin')).state.theme, 'dark');
+
+    let lvote = await local.getEventStats({ world: 'xiuxian', eventIds: ['2000001'] });
+    assert.deepEqual([lvote['2000001'].likeDelta, lvote['2000001'].myVote], [0, 0]);
+    lvote = await local.setEventVote({ world: 'xiuxian', eventId: '2000001', value: 1 });
+    assert.deepEqual([lvote.value, lvote.myVote, lvote.likeDelta, lvote.dislikeDelta], [1, 1, 1, 0]);
+    lvote = await local.setEventVote({ world: 'xiuxian', eventId: '2000001', value: 1 });
+    assert.deepEqual([lvote.likeDelta, lvote.dislikeDelta], [1, 0], 'local repeat vote is idempotent');
+    lvote = await local.setEventVote({ world: 'xiuxian', eventId: '2000001', value: 0 });
+    assert.deepEqual([lvote.myVote, lvote.likeDelta, lvote.dislikeDelta], [0, 0, 0], 'local cancel removes delta');
+    lvote = await local.setEventVote({ world: 'xiuxian', eventId: '2000001', value: 1 });
+    lsnap = await local.loadSnapshot();
+    assert.equal(Object.prototype.hasOwnProperty.call(lsnap.profile, 'eventVotes'), false, 'local profile JSON stays clean');
+    assert.equal(lsnap.revision, 3, 'voting does not bump profile revision');
+
     const lbundle = await local.exportBundle();
     assert.ok(lbundle.length > 1000);
     const limported = await local.importBundle(lbundle);
     assert.equal(limported.snapshot.revision, 3);
+    lvote = await local.getEventStats({ world: 'xiuxian', eventIds: ['2000001'] });
+    assert.deepEqual([lvote['2000001'].likeDelta, lvote['2000001'].myVote], [1, 1], 'local export/import keeps votes');
     await local.close();
     console.log('PASS LocalSqliteStore (tools/store_server.py)');
   } finally {

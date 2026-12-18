@@ -52,6 +52,12 @@
   FallbackStorePort.prototype.loadLife = function loadLife(lifeId) { return this.primary.loadLife(lifeId); };
   FallbackStorePort.prototype.loadPluginState = function loadPluginState(pluginId) { return this.primary.loadPluginState(pluginId); };
   FallbackStorePort.prototype.savePluginState = function savePluginState(pluginId, state, options) { return this.primary.savePluginState(pluginId, state, options); };
+  FallbackStorePort.prototype.getEventStats = function getEventStats(input) {
+    return this.primary.getEventStats(input || {});
+  };
+  FallbackStorePort.prototype.setEventVote = function setEventVote(input) {
+    return this.primary.setEventVote(input || {});
+  };
   FallbackStorePort.prototype.exportBundle = function exportBundle(options) { return this.primary.exportBundle(options); };
   FallbackStorePort.prototype.previewImport = function previewImport(bundle) {
     if (typeof this.primary.previewImport === 'function') return this.primary.previewImport(bundle);

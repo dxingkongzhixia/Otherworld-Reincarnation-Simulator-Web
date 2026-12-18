@@ -99,7 +99,7 @@ window.__isekai = {
 
 /* ---------------- 启动：探测存档后端 ---------------- */
 /**
- * 启动存档：Store.init() 打开当前 v5 StorePort（file:// 为 BrowserSqliteStore，
+ * 启动存档：Store.init() 打开当前 v6 StorePort（file:// 为 BrowserSqliteStore，
  * http(s) 为 LocalSqliteStore，失败时回退 BrowserSqliteStore），再用快照覆盖内存档案。
  */
 async function boot() {
@@ -121,7 +121,7 @@ async function boot() {
   const badge = document.querySelector('#storage-badge');
   if (badge) {
     badge.textContent = '存档：' + (backend === 'sqlite'
-      ? 'SQLite v5（' + Store.detail + '）'
+      ? 'SQLite v6（' + Store.detail + '）'
       : '离线存储不可用');
     badge.classList.toggle('is-sqlite', backend === 'sqlite');
   }

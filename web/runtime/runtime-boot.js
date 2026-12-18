@@ -1,8 +1,8 @@
 /**
- * v5 entry bridge: install RuntimeContext + StoreCompat over a StorePort.
+ * v6 entry bridge: install RuntimeContext + StoreCompat over a StorePort.
  *
- * Modes (v5 schema only; v1 and v4 storage are gone):
- *   (file://)       BrowserSqliteStore (sql.js + IndexedDB), v5 schema
+ * Modes (v6 schema; v5 databases auto-migrate in place; v1 and v4 storage are gone):
+ *   (file://)       BrowserSqliteStore (sql.js + IndexedDB), v6 schema
  *   (http(s))       LocalSqliteStore (same-origin /api/v1/store/rpc)
  *   ?store=browser  BrowserSqliteStore forced
  *   ?store=local    LocalSqliteStore forced (file:// defaults to store_server.py 8794)
@@ -85,7 +85,7 @@
           onFallback: () => { window.__storeFallback = true; },
         })
         : target;
-      detail = 'remote v5';
+      detail = 'remote v6';
       target.open().catch((e) => {
         const code = e && e.code;
         if (code === 'AUTH_REQUIRED' || code === 'AUTH_EXPIRED' || code === 'ORIGIN_DENIED') {
@@ -95,7 +95,7 @@
     } else {
       window.__remoteAuthRequired = true;
       port = browserPort();
-      detail = 'browser v5 (remote guest)';
+      detail = 'browser v6 (remote guest)';
     }
   } else if (storeMode === 'local' && window.LocalSqliteStore) {
     const localOptions = {};
@@ -115,17 +115,17 @@
         onFallback: () => { window.__storeFallback = true; },
       })
       : target;
-    detail = 'local v5';
+    detail = 'local v6';
   } else if (storeMode === 'browser' && window.BrowserSqliteStore) {
     const target = browserPort();
     window.__browserStore = target;
     port = target;
-    detail = 'v5 IndexedDB';
+    detail = 'v6 IndexedDB (isekai-wasm-v5)';
   } else if (window.BrowserSqliteStore) {
     const target = browserPort();
     window.__browserStore = target;
     port = target;
-    detail = 'v5 IndexedDB';
+    detail = 'v6 IndexedDB (isekai-wasm-v5)';
   }
   if (!port) {
     if (typeof console !== 'undefined' && console.warn) console.warn('[runtime-boot] no storage adapter available');

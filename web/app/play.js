@@ -375,11 +375,9 @@
 
         const worldKey = state.worldKey || '';
         const eventId = String(h.id);
-        const meta = window.Meta;
+        const svc = window.EventVotes;
         const baseLike = Math.max(0, Math.trunc(Number(rec.like) || 0));
         const baseDislike = Math.max(0, Math.trunc(Number(rec.dislike) || 0));
-        let vote = meta && typeof meta.getEventVote === 'function'
-          ? meta.getEventVote(worldKey, eventId) : 0;
 
         const nameSpan = document.createElement('span');
         nameSpan.className = 'author-name';
@@ -405,27 +403,41 @@
         };
         const like = makeVoteButton('like', '赞', '点赞');
         const dislike = makeVoteButton('dislike', '踩', '点踩');
-        const syncVotes = () => {
-          like.count.textContent = String(baseLike + (vote === 1 ? 1 : 0));
-          dislike.count.textContent = String(baseDislike + (vote === -1 ? 1 : 0));
-          like.btn.classList.toggle('is-active', vote === 1);
-          dislike.btn.classList.toggle('is-active', vote === -1);
-          like.btn.setAttribute('aria-pressed', vote === 1 ? 'true' : 'false');
-          dislike.btn.setAttribute('aria-pressed', vote === -1 ? 'true' : 'false');
+        const syncVotes = (stats) => {
+          const st = stats || { likeDelta: 0, dislikeDelta: 0, myVote: 0 };
+          const myVote = st.myVote === 1 || st.myVote === -1 ? st.myVote : 0;
+          like.count.textContent = String(baseLike + Math.max(0, Math.trunc(Number(st.likeDelta) || 0)));
+          dislike.count.textContent = String(baseDislike + Math.max(0, Math.trunc(Number(st.dislikeDelta) || 0)));
+          like.btn.classList.toggle('is-active', myVote === 1);
+          dislike.btn.classList.toggle('is-active', myVote === -1);
+          like.btn.setAttribute('aria-pressed', myVote === 1 ? 'true' : 'false');
+          dislike.btn.setAttribute('aria-pressed', myVote === -1 ? 'true' : 'false');
         };
         const castVote = (kind, ev) => {
           if (ev) ev.stopPropagation();
-          if (meta && typeof meta.toggleEventVote === 'function') {
-            vote = meta.toggleEventVote(worldKey, eventId, kind);
-          } else {
-            const wanted = kind === 'dislike' ? -1 : 1;
-            vote = vote === wanted ? 0 : wanted;
+          if (svc && svc.toggle) {
+            svc.toggle(worldKey, eventId, kind).catch((error) => {
+              if (typeof console !== 'undefined' && console.warn) console.warn('[event-vote] failed:', error && (error.message || error));
+            });
           }
-          syncVotes();
         };
         like.btn.addEventListener('click', (ev) => castVote('like', ev));
         dislike.btn.addEventListener('click', (ev) => castVote('dislike', ev));
-        syncVotes();
+        if (svc && svc.get) {
+          syncVotes(svc.get(worldKey, eventId));
+          if (svc.subscribe) {
+            const unsubscribe = svc.subscribe(worldKey, eventId, (stats) => {
+              if (!like.btn.isConnected && !dislike.btn.isConnected) {
+                if (unsubscribe) unsubscribe();
+                return;
+              }
+              syncVotes(stats);
+            });
+          }
+          if (svc.ensure) svc.ensure(worldKey, eventId);
+        } else {
+          syncVotes(null);
+        }
         panel.appendChild(nameSpan);
         panel.appendChild(gap());
         panel.appendChild(like.btn);

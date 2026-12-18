@@ -1,6 +1,6 @@
 # ADR-0105：事件点赞/点踩持久化与小三角桌面尺寸
 
-- 状态：已接受
+- 状态：存储/计数口径已被 ADR-0108 取代（`profile.eventVotes` 迁出到 `event_votes`/`event_stats`；三角尺寸与作者面板 UI 部分仍有效）
 - 日期：2026-12-17
 - 关联：`web/core/meta/meta-core.js`、`web/app/play.js`、`web/app/ui/log-view.js`、`web/style.css`、`web/store.js`、`web/adapters/store/*`、`tools/serve.py`、`tools/store_server.py`、`server/api_v1.py`、`db/schema*.sql`、`web/compat/*`、`docs/HANDOVER.md`
 

@@ -159,7 +159,7 @@ try {
     };
   });
   assert.equal(result.backend, 'sqlite');
-  assert.equal(result.formatVersion, 5);
+  assert.equal(result.formatVersion, 6);
   assert.equal(result.fellBack, false);
   assert.equal(result.activeRun, null);
   assert.ok(result.lives >= 1, 'life history missing from the v5 database');

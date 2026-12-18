@@ -10,7 +10,7 @@ Linux 单实例部署模板：**Caddy :443 → 127.0.0.1:8896 Python API → SQL
 /opt/isekai/.venv/          Python venv（argon2-cffi）
 /opt/isekai/web/            静态页面
 /opt/isekai/deploy/         本目录模板与 alert-hook.sh
-/var/lib/isekai/hosted.db   v4 SQLite 存档库
+/var/lib/isekai/hosted.db   v6 SQLite 存档库（v5 库启动时自动迁移）
 /var/backups/isekai/        每日备份
 /etc/isekai/api.env         ISEKAI_ORIGIN
 /etc/isekai/alert.env       可选：ISEKAI_ALERT_WEBHOOK（不设则只写 journal）
@@ -29,8 +29,9 @@ sudo apt-get install -y sqlite3 curl    # 演练查询用 sqlite3；alert-hook �
 sudo chown -R isekai:isekai /var/lib/isekai /var/backups/isekai
 ```
 
-`server/api_v1.py` 首次启动会创建 v4 schema 和 auth 表；不会读取或写入
-`tools/serve.py` 的 v1 数据库。
+`server/api_v1.py` 首次启动会创建 v6 schema（含 `event_votes` / `event_stats`）和 auth 表；
+已有 v5 库首次启动自动迁移到 v6（`profile.eventVotes` 搬入关系表并汇总 `event_stats`），
+v4 及更早库拒绝启动（`MIGRATION_REQUIRED`）；不会读取或写入 `tools/serve.py` 的本地数据库。
 
 ## 3. systemd
 
@@ -103,7 +104,7 @@ hosted-YYYYmmdd-HHMMSS.db
 hosted-YYYYmmdd-HHMMSS.db.sha256
 ```
 
-脚本会执行 `integrity_check`、`foreign_key_check` 和 `schema_version=4` 校验，
+脚本会执行 `integrity_check`、`foreign_key_check` 和 `schema_version=6` 校验，
 然后校验 SHA-256 并轮换旧备份。`isekai-backup.timer` 每天 03:20 触发一次。
 
 ## 6. 演练 runbook（备份 → 恢复 → 验证 → 告警）
@@ -123,13 +124,13 @@ curl -sS https://你的域名/health
 sudo -u isekai sqlite3 /var/lib/isekai/hosted.db \
   "SELECT (SELECT COUNT(*) FROM profiles) AS profiles,
           (SELECT COUNT(*) FROM lives) AS lives,
-          (SELECT COUNT(*) FROM active_runs) AS active_runs,
+          (SELECT COUNT(*) FROM event_votes) AS event_votes,
           (SELECT value FROM schema_meta WHERE key='schema_version') AS schema;"
 ls -lt /var/backups/isekai | head
 ```
 
-记下 `profiles / lives / active_runs / schema` 四个值，后面对照。
-`/health` 应返回 `200 {"ok": true, "backend": "hosted-sqlite", "schema": "4"}`；
+记下 `profiles / lives / event_votes / schema` 四个值，后面对照。
+`/health` 应返回 `200 {"ok": true, "backend": "hosted-sqlite", "schema": "6"}`；
 匿名访问 `/api/v1/auth/session` 应返回 `401 AUTH_REQUIRED`。
 
 ### 6.2 备份
@@ -159,7 +160,7 @@ sudo systemctl start isekai-api
 恢复脚本会：
 
 1. 校验 `.sha256`；
-2. 打开备份并执行 `integrity_check`、`foreign_key_check`、`schema_version=4`；
+2. 打开备份并执行 `integrity_check`、`foreign_key_check`、`schema_version=6`；
 3. 给当前库生成 `hosted.db.pre-restore-<时间>` 安全副本；
 4. 原子替换目标库，并清理旧 `-wal` / `-shm`。
 
@@ -176,7 +177,7 @@ curl -sS https://你的域名/health
 sudo -u isekai sqlite3 /var/lib/isekai/hosted.db \
   "SELECT (SELECT COUNT(*) FROM profiles) AS profiles,
           (SELECT COUNT(*) FROM lives) AS lives,
-          (SELECT COUNT(*) FROM active_runs) AS active_runs,
+          (SELECT COUNT(*) FROM event_votes) AS event_votes,
           (SELECT value FROM schema_meta WHERE key='schema_version') AS schema;"
 sudo -u isekai sqlite3 /var/lib/isekai/hosted.db 'PRAGMA integrity_check;'
 ls -l /var/lib/isekai/hosted.db.pre-restore-*
@@ -237,7 +238,7 @@ ls -l /var/lib/isekai/hosted.db.pre-restore-*
 
 `tools/hosted_healthcheck.py` 只依赖标准库，检查两件事：
 
-1. `GET <base>/health`：HTTP 200 + JSON `ok=true` + `backend=hosted-sqlite` + `schema=4`，
+1. `GET <base>/health`：HTTP 200 + JSON `ok=true` + `backend=hosted-sqlite` + `schema=6`，
    且耗时不超过 `--max-latency-ms`；
 2.（默认开启）匿名 `GET <base>/api/v1/auth/session`：必须返回 `401` 且
    `error.code == "AUTH_REQUIRED"`——确保可带凭证面没有对匿名调用者放行。
@@ -269,7 +270,7 @@ python tools/hosted_healthcheck.py --base-url https://你的域名 --json
 | HTTP 状态 | 非 `200` 立即告警 | 5xx / 反代 502/504 / 超时均算失败 |
 | 单次响应耗时 | > `2000ms` 告警；`1000–2000ms` 观察 | timer 使用 `--max-latency-ms 2000`；连续 3 次超过 1000ms（约 15 分钟）应人工排查 |
 | 连续失败次数 | 1 次失败即触发 `OnFailure` 告警 | 每次巡检 5 分钟；一次失败后下一轮 PASS 可视为抖动，但需查 journal |
-| payload | `ok` 非 `true`、`backend != hosted-sqlite`、`schema != 4` 立即告警 | 防止反代指错实例或连到旧库 |
+| payload | `ok` 非 `true`、`backend != hosted-sqlite`、`schema != 6` 立即告警 | 防止反代指错实例或连到旧库 |
 | 匿名 session | 非 `401 AUTH_REQUIRED` 立即告警 | exit 2 |
 
 阈值是模板默认值，可按机型与网络调整；调整后同步改 `deploy/isekai-health.service`
@@ -366,6 +367,11 @@ payload 不符/session 200/session 错误码/连接失败/参数错误分支。
   `--login-lock-max`），状态已由 ADR-0064 落 SQLite（重启保持、同库进程共享）；跨主机/多节点仍需外部共享状态；
   可选用 `--ip-allowlist IP/CIDR` 在最外层挡来源，并可用 `--bind` 改监听地址（默认 `127.0.0.1`）。
   白名单只看 TCP 对端，不信任 `X-Forwarded-For`；反代后应把反代地址放进白名单或在反代层封禁；
+- 事件投票（ADR-0108）：hosted 按 `ip:<sha256>` 每设备每事件一票，`event_stats` 跨账号聚合。
+  `isekai-api.service` 通过 `--trusted-proxy 127.0.0.1/32,::1/128` 允许本机 Caddy 的
+  `X-Forwarded-For` 仅用于投票 voter key（从右向左解析、跳过受信代理）；Caddy 默认会写真实客户端 IP。
+  若改反代拓扑/上游地址，必须同步改 `--trusted-proxy` 或投票会全部落成代理 IP（所有用户共享一票）。
+  同 IP 的多个账号共享一票，不同 IP 各一票；该信任不改变 allowlist/auth/限流的 TCP 对端口径；
 - `--cookie-secure` 留 `auto` 时依赖反代正确传 `X-Forwarded-Proto`；`isekai-api.service`
   已显式传 `--cookie-secure on`，避免反代配置漏项时静默降级成非 Secure；
 - 限速/锁定/审计是单库 + 单主机，不跨节点；`/auth/refresh` 无 CSRF 只换 access（自举路径），带错 CSRF 仍 403；

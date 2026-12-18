@@ -15,8 +15,9 @@ Usage:
   # public deployment: explicit origins, Secure cookies, TLS in front
   python server/api_v1.py --db /var/lib/isekai/hosted.db \
       --allow-origin https://game.example --cookie-secure on
-  # optional TCP-peer allowlist (loopback is always allowed); X-Forwarded-For is
-  # never trusted, so behind a reverse proxy allowlist the proxy address instead
+  # optional TCP-peer allowlist (loopback is always allowed); auth/allowlist never
+  # trust X-Forwarded-For (only --trusted-proxy may supply the event-vote IP), so
+  # behind a reverse proxy allowlist the proxy address instead
   python server/api_v1.py --db /var/lib/isekai/hosted.db --bind 10.0.0.5 \
       --ip-allowlist 10.0.0.0/8 --allow-origin https://game.example
 """
@@ -39,14 +40,14 @@ import time
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / 'tools'))
 from store_server import (  # noqa: E402
     Store, StoreError, q1, q, now, parse_json, text_of, to_int,
-    SCHEMA_V5, SCHEMA_VERSION, table_columns as _store_table_columns,
-    state_dumps, blank_state, merge_profile,
+    SCHEMA_V6, SCHEMA_VERSION, table_columns as _store_table_columns,
+    state_dumps, blank_state, merge_profile, migrate_v5_to_v6,
 )
 
 try:
@@ -236,6 +237,13 @@ def normalize_ip(value):
     return addr
 
 
+def vote_ip_key(client_ip):
+    """Stable per-IP voter key for hosted event votes (raw IP is not stored)."""
+    addr = normalize_ip(client_ip)
+    canonical = str(addr) if addr is not None else str(client_ip or 'unknown')
+    return 'ip:' + hashlib.sha256(('isekai-event-vote-v1:' + canonical).encode('utf-8')).hexdigest()
+
+
 def parse_ip_allowlist(spec):
     """Parse `--ip-allowlist` into ip_network objects; '' means no allowlist."""
     networks = []
@@ -261,8 +269,8 @@ def ip_allowed(client_ip, networks):
 
     Loopback is always allowed: it is the admin/health path and the reverse-proxy
     hop in every documented deployment. The peer address is the TCP peer only;
-    X-Forwarded-For is never consulted (it is attacker-controlled unless a
-    trusted proxy is configured, which this prototype does not implement).
+    X-Forwarded-For is never consulted here (ADR-0108's --trusted-proxy trust is
+    scoped to the event-vote voter key and does not widen this allowlist).
     """
     if not networks:
         return True
@@ -352,7 +360,7 @@ def copy_profile_rows(src, dst, table, src_profile, dst_profile):
 class Api(object):
     def __init__(self, db_path, allow_origins='*', cookie_secure='auto', cookie_samesite='auto',
                  login_lock_threshold=5, login_lock_base=30, login_lock_max=3600,
-                 ip_allowlist='', cleanup_interval=DEFAULT_CLEANUP_INTERVAL):
+                 ip_allowlist='', cleanup_interval=DEFAULT_CLEANUP_INTERVAL, trusted_proxies=''):
         self.db_path = str(db_path)
         self.codes = self.load_codes()
         self.allow_origins = [x.strip() for x in str(allow_origins or '*').split(',') if x.strip()]
@@ -366,6 +374,10 @@ class Api(object):
             self.ip_allowlist = parse_ip_allowlist(ip_allowlist)
         except ValueError as error:
             raise ValueError('--ip-allowlist: %s' % error)
+        try:
+            self.trusted_proxies = parse_ip_allowlist(trusted_proxies)
+        except ValueError as error:
+            raise ValueError('--trusted-proxy: %s' % error)
         self.cleanup_interval = max(0, int(cleanup_interval))
         self._last_cleanup = 0.0
         self._cleanup_lock = threading.Lock()
@@ -375,6 +387,46 @@ class Api(object):
 
     def ip_allowed(self, client_ip):
         return ip_allowed(client_ip, self.ip_allowlist)
+
+    def is_trusted_proxy(self, client_ip):
+        addr = normalize_ip(client_ip)
+        if addr is None:
+            return False
+        for network in self.trusted_proxies:
+            if addr.version == network.version and addr in network:
+                return True
+        return False
+
+    def vote_client_ip(self, peer_ip, forwarded_for):
+        """Resolve the voter IP for hosted event votes.
+
+        Only a TCP peer listed in --trusted-proxy may supply X-Forwarded-For.
+        The header is walked right-to-left and trusted proxy hops are skipped, so
+        a client-spoofed leftmost entry cannot claim another device's vote when
+        the reverse proxy appends the real peer address. This trust is scoped to
+        event votes only; auth, ip_allowlist and rate limits still use the TCP
+        peer (ADR-0058/0064) unless separately changed.
+        """
+        peer = normalize_ip(peer_ip)
+        fallback = str(peer) if peer is not None else str(peer_ip or 'unknown')
+        if peer is None or not self.trusted_proxies or not self.is_trusted_proxy(peer_ip):
+            return fallback
+        hops = []
+        for chunk in str(forwarded_for or '').split(','):
+            addr = normalize_ip(chunk)
+            if addr is not None:
+                hops.append(addr)
+        if not hops:
+            return fallback
+        for addr in reversed(hops):
+            trusted = False
+            for network in self.trusted_proxies:
+                if addr.version == network.version and addr in network:
+                    trusted = True
+                    break
+            if not trusted:
+                return str(addr)
+        return str(hops[0])
 
     def dev_origin(self, origin, host_header):
         # A "*" allowlist must never mint credentialed CORS for an arbitrary
@@ -654,18 +706,20 @@ class Api(object):
             con.execute('PRAGMA journal_mode = WAL')
             has_meta = q1(con, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_meta'")
             if not has_meta:
-                con.executescript(SCHEMA_V5.read_text(encoding='utf-8'))
+                con.executescript(SCHEMA_V6.read_text(encoding='utf-8'))
                 ts = now()
                 con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('schema_version', ?)", (SCHEMA_VERSION,))
                 con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('store_kind', 'hosted')")
                 con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('created_at', ?)", (ts,))
                 con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('updated_at', ?)", (ts,))
-                con.execute("INSERT OR REPLACE INTO schema_migrations(version, name, checksum, applied_at) VALUES (5, 'schema-v5', 'inline', ?)", (ts,))
+                con.execute("INSERT OR REPLACE INTO schema_migrations(version, name, checksum, applied_at) VALUES (6, 'schema-v6', 'inline', ?)", (ts,))
             version = q1(con, "SELECT value FROM schema_meta WHERE key='schema_version'")
             if not version:
                 raise StoreError('MIGRATION_REQUIRED', 'database has no schema_version', 409)
-            if version['value'] != SCHEMA_VERSION:
-                raise StoreError('MIGRATION_REQUIRED', 'database is not v5 (v4 and older saves are discarded)', 409)
+            if version['value'] == '5':
+                migrate_v5_to_v6(con)
+            elif version['value'] != SCHEMA_VERSION:
+                raise StoreError('MIGRATION_REQUIRED', 'database is not v6 (v4 and older saves are discarded)', 409)
             con.executescript(AUTH_SCHEMA)
             # ADR-0058: a database written before the CSRF column existed must
             # not orphan the sessions already in it, so backfill one token each.
@@ -1018,7 +1072,7 @@ class Api(object):
                 raise StoreError('NOT_FOUND', 'profile not found', 404)
             dst = sqlite3.connect(tmp.name)
             try:
-                dst.executescript(SCHEMA_V5.read_text(encoding='utf-8'))
+                dst.executescript(SCHEMA_V6.read_text(encoding='utf-8'))
                 ts = now()
                 dst.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('schema_version', ?)", (SCHEMA_VERSION,))
                 dst.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('store_kind', 'local')")
@@ -1066,8 +1120,11 @@ class Api(object):
                 if integrity != 'ok':
                     raise StoreError('CORRUPT_DATABASE', 'import integrity_check failed', 400)
                 version = q1(con, "SELECT value FROM schema_meta WHERE key='schema_version'")
+                if version and version['value'] == '5':
+                    migrate_v5_to_v6(con)
+                    version = q1(con, "SELECT value FROM schema_meta WHERE key='schema_version'")
                 if not version or version['value'] != SCHEMA_VERSION:
-                    raise StoreError('VALIDATION_FAILED', 'import bundle is not schema v5', 400)
+                    raise StoreError('VALIDATION_FAILED', 'import bundle is not schema v6', 400)
                 profile = q1(con, 'SELECT * FROM profiles LIMIT 1')
                 if not profile:
                     raise StoreError('VALIDATION_FAILED', 'import bundle has no profile', 400)
@@ -1283,6 +1340,10 @@ class Handler(BaseHTTPRequestHandler):
     def _audit_meta(self):
         return {'ip': self.client_address[0], 'userAgent': self.headers.get('User-Agent')}
 
+    def _vote_ip_key(self):
+        ip = self.api.vote_client_ip(self.client_address[0], self.headers.get('X-Forwarded-For'))
+        return vote_ip_key(ip)
+
     def _guard_ip(self):
         # ADR-0064: the optional allowlist is the outermost gate - no session
         # lookup, no rate bucket and no CSRF work happens for a peer that is not
@@ -1383,13 +1444,13 @@ class Handler(BaseHTTPRequestHandler):
         self._guard_csrf(session, path)
         return session
 
-    def _write_replay(self, session, method, path, body, fn):
+    def _write_replay(self, session, method, path, body, fn, require_revision=True):
         request_id = body.get('requestId')
         if not request_id:
             raise StoreError('VALIDATION_FAILED', 'requestId is required', 400)
         if not body.get('clientVersion'):
             raise StoreError('VALIDATION_FAILED', 'clientVersion is required', 400)
-        if 'expectedRevision' not in body or body.get('expectedRevision') is None:
+        if require_revision and ('expectedRevision' not in body or body.get('expectedRevision') is None):
             raise StoreError('VALIDATION_FAILED', 'expectedRevision is required', 400)
         cached = self.api.replay_get(session['account_id'], request_id, method, path)
         if cached:
@@ -1413,10 +1474,22 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self._guard_ip()
             if path == '/health':
-                self._send(200, {'ok': True, 'backend': 'hosted-sqlite', 'schema': '4'})
+                self._send(200, {'ok': True, 'backend': 'hosted-sqlite', 'schema': SCHEMA_VERSION})
                 return
             session = self._session()
             store = self.api.store(session['profile_id'], session['guest_id'], session['display_name'], session['account_id'])
+            if path == '/api/v1/event-stats':
+                query = parse_qs(urlparse(self.path).query)
+                world = (query.get('world') or [''])[0]
+                raw_ids = (query.get('ids') or [''])[0]
+                event_ids = [chunk.strip() for chunk in raw_ids.split(',') if chunk.strip()]
+                if len(event_ids) > 200:
+                    raise StoreError('VALIDATION_FAILED', 'too many event ids (max 200)', 400)
+                stats = store.dispatch('getEventStats', {
+                    'world': world, 'eventIds': event_ids, 'voterKey': self._vote_ip_key(),
+                })
+                self._send(200, self._envelope({'stats': stats}))
+                return
             if path == '/api/v1/save/export':
                 raw, counts, revision = self.api.export_bundle(session)
                 self._send_bytes(200, raw, {
@@ -1544,6 +1617,17 @@ class Handler(BaseHTTPRequestHandler):
             body = self._body()
             session = self._session_mutation(path)
             store = self.api.store(session['profile_id'], session['guest_id'], session['display_name'], session['account_id'])
+            if path == '/api/v1/event-votes':
+                self._write_replay(session, 'PUT', path, body, lambda: (
+                    store.dispatch('setEventVote', {
+                        'world': body.get('world'),
+                        'eventId': body.get('eventId'),
+                        'value': body.get('value'),
+                        'voterKey': self._vote_ip_key(),
+                    }),
+                    None,
+                ), require_revision=False)
+                return
             if path == '/api/v1/checkpoint':
                 params = {
                     'expectedRevision': body.get('expectedRevision'),
@@ -1641,13 +1725,18 @@ def main(argv=None):
     parser.add_argument('--cleanup-interval', type=int, default=DEFAULT_CLEANUP_INTERVAL,
                         help='seconds between opportunistic expired-row cleanups on writes; '
                              '0 cleans on every write')
+    parser.add_argument('--trusted-proxy', default='',
+                        help='comma-separated reverse-proxy IP/CIDR list allowed to supply '
+                             'X-Forwarded-For for hosted event-vote per-device keys; '
+                             'empty trusts the TCP peer address only')
     args = parser.parse_args(argv)
     try:
         api = Api(args.db, allow_origins=args.allow_origin,
                   cookie_secure=args.cookie_secure, cookie_samesite=args.cookie_samesite,
                   login_lock_threshold=args.login_lock_threshold,
                   login_lock_base=args.login_lock_base, login_lock_max=args.login_lock_max,
-                  ip_allowlist=args.ip_allowlist, cleanup_interval=args.cleanup_interval)
+                  ip_allowlist=args.ip_allowlist, cleanup_interval=args.cleanup_interval,
+                  trusted_proxies=args.trusted_proxy)
     except ValueError as error:
         parser.error(str(error))
     api.init_db()
@@ -1670,8 +1759,9 @@ def main(argv=None):
     if not is_loopback(args.bind):
         warnings.append('server is listening on a non-loopback address (%s); put TLS in front and keep --allow-origin explicit' % args.bind)
     if api.ip_allowlist:
-        warnings.append('--ip-allowlist matches the TCP peer address only; X-Forwarded-For is not trusted, '
-                        'so allowlist a reverse proxy address or enforce end-user IPs at the proxy/firewall')
+        warnings.append('--ip-allowlist matches the TCP peer address only; X-Forwarded-For is not trusted '
+                        'there (only --trusted-proxy supplies the event-vote IP), so allowlist a reverse proxy '
+                        'address or enforce end-user IPs at the proxy/firewall')
     print(json.dumps({
         'ok': True,
         'url': 'http://%s:%d/api/v1' % (display_host, args.port),
@@ -1679,6 +1769,7 @@ def main(argv=None):
         'db': args.db,
         'allowOrigin': api.allow_origins,
         'ipAllowlist': [str(net) for net in api.ip_allowlist],
+        'trustedProxies': [str(net) for net in api.trusted_proxies],
         'cookies': {'secure': secure, 'sameSite': same_site},
         'loginLock': {'threshold': api.login_lock_threshold, 'baseSeconds': api.login_lock_base,
                       'maxSeconds': api.login_lock_max},

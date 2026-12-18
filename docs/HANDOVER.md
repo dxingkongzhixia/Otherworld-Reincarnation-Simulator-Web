@@ -5,7 +5,17 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
-> **2026-12-18 最新交接（ADR-0106 / ADR-0107：v1 与 v4 全部废弃，只保留 v5 文档型存档）：**
+> **2026-12-18 最新交接（ADR-0108：事件投票独立关系表 + hosted 跨用户统计/每设备一票，Schema v6）：**
+> - **Schema v6**：`db/schema-v6.sql`（生成 `web/adapters/store/schema-v6.js`）成为唯一游戏 Schema；在 v5 的 `save_state.data_json` + `lives`/`life_events`/`save_revisions` 基础上新增 `event_votes(voter_key, world, event_id, value, updated_at)`（PK 为三者，value ±1; 取消即删行）与 `event_stats(world, event_id, like_delta, dislike_delta, updated_at)`（只存增量，页面显示=静态基数+delta）。`db/schema-v5.sql` / `schema-v5.js` 已移除，v5 DDL 仅留在 `tools/fixtures/schema-v5.sql` 供迁移测试。
+> - **v5→v6 自动迁移**：`sqlite-core.js` / `store_server.py` / `api_v1.py` 首次打开 v5 库时补齐两表，把每个 profile JSON 的 `profile.eventVotes` 搬进 `event_votes` 并汇总 `event_stats`，然后从 JSON 删除 `eventVotes`；Browser 打开迁移后会立即写回 IndexedDB。v4 及更早仍拒绝（`MIGRATION_REQUIRED`）。`formatVersion` / `schema_version` 均升到 **6**；备份/恢复脚本校验 6；`hosted_healthcheck.py` 默认期望 schema 6；contracts 样例同步 6。
+> - **投票语义**：`Meta.data.eventVotes` 与 `Meta.toggleEventVote/getEventVote/eventVoteCounts` 已删除，`EXPECTED_META_DIGEST` 更新为 `b2ff63d9dbbb2a7623f055dda1082184189074ba8ad74e9150d72cb149beb170`。前端新服务 `web/app/event-votes.js`（`window.EventVotes`）批量拉 stats、乐观更新、失败回滚、按事件串行提交；`AuthorBar` 与无 Preact 回退均接它。`StoreCompat` facade 暴露 `getEventStats(world, ids)` / `setEventVote(world, eventId, value)`，底层三个适配器接收 `{world,eventIds}` / `{world,eventId,value}` 对象。
+> - **三种模式口径**：`browser`/`file://` 用 `voter_key='profile:<profileId>'`（本机 SQLite 内聚合）；`local` 同样按本地 profile；`?store=remote` 的 hosted `voter_key='ip:'+sha256(规范化IP)`，所以**同一 IP 的所有账号共享一票**，不同 IP 各一票，`event_stats` 在 hosted SQLite 中跨账号聚合。投票不 bump `profiles.revision`；hosted export bundle 只导出账号存档，不带全局 `event_votes`/`event_stats`。
+> - **hosted 真实 IP**：新增 `--trusted-proxy <IP/CIDR,...>`；仅当 TCP peer 在列表内时，投票 voter key 才读取 `X-Forwarded-For`（从右向左跳过受信代理；auth/ip-allowlist/限流仍只看 TCP peer，未改变 ADR-0058/0064 边界）。Caddy 反代默认从回环连接并设置 XFF，`deploy/isekai-api.service` 已加 `--trusted-proxy 127.0.0.1/32,::1/128`。不配该项时 hosted 投票按 TCP peer IP 计（本机测试会全部落 127.0.0.1）。
+> - **测试**：fast gate 30/30；`test_store_ports`（Browser/Local 投票 CRUD/幂等/取消、导出导入、v5→v6 迁移）、`test_store_compat` facade、`test_hosted_policy` trusted-proxy 逻辑、`test_remote_store` 适配器、`test_browser_entry`、`test_local_entry`、`test_remote_entry`、`test_hosted_browser`、`e2e_browser/local`、`test_export_import`、`test_restoration_play_ui`、`test_api_v1` 均 PASS；新增 `node tools/test_hosted_votes.mjs`（跨账号/IP 聚合、幂等、切换/取消、XFF 右侧解析、导出隔离、DB 内无原始 IP）已加入全量门禁。
+> - **文件名兼容**：IndexedDB 库名仍为 `isekai-wasm-v5`、本地默认库仍为 `saves/isekai-v5.db`（内部 schema 自动迁移到 v6，避免丢 v5 存档）；文档提到这些名字时以实际文件名为准。
+> - 资源/manifest/relay 无变化；本次只改代码、Schema、部署模板、测试与文档。详细决策见 `docs/decisions/ADR-0108-event-votes-relational-and-ip-limit.md`。
+
+> **2026-12-18 最新交接（ADR-0106 / ADR-0107：v1 与 v4 全部废弃，只保留 v5 文档型存档；现已被 ADR-0108 的 v6 迁移扩展，历史保留）：**
 > - v1 存储正式删除：`web/store.js`、`web/store-mode.js`、`LegacyStorePort`、`DualWriteStorePort`、`?store=v1`、`?dualwrite=1`、`db/schema.sql`、`tools/migrate_v3_v4.py`、v1 `/api/save|run|life|lives`、`--v4-db` 均移除；旧 `isekai.meta.v1` / `isekai.run.v1` localStorage 存档**不迁移、彻底丢弃**。
 > - **v4 也全盘丢弃（ADR-0107）**：v4→v5 自动迁移代码与测试已删除；旧 v4 SQLite、旧 v4 IndexedDB（`isekai-wasm-v2`）、v4 导出包均不再读取/迁移；浏览器改用新 IndexedDB 名 `isekai-wasm-v5`；非 v5 数据库直接 `MIGRATION_REQUIRED`（需重建库）；导入只接受 v5 bundle。
 > - v5 单一 Schema：`db/schema-v5.sql`（生成 `web/adapters/store/schema-v5.js`）。`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}` 一份 JSON；`lives` / `life_events` 保留关系表；`profiles.revision` + `save_revisions` 保留。

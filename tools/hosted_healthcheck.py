@@ -4,7 +4,7 @@
 
 Checks, in order:
   1. `GET <base>/health` -> HTTP 200, JSON `ok=true`, `backend=hosted-sqlite`,
-     `schema=4`, and response time <= `--max-latency-ms`.
+     `schema=6`, and response time <= `--max-latency-ms`.
   2. `GET <base>/api/v1/auth/session` WITHOUT credentials -> HTTP 401 and
      `error.code == "AUTH_REQUIRED"`. This guards the credentialed surface:
      an anonymous caller must be rejected, not served a session.
@@ -40,7 +40,7 @@ DEFAULT_BASE_URL = 'http://127.0.0.1:8896'
 DEFAULT_TIMEOUT = 5.0
 DEFAULT_MAX_LATENCY_MS = 2000
 DEFAULT_BACKEND = 'hosted-sqlite'
-DEFAULT_SCHEMA = '4'
+DEFAULT_SCHEMA = '6'
 
 
 class HealthParser(argparse.ArgumentParser):
