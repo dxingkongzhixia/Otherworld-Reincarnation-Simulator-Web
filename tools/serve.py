@@ -24,6 +24,15 @@ import threading
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
+# Console output must never crash on non-UTF8/legacy Windows code pages (e.g.
+# cp1252 English Windows runners): replace unencodable help/error chars instead.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        if hasattr(_stream, 'reconfigure'):
+            _stream.reconfigure(errors='replace')
+    except Exception:
+        pass
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.dirname(HERE)
 WEB_DIR = os.path.join(PROJECT, 'web')
