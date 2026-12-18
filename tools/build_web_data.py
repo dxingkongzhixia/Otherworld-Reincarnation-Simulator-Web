@@ -711,7 +711,7 @@ def build(src_dir, out_dir, content_dir=None, root=None):
             if pack.get(field) is not None:
                 payload[field] = pack[field]
         payload_rows[wid] = payload
-        with open(str(out_dir / (wid + '.json')), 'w', encoding='utf-8') as fh:
+        with open(str(out_dir / (wid + '.json')), 'w', encoding='utf-8', newline='\n') as fh:
             json.dump(payload, fh, ensure_ascii=False, separators=(',', ':'))
         kb = os.path.getsize(str(out_dir / (wid + '.json'))) / 1024
         print('%s: %d 条事件, %d 个根, %.0f KB' % (wid, len(compact), len(roots), kb))
@@ -720,7 +720,7 @@ def build(src_dir, out_dir, content_dir=None, root=None):
     talents_out = {}
     for pack in output_packs:
         talents_out[pack['id']] = load_talents_for_pack(pack, root, src_dir)
-    with open(str(out_dir / 'talents.json'), 'w', encoding='utf-8') as fh:
+    with open(str(out_dir / 'talents.json'), 'w', encoding='utf-8', newline='\n') as fh:
         json.dump(talents_out, fh, ensure_ascii=False, separators=(',', ':'))
     print('talents: ' + ', '.join('%s=%d' % (k, len(v)) for k, v in talents_out.items()))
 
@@ -736,7 +736,7 @@ def build(src_dir, out_dir, content_dir=None, root=None):
         with open(str(p), encoding='utf-8') as fh:
             obj = json.load(fh)
         out = out_dir / fn.replace('.json', '.js')
-        with open(str(out), 'w', encoding='utf-8') as fh:
+        with open(str(out), 'w', encoding='utf-8', newline='\n') as fh:
             fh.write('window.%s=%s;\n' % (var, json.dumps(obj, ensure_ascii=False, separators=(',', ':'))))
         print('js: %s (%.0f KB)' % (out.name, os.path.getsize(str(out)) / 1024))
 
@@ -790,7 +790,7 @@ def build(src_dir, out_dir, content_dir=None, root=None):
             safe_global(wid), json.dumps(payload_rows[wid], ensure_ascii=False, separators=(',', ':'))))
     chunks.append('window.__WORLDS__=%s;\n' % json.dumps(registry, ensure_ascii=False, separators=(',', ':')))
     worlds_js = out_dir / 'worlds.js'
-    with open(str(worlds_js), 'w', encoding='utf-8') as fh:
+    with open(str(worlds_js), 'w', encoding='utf-8', newline='\n') as fh:
         fh.write(''.join(chunks))
     print('js: %s (%.0f KB)' % (worlds_js.name, os.path.getsize(str(worlds_js)) / 1024))
     for wid in packs and [p['id'] for p in packs]:

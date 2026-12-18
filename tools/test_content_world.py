@@ -84,10 +84,18 @@ def main():
     # 2. Rebuild built-in worlds into temp dir: all committed outputs must be byte-identical
     out_a = tmp_root / 'builtin'
     res_a = B.build(ROOT / 'data', out_a, content_dir=ROOT / 'content' / 'worlds', root=ROOT)
-    for name in ('magic.js', 'xiuxian.js', 'talents.js', 'worlds.js', 'magic.json', 'xiuxian.json', 'talents.json'):
+    # JS 产物是提交入库的构建产物；web/data/*.json 是 gitignore 的本地调试导出，干净 checkout 不存在。
+    for name in ('magic.js', 'xiuxian.js', 'talents.js', 'worlds.js'):
         a = (out_a / name).read_bytes()
         b = (ROOT / 'web' / 'data' / name).read_bytes()
         check('rebuild byte-identical: ' + name, a == b, '%d vs %d' % (len(a), len(b)))
+    for name in ('magic.json', 'xiuxian.json', 'talents.json'):
+        local = ROOT / 'web' / 'data' / name
+        if not local.is_file():
+            continue
+        a = (out_a / name).read_bytes()
+        b = local.read_bytes()
+        check('rebuild byte-identical (local json): ' + name, a == b, '%d vs %d' % (len(a), len(b)))
     check('built-in lint warnings preserved',
           len(res_a['warnings']['xiuxian']['orphanPid']) == 101 and
           len(res_a['warnings']['xiuxian']['badJump']) == 2 and
