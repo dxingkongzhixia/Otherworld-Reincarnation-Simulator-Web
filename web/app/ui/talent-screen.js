@@ -15,17 +15,31 @@
     return;
   }
 
+  function talentRarity(talent) {
+    const w = Math.trunc(Number(talent && talent.weight) || 0);
+    return Math.max(0, Math.min(3, w));
+  }
+
   function TalentCard(props) {
     const { talent, selected, offset, onToggle } = props;
+    // 原版 TalentData.rarity = clamp(weight, 0, 3)，对应 Border_1..4；
+    // 选中态用 Border_selsected，且 title = display_name = name(content)。
+    const rarity = Math.max(0, Math.min(3, Math.trunc(Number(talent.rarity != null ? talent.rarity : talentRarity(talent)) || 0)));
+    const name = (talent && talent.name) || '';
+    const content = (talent && talent.content) || '';
+    const label = content ? name + '(' + content + ')' : name;
+    const cls = 'talent-card rarity-' + rarity + (selected ? ' selected' : '') + (label.length >= 24 ? ' is-long' : '');
     return html`<button
       type="button"
-      class=${'talent-card' + (selected ? ' selected' : '')}
+      class=${cls}
       data-talent-id=${String(talent.id)}
+      data-rarity=${String(rarity)}
+      aria-label=${label}
+      aria-pressed=${selected ? 'true' : 'false'}
       ref=${(el) => { if (el) el.style.setProperty('--shine-offset', String(offset == null ? 0 : offset)); }}
       onClick=${() => { if (onToggle) onToggle(talent); }}
     >
-      <b>${talent.name || ''}</b>
-      <p>${talent.content || ''}</p>
+      <span class="talent-line"><b class="talent-name">${name}</b><span class="talent-desc">${content}</span></span>
     </button>`;
   }
 
@@ -36,8 +50,10 @@
     const chosen = new Set(chosenIds.map((id) => Number(id)));
     return html`<${Preact.Fragment}>
       <div class="stars"></div>
+      <button class="btn small ghost" id="btn-talent-back" type="button" aria-label="返回"
+        onClick=${() => { if (props.onBack) props.onBack(); }}>返回</button>
       <h2 class="title-bar">选择天赋</h2>
-      <p class="talent-status" id="talent-status">${props.statusText || ''}</p>
+      <p class="talent-status" id="talent-status" aria-live="polite">${props.statusText || ''}</p>
       <div class="talent-list" id="talent-list">
         ${shownTalents.map((t) => html`<${TalentCard}
           key=${String(t.id)}
@@ -48,14 +64,12 @@
         />`)}
       </div>
       <div class="play-footer">
+        <button class="btn small" id="btn-talent-all" type="button" aria-label="获取所有天赋"
+          onClick=${() => { if (props.onAll) props.onAll(); }}>全都要</button>
         <button class="btn small" id="btn-talent-reroll" type="button" aria-label="刷新天赋"
           onClick=${() => { if (props.onReroll) props.onReroll(); }}>重抽</button>
-        <button class="btn small" id="btn-talent-all" type="button"
-          onClick=${() => { if (props.onAll) props.onAll(); }}>全都要</button>
-        <button class="btn primary" id="btn-talent-submit" type="button" disabled=${!props.canSubmit}
+        <button class="btn primary" id="btn-talent-submit" type="button" aria-label="确认选择" disabled=${!props.canSubmit}
           onClick=${() => { if (props.onSubmit) props.onSubmit(); }}>确认选择</button>
-        <button class="btn small ghost" id="btn-talent-back" type="button"
-          onClick=${() => { if (props.onBack) props.onBack(); }}>返回</button>
       </div>
     </${Preact.Fragment}>`;
   }

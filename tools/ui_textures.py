@@ -76,7 +76,7 @@ TEXTURE_GROUPS = {
     'talents': [
         'UpdateBg', 'Talent_title', 'ReturnUpBtn', 'Talent_btn', 'Shua',
         'Xin', 'Tian', 'Fu', 'HaveAllTalent_is', 'isAttribute',
-        'ContentTalent', 'Border_1', 'Border_3', 'Border_selsected',
+        'ContentTalent', 'Border_1', 'Border_2', 'Border_3', 'Border_4', 'Border_selsected',
     ],
     'play': [
         'fantasy_bg', 'XiuxianBg', 'city_bg', 'fantBg', 'cloud', 'titlebg',

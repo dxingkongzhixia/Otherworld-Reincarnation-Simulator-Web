@@ -75,7 +75,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `restoration-m2` | `node tools/test_restoration_m2.mjs` | 事件引擎门槛/权重/jump/choice/分支/真实数据异常边界 |
 | `restoration-bond` | `node tools/test_restoration_bond.mjs` | 羁绊升级/礼物/每日重置/礼包码/随机世界/心形里程碑 |
 | `restoration-m3` | `node tools/test_restoration_m3.mjs` | 经验雨球数/球值/计时/原子入账、强化升级曲线、吸收/飞行数值 |
-| `m4-ui` | `python tools/test_m4_ui.py` | `docs/UI-SPEC.md` 与映射一致、155 张贴图/字体/202 条 manifest、Preact/htm vendor 与组件接线、WorldCutTo/Outline/audio 静态断言 |
+| `m4-ui` | `python tools/test_m4_ui.py` | `docs/UI-SPEC.md` 与映射一致、157 张贴图/字体/204 条 manifest、Preact/htm vendor 与组件接线、WorldCutTo/Outline/audio 静态断言 |
 | `save-transfer` | `node tools/test_save_transfer.mjs` | 存档包导出/导入参数、16 MiB 上限、preview |
 | `store-default` | `node tools/test_store_default.mjs` | 模式解析只剩 `local`（默认）/`remote`（`?store=remote`），旧值回落 local |
 | `store-compat` | `node tools/test_store_compat.mjs` | `StoreCompat` facade：队列/合并写/冲突/事件投票参数转换/导入导出/插件状态/失败重试 |
@@ -107,7 +107,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `export-import` | `node tools/test_export_import.mjs` | hosted 按用户 export/import（preview + commit token + revision） |
 | `hosted-votes` | `node tools/test_hosted_votes.mjs` | hosted 跨账号投票聚合、每 IP 一票、X-Forwarded-For 信任边界、导出隔离、DB 无原始 IP |
 | `e2e` | `node tools/e2e.mjs xiuxian` | 真实 Chrome 走完一局：主菜单→世界→天赋→属性→游玩→结算，无 JS 错误 |
-| `screen-adaptation` | `node tools/test_screen_adaptation.mjs` | 屏幕适配 137 项断言：桌面 1366×768/1024×768/1920×1080、手机 390×844、异型屏 393×852（CDP 安全区 47/34）、横屏 844×390；多栏布局/世界面板/天赋按钮/Spine 超采样/安全区 env 管线 |
+| `screen-adaptation` | `node tools/test_screen_adaptation.mjs` | 屏幕适配 146 项断言：桌面 1366×768/1024×768/1920×1080、手机 390×844、异型屏 393×852（CDP 安全区 47/34）、横屏 844×390；多栏布局/世界面板/天赋页稀有度卡与按钮布局/Spine 超采样/安全区 env 管线 |
 | `restoration-play-ui` | `node tools/test_restoration_play_ui.mjs` | 游玩行卡/作者开关/行内选项/三角/DeadAnimator/结算分享/重生 |
 | `restoration-intro-ui` | `node tools/test_restoration_intro_ui.mjs` | 启动流程 Advice 3s → Loading 0.4+2.0+0.3s → Start；12+ 入口/弹层已移除 |
 | `restoration-audio-triggers` | `node tools/test_restoration_audio_triggers.mjs` | 音频触发点对齐、心形里程碑提示、BGM 时机、静音/回退 |

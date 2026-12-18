@@ -47,7 +47,7 @@
 
 - fast gate：`node tools/check.mjs --json` → **31/31 PASS**（2026-12-18 实测）
 - 全量门禁：`node tools/check.mjs --all --json` → **54/54 PASS**（2026-12-18 实测，含浏览器/hosted）
-- 屏幕适配：`node tools/test_screen_adaptation.mjs` → **137/137 PASS**
+- 屏幕适配：`node tools/test_screen_adaptation.mjs` → **146/146 PASS**
   （桌面 1366×768 / 1024×768 / 1920×1080、手机 390×844、异型屏 393×852、横屏 844×390；安全区用 CDP `Emulation.setSafeAreaInsetsOverride` 验证真实 `env(safe-area-inset-*)`）
 - 当前浏览器流程（均在 `check.mjs --all`）：`e2e.mjs`、`test_screen_adaptation.mjs`、`test_restoration_play_ui.mjs`、`test_restoration_intro_ui.mjs`、`test_restoration_audio_triggers.mjs`、`test_restoration_worldcut.mjs`、`test_restoration_strengthen.mjs`、`test_restoration_bond_ui.mjs`、`e2e_meta.mjs`、`e2e_gift.mjs`、`e2e_local.mjs`、`test_resource_chain.mjs`、`test_resource_cache_protocols.mjs`、`test_local_entry.mjs`、`test_remote_entry.mjs`、`test_hosted_browser.mjs`、`test_plugin_host.mjs`、`test_plugin_manager_ui.mjs`、`test_plugin_entry.mjs`
 - 测试依赖：`puppeteer-core` 在 `D:\dshWork\_tmp\e2e`；Chrome 在 `C:\Program Files\Google\Chrome\Application\chrome.exe`
@@ -103,9 +103,9 @@ python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db
 
 ### 3.4 资源与资产工具
 
-- 本地美术资源在 `web/assets/`（**ignored，不提交**）：155 张原版 PNG + 34 个 `ai-hq/` 超分变体（33 PNG + `xiuxian_paper.webp`）+ 字体 + 8 音频 + 3 个 Spine 文件。
-- `resource-manifest.json` 当前 **202 文件**（1 `web/data/spine.js` + 155 PNG + 34 `ai-hq` 超分变体 + 1 字体 + 8 音频 + 3 spine；`ai-hq` 为 `source=generated:ai-hq-upscale`、无 `apkSource`，仅 relay 恢复；ADR-0103）。
-- `tools/ui_textures.py`：显式贴图映射（12 组：`common(8), home(9), world(16), attrs(22), talents(14), play(36), strengthen(23), bond(34), giftcode(7), loading(5), worldcut(3), xiu_hud(8)`，唯一 155 张）：
+- 本地美术资源在 `web/assets/`（**ignored，不提交**）：157 张原版 PNG（含 2026-12-18 天赋稀有度边框 `Border_2/Border_4`）+ 34 个 `ai-hq/` 超分变体（33 PNG + `xiuxian_paper.webp`）+ 字体 + 8 音频 + 3 个 Spine 文件。
+- `resource-manifest.json` 当前 **204 文件**（1 `web/data/spine.js` + 157 PNG + 34 `ai-hq` 超分变体 + 1 字体 + 8 音频 + 3 spine；`ai-hq` 为 `source=generated:ai-hq-upscale`、无 `apkSource`，仅 relay 恢复；ADR-0103）；relay 已镜像既有 202 个，`Border_2/Border_4` 待维护者补传。
+- `tools/ui_textures.py`：显式贴图映射（12 组：`common(8), home(9), world(16), attrs(22), talents(16), play(36), strengthen(23), bond(34), giftcode(7), loading(5), worldcut(3), xiu_hud(8)`，唯一 157 张）：
   - `python tools/ui_textures.py --list`
   - `python tools/ui_textures.py --check`
   - `python tools/ui_textures.py --sync`（从本地 `assets/textures/` 同步到 `web/assets/`）
@@ -119,7 +119,7 @@ python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db
   - `python tools/restore_assets.py --verify`
   - `python tools/restore_assets.py --from-apk [--apk ...]`（离线自包含恢复）
   - 清单重建：`python tools/restore_assets.py --write-manifest`（**仅当资源已在本地且已同步 relay/APK 后**）
-  - relay 基址：`https://relay.strongholdprotocolcsym.top:51695`（镜像 `resource-manifest.json` 全部 202 文件）；上传/镜像操作请参考 ADR-0080/0082/0103 与维护者约定，不要随便覆盖。
+  - relay 基址：`https://relay.strongholdprotocolcsym.top:51695`（已镜像既有 202 文件；`Border_2.png` / `Border_4.png` 2026-12-18 新增，需维护者补传）；上传/镜像操作请参考 ADR-0080/0082/0103 与维护者约定，不要随便覆盖。
 - 原始纹理清单：`assets/textures/manifest.tsv`（219 条）；原始实机截图 `docs/shots/*.png`（1440×2560 竖屏）；当前网页截图参考 `docs/shots/web/*.png`。
 
 ---
@@ -133,7 +133,7 @@ python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db
 |---|---|---|---|
 | 主页 Home | `app-shell.js` `HomeScreen`、`style.css` 主页层/桌面两栏/fallback | `UpdateBg` 背景 + `Game_logo`；4 个主菜单按钮用原版图（`InterGame/Experience/FriendShip/GiftBtn`）；桌面右栏菜单/继续/存档工具/流水；飘带齐平、礼包图标 1:1；12+ 已移除 | 星点/副标题/剧情面板排版与微动效；确保主页一屏内、存档工具与菜单齐平、手机/短屏 `max-height` 三档断言不破；`test_screen_adaptation` 会检查菜单背景 `100% 100%`、礼包 aspect 1:1 |
 | 世界选择 World | `app-shell.js` `WorldScreen`、`style.css` 世界层 | 按 `WorldSelectPanel`：`MohuBg` 模糊背景 + `ChoseWorldBg` 2×2 面板 + 4 张原版卡（修仙左上/魔法右上/都市左下禁用 `PleaseWait_1`/随机右下）+ `ReturnUpBtn` | 卡片 hover/press 反馈、过渡动效；保留 `data-world`、`#btn-world-random`、`data-back="home"` 与兜底文字卡 |
-| 天赋 Talents | `talent-screen.js`、`style.css` 天赋层 | `Talent_title` 641:216 等比；卡片 `ContentTalent/Border_3/Border_selsected`；`TalentShine` 22° 2.6s 扫光（`--shine-offset`）；底部 4 按钮统一 `Talent_btn` 330:68、「刷新天赋」四字图标、`HaveAllTalent_is` | 选中/未选/稀有度边框细节、重抽扫光节奏、手机 2×2 紧凑布局；勿破坏 `--shine-offset` 与按钮 id/禁用态 |
+| 天赋 Talents | `talent-screen.js`、`style.css` 天赋层 | 2026-12-18 按 APK `TalentPage` 还原：`Talent_title`；单行卡 `name(content)` + `Border_1..4`（rarity=`clamp(weight,0,3)`）+ 选中 `Border_selsected` 白字；未选中 rarity 0/1 黑字、2/3 白字；`TalentShine` 22° 2.6s 扫光（`--shine-offset`）；底部 `HaveAllTalent_is`(左) + `Talent_btn`+`Shua/Xin/Tian/Fu`(右) + `isAttribute`/`unAttribute`(居中下行)；返回 `ReturnUpBtn` 左上；桌面两列/手机单列 | 截图中的“锁定卡（白发立绘+锁）”与“剩余 N 次”不在本 APK v0.1.0 素材/代码里，需新版 APK；勿破坏 `--shine-offset`、按钮 id、禁用态与无 Preact 回退 |
 | 属性分配 Attrs | `attrs-screen.js`、`style.css` 属性层 | `UpdateBg/Attribute_title/AttributeBg/RandomAttributeBtn`、四维图标、加减按钮、`IntoLife`、`UseAll` 等；`CanAttT`（可用属性）四向描边；600ms+70ms 长按 | 行距/数值排版/按钮按压反馈；场景中 `Att_fam/Att_magic/Att_power/Att_wit`、`isAttribute` 贴图当前未被 CSS 引用（需要时先核对 UI-SPEC） |
 | 游玩 Play | `play-screen.js`、`log-view.js`、`play.js`、`style.css` 游玩层 | 明亮主题；`fantasy_bg/XiuxianBg` 背景、`fantBg/titlebg/cloud`；HUD 双套同名贴图（魔幻绿/修仙 `xiu_*` 米色）；卷轴 `fantasy_content/xiuxian_content`；行卡 `conmitbg/boxbgnobtn/boxxiuxian`；行内选项 `click_btn/xiuxian_button`（魔幻/修仙不同描边色）；作者开关/面板、delta 行、三角、行裁剪/SimpleBar | 行卡纹理拉伸/九宫格观感、长文本换行、选项 hover/点击态、当前行高亮；**`#log`/`.simplebar-content` 是 SimpleBar+Preact 托管边界，不要包 wrapper、不要清空 innerHTML**；行内选项 DOM 契约见 `test_restoration_play_ui` |
 | 结算 / 死亡 Death | `play-screen.js` `DeathScreen`、`style.css` DeathAnimator | `Lose_death/Win_death/Stele`；`DeathAnimator` 纯 CSS 覆盖层：败 4.2s / 胜 2.8s，可点击跳过；`sharelife.png`/`returnlife.png` 文字烘焙在图中；兜底模式按钮显示文字并带 Outline | 死亡动画层次/粒子、结算面板排版；保留 `#screen-death`、`#death-anim`、`#btn-share`、`#btn-again`、`#death-summary`、`#death-share-status` 及动画时序测试 |
@@ -155,7 +155,7 @@ python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db
 
 1. **心形里程碑乘色近似**：原版 `Graphic.color` 乘贴图；网页未达态用 `opacity/filter` 近似，达标态恢复原色。优化时注意 `test_restoration_audio_triggers.mjs` 对文案/`aria-pressed`/`hidden` 的断言，以及 `toggle_heart_tip` 行为。
 2. **字体描边**：已按 level0 场景 7 个 `Outline` 组件补齐（ADR-0100）；其他 CSS `text-shadow` 有不少是网页为可读性加的增强。若要做严格原版对齐，按 `docs/UI-SPEC.md` 的 Text.color/fontSize 逐项审计，但别破坏兜底与可读性。
-3. **响应式是网页适配不是逐像素照搬**：桌面（≥760px 且 ≥540px）强制全屏多栏、手机单列、异型屏 safe-area；`test_screen_adaptation.mjs` 有 137 条几何/布局断言，改宽度/间距/顺序前先跑它。
+3. **响应式是网页适配不是逐像素照搬**：桌面（≥760px 且 ≥540px）强制全屏多栏、手机单列、异型屏 safe-area；`test_screen_adaptation.mjs` 有 146 条几何/布局断言，改宽度/间距/顺序前先跑它。
 4. **`safe-area`**：`--safe-*=env(safe-area-inset-*)`；测试用 CDP 覆盖验证真实 `env()` 管线（393×852 top47/bottom34；844×390 left/right21）。真机系统 UI 显隐仍需环境验证，不要用固定 px 覆盖掉 `env()`。
 5. **WorldCutTo**：已改为 rAF 逐帧（ADR-0099），CSS 里**没有** `world-cut-fade` / `world-cut-disk-spin` / `world-cut-left-out` 等 keyframes；`tools/test_m4_ui.py` 有静态断言不要加回去；`?fast=1` 跳过过渡；`pointer-events:none` 是已知取舍。
 6. **`update_milestones`**：原版直接写颜色无补间，CSS 已移除颜色过渡；不要加回 0.2s 过渡。
@@ -180,7 +180,7 @@ python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db
 node tools/check.mjs --json                       # fast gate：31/31 PASS
 node tools/check.mjs --all --json                 # 全量门禁：54/54 PASS（约 2m20s）
 python tools/test_m4_ui.py                        # 贴图映射/manifest/主题接线/静态断言
-node tools/test_screen_adaptation.mjs             # 137/137 PASS（几何/多栏/安全区/Spine）
+node tools/test_screen_adaptation.mjs             # 146/146 PASS（几何/多栏/安全区/Spine）
 node tools/test_resource_chain.mjs                # 资源链 local → relay → server → placeholder
 node tools/test_restoration_play_ui.mjs           # 游玩行卡/选项/死亡/结算
 node tools/test_restoration_bond_ui.mjs           # 羁绊页/礼物/心形
@@ -208,8 +208,8 @@ node tools/e2e_meta.mjs / e2e_gift.mjs / e2e_local.mjs / test_local_entry.mjs
 
 ## 7. 接手后的建议第一步
 
-1. 先跑 `node tools/check.mjs --json` 和 `node tools/test_screen_adaptation.mjs` 确认基线（应分别为 31/31、137/137）。
+1. 先跑 `node tools/check.mjs --json` 和 `node tools/test_screen_adaptation.mjs` 确认基线（应分别为 31/31、146/146）。
 2. 启动本地预览，在桌面 1366×768 / 1920×1080 和手机 390×844 下各截一次图，对照 `docs/UI-SPEC.md` 与 `docs/shots` 列出 3～5 个最明显的视觉问题。
 3. 优先处理“高收益、低风险”的 CSS 视觉优化（间距、排版、层次、hover/active/过渡、低风险贴图对齐），每次改完跑 `test_m4_ui.py` + `test_screen_adaptation.mjs` + 受影响屏幕测试。
-4. 涉及心形乘色、羁绊面板动画、缺失贴图接入等难点时，先写小 ADR（放 `docs/decisions/`，下一个可用编号为 ADR-0110）记录证据/取舍，再实现并补测试。
+4. 涉及心形乘色、羁绊面板动画、缺失贴图接入等难点时，先写小 ADR（放 `docs/decisions/`，下一个可用编号为 ADR-0111）记录证据/取舍，再实现并补测试。
 5. 每次交接/暂停时更新 `docs/HANDOVER.md` 顶部与 `docs/HANDOVER-V2.md` 的当前状态，保持「测试基线 + 未提交改动 + 剩余项」清晰。

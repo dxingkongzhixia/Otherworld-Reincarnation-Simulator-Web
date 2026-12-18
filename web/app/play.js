@@ -581,6 +581,12 @@
         : `已选 ${chosen} / ${TALENT_MAX_CHOICE}（可选 ${shown} 个天赋；重抽不消耗资源）`;
     }
 
+    function talentRarity(t) {
+      // TalentData.rarity（VA 0xA7D05C）：weight 截断到 [0, 3]，对应 Border_1..4。
+      const w = Math.trunc(Number(t && t.weight) || 0);
+      return Math.max(0, Math.min(3, w));
+    }
+
     function renderTalents() {
       const shown = state.shownTalents || [];
       const statusText = talentStatusText();
@@ -590,7 +596,13 @@
         const offsets = {};
         const shownTalents = shown.map((t) => {
           offsets[String(t.id)] = String(Math.random());
-          return { id: t.id, name: t.name || '', content: t.content || '' };
+          return {
+            id: t.id,
+            name: t.name || '',
+            content: t.content || '',
+            weight: Number(t.weight) || 0,
+            rarity: talentRarity(t),
+          };
         });
         talentView.update({
           shownTalents,
@@ -608,11 +620,17 @@
       for (const t of shown) {
         const card = document.createElement('button');
         card.type = 'button';
-        card.className = 'talent-card' + (isTalentChosen(t) ? ' selected' : '');
+        const rarity = talentRarity(t);
+        const label = t.content ? `${t.name || ''}(${t.content})` : (t.name || '');
+        card.className = 'talent-card rarity-' + rarity + (isTalentChosen(t) ? ' selected' : '')
+          + (label.length >= 24 ? ' is-long' : '');
         card.dataset.talentId = String(t.id);
+        card.dataset.rarity = String(rarity);
+        card.setAttribute('aria-label', label);
+        card.setAttribute('aria-pressed', isTalentChosen(t) ? 'true' : 'false');
         // TalentShine.Start：每张卡 offset = Random.value，驱动 2.6s 周期扫光。
         card.style.setProperty('--shine-offset', String(Math.random()));
-        card.innerHTML = `<b>${escapeHtml(t.name || '')}</b><p>${escapeHtml(t.content || '')}</p>`;
+        card.innerHTML = `<span class="talent-line"><b class="talent-name">${escapeHtml(t.name || '')}</b><span class="talent-desc">${escapeHtml(t.content || '')}</span></span>`;
         card.addEventListener('click', () => toggleTalent(t));
         box.appendChild(card);
       }

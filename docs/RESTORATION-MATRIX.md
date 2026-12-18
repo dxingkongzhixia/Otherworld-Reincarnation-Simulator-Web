@@ -6,9 +6,9 @@
 > 状态图例：✅ 已对齐/已有证据　🟡 部分实现/简化/待交叉验证　❓ 未确认/原版行为未知　❌ 明确缺失
 
 > **2026-12-18 状态更新（阅读正文前先看）**：本文件正文保持 2026-12-15 基线，其中标为「进行中 / 剩余 / 未完成」的多数项已被后续 ADR 关闭：
-> - **M1/M2/M3/M4 玩法与表现**：RNG 已改 Unity Mono `System.Random(seed)` 等价实现（ADR-0098）；`WorldCutTo` rAF 逐帧几何（ADR-0099）；`update_milestones` 直接写色与 7 处 Text Outline 描边（ADR-0100）；`award_exp_flow` wait 1s + 5 段入账（ADR-0101）；数据异常与安全区 CDP 验证（ADR-0102，真实数据回归覆盖孤儿 pid/空正文/type=2），`test_screen_adaptation` 137/137。
+> - **M1/M2/M3/M4 玩法与表现**：RNG 已改 Unity Mono `System.Random(seed)` 等价实现（ADR-0098）；`WorldCutTo` rAF 逐帧几何（ADR-0099）；`update_milestones` 直接写色与 7 处 Text Outline 描边（ADR-0100）；`award_exp_flow` wait 1s + 5 段入账（ADR-0101）；数据异常与安全区 CDP 验证（ADR-0102，真实数据回归覆盖孤儿 pid/空正文/type=2），`test_screen_adaptation` 146/146（2026-12-18 天赋页还原新增 9 项断言）。
 > - **Preact**：P0～P5 全部完成（ADR-0090～0097），仅保留真实 iOS/Android 真机安全区最终烟测。
-> - **美术/资源**：AI 超分游玩/结算贴图 34 个接入 + 行卡布局修正（ADR-0103），`resource-manifest.json` 扩至 **202**；作者开关改为行底三角（ADR-0104）；事件赞/踩上线（ADR-0105，后由 ADR-0108 迁到 `event_votes`/`event_stats` 关系表）。12+ 适龄提示入口/弹层已按用户要求移除（ADR-0085，启动健康游戏忠告保留）。
+> - **美术/资源**：AI 超分游玩/结算贴图 34 个接入 + 行卡布局修正（ADR-0103），`resource-manifest.json` 扩至 **204**（2026-12-18 天赋页还原补入 `Border_2/Border_4`，待 relay 同步）；作者开关改为行底三角（ADR-0104）；事件赞/踩上线（ADR-0105，后由 ADR-0108 迁到 `event_votes`/`event_stats` 关系表）；天赋页按 APK `TalentPage` 还原（单行稀有度卡 `Border_1..4`/选中 `Border_selsected`/原版按钮布局）。12+ 适龄提示入口/弹层已按用户要求移除（ADR-0085，启动健康游戏忠告保留）。
 > - **存储/运行模式**：v1/v4 存储与 browser/IndexedDB 全部删除（ADR-0106/0107）；Schema v6 事件投票关系表与 hosted 每 IP 一票（ADR-0108）；收敛为 local 一键启动 + remote 两模式并内置 Windows/Linux Python 运行库（ADR-0109）。
 > - **门禁**：§0.2 的 27 步、§5 里的 `test_fallback_mode`/`e2e_v4`/`e2e_run`/`e2e_award`/`e2e_media` 等旧数字/旧测试已过时；现行 fast **31** 步 / full **54** 步（2026-12-18 实测全绿），见 `docs/TESTING.md`。
 > - 仍未闭合项：真实 iOS/Android 真机安全区显隐烟测、`describe_delta` 两字面量、`TalentData` 八维消费路径、`piecewise` 未内联调用者/1440×2560 下经验雨曲线范围（可选）。

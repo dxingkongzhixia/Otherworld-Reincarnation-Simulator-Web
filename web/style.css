@@ -282,6 +282,17 @@ html, body {
 .talent-card b { color: var(--gold); font-size: 17px; letter-spacing: 1px; }
 .talent-card p { margin: 8px 0 0; font-size: 14px; color: #d7cfe6; line-height: 1.7; }
 .talent-status { margin: 0 0 14px; text-align: center; color: var(--text-dim); font-size: 13px; line-height: 1.6; }
+#screen-talents .talent-line { display: block; }
+#screen-talents .talent-name { font-weight: 700; }
+#screen-talents .talent-desc { display: block; margin-top: 8px; }
+#screen-talents #btn-talent-back {
+  position: absolute;
+  top: calc(16px + var(--safe-top));
+  left: calc(12px + var(--safe-left));
+  z-index: 6;
+  width: auto;
+  margin: 0;
+}
 
 /* ---------- 游玩 ---------- */
 .hud {
@@ -1599,15 +1610,21 @@ html.ui-art-ready #screen-attrs #btn-attrs-back:focus-visible {
 }
 #screen-attrs .talents-preview .talent-chip b { color: #ffe2a0; }
 
-/* 4. Talent selection */
+/* 4. Talent selection（原版 TalentPage：单行稀有度卡 Border_1..4 + 选中 Border_selsected） */
 #screen-talents {
   background:
     linear-gradient(180deg, rgba(6, 6, 24, .18), rgba(6, 6, 24, .62)),
     url("assets/UpdateBg.png") center / cover no-repeat,
     radial-gradient(ellipse at 50% 0%, var(--bg2) 0%, var(--bg) 60%);
 }
+html.ui-art-ready #screen-talents.active {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: var(--stage-h);
+}
 html.ui-art-ready #screen-talents .title-bar {
-  width: min(88vw, 520px);
+  width: min(calc(var(--stage-w) - 48px - var(--safe-left) - var(--safe-right)), 520px);
   height: auto;
   aspect-ratio: 641 / 216;
   margin: 0 auto 6px;
@@ -1617,54 +1634,141 @@ html.ui-art-ready #screen-talents .title-bar {
   overflow: hidden;
 }
 html.ui-art-ready #screen-talents .title-bar::before, html.ui-art-ready #screen-talents .title-bar::after { content: none; }
-#screen-talents .talent-card {
-  background: linear-gradient(180deg, rgba(78, 56, 124, .66), rgba(34, 24, 62, .82)), url("assets/ContentTalent.png") center / 100% 100% no-repeat;
-  border-color: rgba(217, 180, 106, .55);
-  padding: 12px 18px;
+/* 原版 TalentPage 没有网页额外状态行；保留节点给读屏，不占视觉空间 */
+html.ui-art-ready #screen-talents .talent-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
-#screen-talents .talent-card b { color: #ffe2a0; text-shadow: 0 1px 3px #000; }
-#screen-talents .talent-card p { color: #f1e9ff; }
-#screen-talents .talent-card.selected {
-  background:
-    linear-gradient(180deg, rgba(116, 82, 176, .78), rgba(48, 32, 88, .9)),
-    url("assets/Border_selsected.png") center / 100% 100% no-repeat;
-  border-color: #ffe2a0;
-  box-shadow: 0 0 0 2px rgba(255, 226, 160, .5), 0 0 22px rgba(140, 108, 255, .35);
+html.ui-art-ready #screen-talents .talent-list {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 1.15vh, 10px);
+  width: min(calc(var(--stage-w) - 48px - var(--safe-left) - var(--safe-right)), 960px);
+  margin: 0 auto;
+  align-content: start;
 }
-#screen-talents .play-footer { align-items: center; flex-wrap: wrap; }
-
-/* 原版 TalentPage 底部按钮：Reroll(刷新天赋四字贴图) / HaveAllTalent(获取所有天赋贴图) /
-   Submit / Web 附加的返回按钮；四个按钮统一 Talent_btn 风格、统一 330:68 比例（不再按不同宽高拉伸变形） */
-html.ui-art-ready #screen-talents .play-footer {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  width: min(100%, 430px);
-  margin: 14px auto 0;
-}
-html.ui-art-ready #screen-talents .play-footer .btn {
-  flex: 1 1 0;
-  width: auto;
-  min-width: 0;
+html.ui-art-ready #screen-talents .talent-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
   min-height: 0;
-  height: auto;
-  aspect-ratio: 330 / 68;
-  padding: 0 10px;
+  aspect-ratio: 641 / 64;
+  padding: 0 4%;
   border: 0;
   border-radius: 0;
-  color: #fff;
-  font-size: 14px;
-  letter-spacing: 1px;
-  line-height: 1;
-  text-shadow: 0 1px 3px rgba(20, 12, 40, .88);
   box-shadow: none;
-  background: transparent url("assets/Talent_btn.png") center / 100% 100% no-repeat;
+  color: #000;
+  font-family: "Isekai PingFang", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-align: center;
+  text-shadow: none;
+  background-color: transparent;
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  transition: filter .15s ease, transform .1s ease;
 }
-html.ui-art-ready #screen-talents #btn-talent-reroll {
+html.ui-art-ready #screen-talents .talent-card.rarity-0 { background-image: url("assets/Border_1.png"); }
+html.ui-art-ready #screen-talents .talent-card.rarity-1 { background-image: url("assets/Border_2.png"); }
+html.ui-art-ready #screen-talents .talent-card.rarity-2 { background-image: url("assets/Border_3.png"); }
+html.ui-art-ready #screen-talents .talent-card.rarity-3 { background-image: url("assets/Border_4.png"); }
+/* TalentController.refresh_views：选中或 rarity>1 的文字用白色，其余黑色 */
+html.ui-art-ready #screen-talents .talent-card.rarity-2,
+html.ui-art-ready #screen-talents .talent-card.rarity-3,
+html.ui-art-ready #screen-talents .talent-card.selected { color: #fff; }
+html.ui-art-ready #screen-talents .talent-card.selected {
+  background-image: url("assets/Border_selsected.png");
+}
+html.ui-art-ready #screen-talents .talent-line {
+  display: block;
+  width: 100%;
+  font-size: clamp(10.5px, calc(var(--stage-w) * 3.35 / 100), 19px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html.ui-art-ready #screen-talents .talent-card.is-long .talent-line {
+  font-size: clamp(9.5px, calc(var(--stage-w) * 2.75 / 100), 16px);
+}
+html.ui-art-ready #screen-talents .talent-name,
+html.ui-art-ready #screen-talents .talent-desc {
+  display: inline;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  text-shadow: none;
+}
+html.ui-art-ready #screen-talents .talent-desc::before { content: "("; }
+html.ui-art-ready #screen-talents .talent-desc::after { content: ")"; }
+html.ui-art-ready #screen-talents .talent-card:hover { filter: brightness(1.06); }
+html.ui-art-ready #screen-talents .talent-card:active { transform: scale(.995); }
+html.ui-art-ready #screen-talents #btn-talent-back {
+  width: clamp(30px, calc(var(--stage-w) * 9 / 100), 56px);
+  height: auto;
+  aspect-ratio: 49 / 46;
   padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
   color: transparent;
   font-size: 0;
   text-shadow: none;
+  background: transparent url("assets/ReturnUpBtn.png") center / 100% 100% no-repeat;
+}
+html.ui-art-ready #screen-talents #btn-talent-back:hover { filter: brightness(1.1); }
+
+/* 原版 TalentPage 底部按钮：HaveAllTalent(左) / Reroll(右) / Submit(居中下一行)；
+   HaveAllTalent=HaveAllTalent_is.png，Reroll=Talent_btn.png+四字图标，Submit=isAttribute.png(禁用 unAttribute.png) */
+html.ui-art-ready #screen-talents .play-footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(12px, 3.5vw, 20px);
+  row-gap: clamp(6px, 1.4vh, 10px);
+  align-items: center;
+  justify-items: center;
+  width: min(calc(var(--stage-w) - 48px - var(--safe-left) - var(--safe-right)), 960px);
+  margin: auto auto 0;
+  padding-top: clamp(8px, 2.4vh, 22px);
+}
+html.ui-art-ready #screen-talents .play-footer .btn {
+  flex: none;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 470 / 102;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: transparent;
+  font-size: 0;
+  letter-spacing: 0;
+  line-height: 1;
+  text-shadow: none;
+  background-color: transparent;
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+html.ui-art-ready #screen-talents #btn-talent-all {
+  background-image: url("assets/HaveAllTalent_is.png");
+}
+html.ui-art-ready #screen-talents #btn-talent-reroll {
   background-image:
     url("assets/Shua.png"), url("assets/Xin.png"), url("assets/Tian.png"), url("assets/Fu.png"),
     url("assets/Talent_btn.png");
@@ -1672,22 +1776,16 @@ html.ui-art-ready #screen-talents #btn-talent-reroll {
   background-size: 9.25% auto, 9.25% auto, 9.25% auto, 9.25% auto, 100% 100%;
   background-repeat: no-repeat;
 }
-html.ui-art-ready #screen-talents #btn-talent-all {
-  padding: 0;
-  color: transparent;
-  font-size: 0;
-  text-shadow: none;
-  background: transparent url("assets/HaveAllTalent_is.png") center / 100% 100% no-repeat;
-}
 html.ui-art-ready #screen-talents #btn-talent-submit {
-  background: transparent url("assets/Talent_btn.png") center / 100% 100% no-repeat;
+  grid-column: 1 / -1;
+  width: 41%;
+  aspect-ratio: 262 / 68;
+  background-image: url("assets/isAttribute.png");
 }
-html.ui-art-ready #screen-talents #btn-talent-submit:disabled { filter: grayscale(.8); opacity: .5; }
-html.ui-art-ready #screen-talents #btn-talent-back {
-  color: #fff;
-  font-size: inherit;
-  border: 0;
-  background: transparent url("assets/Talent_btn.png") center / 100% 100% no-repeat;
+html.ui-art-ready #screen-talents #btn-talent-submit:disabled {
+  background-image: url("assets/unAttribute.png");
+  filter: none;
+  opacity: 1;
 }
 
 /* 5. Play / HUD / rows / end view */
@@ -2189,11 +2287,6 @@ html.ui-art-ready .bond-gift-title { color: transparent; }
 }
 .award-drop.gold .award-val {
   background: url("assets/JiyuanTextG.png") center / contain no-repeat;
-}
-#screen-talents .talent-card:hover {
-  background:
-    linear-gradient(180deg, rgba(100, 72, 160, .78), rgba(42, 28, 76, .9)),
-    url("assets/Border_3.png") center / 100% 100% no-repeat;
 }
 #screen-bond .bond-hearts {
   background: url("assets/ProgressLineBg_Hor.png") center / 100% 100% no-repeat;
@@ -2827,7 +2920,8 @@ html:not(.ui-art-ready) .talent-card {
     0 6px 15px rgba(0, 0, 0, .28);
 }
 html:not(.ui-art-ready) .talent-card b { color: #ffe2a5; font-size: 17px; }
-html:not(.ui-art-ready) .talent-card p { color: #d8cfea; font-size: 13px; line-height: 1.75; margin-top: 6px; }
+html:not(.ui-art-ready) .talent-card p,
+html:not(.ui-art-ready) .talent-card .talent-desc { color: #d8cfea; font-size: 13px; line-height: 1.75; margin-top: 6px; }
 html:not(.ui-art-ready) .talent-card:hover {
   border-color: rgba(255, 224, 164, .8);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 20px rgba(140, 108, 255, .22);
@@ -3851,7 +3945,7 @@ html:not(.ui-art-ready) .fallback-banner {
   #screen-attrs .play-footer { width: min(620px, 100%); margin: 16px auto 0; }
   html.ui-art-ready #screen-attrs #btn-attrs-back { background-size: 100% 100%; }
 
-  /* ---------- 天赋选择：两列网格 ---------- */
+  /* ---------- 天赋选择：桌面两列（原版单行稀有度卡） ---------- */
   #screen-talents.active { display: flex; flex-direction: column; align-items: center; }
   #screen-talents > *:not(.stars) { width: min(1080px, 100%); }
   #screen-talents .title-bar { width: min(540px, 100%); height: auto; }
@@ -3862,15 +3956,21 @@ html:not(.ui-art-ready) .fallback-banner {
     align-content: start;
   }
   #screen-talents .talent-card { min-height: 86px; padding: 14px 20px; }
-  html.ui-art-ready #screen-talents .play-footer {
+  html.ui-art-ready #screen-talents .talent-list {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-    width: min(1080px, 100%);
-    margin-top: 16px;
-    justify-content: center;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 20px;
+    width: min(960px, 100%);
+    margin: 0 auto;
   }
-  html.ui-art-ready #screen-talents .play-footer .btn { font-size: 15px; }
+  html.ui-art-ready #screen-talents .talent-card { min-height: 0; padding: 0 4%; }
+  html.ui-art-ready #screen-talents .play-footer {
+    width: min(960px, 100%);
+    margin-top: auto;
+    column-gap: 20px;
+    row-gap: 8px;
+    padding-top: 10px;
+  }
 
   /* ---------- 游玩：居中宽卷轴 + 全宽世界背景 ---------- */
   html.ui-art-ready #screen-play .hud {
@@ -4012,8 +4112,9 @@ html:not(.ui-art-ready) .fallback-banner {
   #screen-talents .talent-status { margin-bottom: 8px; }
   #screen-talents .talent-list { gap: 10px 12px; }
   #screen-talents .talent-card { min-height: 76px; padding: 9px 16px; }
-  #screen-talents .talent-card p { margin-top: 3px; line-height: 1.55; }
-  html.ui-art-ready #screen-talents .play-footer { margin-top: 10px; }
+  html.ui-art-ready #screen-talents .talent-card { min-height: 0; padding: 0 4%; }
+  #screen-talents .talent-card .talent-desc { margin-top: 3px; line-height: 1.55; }
+  html.ui-art-ready #screen-talents .play-footer { margin-top: auto; padding-top: 8px; }
 }
 
 /* 桌面宽屏（≥1040px）：游玩 HUD 改为单行 8 列，卷轴更高 */

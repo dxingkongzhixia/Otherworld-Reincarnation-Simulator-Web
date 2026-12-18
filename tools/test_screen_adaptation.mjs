@@ -267,43 +267,96 @@ try {
       await page.click('.world-card[data-world="xiuxian"]');
       await sleep(220);
       const talents = await page.evaluate(() => {
-        const cards = [...document.querySelectorAll('#talent-list .talent-card')].slice(0, 4).map((el) => {
+        const xiuxian = (window.__TALENTS__ && window.__TALENTS__.xiuxian) || [];
+        const weightById = {};
+        for (const t of xiuxian) weightById[String(t.id)] = Number(t.weight) || 0;
+        const rarityOf = (w) => Math.max(0, Math.min(3, Math.trunc(Number(w) || 0)));
+        const allCards = [...document.querySelectorAll('#talent-list .talent-card')];
+        const cards = allCards.map((el) => {
           const r = el.getBoundingClientRect();
-          return { left: r.left, right: r.right, top: r.top, width: r.width };
+          const cs = getComputedStyle(el);
+          const line = el.querySelector('.talent-line');
+          const rarity = Number(el.dataset.rarity);
+          return {
+            left: r.left, right: r.right, top: r.top, width: r.width, height: r.height,
+            rarity, expectedRarity: rarityOf(weightById[el.dataset.talentId]),
+            bgImage: cs.backgroundImage, color: cs.color,
+            whiteSpace: line ? getComputedStyle(line).whiteSpace : '',
+            aria: el.getAttribute('aria-label') || '',
+            text: (el.textContent || '').trim(),
+          };
         });
-        const title = document.querySelector('#screen-talents .title-bar').getBoundingClientRect();
+        const titleEl = document.querySelector('#screen-talents .title-bar');
+        const title = titleEl.getBoundingClientRect();
+        const footer = document.querySelector('#screen-talents .play-footer').getBoundingClientRect();
         const btn = (sel) => {
           const el = document.querySelector(sel);
           const r = el.getBoundingClientRect();
           const cs = getComputedStyle(el);
-          return { width: r.width, height: r.height, left: r.left, top: r.top, bgImage: cs.backgroundImage, bgSize: cs.backgroundSize };
+          return {
+            width: r.width, height: r.height, left: r.left, top: r.top,
+            bgImage: cs.backgroundImage, bgSize: cs.backgroundSize,
+            disabled: !!el.disabled, fontSize: cs.fontSize,
+          };
         };
         return {
-          cards, title: { width: title.width, height: title.height },
+          cards, title: { width: title.width, height: title.height, left: title.left, top: title.top },
+          footer: { left: footer.left, right: footer.right },
           reroll: btn('#btn-talent-reroll'), all: btn('#btn-talent-all'),
           submit: btn('#btn-talent-submit'), back: btn('#btn-talent-back'),
         };
       });
-      check('天赋列表两列网格', talents.cards.length >= 2 &&
+      check('天赋卡片为原版单行稀有度条（桌面两列网格）', talents.cards.length >= 2 &&
         near(talents.cards[0].top, talents.cards[1].top, 2) && talents.cards[0].right <= talents.cards[1].left + 1 &&
-        talents.cards[0].width >= 300,
-        `c0=${talents.cards[0].width.toFixed(0)} c1Left=${talents.cards[1].left.toFixed(0)}`);
+        talents.cards[0].width >= 300 &&
+        talents.cards.every((c) => near(c.height / c.width, 64 / 641, 0.025) && c.whiteSpace === 'nowrap'),
+        `c0=${talents.cards[0].width.toFixed(0)}×${talents.cards[0].height.toFixed(0)} c1Left=${talents.cards[1].left.toFixed(0)}`);
+      check('天赋卡片按 weight 稀有度用 Border_1..4 且黑白字色与原版一致',
+        talents.cards.every((c) => c.rarity === c.expectedRarity) &&
+        talents.cards.every((c) => c.bgImage.includes('Border_' + (c.rarity + 1) + '.png')) &&
+        talents.cards.every((c) => c.bgImage.indexOf('ContentTalent') < 0) &&
+        talents.cards.every((c) => c.color === (c.rarity > 1 ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)')) &&
+        talents.cards.every((c) => c.aria.length > 0 && (c.aria === c.text || c.aria.replace(/[()]/g, '') === c.text)),
+        talents.cards.slice(0, 4).map((c) => `r${c.rarity}:${c.color}`).join(','));
       check('天赋标题贴图保持等比且不收缩', talents.title.width >= 480 && near(talents.title.width / talents.title.height, 641 / 216, 0.03),
         `${talents.title.width.toFixed(0)}×${talents.title.height.toFixed(0)}`);
-      const tbtns = [talents.reroll, talents.all, talents.submit, talents.back];
-      check('天赋底部四按钮等宽等高、保持 Talent_btn 比例且返回同风格',
-        tbtns.every((b) => near(b.width, tbtns[0].width, 1.5) && near(b.height, tbtns[0].height, 1.5)) &&
-        near(talents.back.width / talents.back.height, 330 / 68, 0.08) &&
-        near(talents.back.top, talents.submit.top, 1.5) &&
-        [talents.reroll, talents.all, talents.submit, talents.back].every((b) => b.bgImage.includes('Talent_btn') || b.bgImage.includes('HaveAllTalent_is')) &&
-        talents.back.bgImage.includes('Talent_btn') && talents.reroll.bgImage.includes('Shua.png'),
-        tbtns.map((b) => `${b.width.toFixed(0)}×${b.height.toFixed(0)}`).join(' | '));
+      const topBtns = [talents.all, talents.reroll];
+      check('天赋底部按钮按原版布局：获取所有天赋左、刷新天赋右、分配属性居中下一行',
+        near(topBtns[0].width, topBtns[1].width, 2) && near(topBtns[0].height, topBtns[1].height, 2) &&
+        near(topBtns[0].top, topBtns[1].top, 1.5) && topBtns[0].left < topBtns[1].left &&
+        near(topBtns[0].width / topBtns[0].height, 470 / 102, 0.15) &&
+        talents.submit.top > topBtns[0].top + topBtns[0].height &&
+        near(talents.submit.width / talents.submit.height, 262 / 68, 0.1) &&
+        near(talents.submit.left + talents.submit.width / 2, (topBtns[0].left + topBtns[1].left + topBtns[1].width) / 2, 4) &&
+        talents.all.bgImage.includes('HaveAllTalent_is.png') &&
+        talents.reroll.bgImage.includes('Talent_btn.png') && talents.reroll.bgImage.includes('Shua.png') &&
+        talents.submit.bgImage.includes('unAttribute.png') && talents.submit.disabled === true,
+        `${topBtns.map((b) => `${b.width.toFixed(0)}×${b.height.toFixed(0)}`).join(' | ')} / submit=${talents.submit.width.toFixed(0)}×${talents.submit.height.toFixed(0)}`);
+      check('天赋返回按钮在左上角使用 ReturnUpBtn',
+        talents.back.bgImage.includes('ReturnUpBtn.png') &&
+        near(talents.back.width / talents.back.height, 49 / 46, 0.15) &&
+        talents.back.left < talents.title.left && talents.back.top <= talents.title.top + 24,
+        `${talents.back.width.toFixed(0)}×${talents.back.height.toFixed(0)} @${talents.back.left.toFixed(0)},${talents.back.top.toFixed(0)}`);
 
       for (let i = 0; i < 3; i++) {
         const card = await page.$('#talent-list .talent-card:not(.selected)');
         if (card) await card.click();
         await sleep(25);
       }
+      const selectedTalent = await page.evaluate(() => {
+        const sel = [...document.querySelectorAll('#talent-list .talent-card.selected')];
+        const cs = getComputedStyle(document.querySelector('#btn-talent-submit'));
+        return {
+          count: sel.length,
+          allBorder: sel.every((el) => getComputedStyle(el).backgroundImage.includes('Border_selsected.png')),
+          allWhite: sel.every((el) => getComputedStyle(el).color === 'rgb(255, 255, 255)'),
+          submitBg: cs.backgroundImage, submitDisabled: !!document.querySelector('#btn-talent-submit').disabled,
+        };
+      });
+      check('天赋选中态使用 Border_selsected + 白字，可提交时切换 isAttribute',
+        selectedTalent.count === 3 && selectedTalent.allBorder && selectedTalent.allWhite &&
+        selectedTalent.submitBg.includes('isAttribute.png') && selectedTalent.submitDisabled === false,
+        JSON.stringify(selectedTalent));
       await page.click('#btn-talent-submit');
       await sleep(150);
       const attrs = await page.evaluate(() => {

@@ -9,11 +9,11 @@
 **开源仓库 clone 后**：事件文字可直接提交；如果 `web/assets` 或 `web/data/spine.js` 缺失，页面会进入程序化「简易模式」（占位图、静音、简易事件），不会白屏。恢复完整资源：
 
 ```powershell
-# 方式 A：从项目长期 relay 恢复（202 个文件）
+# 方式 A：从项目长期 relay 恢复（当前已镜像 202 个；2026-12-18 新增的 Border_2/Border_4 待同步，或走方式 B）
 $env:ISEKAI_ASSET_RELAY = "https://relay.strongholdprotocolcsym.top:51695"
 python tools/restore_assets.py --auto --relay-base $env:ISEKAI_ASSET_RELAY
 
-# 方式 B：本地有 APK，从 APK 重建（恢复原版 168 个文件；ai-hq 超分变体仅 relay）
+# 方式 B：本地有 APK，从 APK 重建（恢复原版 170 个文件；ai-hq 超分变体仅 relay）
 python tools/restore_assets.py --from-apk
 
 # 校验资源（然后再运行 start-local.bat / start-local.sh）
@@ -41,7 +41,7 @@ python tools/restore_assets.py --verify
 | 网页版元进度（强化 / 羁绊 / 礼包 / 经验雨） | ✅ 公式与数据均来自 APK |
 | 羁绊天赋 89–93 | ✅ `apply_talents` 阈值已还原：SR 5/15/20、SSR 5/15 |
 | 属性变化文案 | ✅ 结构还原（前缀/分隔符两个字面量待确认） |
-| 美术 | ✅ 155 张原版 UI 贴图接入主题层 + 34 个 AI 超分游玩/结算变体（可回退原图）+ 程序化兜底主题；`resource-manifest.json` 共 202 条 |
+| 美术 | ✅ 157 张原版 UI 贴图接入主题层（含天赋稀有度边框 Border_1..4）+ 34 个 AI 超分游玩/结算变体（可回退原图）+ 程序化兜底主题；`resource-manifest.json` 共 204 条 |
 | 音频 | ✅ 8 段已导出并接入：3 首 BGM + 5 类音效 + 静音开关，触发点按反汇编对齐 |
 | Spine 立绘 | ✅ 3.8.99 骨架（78 骨 / 5 段动画）用 pixi-spine 跑起来，超采样 + 一次性动画回待机 |
 | 架构 | ✅ 两模式（local 一键启动 + hosted 服务器）、v6 单一 Schema、事件投票跨用户统计、Preact 渐进组件化、插件正式入口、reverse-kit/运维模板（详见 `docs/HANDOVER.md` 与 `docs/ARCHITECTURE.md`） |
@@ -97,7 +97,7 @@ node tools/e2e.mjs xiuxian           # 主流程 E2E（真实 Chrome）
 node tools/e2e_meta.mjs              # 灵魂强化 / 灵魂羁绊
 node tools/e2e_gift.mjs              # 礼包码
 node tools/e2e_local.mjs             # local serve.py 走完一生
-node tools/test_screen_adaptation.mjs  # 屏幕适配 137 项断言
+node tools/test_screen_adaptation.mjs  # 屏幕适配 146 项断言
 node tools/test_core_equivalence.mjs   # engine/meta 冻结摘要
 python tools/test_embedded_python.py   # 内置 Windows/Linux 运行库校验 + 当前平台解压/import
 python tools/test_hosted_policy.py     # hosted 安全策略纯逻辑单测（fast）

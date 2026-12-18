@@ -1,7 +1,7 @@
 {
   "format": "isekai-resource-manifest",
   "version": 1,
-  "generatedAt": "2026-12-17T09:53:44Z",
+  "generatedAt": "2026-12-18T07:16:45Z",
   "relay": {
     "baseUrl": "",
     "note": "Set --relay-base to a mirror that serves the same relative paths with matching SHA-256."
@@ -399,11 +399,25 @@
       "apkSource": "assets/textures/Border_1.png"
     },
     {
+      "path": "web/assets/Border_2.png",
+      "bytes": 13660,
+      "sha256": "9665bb304920d957bbc227c91ca9f9ed0a614d0e9967d6d53f97426a876b74ae",
+      "source": "apk:textures:Border_2.png",
+      "apkSource": "assets/textures/Border_2.png"
+    },
+    {
       "path": "web/assets/Border_3.png",
       "bytes": 41683,
       "sha256": "c9106c46b6490edb4a24420400a1ef7b52fcd9046952d64287a55fd654e12709",
       "source": "apk:textures:Border_3.png",
       "apkSource": "assets/textures/Border_3.png"
+    },
+    {
+      "path": "web/assets/Border_4.png",
+      "bytes": 20981,
+      "sha256": "a441f8d002c4020de649fa0ffa9cb338964c1bbd6e126a10a233b1fe6309ed08",
+      "source": "apk:textures:Border_4.png",
+      "apkSource": "assets/textures/Border_4.png"
     },
     {
       "path": "web/assets/Border_selsected.png",

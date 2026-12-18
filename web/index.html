@@ -171,14 +171,14 @@
   <!-- 天赋选择 -->
   <section class="screen" id="screen-talents">
     <div class="stars"></div>
+    <button class="btn small ghost" id="btn-talent-back" type="button" aria-label="返回">返回</button>
     <h2 class="title-bar">选择天赋</h2>
-    <p class="talent-status" id="talent-status"></p>
+    <p class="talent-status" id="talent-status" aria-live="polite"></p>
     <div class="talent-list" id="talent-list"></div>
     <div class="play-footer">
-      <button class="btn small" id="btn-talent-reroll">重抽</button>
-      <button class="btn small" id="btn-talent-all">全都要</button>
-      <button class="btn primary" id="btn-talent-submit" disabled>确认选择</button>
-      <button class="btn small ghost" id="btn-talent-back">返回</button>
+      <button class="btn small" id="btn-talent-all" type="button" aria-label="获取所有天赋">全都要</button>
+      <button class="btn small" id="btn-talent-reroll" type="button" aria-label="刷新天赋">重抽</button>
+      <button class="btn primary" id="btn-talent-submit" type="button" aria-label="确认选择" disabled>确认选择</button>
     </div>
   </section>
 

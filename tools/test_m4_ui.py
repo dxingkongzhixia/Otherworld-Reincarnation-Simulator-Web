@@ -51,7 +51,7 @@ def main():
     # 2. Texture mapping completeness (static, no resources required)
     names = UT.all_names()
     resolved = set(UT.resolve_name(n) for n in names)
-    check('155 unique mapped textures', len(resolved) == 155, str(len(resolved)))
+    check('157 unique mapped textures', len(resolved) == 157, str(len(resolved)))
     for _id, _gift, tex in UT.GIFT_ICONS:
         check('gift sprite mapped: ' + tex, tex in resolved)
     manifest = json.loads(read('resource-manifest.json'))
@@ -102,7 +102,8 @@ def main():
         'UpdateBg', 'Game_logo', 'InterGame', 'Experience', 'FriendShip', 'GiftBtn', '12+',
         'ChoseWorldBg', 'choseWorld_Mohuan', 'choseWorld_Xiuxian', 'choseWorld_Random',
         'Attribute_title', 'AttributeBg', 'RandomAttributeBtn', 'btn_add_gold', 'btn_min_gold',
-        'Talent_title', 'Talent_btn', 'HaveAllTalent_is', 'ContentTalent', 'Border_selsected',
+        'Talent_title', 'Talent_btn', 'HaveAllTalent_is', 'Border_1', 'Border_2', 'Border_3', 'Border_4',
+        'Border_selsected', 'isAttribute', 'unAttribute', 'ReturnUpBtn', 'Shua', 'Xin', 'Tian', 'Fu',
         'fantasy_bg', 'XiuxianBg', 'fantasy_content', 'xiuxian_content', 'conmitbg', 'click_btn',
         'UpdateBg', 'TitleBgNoLine', 'usedAttBg', 'ResetAttTxtBg', 'ProgressBarBg', 'ProgressBar',
         'BodyIm', 'BodyUnder', 'Garde', 'Power', 'Wisdom', 'Physique', 'Family',

@@ -72,11 +72,11 @@ python tools/repo_guard.py
 path / bytes / sha256 / source
 ```
 
-当前 202 个文件（2026-12-17 AI 超分游玩贴图接入后由 `--write-manifest` 生成）：
+当前 204 个文件（2026-12-18 天赋页还原新增 `Border_2.png` / `Border_4.png` 后由 `--write-manifest` 生成；relay 已镜像既有 202 个，这两个新文件待维护者补传）：
 
 - `web/data/spine.js`（1）
-- `web/assets/*.png`（155：原 15 张 + M4 场景/礼物/动态新贴图 129 张 + WorldCutTo 3 张 + 原版
-  Xiuxian HUD 同名重复变体 8 张 `xiu_*`；由 `tools/extract_ui_variants.py` 提取）
+- `web/assets/*.png`（157：原 15 张 + M4 场景/礼物/动态新贴图 129 张 + WorldCutTo 3 张 + 原版
+  Xiuxian HUD 同名重复变体 8 张 `xiu_*` + 天赋稀有度边框 `Border_2/Border_4` 2 张；由 `tools/extract_ui_variants.py` 提取）
 - `web/assets/ai-hq/`（34：33 张 4× AI 超分 PNG + `xiuxian_paper.webp`；`source=generated:ai-hq-upscale`，
   **无 `apkSource`、仅从 relay 恢复**；CSS 双层背景在原图兜底，缺失时自动回退原始贴图）
 - `web/assets/fonts/pingfang_bold.ttf`（1，原版 Font 137，Family `PingFang SC`）
@@ -112,7 +112,7 @@ copy web/assets/fonts/*.ttf from assets/fonts
 ```
 
 `--from-apk` 是完全自包含的离线恢复路径，不依赖 relay；`--dry-run` 只打印命令。
-APK 路径恢复 manifest 中有 `apkSource` 的 168 个文件（`spine.js` + 155 张贴图 + 字体 + 8 音频 + 3 Spine）；34 个 `ai-hq` 超分变体只有 relay 来源，离线恢复时缺失，页面按 CSS 回退原图。
+APK 路径恢复 manifest 中有 `apkSource` 的 170 个文件（`spine.js` + 157 张贴图 + 字体 + 8 音频 + 3 Spine）；34 个 `ai-hq` 超分变体只有 relay 来源，离线恢复时缺失，页面按 CSS 回退原图。
 
 ## 5.1 自动加载链
 
@@ -208,18 +208,18 @@ ISEKAI_ASSET_RELAY
 
 ### 6.2 M4 本地 UI 贴图同步（2026-12-16）
 
-- `tools/ui_textures.py` 维护按屏幕分组的 155 个唯一 UI/WorldCutTo/xiu_hud 贴图映射（105 个 `level0`
+- `tools/ui_textures.py` 维护按屏幕分组的 157 个唯一 UI/WorldCutTo/xiu_hud 贴图映射（105 个 `level0`
   场景 sprite + 14 个 `gift_sprite` 礼物图标 + 强化/羁绊/礼包/加载动态贴图 + `worldcut` 3 张 +
-  `xiu_hud` 8 张同名重复变体）：
+  `xiu_hud` 8 张同名重复变体 + 天赋稀有度边框 `Border_2/Border_4` 2 张）：
   - `python tools/ui_textures.py --sync`：从本工程 `assets/textures/*.png` 复制映射贴图到本地
     `web/assets/`（只在本机；`web/assets` 继续由 `.gitignore` 排除，不入公开仓库）；
   - `python tools/ui_textures.py --check` / `--list --json`：校验/输出映射；
   - `python tools/ui_spec.py --scene-json _tmp/scene-full.json --out docs/UI-SPEC.md`：生成 `docs/UI-SPEC.md`。
 - CSS 中的全部新贴图都叠在渐变/深色底上，且隐藏文字/图片文字规则只在 `html.ui-art-ready`
   （`resource-loader.js` 探测 21 张关键贴图成功）时启用；资源缺失/简易模式下按钮文字仍可读可点。
-- `resource-manifest.json` 现列 **202 个文件**（1 个 `spine.js` + 155 PNG + 34 个 `ai-hq` 超分变体 + 1 字体 + 8 audio + 3 spine），
-  relay 已镜像全部文件；本地 `web/assets/` 仍只是本机副本，继续由 `.gitignore` 排除、不入库。
-  `tools/test_m4_ui.py` 校验 155 个映射贴图全部在 manifest 中、字体 CSS/WorldCutTo/xiu_hud 接线并通过 `--verify`；
+- `resource-manifest.json` 现列 **204 个文件**（1 个 `spine.js` + 157 PNG + 34 个 `ai-hq` 超分变体 + 1 字体 + 8 audio + 3 spine），
+  relay 已镜像既有 202 个文件，2026-12-18 新增的 `Border_2.png` / `Border_4.png` 待维护者同步（同步前请走 `--from-apk` 或本地已有文件）；本地 `web/assets/` 仍只是本机副本，继续由 `.gitignore` 排除、不入库。
+  `tools/test_m4_ui.py` 校验 157 个映射贴图全部在 manifest 中、字体 CSS/WorldCutTo/xiu_hud 接线并通过 `--verify`；
   `tools/extract_ui_variants.py` 从 `sharedassets0.assets` 按 path_id 提取 8 张 150×58 修仙 HUD 同名重复贴图
   （ADR-0083）；relay 恢复回归见 §6.1。
 - 原版字体 `pingfang_bold`（10,923,212 字节，`assets/fonts/pingfang_bold.ttf` / `web/assets/fonts/`）

@@ -502,7 +502,7 @@
 | 主菜单 | `#screen-home` | UpdateBg 背景 + Game_logo/InterGame/Experience/FriendShip/GiftBtn 菜单贴图 + 12+ 角标 + Sound 图标 |
 | 世界选择 | `#screen-world` | ChoseWorldBg 面板 + choseWorld_Mohuan/Xiuxian/Random + PleaseWait_1(都市) + ReturnUpBtn |
 | 属性分配 | `#screen-attrs` | UpdateBg + Attribute_title/ReturnUpBtn/AttributeBg/RandomAttributeBtn + Att_*/icon_* 行图标 + isAttribute/unAttribute 加减按钮 + IntoLife |
-| 天赋选择 | `#screen-talents` | UpdateBg + Talent_title/ReturnUpBtn + ContentTalent/Border_1/Border_3/Border_selsected 卡片 + Talent_btn/HaveAllTalent_is/isAttribute 按钮 + 重抽四字图标 |
+| 天赋选择 | `#screen-talents` | UpdateBg + Talent_title/ReturnUpBtn + Border_1..4 按 weight 稀有度单行卡 / Border_selsected 选中 + Talent_btn/HaveAllTalent_is/isAttribute/unAttribute 按钮 + 重抽四字图标（Shua/Xin/Tian/Fu） |
 | 游玩 | `#screen-play` | fantasy_bg/XiuxianBg/city_bg 世界背景 + 属性 HUD 图标(str/wit/mag/fam/magicpower/lick/agi/charm) + fantasy_content/xiuxian_content/city_box 日志底图 + conmitbg 行卡 + click_btn 选项 + end_btn/sharelife/returnlife 结束按钮 |
 | 死亡/结算 | `#screen-death + #death-anim` | Lose_death/Win_death/Stele 覆盖层 + sharelife/returnlife/end_btn 按钮贴图 |
 | 灵魂强化 | `#screen-strengthen` | UpdateBg + TitleBgNoLine/ReturnUpBtn + usedAttBg/UnderLine + ProgressBarBg/ProgressBar + BodyIm/Garde/BodyUnder + Power/Wisdom/Physique/Family + UndateExpUi_1/2 + absorb/exp_ball/JiyuanTextW/G/Waward/Gaward |
@@ -510,6 +510,6 @@
 | 礼包码 | `#screen-giftcode` | dcd1b1fe… 背景 + ActivationBg 卡片 + InputTextBg 输入框 + GiftYesBtn/XXX 按钮 + WarningSign/Tip_1 提示 |
 | 加载/健康提示/适龄 | `#screen-advice / #screen-loading / #age-tips-panel` | 原版启动流程 Advice 3.0s → Loading 0.4s+2.0s+0.3s（LaadingAuido）→ Start；12+ 打开 AgeTipsPanel（适龄提示/功能待补占位）；UpdateBg/Game_logo/ProgressBarBg/ProgressBar/健康游戏文案/12+ |
 
-贴图同步：`python tools/ui_textures.py --sync` 会把 155 张分组贴图从 `assets/textures/` 复制到本地 `web/assets/`；
+贴图同步：`python tools/ui_textures.py --sync` 会把 157 张分组贴图从 `assets/textures/` 复制到本地 `web/assets/`；
 `python tools/ui_textures.py --check` 校验。CSS 全部带渐变/原有 SVG 兜底，缺图时不影响可玩性；
 `resource-manifest.json` 与 relay 已同步（含字体/音频/Spine/全部贴图），可由 `tools/restore_assets.py` 恢复。

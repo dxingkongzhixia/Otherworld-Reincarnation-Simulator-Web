@@ -49,7 +49,7 @@
 | `API-MAP.md` | 业务类字段/方法签名（脚本生成） | `tools/dump_to_api.py` |
 | `AndroidManifest.txt` | 解码后的清单 | `tools/axml.py` |
 | `../contracts/README.md` | JSON Schema 契约目录和校验规则 | 人工 |
-| `decisions/` | ADR-0001～ADR-0109（按时间；历史决策记录，不代表当前全部仍生效） | 人工 |
+| `decisions/` | ADR-0001～ADR-0110（按时间；历史决策记录，不代表当前全部仍生效） | 人工 |
 | `human/V2-*.md` | v2 设计期文档（多模式/浏览器离线等旧口径，顶部均有 ADR-0109 历史提示） | 人工（历史） |
 | `ai/V2-CONTEXT.md` | AI 工作上下文（已对齐当前两模式/v6 口径） | 人工 |
 | `../server/README.md` | hosted API v1 接口、安全、测试与限制 | 人工 |

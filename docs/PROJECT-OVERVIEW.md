@@ -22,7 +22,7 @@
 
 - 事件库：魔幻 6188 条 / 修仙 4554 条；反汇编方法地址表 55,832 个；`API-MAP.md` 覆盖 434 个业务类。
 - 元数据：礼物 14、对话 10 等级 × 7 天、兑换码 3。
-- 美术/音频：218 个原始纹理导出（`assets/textures`）；`resource-manifest.json` 共 **202** 条：155 张 UI/WorldCutTo/xiu_hud 原版贴图 + 34 个 AI 超分变体（`web/assets/ai-hq/`，仅 relay）+ 1 原版字体 `pingfang_bold` + 8 段音频 + 3 个 Spine 文件 + `web/data/spine.js`。
+- 美术/音频：218 个原始纹理导出（`assets/textures`）；`resource-manifest.json` 共 **204** 条：157 张 UI/WorldCutTo/xiu_hud 原版贴图（含天赋稀有度边框 `Border_1..4`）+ 34 个 AI 超分变体（`web/assets/ai-hq/`，仅 relay）+ 1 原版字体 `pingfang_bold` + 8 段音频 + 3 个 Spine 文件 + `web/data/spine.js`。
 - `source/` APK 永不修改；生成数据可由脚本重跑；文字数据（`data/`、`web/data/*.js` 除 spine）可提交，素材不入库。
 
 ## 3. 存档与运行模式（只有两种，ADR-0109）
@@ -67,7 +67,7 @@
 - fast gate：`node tools/check.mjs --json` **31 步，31/31 PASS**（本机含 `source/`）。
 - full gate：`node tools/check.mjs --all --json` **54 步，54/54 PASS**（含 Chrome 浏览器 E2E、hosted API/投票、插件、备份恢复、部署模板等）。
 - 契约门禁：`contract-check`（schema 语法/meta/`$ref`/valid-invalid 样例/业务规则/敏感字段）。
-- 浏览器回归：`e2e`、`screen-adaptation`（137 项断言）、`restoration-play-ui/intro-ui/audio-triggers/worldcut/strengthen/bond-ui`、`e2e-meta`、`e2e-gift`、`e2e-local`、`resource-chain`、`resource-cache-protocols`、`local-entry`、`remote-entry`、`hosted-browser`、`plugin-host/manager-ui/entry`。
+- 浏览器回归：`e2e`、`screen-adaptation`（146 项断言）、`restoration-play-ui/intro-ui/audio-triggers/worldcut/strengthen/bond-ui`、`e2e-meta`、`e2e-gift`、`e2e-local`、`resource-chain`、`resource-cache-protocols`、`local-entry`、`remote-entry`、`hosted-browser`、`plugin-host/manager-ui/entry`。
 - 其他：`core-equivalence` 行为摘要、`embedded-python`、`backup-restore`、`resource-guard`、`deploy-templates`、`hosted-policy`、AI 策略/服务、reverse-kit 等。
 - CI：push/PR 跑 `fast-gate`（ubuntu）+ `embedded-python-windows`（windows）；`full-gate` 手动 `workflow_dispatch`。详见 `docs/TESTING.md` 与 `deploy/CI.md`。
 
@@ -80,7 +80,7 @@
 ## 10. 开源与资源边界
 
 - `repo_guard` + `.gitignore`：APK、解包物、`reverse/`、`assets/`、`web/assets/`、`web/data/spine.js`、存档、截图、`_tmp/`、`vendor/pylibs/` 不入库；文字数据与 `vendor/python/` 运行库压缩包允许提交。
-- `restore_assets.py`：本地/relay/APK/fallback 资源链；relay `https://relay.strongholdprotocolcsym.top:51695` 由项目开发者 d星空之下长期提供，已镜像全部 202 文件；缺资源自动进入程序化简易模式，不白屏。
+- `restore_assets.py`：本地/relay/APK/fallback 资源链；relay `https://relay.strongholdprotocolcsym.top:51695` 由项目开发者 d星空之下长期提供，已镜像既有 202 文件；2026-12-18 新增的 `Border_2.png` / `Border_4.png` 已入 manifest 并可由 `--from-apk` 恢复，relay 同步待维护者补传；缺资源自动进入程序化简易模式，不白屏。
 
 ---
 

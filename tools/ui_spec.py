@@ -75,7 +75,7 @@ IMPLEMENTATION_MAP = [
     ('主菜单', '#screen-home', 'UpdateBg 背景 + Game_logo/InterGame/Experience/FriendShip/GiftBtn 菜单贴图 + 12+ 角标 + Sound 图标'),
     ('世界选择', '#screen-world', 'ChoseWorldBg 面板 + choseWorld_Mohuan/Xiuxian/Random + PleaseWait_1(都市) + ReturnUpBtn'),
     ('属性分配', '#screen-attrs', 'UpdateBg + Attribute_title/ReturnUpBtn/AttributeBg/RandomAttributeBtn + Att_*/icon_* 行图标 + isAttribute/unAttribute 加减按钮 + IntoLife'),
-    ('天赋选择', '#screen-talents', 'UpdateBg + Talent_title/ReturnUpBtn + ContentTalent/Border_1/Border_3/Border_selsected 卡片 + Talent_btn/HaveAllTalent_is/isAttribute 按钮 + 重抽四字图标'),
+    ('天赋选择', '#screen-talents', 'UpdateBg + Talent_title/ReturnUpBtn + Border_1..4 按 weight 稀有度单行卡 / Border_selsected 选中 + Talent_btn/HaveAllTalent_is/isAttribute/unAttribute 按钮 + 重抽四字图标（Shua/Xin/Tian/Fu）'),
     ('游玩', '#screen-play', 'fantasy_bg/XiuxianBg/city_bg 世界背景 + 属性 HUD 图标(str/wit/mag/fam/magicpower/lick/agi/charm) + fantasy_content/xiuxian_content/city_box 日志底图 + conmitbg 行卡 + click_btn 选项 + end_btn/sharelife/returnlife 结束按钮'),
     ('死亡/结算', '#screen-death + #death-anim', 'Lose_death/Win_death/Stele 覆盖层 + sharelife/returnlife/end_btn 按钮贴图'),
     ('灵魂强化', '#screen-strengthen', 'UpdateBg + TitleBgNoLine/ReturnUpBtn + usedAttBg/UnderLine + ProgressBarBg/ProgressBar + BodyIm/Garde/BodyUnder + Power/Wisdom/Physique/Family + UndateExpUi_1/2 + absorb/exp_ball/JiyuanTextW/G/Waward/Gaward'),
