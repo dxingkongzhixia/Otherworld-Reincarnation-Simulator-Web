@@ -13,7 +13,7 @@
   },
   "files": [
     { "path": "manifest.json", "bytes": 512, "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "mime": "application/json" },
-    { "path": "runtime/world.js", "bytes": 2048, "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "mime": "text/html" }
+    { "path": "runtime/world.js", "bytes": 2048, "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "mime": "application/octet-stream" }
   ],
   "packageBytes": 2048,
   "totalBytes": 2560,

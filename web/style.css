@@ -4427,6 +4427,38 @@ html.ui-art-ready #screen-world .world-list--dynamic .world-card.w-xiuxian { bac
 html.ui-art-ready #screen-world .world-list--dynamic .world-card.w-magic { background-image: url("assets/choseWorld_Mohuan.png"); }
 html.ui-art-ready #screen-world .world-list--dynamic .world-card.w-city { background-image: url("assets/PleaseWait_1.png"); cursor: default; }
 html.ui-art-ready #screen-world .world-list--dynamic .world-card.w-random { background-image: url("assets/choseWorld_Random.png"); }
+
+/* ===== ADR-0125 M2：插件世界卡片（动态目录 / “插件”徽标 / 不可用态） ===== */
+#screen-world .world-card--plugin {
+  background-image: linear-gradient(145deg, #26213d, #15131f);
+  border: 1px solid rgba(227, 184, 115, .45);
+}
+html.ui-art-ready #screen-world .world-card--plugin {
+  background-image: linear-gradient(145deg, #26213d, #15131f);
+}
+html.ui-art-ready #screen-world .world-card--plugin .world-card-label {
+  display: block;
+}
+#screen-world .world-card--plugin .world-card-label {
+  padding: 14px 10px 8px;
+  text-align: center;
+}
+#screen-world .world-card--plugin b { color: #ffe8bb; }
+#screen-world .world-card--plugin small { color: #c8bda6; line-height: 1.45; }
+#screen-world .world-card-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(227, 184, 115, .18);
+  border: 1px solid rgba(227, 184, 115, .55);
+  color: #ffe0a8;
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 1px;
+}
 html.ui-art-ready #screen-world .world-list--dynamic .world-card.world-card--generic {
   display: flex;
   padding: 8%;

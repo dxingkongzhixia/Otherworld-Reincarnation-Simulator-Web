@@ -3,7 +3,7 @@
 > 本项目是「异世界转生模拟器」APK 的逆向工程 + 网页复刻。
 > **任何新会话 / 接手的人，先读这份，再读 `docs/HANDOVER.md`（现状 + 下一步），最后按需查 `docs/INDEX.md`。**
 
-> **2026-12-19 插件平台路线（ADR-0125：M0、M1 已完成；下一步 M2）**：旧插件平台（`web/plugins/*`、EventPack、v1 manifest、旧 `plugin_state`/源码库与旧测试）整体退役——**全部放弃、不兼容、不迁移、不双轨**。M0 已落地契约/限制/错误码/退役清单/行为护栏；M1 已落地 `LocalCoreRuntime`/`StateView`、`play.js`/setup 接入与 SDK 同源内核 bundle（`web/extensions/sdk/`，改动固定四内核源文件后必须重跑 `node tools/build_sdk_kernel.mjs`）。**先读 `docs/PLUGIN-WORLDS.md`**（再读 `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`）。新平台按 ADR-0125 实施：E5 引擎运行时化 + 沙箱世界运行时 + `web/extensions/` 新安装库/目录/包。下文旧 E4/旧插件规则仅描述尚未移除的遗留代码，不得作为新平台设计或兼容依据；旧 `test_plugin_*.mjs` 已删除，`web/plugins/*` 与 index 尾部旧插件标签待 M2/M5 删除。
+> **2026-12-19 插件平台路线（ADR-0125：M0、M1、M2 已完成；下一步 M3）**：旧插件平台（`web/plugins/*`、EventPack、v1 manifest、旧 `plugin_state`/源码库与旧测试）**已整体删除/退役**——全部放弃、不兼容、不迁移、不双轨。M0 落地契约/限制/错误码/退役清单/行为护栏；M1 落地 `LocalCoreRuntime`/`StateView`、`play.js`/setup 接入与 SDK 同源内核 bundle（`web/extensions/sdk/`，改动固定四内核源文件后必须重跑 `node tools/build_sdk_kernel.mjs`）；**M2 落地** `web/extensions/zip.js`/`package-loader.js`/`library.js`（IndexedDB `isekai-plugin-library-v2`、scope、ZIP/包哈希、版本/权限/配额）/`directory.js`/`panel.js`，并删除旧 `web/plugins/*` 与 index 旧标签。**先读 `docs/PLUGIN-WORLDS.md`**（再读 `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`）。下一步 M3：`SandboxWorldRuntime`/WRP/plugin-run 续玩结算/SDK alpha。
 
 ---
 
@@ -73,7 +73,7 @@
    - 当前入口：本地一键启动固定 `local`（`LocalSqliteStore`，同源 RPC）；服务器模式 `?store=remote` 用 `RemoteSqliteStore` + 登录浮层；local/remote 打开失败不回退，local 显示可重试 `#boot-error` 层，remote 未登录停在上层登录浮层（不写本地 guest 存档）
    - **v6 数据库（`db/schema-v6.sql`）**：`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}` 一份 JSON，`lives` / `life_events` 保留关系表，`event_votes` / `event_stats` 存投票与聚合增量；hosted 额外维护 `AUTH_SCHEMA` 认证表，`server/api_v1.py` 与本地共用 schema-v6；备份/恢复脚本校验 `schema_version=6`；导入接受 v6 bundle 或 v5 bundle（自动迁到 v6），不支持 v4 及更早
    - **事件投票（ADR-0108）**：`profile.eventVotes` 已从 `Meta.data` / profile JSON 删除；本地/浏览器 `voter_key='profile:<profileId>'`，hosted 为 `ip:<sha256(规范化IP)>`，hosted `event_votes` 主键实现每设备（IP）每事件一票；`event_stats` 是全局聚合增量，展示=静态基数+delta。hosted 端 `--trusted-proxy` 内的反代才可提供 `X-Forwarded-For`（仅投票 voter key 使用，鉴权/限流/allowlist 仍看 TCP peer）；`deploy/isekai-api.service` 已带 `--trusted-proxy 127.0.0.1/32,::1/128` 配合 Caddy。投票不 bump profile revision；hosted export bundle 不含全局投票/统计
-   - 插件正式入口是 `web/plugins/plugin-entry.js`（已加入 `web/index.html` 末尾脚本）：右上角插件面板，导入 manifest+js、权限确认、启用/禁用/卸载、刷新恢复；插件仍在 sandbox iframe + manifest 权限内运行，**不得**接触 `web/ai/`、宿主 Cookie/Token
+   - 插件/扩展正式入口是 `web/extensions/panel.js`（M2 已替换旧 `web/plugins/plugin-entry.js`；脚本加载于 `index.html` 的 runtime-boot 之后、app.js 之前）：右上角「扩展」面板，导入 v2 ZIP、权限确认、启用/禁用/版本切换/卸载；库为独立 IndexedDB `isekai-plugin-library-v2`（`web/extensions/library.js`），目录为 `web/extensions/directory.js`。M2 插件世界卡可见但禁用（M3 接入运行时）；插件/扩展仍只能在 sandbox iframe 与 manifest 权限内运行，**不得**接触 `web/ai/`、宿主 Cookie/Token
    - hosted：限速与登录失败锁定已持久化到 SQLite（同主机同库共享，非多节点分布式；ADR-0064）；`/auth/refresh` 带 CSRF 才完整旋转，无 token 只换 access；可选 `--ip-allowlist` / `--bind`
    - 浏览器测试统一用 `tools/lib/test-local-store.mjs` 启动临时 `store_server.py`，以 `file://` + `?localBase=...` 走真实 local 模式（或 `serve.py` HTTP）；不再使用 `?store=browser` / IndexedDB 测试夹具；新测试不要读取/写入 `isekai.meta.v1` / `isekai.run.v1` 作为存档，也不要依赖 `isekai-wasm-v2`
    - 内置 Python 运行库的版本/摘要只改 `vendor/python/runtime-manifest.json` 与对应压缩包，并同步 `tools/embedded-python.ps1`/`.sh` 中引用的 id/sha256；`python tools/test_embedded_python.py` 会在当前平台实际解压并 import sqlite3/argon2 验证
@@ -90,15 +90,15 @@
 13. **引擎 E3 机制脚本（ADR-0114）**：世界包 `mechanics.script` 只能是 `^mechanics/[a-z0-9][a-z0-9_-]{0,63}\.js$`（文件在 `web/mechanics/`），`minVersion` 正整数；加载器 `web/core/engine/mechanics-loader.js` 在 `new World` 前按白名单 `<script src>` 加载并校验注册 id/版本，`tools/simulate.mjs` 同步加载。机制脚本是可信一方代码（页面全局权限），不要把它接进插件 sandbox 通道，也不要在页面/工具里绕过白名单加载任意 URL/eval 内容 JSON。详见 `docs/ENGINE-SCRIPTS.md`。
 14. **旧插件 E4 声明式 EventPack（ADR-0115，已被 ADR-0125 取代；旧插件平台整体退役）**：以下仅约束尚未移除的遗留代码——事件包只允许 `isekai-eventpack` v1 的 `add`（禁止 patch/remove/钩子/脚本/根事件）；事件 id 必须在保留段 `900000000–999999999`、`pid` 必须指向基础世界已有事件或同包新增事件、不能与基础或其他启用插件冲突、E2 effects/gates key 必须已声明；必须经 `plugin-host.js` 的 `eventpack.set/clear`（`content:events` 权限）和 `web/plugins/event-pack.js` 校验，`registry.rawPayload` 保持原始不可变。**新平台不得保留/适配旧 EventPack、旧 manifest、旧插件存储或旧测试**；新世界/玩法/UI 一律按 ADR-0125 与交接单执行。
 15. **事件设计器（ADR-0116/0117）**：独立 `web/designer.html` + `designer-core.js`（纯逻辑，fast 可测）+ `designer.js` + `designer.css`；继续经典脚本 + IIFE、无构建/无 ESM/无外部 CDN。基线数据必须走 `IsekaiContent.rawPayload(worldId)`（不带插件注入）、不修改原始 payload；导出 overlay 必须是 `isekai-events-overlay` v1（新增事件 id 用内容保留段 9,000,000+），必须能被 `build_web_data.py` 接受。本地主界面 `#btn-designer` 免 Key 直达；服务器模式（非 loopback / `?store=remote` / `?hosted=1`）必须经 `POST /api/v1/admin/designer/verify` 校验管理员 Key（服务端 `ISEKAI_DESIGNER_KEY` / `--designer-key`，常量时间比较、未配置 503、错误 403、Origin 检查与限流），Key 只存 sessionStorage，不得写入 localStorage/存档/日志。减负/AI 约定（ADR-0117）：事件库必须按 `years` 分组折叠且默认只展开一个年龄组、组内默认 ≤8 条并可「显示更多」；检查器细节字段放折叠 `<details class="d-fold">` 按需展开；`weight<1` 归类为 `info` 不算问题/节点告警；AI 助手是 `designer-core.js` 纯本地解析（`parseAiSearch/aiSearchEvents/planAiEvent`），不联网、不直接写库，AI 添加必须先草稿预览再确认且进撤销历史，不得绕过 overlay/构建校验。详见 `docs/EVENT-DESIGNER.md`。
-16. **引擎扩展基础（ADR-0122）**：事件紧凑行 schema 在 `engine-core.js` 的 `F`、`tools/build_web_data.py` 的 `FIELDS/EXTRA_EVENT_FIELDS`、`web/plugins/event-pack.js`、`web/designer-core.js` 四处必须一致（旧八维 key 同理）；`tools/schema_consistency.mjs` 由 `test_core_equivalence.mjs` 调用自动比对，加列要同步四处并跑 `node tools/test_core_equivalence.mjs`。`Rec.row` 是构造后只读快照（解析字段构造时缓存），测试/插件需要不同数据必须重建 `World`，不要直接改 `row`。机制脚本在 `web/mechanics/` 白名单内由 `IsekaiMechanicsLoader` 加载，`tools/simulate.mjs` 复用同一 loader 的 `scriptForPayload/isValidScriptPath/verifyRegistered`，不要再复制校验逻辑。
+16. **引擎扩展基础（ADR-0122）**：事件紧凑行 schema 在 `engine-core.js` 的 `F`、`tools/build_web_data.py` 的 `FIELDS/EXTRA_EVENT_FIELDS`、`web/designer-core.js` 三处必须一致（旧八维 key 同理；旧 `web/plugins/event-pack.js` 已随 ADR-0125 M2 删除）；`tools/schema_consistency.mjs` 由 `test_core_equivalence.mjs` 调用自动比对，加列要同步三处并跑 `node tools/test_core_equivalence.mjs`。`Rec.row` 是构造后只读快照（解析字段构造时缓存），测试/插件需要不同数据必须重建 `World`，不要直接改 `row`。机制脚本在 `web/mechanics/` 白名单内由 `IsekaiMechanicsLoader` 加载，`tools/simulate.mjs` 复用同一 loader 的 `scriptForPayload/isValidScriptPath/verifyRegistered`，不要再复制校验逻辑。
 
 
 ## 4. 跑测试
 
 ```powershell
 cd D:\dshWork\isekai-rebirth-simulator-full-20261214
-node tools/check.mjs --json     # fast 总门禁（选中 37 步：32 pass / 5 skip）
-node tools/check.mjs --all --json  # 全量门禁（选中 59 步：54 pass / 5 skip，含浏览器/hosted）
+node tools/check.mjs --json     # fast 总门禁（选中 38 步：33 pass / 5 skip）
+node tools/check.mjs --all --json  # 全量门禁（选中 61 步：56 pass / 5 skip，含浏览器/hosted）
 node tools/simulate.mjs 60      # 引擎无头模拟（不需要浏览器）
 node tools/e2e.mjs xiuxian      # 主流程（Chrome 真实点击）
 node tools/e2e_meta.mjs         # 灵魂强化 + 灵魂羁绊
@@ -135,6 +135,8 @@ node tools/test_extension_contracts.mjs   # ADR-0125 M0：v2 manifest/package/wo
 node tools/test_m0_baseline.mjs           # ADR-0125 M0：核心事件流 digest、旧核心 run 恢复、标准 UI DOM/文案护栏
 node tools/test_local_core_runtime.mjs    # ADR-0125 M1：LocalCoreRuntime 与 Session 逐步一致性/恢复/错误/schema
 node tools/test_sdk_kernel.mjs            # ADR-0125 M1：SDK 同源内核 bundle 未过期 + 隔离 VM 实跑（改内核固定四文件后先跑 node tools/build_sdk_kernel.mjs）
+node tools/test_plugin_package_library.mjs  # ADR-0125 M2：ZIP/包/manifest + PluginLibrary/scope/权限/storage/版本 + WorldDirectory（fast）
+node tools/test_extensions_browser.mjs      # ADR-0125 M2 浏览器 E2E：面板导入/权限确认/世界卡/刷新持久化/坏包/禁用卸载/续玩提示（full）
 node tools/test_designer_core.mjs         # 事件设计器核心（overlay/lint/布局/预览）
 node tools/test_app_flow.mjs           # run 序列化/恢复/人生流水
 node tools/test_app_boot.mjs           # 启动/存档探测

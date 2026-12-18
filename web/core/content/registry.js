@@ -75,17 +75,11 @@
     return null;
   }
 
-  /** 供应用使用的 payload：无启用插件包时返回原始对象；有则返回合并后的浅拷贝 */
+  /** 供应用使用的 payload：ADR-0125 起旧 EventPack 注入已移除，始终返回宿主原始 payload。 */
   function payload(id) {
     const w = get(id);
     if (!w) return null;
-    const raw = rawPayload(id);
-    if (!raw) return null;
-    const packs = window.PluginEventPack;
-    if (packs && typeof packs.injectPayload === 'function') {
-      return packs.injectPayload(w.id || id, raw) || raw;
-    }
-    return raw;
+    return rawPayload(id);
   }
 
   function payloadMap() {

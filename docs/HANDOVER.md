@@ -5,7 +5,19 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
-> **2026-12-19 最新交接（ADR-0125：M0、M1 已完成；下一步 M2）**
+> **2026-12-19 最新交接（ADR-0125：M0、M1、M2 已完成；下一步 M3）**
+> - **现在在哪**：**M0、M1、M2 全部完成**，旧插件平台实现已整体删除；下一步 **M3**（`SandboxWorldRuntime`/WRP/plugin-run 续玩结算/SDK alpha）。总契约/限制/错误码/退役清单/接口细节以 **`docs/PLUGIN-WORLDS.md`** 为准。M1 细节保留在下方“前一交接”。
+> - **M2 已落地**：
+>   - 新模块：`web/extensions/zip.js`（防御性 ZIP：stored/deflate、central/local 校验、路径/符号链接/加密/重复/限制/压缩比/CRC）、`package-loader.js`（`validateManifest` v2 全量校验 + `parsePackage`：MIME/引用/规范世界 id/文件与包 SHA-256）、`library.js`（`IsekaiPluginLibrary`，IndexedDB **`isekai-plugin-library-v2`**，stores `packages`/`plugins`）、`directory.js`（`IsekaiWorldDirectoryFactory.create({content,library})`）、`panel.js`（新面板 `#isekai-extension-toggle` / `#isekai-extension-panel` / `#isekai-extension-confirm`，权限说明+警告，导入/启用/禁用/版本切换/卸载）。
+>   - `PluginLibrary`：scope `local` / `remote:<guestId|displayName>`，hosted 未登录 `resolveScope` 返回 `null`（不落 guest 库）；安装默认**禁用**、同版本不同内容 `PLUGIN_PACKAGE_CONFLICT`、新版本不自动切 activeVersion、`activate`/`enable(version)` 切换、可回滚；`enable` 要求 manifest 声明的权限已全部授权（授权是声明的子集）；`uninstall(version?)` 保留其他版本；插件 storage 按 manifest quota（缺省 1 MiB）；安装态/启用态/权限/storage 独立于存档，关闭重开/刷新保持。
+>   - `WorldDirectory`：合并 core/content 与**已启用**插件世界；core/content 继续原版 2×2 布局，有插件世界时切动态网格 + “插件”徽标；**M2 插件世界卡可见但禁用**（`WORLD_UNAVAILABLE`，title 提示 M3），世界选择不会进入插件世界；`randomCandidates` 仅含可用/可随机条目；`app.js` 订阅目录变化 → `IsekaiUI.rerenderWorldScreen()` + `play.rebindWorldCards()`（幂等绑定防重复监听）+ `play.paintResume()`。
+>   - 续玩：`WorldDirectory.describeRun(run)` 对插件 run 诊断 `PLUGIN_NOT_INSTALLED`（未安装）/`PLUGIN_DISABLED`（已禁用）/`PLUGIN_VERSION_INCOMPATIBLE`/`PLUGIN_API_INCOMPATIBLE`/`SDK_VERSION_INCOMPATIBLE`/`PLUGIN_WORLD_NOT_FOUND`/`WORLD_UNAVAILABLE`（M3）；`paintResume` 显示“插件世界不可用 + 原因”而不隐藏，点击打开扩展面板；core 未知世界仍按旧逻辑隐藏。
+>   - 退役：删除整个 `web/plugins/*`（6 文件）、`web/index.html` 旧插件 5 个 script 标签（换为 6 个 extensions 脚本，加载于 runtime-boot 之后、app.js 之前）；`core/content/registry.js` 移除 `PluginEventPack.injectPayload`；`tools/schema_consistency.mjs` 不再读取 `web/plugins/event-pack.js`；`tools/test_screen_adaptation.mjs` 的“插件按钮”选择器改为 `#isekai-extension-toggle`。契约补丁：`text/html` 允许但**仅限 `ui/*.html`**，`plugin-package.invalid-mime` 样例改为 `application/octet-stream`；`test_extension_contracts` 的旧测试正则排除新 `test_plugin_package_library.mjs`。
+> - **M2 测试/结果**：新增 fast `plugin-package-library`（`tools/test_plugin_package_library.mjs`：ZIP/包/MIME/限制/压缩炸弹/路径/符号链接/加密/CRC、manifest 负例矩阵、fake-indexeddb 下 install/幂等/冲突/版本/权限/storage/scope 隔离/持久化、WorldDirectory 合并/随机/续玩诊断/卸载）；新增 full `extensions-browser`（`tools/test_extensions_browser.mjs`：真实文件导入+权限确认+默认禁用+启用后世界页插件卡+刷新持久化+坏包拒绝+禁用/卸载+插件 run 的 M3/已禁用/未安装续玩提示）；`tools/lib/plugin-fixture.mjs` 为测试夹具。**fast：33 pass / 5 skip（选中 38 步，ok=true）；full：56 pass / 5 skip（选中 61 步，ok=true）**（skip 仍为缺 `source/*.apk` 的 reverse 步骤；报告 `_tmp/m2b-full.json`）。`EXPECTED_ENGINE_DIGEST` 等三个摘要均未变；core/content E2E、screen-adaptation 146/146、restoration-* 全绿。
+> - **下一步（M3）**：`SandboxWorldRuntime`/WRP 主机（`sandbox="allow-scripts"` 不透明源 iframe、`srcdoc` 引导、同源 SDK kernel bundle `web/extensions/sdk/isekai-engine-v1.js`、nonce/来源/schema/限长/限频/超时/`runtime.dispose`）+ standard/custom 舞台（`#screen-plugin-world`）+ `activeRun.pluginRun` checkpoint/续玩/结算/人生流水接入 + host 服务（storage/net/notify/metaSummary/talentPool/bondTalentIds）权限门 + SDK alpha/两个示例；届时把 M2 禁用态插件卡改为可进入。
+> - **提交**：M2 实现见下一提交（提交后补 hash）；此前 M0 `168dc77`、M1 `f9e6812` 及文档 `38bd559`/`b2bd81e`/`2386469` 均已推送。
+
+> **2026-12-19 前一交接（ADR-0125：M0、M1 已完成；下一步 M2——已由顶部 M2 接续）**
 > - **现在在哪**：**M0 完成，M1 完成**（E5 运行时边界/StateView + play 流程/呈现接入 + SDK 同源内核入口）。M2–M5 待实现。总契约/限制/错误码/退役清单以 **`docs/PLUGIN-WORLDS.md`** 为准。
 > - **M1 已落地**：
 >   - `web/core/engine/runtime.js`（经典脚本 IIFE，加载在 `runtime-contract.js` 之后）：`window.IsekaiWorldRuntime` 暴露 `LocalCoreRuntime`（`start/restore/dispatch/serialize/dispose/ensureWorld/snapshotSync`，内部同步调用现有 `World/Session`）、`buildStateView`、`buildFinishSummary`、`buildSetupStateView`、`choiceViews`、`playableRoots`、`runtimeError`。`start` 支持 `attrBonuses`/`talentIds`（setup 注入）、`dispatch` 支持 `choose/proceed/giveUp`；`RuntimeResult.raw`（含 `deathWin`）仅宿主内部使用，不跨 WRP。

@@ -2,14 +2,14 @@
 
 > 当前架构：**local 一键启动 + remote 服务器两模式**、**v6 单一 Schema**（ADR-0108 / ADR-0109）。browser/IndexedDB、v1/v4 存档与旧测试（`test_browser_entry` / `e2e_browser` / `test_fallback_mode` / `e2e_v4` / `e2e_run` / `e2e_award` / `e2e_media` 等）已删除，不要按它们写新测试。
 >
-> 所有门禁入口是 `tools/check.mjs`；默认（fast）选中 37 步（32 pass / 5 skip），`--all` 选中 59 步（54 pass / 5 skip）。skip = 缺 `source/*.apk` 的 reverse 步骤。
-> 2026-12-19 本机实测（M0 + M1 完成）：`node tools/check.mjs --json` → **ok=true，32 pass / 5 skip**；`node tools/check.mjs --all --json` → **ok=true，54 pass / 5 skip**。
+> 所有门禁入口是 `tools/check.mjs`；默认（fast）选中 38 步（33 pass / 5 skip），`--all` 选中 61 步（56 pass / 5 skip）。skip = 缺 `source/*.apk` 的 reverse 步骤。
+> 2026-12-19 本机实测（M0–M2 完成）：`node tools/check.mjs --all --json` → **ok=true，56 pass / 5 skip**；fast 子集 **33 pass / 5 skip**。
 
 ## 1. 运行方式
 
 ```powershell
-node tools/check.mjs --json                 # fast gate（选中 37 步：32 pass / 5 skip）
-node tools/check.mjs --all --json           # 全量门禁（选中 59 步：54 pass / 5 skip，含 Chrome 浏览器 / hosted API）
+node tools/check.mjs --json                 # fast gate（选中 38 步：33 pass / 5 skip）
+node tools/check.mjs --all --json           # 全量门禁（选中 61 步：56 pass / 5 skip，含 Chrome 浏览器 / hosted API）
 node tools/check.mjs --only <step-id>       # 只跑某一项（可重复 --only）
 node tools/check.mjs --category browser     # 或 --contracts/--logic/--storage/--api/--plugins/--reverse/--browser/--ops
 node tools/check.mjs --all --dry-run        # 只列出会跑的步骤
@@ -62,7 +62,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 
 ## 2. 步骤总表（`tools/check.mjs` STEPS）
 
-### 2.1 fast gate（选中 37 步：32 pass / 5 skip）
+### 2.1 fast gate（选中 38 步：33 pass / 5 skip）
 
 | id | 命令 | 覆盖内容 |
 |---|---|---|
@@ -91,6 +91,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `m0-baseline` | `node tools/test_m0_baseline.mjs` | ADR-0125 M0 行为护栏：magic/xiuxian 固定种子事件流 digest、旧核心 run 恢复语义、标准 UI DOM/文案、`runtime-contract.js` 加载顺序、既有 digest 常量仍在 |
 | `local-core-runtime` | `node tools/test_local_core_runtime.mjs` | ADR-0125 M1：`LocalCoreRuntime` 与旧 `Session` 同步驱动 magic/xiuxian 逐步比对 `StateView`/`serialize()`/终局摘要，中局 restore、giveUp、错误路径与 schema 合法性 |
 | `sdk-kernel` | `node tools/test_sdk_kernel.mjs` | ADR-0125 M1：SDK 同源内核 bundle 未过期、manifest 哈希/字节一致、隔离 window VM 中实跑 `IsekaiSDKKernel`/`LocalCoreRuntime`（改动固定四文件后需 `node tools/build_sdk_kernel.mjs` 重新生成） |
+| `plugin-package-library` | `node tools/test_plugin_package_library.mjs` | ADR-0125 M2：ZIP 安全/压缩比/CRC/路径/符号链接/加密矩阵 + manifest v2 负例 + 包解析哈希/MIME + fake-indexeddb `PluginLibrary`（安装/幂等/冲突/版本/权限/storage 配额/scope 隔离/持久化）+ `WorldDirectory` 合并/随机/续玩诊断 |
 | `ai-policy` | `python tools/test_ai_policy.py` | AI 边界纯逻辑：origin 规则、能力描述、请求拒绝矩阵、凭证擦除、配额/replay、出站计划 |
 | `ai-service` | `node tools/test_ai_service.mjs` | `web/ai/ai-service.js` 客户端门面（假 fetch） |
 | `reverse-kit` | `python tools/test_reverse_kit.py` | reverse-kit 生成链复现门禁/wrapper（需 `source/*.apk`，本机有源） |
@@ -104,7 +105,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `deploy-templates` | `python tools/test_deploy_templates.py` | Caddy/systemd/run-hosted/run-tool/告警模板静态检查 + `hosted_healthcheck.py` 单测 |
 | `hosted-policy` | `python tools/test_hosted_policy.py` | hosted 安全决策纯逻辑：Origin 回显/回环、cookie 推导、登录退避锁定、限速、清理、字段拒绝、v5→v6 迁移逻辑（不需 argon2/浏览器） |
 
-### 2.2 非 fast 步骤（`--all` 追加 22 步）
+### 2.2 非 fast 步骤（`--all` 追加 23 步）
 
 | id | 命令 | 覆盖内容 |
 |---|---|---|
@@ -130,6 +131,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `local-entry` | `node tools/test_local_entry.mjs` | `file://` 静态指引（不加载 app/Store、不发请求）；local 持久化/刷新；不可达 RPC 的 `#boot-error`；`serve.py` 端口占用报错/默认端口 |
 | `remote-entry` | `node tools/test_remote_entry.mjs` | `?store=remote` 未登录停在 remote closed + 登录浮层（零 401、无「先用本地」）；登录/绑定/导入/写入/刷新持久化 |
 | `hosted-browser` | `node tools/test_hosted_browser.mjs` | 真实 Chrome + hosted API Cookie 会话（HttpOnly 恢复会话、CSRF、冲突、Cookie 属性） |
+| `extensions-browser` | `node tools/test_extensions_browser.mjs` | ADR-0125 M2 真实 Chrome：新扩展面板导入 v2 ZIP → 权限确认 → 默认禁用 → 启用后世界页出现 2 张“插件”世界卡（M2 禁用态）→ 刷新持久化 → 坏包拒绝 → 禁用/卸载移除世界 → 插件 `activeRun` 续玩按钮显示 M3/已禁用/未安装原因而非隐藏 |
 
 ## 3. 按领域速查
 

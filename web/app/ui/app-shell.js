@@ -117,8 +117,13 @@
 
   function WorldScreen() {
     const C = window.IsekaiContent;
+    const D = window.IsekaiWorldDirectory;
+    const hasDirectory = !!(D && typeof D.list === 'function' && typeof D.isBuiltinLayout === 'function');
+    const entries = hasDirectory ? D.list() : null;
     const worlds = C && C.list ? C.list() : [];
-    const builtinLayout = !C || !worlds.length || !C.isBuiltinLayout || C.isBuiltinLayout();
+    const builtinLayout = hasDirectory
+      ? D.isBuiltinLayout()
+      : (!C || !worlds.length || !C.isBuiltinLayout || C.isBuiltinLayout());
     if (builtinLayout) {
       // 基线（magic/xiuxian/city，无额外内容世界）保持原版 2×2 定位卡片结构
       return html`<div class="stars"></div>
@@ -140,23 +145,35 @@
           </div>
         </div>`;
     }
-    // 动态内容世界布局：已有内容世界 + 可选随机卡
-    const cards = worlds.map((w) => {
-      const disabled = w.playable === false;
+    // 动态内容/插件世界布局：WorldDirectory 条目 + 可选随机卡
+    const dynamicEntries = hasDirectory ? entries : worlds.map((w) => ({
+      kind: 'core', id: w.id, name: w.name, description: w.cardDescription || '',
+      cardClass: w.cardClass || 'world-card--generic', cardArt: w.cardArt || '',
+      cardAria: w.cardAria || w.name, cardDescription: w.cardDescription || '',
+      glyph: String(w.name || w.id || '?').slice(0, 1),
+      playable: w.playable !== false, available: w.playable !== false, badge: '',
+    }));
+    const cards = dynamicEntries.map((w) => {
+      const disabled = w.playable === false || w.available === false;
       const cls = ['world-card', w.cardClass || 'world-card--generic']
         .concat(disabled ? ['disabled'] : [])
         .join(' ');
       const style = w.cardArt ? { backgroundImage: 'url("' + w.cardArt + '")' } : null;
-      return html`<button class=${cls} data-world=${w.id} type="button" disabled=${disabled}
-        data-glyph=${String(w.name || w.id || '?').slice(0, 1)}
-        aria-label=${w.cardAria || w.name} style=${style}>
-        <span class="world-card-label"><b>${w.name}</b><small>${w.cardDescription || ''}</small></span>
+      const title = disabled && w.unavailableReason && w.unavailableReason.message
+        ? w.unavailableReason.message : (w.description || '');
+      return html`<button class=${cls} data-world=${w.id} data-kind=${w.kind || 'core'} type="button" disabled=${disabled}
+        data-glyph=${String(w.glyph || w.name || w.id || '?').slice(0, 1)}
+        aria-label=${w.cardAria || w.name} title=${title} style=${style}>
+        ${w.badge ? html`<span class="world-card-badge">${w.badge}</span>` : null}
+        <span class="world-card-label"><b>${w.name}</b><small>${w.cardDescription || w.description || ''}</small></span>
       </button>`;
     });
-    const cands = C.randomCandidates ? C.randomCandidates() : [];
+    const cands = hasDirectory && D.randomCandidates
+      ? D.randomCandidates()
+      : (C.randomCandidates ? C.randomCandidates() : []);
     if (cands.length) {
       cards.push(html`<button class="world-card w-random" id="btn-world-random" type="button" aria-label="随机进入">
-        <span class="world-card-label"><b>随机世界</b><small>${C.randomDescription ? C.randomDescription() : '随机进入'}</small></span>
+        <span class="world-card-label"><b>随机世界</b><small>${hasDirectory && D.randomDescription ? D.randomDescription() : (C.randomDescription ? C.randomDescription() : '随机进入')}</small></span>
       </button>`);
     }
     return html`<div class="stars"></div>
@@ -187,9 +204,14 @@
     return true;
   }
 
+  function rerenderWorldScreen() {
+    if (!Preact || !html) return false;
+    return mountInto('#screen-world', html`<${WorldScreen} />`);
+  }
+
   window.IsekaiUI = Object.assign(UI, {
     HomeScreen, WorldScreen, AdviceScreen, LoadingScreen,
     SaveTransferModal, StoreConflictModal, RemoteAuthModal,
-    mountAppShell,
+    mountAppShell, rerenderWorldScreen,
   });
 })();

@@ -19,6 +19,7 @@
   const MIME_BY_EXT = Object.freeze({
     '.json': 'application/json',
     '.js': 'text/javascript',
+    '.html': 'text/html',
     '.css': 'text/css',
     '.png': 'image/png',
     '.jpg': 'image/jpeg',

@@ -1,10 +1,9 @@
 /**
  * ADR-0122：事件紧凑行 schema / 旧八维 key 的跨文件一致性门禁。
  *
- * 同一份列顺序在四处维护（无构建、浏览器经典脚本不能共享 ESM 模块）：
+ * 同一份列顺序在三处维护（旧 web/plugins/event-pack.js 已随 ADR-0125 M2 退役）：
  *   - web/core/engine/engine-core.js 的 F
  *   - tools/build_web_data.py 的 FIELDS / EXTRA_EVENT_FIELDS / LEGACY_ATTR_KEYS
- *   - web/plugins/event-pack.js 的 FIELDS / EXTRA_FIELDS / DEFAULT_ATTR_KEYS
  *   - web/designer-core.js 的 FIELDS / EXTRA_FIELDS / LEGACY_ATTR_KEYS
  * 另检查 web/app/play.js 的 LEGACY_HUD_ATTR_KEYS。
  * 本文件由 tools/test_core_equivalence.mjs 调用，也可单独运行。
@@ -40,7 +39,6 @@ function loadEngine() {
 function checkAll() {
   const { api, loader } = loadEngine();
   const buildPy = read('tools/build_web_data.py');
-  const eventPack = read('web/plugins/event-pack.js');
   const designer = read('web/designer-core.js');
   const playJs = read('web/app/play.js');
 
@@ -50,21 +48,16 @@ function checkAll() {
 
   const pyFields = extractStringArray(buildPy, 'FIELDS');
   const pyExtra = extractStringArray(buildPy, 'EXTRA_EVENT_FIELDS');
-  const packFields = extractStringArray(eventPack, 'FIELDS');
-  const packExtra = extractStringArray(eventPack, 'EXTRA_FIELDS');
   const designerFields = extractStringArray(designer, 'FIELDS');
   const designerExtra = extractStringArray(designer, 'EXTRA_FIELDS');
 
   assert.deepEqual(engineNames, pyFields.concat(pyExtra), 'engine F must match build_web_data.py FIELDS + EXTRA_EVENT_FIELDS');
-  assert.deepEqual(packFields, pyFields, 'event-pack FIELDS must match build_web_data.py FIELDS');
-  assert.deepEqual(packExtra, pyExtra, 'event-pack EXTRA_FIELDS must match build_web_data.py EXTRA_EVENT_FIELDS');
   assert.deepEqual(designerFields, pyFields, 'designer-core FIELDS must match build_web_data.py FIELDS');
   assert.deepEqual(designerExtra, pyExtra, 'designer-core EXTRA_FIELDS must match build_web_data.py EXTRA_EVENT_FIELDS');
 
   const legacyKeys = [
     ['engine-core ATTR_KEYS', Array.from(api.ATTR_KEYS)],
     ['build_web_data LEGACY_ATTR_KEYS', extractStringArray(buildPy, 'LEGACY_ATTR_KEYS')],
-    ['event-pack DEFAULT_ATTR_KEYS', extractStringArray(eventPack, 'DEFAULT_ATTR_KEYS')],
     ['designer-core LEGACY_ATTR_KEYS', extractStringArray(designer, 'LEGACY_ATTR_KEYS')],
     ['play.js LEGACY_HUD_ATTR_KEYS', extractStringArray(playJs, 'LEGACY_HUD_ATTR_KEYS')],
   ];
@@ -78,7 +71,7 @@ function checkAll() {
 
 export function runSchemaConsistency() {
   checkAll();
-  console.log('PASS schema consistency (event columns 45 + 4 extra, 8 legacy attr keys across engine/build/event-pack/designer/play)');
+  console.log('PASS schema consistency (event columns 45 + 4 extra, 8 legacy attr keys across engine/build/designer/play)');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

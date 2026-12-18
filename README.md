@@ -124,8 +124,8 @@ isekai-rebirth-simulator\
 ## 快速命令
 
 ```powershell
-node tools/check.mjs --json          # fast 总门禁（选中 37 步：32 pass / 5 skip；2026-12-19 M0+M1 完成实测 ok=true）
-node tools/check.mjs --all --json    # 全量门禁（选中 59 步：54 pass / 5 skip，含浏览器/hosted；实测 ok=true）
+node tools/check.mjs --json          # fast 总门禁（选中 38 步：33 pass / 5 skip；2026-12-19 M0–M2 完成实测 ok=true）
+node tools/check.mjs --all --json    # 全量门禁（选中 61 步：56 pass / 5 skip，含浏览器/hosted；实测 ok=true）
 node tools/simulate.mjs 60           # 引擎无头模拟（120 世）
 node tools/e2e.mjs xiuxian           # 主流程 E2E（真实 Chrome）
 node tools/e2e_meta.mjs              # 灵魂强化 / 灵魂羁绊
@@ -139,6 +139,8 @@ node tools/test_extension_contracts.mjs  # ADR-0125 M0：v2 manifest/package/wor
 node tools/test_m0_baseline.mjs        # ADR-0125 M0：核心事件流 digest、旧核心 run 恢复、标准 UI DOM/文案护栏
 node tools/test_local_core_runtime.mjs  # ADR-0125 M1：LocalCoreRuntime 与旧 Session 逐步一致性/恢复/错误/schema
 node tools/test_sdk_kernel.mjs        # ADR-0125 M1：SDK 同源内核 bundle 未过期 + 隔离 VM 实跑（改内核固定四文件后先跑 node tools/build_sdk_kernel.mjs）
+node tools/test_plugin_package_library.mjs  # ADR-0125 M2：ZIP/包/manifest + PluginLibrary/scope/权限/storage/版本 + WorldDirectory（fast）
+node tools/test_extensions_browser.mjs      # ADR-0125 M2 浏览器 E2E：面板导入/权限确认/世界卡/刷新持久化/坏包/禁用卸载/续玩提示（full）
 node tools/test_designer_core.mjs      # 事件设计器核心：转换/overlay/lint/布局/预览
 node tools/test_event_designer_browser.mjs  # 事件设计器真实浏览器 E2E
 node tools/test_content_world_browser.mjs  # 内容型新世界浏览器 E2E

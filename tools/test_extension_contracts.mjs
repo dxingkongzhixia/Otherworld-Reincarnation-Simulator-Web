@@ -223,10 +223,12 @@ async function main() {
   }
 
   // ---- old plugin platform artifacts are retired from the gate ----
-  const oldTests = fs.readdirSync(path.join(ROOT, 'tools')).filter((f) => /^test_plugin_.*\.mjs$/.test(f));
+  const RETIRED_PLUGIN_TESTS = /^test_plugin_(manifest|eventpack|eventpack_browser|host|manager|manager_ui|source|entry)\.mjs$/;
+  const oldTests = fs.readdirSync(path.join(ROOT, 'tools')).filter((f) => RETIRED_PLUGIN_TESTS.test(f));
   assert.deepEqual(oldTests, [], 'legacy test_plugin_*.mjs must be removed/retired (ADR-0125 M0)');
   const checkSource = fs.readFileSync(path.join(ROOT, 'tools', 'check.mjs'), 'utf8');
-  assert.ok(!/test_plugin_/.test(checkSource), 'check.mjs must not schedule legacy plugin tests');
+  const retiredInGate = checkSource.split('\n').filter((line) => RETIRED_PLUGIN_TESTS.test(line));
+  assert.deepEqual(retiredInGate, [], 'check.mjs must not schedule legacy plugin tests');
 
   console.log('PASS extension contracts v2 (manifest/package/world-entry/WRP/StateView/plugin-run)');
 }

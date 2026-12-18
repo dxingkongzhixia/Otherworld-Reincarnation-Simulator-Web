@@ -19,7 +19,7 @@
 | **改造引擎 / 机制钩子（E1）** | [ENGINE-MECHANICS.md](ENGINE-MECHANICS.md)（Mechanics 注册表 / 世界 `mechanics` / 钩子契约 / E2-E4 路线） |
 | **自定义属性 / 资源 / HUD（E2）** | [ENGINE-ATTRIBUTES.md](ENGINE-ATTRIBUTES.md)（世界包 attributes/resources/property/hud、事件通用字段、存档与页面适配） |
 | **机制脚本加载 / 版本与权限边界（E3）** | [ENGINE-SCRIPTS.md](ENGINE-SCRIPTS.md)（mechanics.script 白名单、加载器 API/错误码、应用/模拟器集成、可信脚本边界） |
-| **插件世界包 / 自定义玩法与界面（ADR-0125）** | [PLUGIN-WORLDS.md](PLUGIN-WORLDS.md)（**M0+M1 已完成**：契约/护栏 + LocalCoreRuntime/StateView + play.js 接入 + SDK 同源内核 bundle；**下一步 M2**：PluginLibrary/WorldDirectory/ZIP 导入/管理面板，M3–M5 待实施）→ [ADR-0125](decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md) |
+| **插件世界包 / 自定义玩法与界面（ADR-0125）** | [PLUGIN-WORLDS.md](PLUGIN-WORLDS.md)（**M0+M1+M2 已完成**：契约/护栏 + LocalCoreRuntime/StateView + play.js 接入 + SDK 同源内核 + ZIP 包校验/PluginLibrary/WorldDirectory/新管理面板/旧插件删除；**下一步 M3**：SandboxWorldRuntime/WRP/plugin-run 续玩结算，M4–M5 待实施）→ [ADR-0125](decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md) |
 | 旧插件声明式事件包（E4，**已废弃**） | [PLUGIN-EVENTPACK.md](PLUGIN-EVENTPACK.md)（仅历史参考；旧插件平台整体退役，不兼容/不迁移） |
 | **事件设计器** | [EVENT-DESIGNER.md](EVENT-DESIGNER.md)（独立 designer.html、按岁分组/渐进披露、节点图/检查器/校验/试玩/草稿、AI 检索与 AI 添加、overlay 导出导入、本地入口与服务器管理员 Key 门） |
 | **玩法复原矩阵 / 残留项** | [RESTORATION-MATRIX.md](RESTORATION-MATRIX.md) |
@@ -52,7 +52,7 @@
 | `PLUGIN-EVENTPACK.md` | **已废弃**：旧插件 E4 EventPack（仅历史参考，不迁移） |
 | `decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md` | **已接受；M0 已实施（契约/护栏）**：插件世界包/自定义玩法与界面方案（E5 + 沙箱世界运行时 + 新插件库）；实现进度见 `PLUGIN-WORLDS.md` |
 | `EVENT-DESIGNER.md` | 事件设计器：designer.html 使用、节点图/检查器/校验/试玩、草稿与 overlay 导出导入、服务器管理员 Key（ISEKAI_DESIGNER_KEY） | 人工 |
-| `TESTING.md` | **现行测试矩阵**：fast 37 步（32 pass / 5 skip）/ full 59 步（54 pass / 5 skip；ADR-0125 M0+M1 移除 8 个旧插件专项、新增契约/基线/运行时一致性/SDK 内核步骤）逐项说明、测试钩子、依赖、CI、常见问题 | 人工 |
+| `TESTING.md` | **现行测试矩阵**：fast 38 步（33 pass / 5 skip）/ full 61 步（56 pass / 5 skip；ADR-0125 M0–M2 移除 8 个旧插件专项、新增契约/基线/运行时一致性/SDK 内核/M2 包库与浏览器 E2E 步骤）逐项说明、测试钩子、依赖、CI、常见问题 | 人工 |
 | `OPEN-SOURCE-ASSETS.md` | 开源仓库资源边界、repo_guard、relay 恢复、资源加载链 | 人工 |
 | `RESTORATION-MATRIX.md` | 玩法/界面/资源复原矩阵与里程碑（2026-12-15 基线；顶部有后续 ADR 状态更新） | 人工 |
 | `UI-SPEC.md` | 原版 `level0` UI 规格：1080×1920 页面坐标/尺寸/贴图/文案、模板与 M4 贴图实现映射 | `tools/ui_spec.py` 生成（ADR-0077） |

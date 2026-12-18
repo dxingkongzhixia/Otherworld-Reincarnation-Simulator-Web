@@ -84,6 +84,38 @@ ui.init();
 if (ui.shouldPlayIntro()) ui.playIntro();
 else ui.show('home');
 
+/* ADR-0125 M2：新扩展平台（PluginLibrary + WorldDirectory + 管理面板）在首屏后异步装配。
+   目录就绪/安装/启用/禁用/卸载后重绘世界页、重绑世界卡并刷新续玩入口。 */
+function onExtensionDirectoryChange() {
+  try {
+    if (window.IsekaiUI && typeof window.IsekaiUI.rerenderWorldScreen === 'function') {
+      window.IsekaiUI.rerenderWorldScreen();
+    }
+  } catch (error) { /* DOM re-render must not break extensions */ }
+  if (play && typeof play.rebindWorldCards === 'function') play.rebindWorldCards();
+  if (play && typeof play.paintResume === 'function') play.paintResume();
+}
+
+function initExtensions() {
+  const panel = window.IsekaiExtensionPanel;
+  if (!panel || typeof panel.init !== 'function') return Promise.resolve(null);
+  return Promise.resolve()
+    .then(() => panel.init({
+      content: window.IsekaiContent,
+      onDirectoryChange: onExtensionDirectoryChange,
+    }))
+    .then(() => {
+      window.__isekaiExtensions = panel;
+      onExtensionDirectoryChange();
+      return panel;
+    })
+    .catch((error) => {
+      if (window.console && console.warn) console.warn('[app] extension panel init failed:', error && (error.code || error.message));
+      return null;
+    });
+}
+window.__isekaiExtensionsReady = initExtensions();
+
 /* e2e 测试钩子：只读/驱动用，不参与业务逻辑（tools/e2e_run.mjs 依赖） */
 window.__isekai = {
   get session() { return state.session; },

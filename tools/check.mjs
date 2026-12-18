@@ -47,6 +47,7 @@ const STEPS = [
   { id: 'm0-baseline', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_m0_baseline.mjs'] },
   { id: 'local-core-runtime', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_local_core_runtime.mjs'] },
   { id: 'sdk-kernel', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_sdk_kernel.mjs'] },
+  { id: 'plugin-package-library', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_plugin_package_library.mjs'], requires: [SQL_DEPS] },
   { id: 'ai-policy', category: 'ai', fast: true, cmd: 'python', args: ['tools/test_ai_policy.py'] },
   { id: 'ai-service', category: 'ai', fast: true, cmd: 'node', args: ['tools/test_ai_service.mjs'] },
   { id: 'reverse-kit', category: 'reverse', fast: true, requiresSource: true, cmd: 'python', args: ['tools/test_reverse_kit.py'] },
@@ -58,6 +59,7 @@ const STEPS = [
   { id: 'backup-restore', category: 'ops', fast: true, cmd: 'python', args: ['tools/test_backup_restore.py'] },
   { id: 'resource-guard', category: 'ops', fast: true, cmd: 'python', args: ['tools/test_resource_guard.py'] },
   { id: 'deploy-templates', category: 'ops', fast: true, cmd: 'python', args: ['tools/test_deploy_templates.py'] },
+  { id: 'extensions-browser', category: 'plugin', fast: false, cmd: 'node', args: ['tools/test_extensions_browser.mjs'], requires: [CHROME, E2E_DEPS] },
 
   { id: 'api-v1', category: 'api', fast: false, cmd: 'node', args: ['tools/test_api_v1.mjs'], requires: [API_LIBS] },
   { id: 'hosted-policy', category: 'api', fast: true, cmd: 'python', args: ['tools/test_hosted_policy.py'] },

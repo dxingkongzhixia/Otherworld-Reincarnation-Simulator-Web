@@ -51,6 +51,7 @@ const WRP_MESSAGE_MAX_BYTES = 262144;
 const MIME_BY_EXT = {
   '.json': 'application/json',
   '.js': 'text/javascript',
+  '.html': 'text/html',
   '.css': 'text/css',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -457,6 +458,9 @@ function checkPluginPackage(pkg, phaseErrors) {
     const expectedMime = mimeForPath(file.path);
     if (!expectedMime || file.mime !== expectedMime) {
       phaseErrors.push(fail(`mime does not match extension for ${file.path}`, { path: `${at}/mime` }));
+    }
+    if (file.mime === 'text/html' && !/^ui\/[A-Za-z0-9_](?:[A-Za-z0-9._-]|\/(?=[A-Za-z0-9_]))*\.html$/.test(file.path)) {
+      phaseErrors.push(fail(`HTML files are only allowed under ui/: ${file.path}`, { path: `${at}/path` }));
     }
   }
   if (!seen.has('manifest.json')) {

@@ -598,6 +598,9 @@
     }
 
     function selectWorldNow(key) {
+      const directory = window.IsekaiWorldDirectory;
+      const dentry = directory && typeof directory.get === 'function' ? directory.get(key) : null;
+      if (dentry && dentry.kind === 'plugin') return Promise.resolve(false); // M3: WorldLaunchService + SandboxWorldRuntime
       const entry = WORLD_DATA[key] || null;
       const Content = window.IsekaiContent;
       const payload = entry ? entry.payload() : (Content && Content.payload ? Content.payload(key) : null);
@@ -629,7 +632,11 @@
     function pickRandomWorld() {
       const Content = window.IsekaiContent;
       let key = '';
-      if (Content && Content.randomCandidates) {
+      const directory = window.IsekaiWorldDirectory;
+      if (directory && typeof directory.randomCandidates === 'function') {
+        const cands = directory.randomCandidates();
+        if (cands.length) key = cands[Math.floor(Math.random() * cands.length)].id;
+      } else if (Content && Content.randomCandidates) {
         const cands = Content.randomCandidates();
         if (cands.length) key = cands[Math.floor(Math.random() * cands.length)].id;
       }
@@ -639,10 +646,15 @@
 
     function bindWorldCards() {
       document.querySelectorAll('.world-card[data-world]').forEach((card) => {
+        if (card.dataset.worldBound === '1') return;
+        card.dataset.worldBound = '1';
         card.addEventListener('click', () => selectWorld(card.dataset.world));
       });
       const randomBtn = $('#btn-world-random');
-      if (randomBtn) randomBtn.addEventListener('click', pickRandomWorld);
+      if (randomBtn && randomBtn.dataset.worldBound !== '1') {
+        randomBtn.dataset.worldBound = '1';
+        randomBtn.addEventListener('click', pickRandomWorld);
+      }
     }
 
     /* ---------------- 天赋选择（TalentRepository/TalentController） ---------------- */
@@ -1326,6 +1338,38 @@
       const btn = $('#btn-resume');
       if (!btn) return;
       const run = state.runSave;
+      const directory = window.IsekaiWorldDirectory;
+      if (directory && typeof directory.describeRun === 'function') {
+        if (!run || !run.save) { btn.hidden = true; return; }
+        const desc = directory.describeRun(run);
+        if (desc.kind === 'core') {
+          if (!desc.available) { btn.hidden = true; return; }
+          const year = run.save.year || 0;
+          const played = (run.extras && run.extras.eventsPlayed) || 0;
+          btn.hidden = false;
+          btn.disabled = false;
+          btn.dataset.unavailable = '';
+          btn.title = '';
+          btn.innerHTML = '继续上一世<small>' + escapeHtml(desc.label) + ' · ' + year + ' 岁 · 第 ' + played + ' 条事件</small>';
+          return;
+        }
+        if (desc.kind === 'plugin') {
+          btn.hidden = false;
+          btn.disabled = false;
+          btn.dataset.unavailable = desc.available ? '' : '1';
+          btn.title = desc.available ? '' : (desc.message || '');
+          if (desc.available) {
+            const summary = (run.pluginRun && run.pluginRun.summary) || {};
+            btn.innerHTML = '继续上一世<small>' + escapeHtml(desc.label) + ' · ' + (Number(summary.year) || 0) +
+              ' 岁 · 第 ' + (Number(summary.eventsPlayed) || 0) + ' 条事件</small>';
+          } else {
+            btn.innerHTML = '插件世界不可用<small>' + escapeHtml(desc.message || '需要插件') + '</small>';
+          }
+          return;
+        }
+        btn.hidden = true;
+        return;
+      }
       if (!run || !run.save || !WORLD_DATA[run.world]) { btn.hidden = true; return; }
       const label = WORLD_DATA[run.world].label;
       const year = run.save.year || 0;
@@ -1336,6 +1380,18 @@
 
     /** game_session.restore：重开一份 Session，按存档回到当时那条事件 */
     function resumeRun() {
+      const run = state.runSave;
+      const directory = window.IsekaiWorldDirectory;
+      if (run && directory && typeof directory.describeRun === 'function') {
+        const desc = directory.describeRun(run);
+        if (desc.kind === 'plugin' && !desc.available) {
+          if (window.IsekaiExtensionPanel && typeof window.IsekaiExtensionPanel.open === 'function') {
+            window.IsekaiExtensionPanel.open();
+          }
+          paintResume();
+          return Promise.resolve(false);
+        }
+      }
       return resumeRunNow();
     }
 
@@ -1691,6 +1747,7 @@
       persistRun,
       resumeRun,
       paintResume,
+      rebindWorldCards: bindWorldCards,
     };
   }
 

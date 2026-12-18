@@ -119,7 +119,7 @@ function rects(page) {
       log: rect('#log'),
       proceed: rect('#btn-proceed'),
       mute: rect('#btn-mute'),
-      plugin: rect('#isekai-plugin-toggle'),
+      plugin: rect('#isekai-extension-toggle'),
       giveupDisplay: getComputedStyle(document.querySelector('#btn-giveup')).display,
     };
   });
