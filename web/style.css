@@ -3380,7 +3380,7 @@ html.ui-art-ready #screen-play .row-chosen {
 html.ui-art-ready #screen-play .choices.in-row {
   display: flex;
   justify-content: normal;
-  gap: 10px;
+  gap: clamp(28px, 3vw, 48px);
   width: auto;
   margin: 6px 0 0;
 }

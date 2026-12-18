@@ -197,8 +197,8 @@ try {
   assert.ok(desktopChoiceAlign, 'desktop choices should exist');
   assert.ok(desktopChoiceAlign.aligned,
     'desktop choices must align with the content column: ' + JSON.stringify(desktopChoiceAlign));
-  assert.ok(desktopChoiceAlign.buttonGap >= 8 && desktopChoiceAlign.buttonGap <= 24,
-    'desktop choice gap should stay compact (~10px): ' + JSON.stringify(desktopChoiceAlign));
+  assert.ok(desktopChoiceAlign.buttonGap >= 28 && desktopChoiceAlign.buttonGap <= 52,
+    'desktop choice gap should have comfortable breathing room (~41px at 1366px): ' + JSON.stringify(desktopChoiceAlign));
   await page.setViewport({ width: 480, height: 900, deviceScaleFactor: 1 });
   await sleep(120);
 
