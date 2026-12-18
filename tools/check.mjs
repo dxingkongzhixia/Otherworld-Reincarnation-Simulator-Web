@@ -45,6 +45,7 @@ const STEPS = [
   { id: 'embedded-python', category: 'ops', fast: true, cmd: 'python', args: ['tools/test_embedded_python.py'] },
   { id: 'extension-contracts', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_extension_contracts.mjs'] },
   { id: 'm0-baseline', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_m0_baseline.mjs'] },
+  { id: 'local-core-runtime', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_local_core_runtime.mjs'] },
   { id: 'ai-policy', category: 'ai', fast: true, cmd: 'python', args: ['tools/test_ai_policy.py'] },
   { id: 'ai-service', category: 'ai', fast: true, cmd: 'node', args: ['tools/test_ai_service.mjs'] },
   { id: 'reverse-kit', category: 'reverse', fast: true, requiresSource: true, cmd: 'python', args: ['tools/test_reverse_kit.py'] },

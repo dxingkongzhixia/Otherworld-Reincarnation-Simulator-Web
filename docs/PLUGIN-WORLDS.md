@@ -1,6 +1,6 @@
 # 插件世界与扩展平台（ADR-0125）—— M0 契约基线
 
-> 状态：**M0 已完成（2026-12-19）**。E5 运行时与插件世界实现尚未开始（M1–M5 待做）。
+> 状态：**M0 已完成（2026-12-19）**；**M1 进行中**：`web/core/engine/runtime.js` 已落地 `LocalCoreRuntime`（内部继续同步调用 `World/Session`）+ `StateView`/`FinishSummary` 映射 + 与 `Session` 的逐步一致性测试；`play.js` 流程解耦与插件体系（M2–M5）尚未实现。
 > 本文是 ADR-0125 的落地契约/交接入口：引擎边界、manifest/package v2、WRP、plugin-run、默认限制、
 > 旧插件退役清单与验收护栏都在这里对齐。决策背景见
 > [ADR-0125](decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md)。
@@ -29,9 +29,11 @@
 | `contracts/plugin-run.schema.json` | `activeRun.pluginRun` 的 checkpoint 记录 |
 | `contracts/save-snapshot.schema.json` | `activeRun` 支持 null / engine（旧核心结构，`kind` 可省略或 `"engine"`）/ plugin 分支；`world` 不再限三世界 enum |
 | `web/core/engine/runtime-contract.js` | E5/WRP 常量、错误码、消息类型、默认限制（经典脚本，`window.IsekaiRuntimeContract`） |
+| `web/core/engine/runtime.js` | **M1 已落地**：`LocalCoreRuntime`（`start/restore/dispatch/serialize/dispose`，Promise 包装现有 `World/Session`）+ `StateView`/`FinishSummary` 映射（`window.IsekaiWorldRuntime`）；`raw` 仅宿主内部使用 |
 | `web/extensions/contract.js` | v2 manifest/package 常量、权限、MIME、路径规则、`pluginWorldId()` / `compareSemver()` 等纯函数 |
 | `tools/test_extension_contracts.mjs` | 新契约正反例 + 常量一致性 + 旧 v1/旧 EventPack 拒绝 |
 | `tools/test_m0_baseline.mjs` | 核心世界事件流 digest、旧核心 run 恢复、标准 UI DOM/文案护栏 |
+| `tools/test_local_core_runtime.mjs` | **M1 一致性**：与旧 `Session` 同步驱动 magic/xiuxian，逐步比对 `StateView`/`serialize()`/终局摘要，并验证中局 restore、giveUp、错误码与 schema 合法性 |
 | `contracts/examples/*` | 新契约 valid/invalid 样例（contract-check 逐条校验） |
 
 `node tools/contract-check.mjs --all` 是 JSON Schema 规范校验；`test_extension_contracts.mjs` 额外锁定字节上限、
@@ -259,16 +261,17 @@ StorePort 自己的 `store-error.schema.json` 保持传输层错误集合；M2 �
 node tools/contract-check.mjs --all          # 16 schemas / 正反例 / 业务规则
 node tools/test_extension_contracts.mjs      # v2 契约 + 常量一致性 + 旧协议拒绝
 node tools/test_m0_baseline.mjs              # 核心事件流 digest、旧 run 恢复、UI DOM/文案
+node tools/test_local_core_runtime.mjs       # M1：LocalCoreRuntime 与 Session 的逐步一致性/恢复/错误/schema
 node tools/check.mjs --json                  # fast 门禁（旧插件步骤已移除）
 node tools/check.mjs --all --json            # 全量（含浏览器/hosted）
 ```
 
-M0 落地后的本机实测：**fast 30 pass / 5 skip（ok=true）**；**full 52 pass / 5 skip（ok=true）**（skip 为缺 `source/*.apk` 的 reverse 步骤）。
+M0 落地后的本机实测：**fast 30 pass / 5 skip（ok=true）**；**full 52 pass / 5 skip（ok=true）**。M1 运行时层落地后：**fast 31 pass / 5 skip（选中 36 步，ok=true，新增 `local-core-runtime`）**；**full 53 pass / 5 skip（选中 58 步，ok=true）**（skip 为缺 `source/*.apk` 的 reverse 步骤）。
 `test_core_equivalence.mjs` 中 `EXPECTED_ENGINE_DIGEST = 61a4dd4c…`、`EXPECTED_XIUXIAN_DIGEST = 036b51e2…`、`EXPECTED_META_DIGEST = b2ff63d9…` 保持不变；`test_m0_baseline` 额外锁定 magic/xiuxian 固定种子事件流 digest（`f5c372b5…` / `4497d33e…`）。
 
 ## 8. 下一步（M1→M5）
 
-- **M1**：`LocalCoreRuntime`（内部原 `World/Session`，输出 `StateView`）+ `play.js` 流程/呈现解耦到运行时接口；核心/内容世界与旧存档回归全绿，`test_m0_baseline` 不变。
+- **M1（进行中）**：`web/core/engine/runtime.js` 的 `LocalCoreRuntime` 与 `StateView` 映射已落地并有 `test_local_core_runtime.mjs` 逐步等价测试；**剩余**：`play.js` 流程/呈现从直接读 `World/Session` 改为经运行时接口 + `StateView`，标准天赋/属性/游玩/结算组件改吃 `StateView`（DOM/文案不变），SDK 同源内核入口；核心/内容世界与旧存档回归全绿，`test_m0_baseline` 不变。
 - **M2**：`PluginLibrary`（IndexedDB、scope、ZIP 导入/校验/版本）、`WorldDirectory`、动态世界卡/续玩/管理面板；删除旧 `web/plugins/*` 与旧入口标签。
 - **M3**：`SandboxWorldRuntime` + WRP 实测、standard/custom 舞台、`activeRun` plugin 分支接入 checkpoint/续玩/结算；SDK alpha 与 examples。
 - **M4**：Declarative World（`world.json` → iframe SDK 通用事件运行时 → `StateView`）、标准宿主流程/可选能力桥接。
