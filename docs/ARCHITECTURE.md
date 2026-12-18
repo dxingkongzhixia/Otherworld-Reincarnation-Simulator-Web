@@ -1,5 +1,7 @@
 # 网页版架构（v6 · 两模式，2026-12-18）
 
+> **架构变更预告（2026-12-19，ADR-0125 已接受、待实施）**：旧插件平台（`web/plugins/*`、EventPack、v1 manifest、旧 `plugin_state`/源码库）整体退役，不兼容不迁移。新方向是 **E5 引擎运行时化（`WorldRuntime` + `StateView`）+ 沙箱世界运行时（iframe）+ `web/extensions/` 扩展库/目录/包**；实施按 ADR-0125 的 M0–M5 推进。本文其余部分仍描述当前已落地代码，实施后需同步更新。
+
 > 口径以 `AGENTS.md`、`docs/decisions/ADR-0106`～`ADR-0109` 为准。本文描述**当前代码**；v1/v4 存储、browser/IndexedDB 离线模式与 `FallbackStorePort` 已删除，文中不再作为现行设计介绍。
 
 ## 0. 总览

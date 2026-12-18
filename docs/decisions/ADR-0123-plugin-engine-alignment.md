@@ -1,6 +1,7 @@
 # ADR-0123：插件与引擎 E1–E4 能力对齐（session 资源 + EventPack 属性解析）
 
-- 状态：已接受（本地改动）
+- 状态：**已被 ADR-0125 取代（旧插件平台对齐，整体退役；不迁移、不适配）**
+- 历史状态：已接受（本地改动）
 - 日期：2026-12-18
 - 关联：`web/plugins/plugin-entry.js`、`web/plugins/plugin-host.js`、`web/plugins/event-pack.js`、`tools/test_plugin_eventpack.mjs`、`tools/test_plugin_entry.mjs`、`docs/PLUGIN-EVENTPACK.md`、`web/plugins/README.md`、`docs/ENGINE-*.md`、`docs/CONTENT-WORLDS.md`、`docs/ARCHITECTURE.md`、`ADR-0112`、`ADR-0113`、`ADR-0114`、`ADR-0115`
 

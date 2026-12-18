@@ -1,6 +1,7 @@
 # ADR-0115：插件 E4 —— 声明式 EventPack 受控事件注入
 
-- 状态：已接受（本地改动）
+- 状态：**已被 ADR-0125 取代（旧插件 EventPack v1/旧插件平台，整体退役；不迁移、不适配）**
+- 历史状态：已接受（本地改动）
 - 日期：2026-12-18
 - 关联：`web/plugins/event-pack.js`、`web/plugins/plugin-host.js`、`web/plugins/plugin-entry.js`、`web/core/content/registry.js`、`web/index.html`、`contracts/plugin-manifest.schema.json`、`tools/test_plugin_eventpack.mjs`、`tools/test_plugin_eventpack_browser.mjs`、`tools/check.mjs`、`docs/PLUGIN-EVENTPACK.md`、`web/plugins/README.md`、`ADR-0112`、`ADR-0113`、`ADR-0114`
 

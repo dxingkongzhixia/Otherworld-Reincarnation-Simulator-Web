@@ -5,6 +5,17 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
+> **2026-12-19 最新交接（ADR-0125 已接受：插件世界包 + 自定义玩法/界面；旧插件平台整体废弃，待实施）**
+> - **新会话从这里开始**：读 `AGENTS.md` → `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`（已接受，本文件以下为其落地交接；**仅定案与交接，尚未写实现代码**）→ 直接做 ADR-0125 的 M0，随后 M1→M5。不要再重新讨论路线，不要恢复旧插件方案。
+> - **已确认路线**：E5 引擎运行时化（`WorldRuntime` 异步接口、`StateView` 视图、`LocalCoreRuntime` 包装现有 `World/Session`、`play.js`/组件解耦）+ `SandboxWorldRuntime`（iframe RPC）；插件世界支持 `flow:"standard"|"custom"`、`uiMode:"host"|"custom"`、Declarative 数据世界；新 `PluginLibrary`/`WorldDirectory`/WRP/SDK/UI slot。详见 ADR-0125 §3.1、§5、§7。
+> - **重大边界决定：旧插件体系全部放弃，不做适配/迁移/双轨**：旧 v1 manifest/entry、EventPack v1、旧 `plugin_state` 插件记录、旧 IndexedDB 源码、旧 `web/plugins/*`、旧 `docs/PLUGIN-EVENTPACK.md`、旧 `contracts/plugin-manifest.schema.json`、旧 `test_plugin_*.mjs` 随新平台落地直接删除/替换；不保留兼容层、不修旧插件测试、不迁旧插件数据。**保留并必须守住的是**核心游戏、内容世界、E1–E3 引擎机制/机制脚本、v6 存储与核心旧存档兼容。
+> - **引擎可改**：用户明确允许为了插件体系调整引擎；E5 重构用 `EXPECTED_ENGINE_DIGEST`、核心/内容世界 E2E、旧核心存档/run 做等价护栏；改变内置世界玩法语义须另立 ADR。
+> - **当前状态**：ADR-0125 已接受；本交接 + 旧插件 ADR/文档已标注废止；**实现代码尚未开始改动**，旧插件代码仍在仓库/入口里且照旧运行——这是待移除遗留，不是兼容目标。代码基线仍是 `48c59bc` 的验证结果：fast `32 pass / 5 skip`、full `58 pass / 5 skip`（skip = 缺 `source/*.apk` 的 reverse 步骤）；此前资源已恢复 204/204。文档改动未跑代码门禁。
+> - **阶段（ADR-0125 §7）**：M0 固化引擎/扩展契约 + 行为特征测试 + 旧插件退役/删除清单；M1 E5 运行时/`StateView`/`LocalCoreRuntime` + play/标准组件解耦；M2 新插件库/世界目录/ZIP 包导入并替换旧面板；M3 `SandboxWorldRuntime` + standard/custom + 自定义 UI 舞台 + run 存档/续玩/结算；M4 Declarative 世界 + SDK 标准流程/UI + 可选宿主元进度桥接；M5 UI slots + 加固 + 删除旧体系收尾。M1/M2 可在 M0 后并行，M3 依赖二者。
+> - **关键侦察结论/踩坑**（详见 ADR-0125 §2）：`app.js:17` 启动固定 `WORLD_DATA`、`play.js` 直读 `Session`/`WORLD_DATA` 并管续玩、`WorldScreen` 首次挂载渲染静态列表、`paintResume` 在 boot 时早于旧插件入口；保存契约 `contracts/save-snapshot.schema.json:91` 的 `activeRun.world` 仍是三世界 enum、`extras` 封闭，要随 plugin-run 分支同步；`engine-core.js` hooks 同步，不能逐个 RPC await，异步边界放在 `WorldRuntime` 命令层；旧 `plugin_state` 属于每份存档，不适合做跨存档安装库，新 `PluginLibrary` 必须独立。
+> - **规则**：继续经典脚本 + IIFE、无构建/ESM；hosted 安全边界/仓库资源守卫照旧（提交前 `python tools/repo_guard.py --staged`）；不改 `source/`、不提交游戏资源/`saves/`；不直接改 `web/data/*.js`；浏览器测试依赖在 `D:\dshWork\_tmp\e2e`。
+> - **提交**：本轮只提交文档（ADR-0125 + 交接/索引/旧 ADR 标注）到 `origin/main`，实现代码未动；新会话先 `git log -1 --oneline; git status -sb` 确认。
+
 > **2026-12-18 最新交接（ADR-0124：插件持久化收口 —— EventPack / 源码 scope / 插件 storage）**
 > - **EventPack 持久化 + 就绪门控**：`PluginManager` 将启用插件的规范化事件包存入 `plugin_state`（`isekai.plugin-manager` 记录的 `eventPack`，禁用/卸载/清包移除），`restore()` 在启动 host 前重新校验注册；`PluginEntry.packsReady` 在持久化包注册后 resolve，`play.js` 的 `selectWorld` / `resumeRun` 建 World 前等待它，刷新后即使插件代码延迟 `eventpack.set` 也不会丢插件事件/误清停在该事件上的 run。
 > - **源码按账号/模式隔离 + manifest 校验**：`PluginSourceStore` 支持 scope（键 `scope:<encoded>:<pluginId>`）；`plugin-entry` 按 `remote:<guestId|displayName>` / `remote:unauthenticated` / `local` 解析；local 兼容旧裸键并下次写入清理，remote 不回落裸键。读取源码时与 `plugin_state` 已授权 manifest 规范化比对，不一致 `PLUGIN_MANIFEST_MISMATCH`，不启动 host。

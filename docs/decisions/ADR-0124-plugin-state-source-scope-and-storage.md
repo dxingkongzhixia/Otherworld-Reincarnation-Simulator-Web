@@ -1,6 +1,7 @@
 # ADR-0124：插件持久化收口 —— EventPack / 源码 scope / 插件 storage
 
-- 状态：已接受（本地改动）
+- 状态：**已被 ADR-0125 取代（旧插件平台持久化/scope/storage，整体退役；不迁移、不适配）**
+- 历史状态：已接受（本地改动）
 - 日期：2026-12-18
 - 关联：`web/plugins/plugin-manager.js`、`web/plugins/plugin-host.js`、`web/plugins/plugin-source-store.js`、`web/plugins/plugin-entry.js`、`web/app/play.js`、`tools/test_plugin_*.mjs`、`docs/PLUGIN-EVENTPACK.md`、`web/plugins/README.md`、`ADR-0063`、`ADR-0115`、`ADR-0123`
 

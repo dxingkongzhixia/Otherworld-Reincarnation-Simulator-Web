@@ -1,6 +1,7 @@
 # ADR-0063：插件正式入口（自挂载面板 + 权限确认 + plugin_state 接入）
 
-- 状态：已接受（P8 正式入口）
+- 状态：**已被 ADR-0125 取代（旧插件平台，整体退役；不迁移、不适配）**
+- 历史状态：已接受（P8 正式入口）
 - 日期：2026-12-14
 - 关联：`web/plugins/plugin-entry.js`、`web/plugins/plugin-manager.js`、
   `web/plugins/plugin-host.js`、`web/plugins/plugin-source-store.js`、

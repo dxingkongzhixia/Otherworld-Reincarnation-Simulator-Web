@@ -1,5 +1,7 @@
 # web/plugins
 
+> **已废弃（ADR-0125，2026-12-19）**：本目录是旧插件平台（v1 manifest / EventPack / 旧 `plugin_state` / 旧源码库）的遗留实现，整体退役，**不做兼容、不迁移、不双轨**。新会话落地新平台时应直接删除或替换本目录及旧测试，不得据此保留旧入口。新方案见 [ADR-0125](../../docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md)。
+
 P8 插件正式入口。由 `web/index.html` 在 `runtime-boot.js` / `app.js` 之后加载四个脚本；
 加载后自动在页面右上角挂载一个「插件」按钮和插件管理面板，不需要 index.html 预置任何
 DOM 标记或额外 CSS（`plugin-entry.js` 自己创建 DOM 并注入作用域样式）。
