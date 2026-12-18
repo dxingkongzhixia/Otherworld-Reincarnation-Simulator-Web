@@ -12,6 +12,7 @@
 > - **文档**：同步 `PLUGIN-EVENTPACK.md`、`web/plugins/README.md`，并修正 `ENGINE-MECHANICS.md`/`ENGINE-ATTRIBUTES.md`/`CONTENT-WORLDS.md`/`ARCHITECTURE.md` 中仍把 E3/E4 写成“待做”的说明。
 > - **验证**：`node tools/check.mjs --json` → **ok=true，32 pass / 5 skip**；`test_plugin_eventpack`（新增 mechanics-only 属性世界与 Host 延迟加载机制用例）、`test_plugin_entry`（harness + real page，新增 `resources` 脱敏断言）、`test_plugin_eventpack_browser`、`test_plugin_host`、`test_plugin_manager`、`test_plugin_manager_ui` 均 PASS。
 > - **未改（需要单独拍板）**：① EventPack 仍不持久化到 `plugin_state`，刷新后由插件 autoResume 重新注册；若玩家在插件 iframe/代码完成注册前点击「继续上一世」，World 可能缺少插件事件，若存档正停在插件事件上会走既有失败路径清 run。修复需持久化已校验事件包或给世界构建加插件就绪门控（改 ADR-0115 生命周期约定）。② 插件源码在浏览器 IndexedDB 按 `pluginId` 共享、不随账号/档案隔离；不同账号装同 id 插件可能互相覆盖源码而沿用本账号持久化 manifest 授权，需要按账号/清单指纹隔离或校验源码 manifest。③ 插件 `storage` 仍只在 host 内存，不跨刷新。
+> - **提交**：`d105d08` 已推送 `main`，CI run `50321016285` **success**。
 
 > **2026-12-18 最新交接（CI 复核 + 本地全量门禁修复）**
 > - **CI**：最新 `main`（`f5835ed`）的 `ci` 工作流已 **success**（Actions run `50300766438`）；`eb02624` 的 run 因随后提交被取消，以最新提交结果为准。
