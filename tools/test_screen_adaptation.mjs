@@ -48,7 +48,7 @@ const server = await new Promise((resolve) => {
   });
   s.listen(0, '127.0.0.1', () => resolve(s));
 });
-const PAGE_URL = `http://127.0.0.1:${server.address().port}/index.html?store=v4&intro=0&fast=1`;
+const PAGE_URL = `http://127.0.0.1:${server.address().port}/index.html?store=browser&intro=0&fast=1`;
 
 const results = [];
 function check(name, ok, detail = '') {

@@ -9,7 +9,7 @@
  * This store never fetches sql-wasm.wasm from file://; P0-2 proved that fails.
  */
 (() => {
-  const DB_NAME = 'isekai-wasm-v2';
+  const DB_NAME = 'isekai-wasm-v5';
   const DB_VERSION = 1;
   const DATABASES = 'databases';
   const META = 'meta';
@@ -218,9 +218,8 @@
         } catch (e) {
           throw err('CORRUPT_DATABASE', 'cannot open stored database: ' + e.message);
         }
-        const before = CORE.q1(this.db, "SELECT value FROM schema_meta WHERE key = 'schema_version'");
-        CORE.ensureSchema(this.db, this._schemaSql());
-        created = !!(before && before.value === '4');
+        CORE.ensureSchema(this.db);
+        created = false;
       } else {
         this.db = new this.SQL.Database();
         this.db.exec('PRAGMA foreign_keys = ON');
@@ -315,7 +314,7 @@
       throw err('CORRUPT_DATABASE', 'cannot open import bundle: ' + e.message);
     }
     try {
-      CORE.ensureSchema(next, this._schemaSql());
+      CORE.ensureSchema(next);
       const integrity = CORE.q1(next, 'PRAGMA integrity_check');
       const value = integrity ? Object.values(integrity)[0] : null;
       if (value !== 'ok') throw err('CORRUPT_DATABASE', 'import integrity_check failed');

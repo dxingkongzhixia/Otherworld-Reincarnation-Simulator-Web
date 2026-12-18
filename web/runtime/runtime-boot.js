@@ -1,17 +1,17 @@
 /**
  * v5 entry bridge: install RuntimeContext + StoreCompat over a StorePort.
  *
- * Modes (v1 legacy storage is gone):
- *   (file://)     BrowserSqliteStore (sql.js + IndexedDB), v5 schema
- *   (http(s))     LocalSqliteStore (same-origin /api/v1/store/rpc)
- *   ?store=v4     BrowserSqliteStore forced
- *   ?store=local  LocalSqliteStore forced (file:// defaults to store_server.py 8794)
- *   ?store=remote RemoteSqliteStore (hosted API), login overlay
+ * Modes (v5 schema only; v1 and v4 storage are gone):
+ *   (file://)       BrowserSqliteStore (sql.js + IndexedDB), v5 schema
+ *   (http(s))       LocalSqliteStore (same-origin /api/v1/store/rpc)
+ *   ?store=browser  BrowserSqliteStore forced
+ *   ?store=local    LocalSqliteStore forced (file:// defaults to store_server.py 8794)
+ *   ?store=remote   RemoteSqliteStore (hosted API), login overlay
  *
  * Local/remote open failures fall back to BrowserSqliteStore (offline
- * IndexedDB), never to the removed v1 localStorage backend. Old v1
- * localStorage keys (isekai.meta.v1 / isekai.run.v1) are neither read nor
- * written. Classic script + IIFE.
+ * IndexedDB), never to removed legacy storage. Old v1 localStorage keys
+ * (isekai.meta.v1 / isekai.run.v1) and old v4 IndexedDB (isekai-wasm-v2)
+ * are neither read nor written. Classic script + IIFE.
  */
 (() => {
   if (!window.IsekaiRuntime || !window.StoreCompat) {
@@ -25,8 +25,8 @@
   const storeMode = window.IsekaiStoreMode
     ? window.IsekaiStoreMode.resolve(location.search)
     : ((params.get('store') === 'remote') ? 'remote'
-      : ((params.get('store') === 'v4') ? 'v4'
-        : (location.protocol === 'file:' ? 'v4' : 'local')));
+      : ((params.get('store') === 'browser') ? 'browser'
+        : (location.protocol === 'file:' ? 'browser' : 'local')));
 
   const UI_KEY = 'isekai.remote.ui.v1';
   const readRemoteUi = () => {
@@ -116,14 +116,14 @@
       })
       : target;
     detail = 'local v5';
-  } else if (storeMode === 'v4' && window.BrowserSqliteStore) {
+  } else if (storeMode === 'browser' && window.BrowserSqliteStore) {
     const target = browserPort();
-    window.__v4Store = target;
+    window.__browserStore = target;
     port = target;
     detail = 'v5 IndexedDB';
   } else if (window.BrowserSqliteStore) {
     const target = browserPort();
-    window.__v4Store = target;
+    window.__browserStore = target;
     port = target;
     detail = 'v5 IndexedDB';
   }

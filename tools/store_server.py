@@ -37,7 +37,6 @@ GUEST_ID = 'local-guest:main'
 ALLOWED_WORLDS = {'magic', 'xiuxian', 'city'}
 STORE_RPC_PATH = '/api/v1/store/rpc'
 SCHEMA_VERSION = '5'
-V4_TABLES = ['award_balls', 'award_rains', 'active_runs', 'plugin_state', 'used_codes', 'bond_roles', 'profile_state']
 
 
 def now():
@@ -213,145 +212,6 @@ def state_dumps(state):
     return json.dumps(state, ensure_ascii=False, separators=(',', ':'))
 
 
-def legacy_profile(con, profile_id, profile_row):
-    row = profile_row
-    roles = []
-    if table_exists(con, 'bond_roles'):
-        for r in q(con, 'SELECT * FROM bond_roles WHERE profile_id = ? ORDER BY role_id', (profile_id,)):
-            gift_max = to_int(row_get(r, 'gift_max', 10), 10)
-            roles.append({
-                'id': to_int(row_get(r, 'role_id')),
-                'name': text_of(row_get(r, 'name')),
-                'rank': text_of(row_get(r, 'rank')),
-                'level': to_int(row_get(r, 'level')),
-                'exp': to_int(row_get(r, 'exp')),
-                'giftMax': gift_max,
-                'giftNumberMax': gift_max,
-                'giftNumber': to_int(row_get(r, 'gift_number', 5), 5),
-            })
-    codes = []
-    if table_exists(con, 'used_codes'):
-        codes = [r['code'] for r in q(con, 'SELECT code FROM used_codes WHERE profile_id = ? ORDER BY code', (profile_id,))]
-    votes = parse_json(row_get(row, 'event_votes_json', '{}'), {})
-    profile = {
-        'level': to_int(row_get(row, 'level')),
-        'unExperience': to_int(row_get(row, 'un_experience')),
-        'useProgressExp': to_int(row_get(row, 'use_progress_exp')),
-        'attribute': to_int(row_get(row, 'attribute')),
-        'resetUnmber': to_int(row_get(row, 'reset_unmber', 1), 1),
-        'powerAtt': to_int(row_get(row, 'power_att')),
-        'wisdomAtt': to_int(row_get(row, 'wisdom_att')),
-        'physiqueAtt': to_int(row_get(row, 'physique_att')),
-        'familyAtt': to_int(row_get(row, 'family_att')),
-        'giftTalents': to_int(row_get(row, 'gift_talents')),
-        'giftsToday': to_int(row_get(row, 'gifts_today')),
-        'giftDay': text_of(row_get(row, 'gift_day')),
-        'unUsedTime': text_of(row_get(row, 'un_used_time')),
-        'eventVotes': votes if is_object(votes) else {},
-        'usedCodes': codes,
-        'roles': roles or blank_profile()['roles'],
-    }
-    return profile
-
-
-def legacy_active_run(con, profile_id):
-    if not table_exists(con, 'active_runs'):
-        return None
-    row = q1(con, 'SELECT * FROM active_runs WHERE profile_id = ?', (profile_id,))
-    if not row:
-        return None
-    return {
-        'world': text_of(row_get(row, 'world')),
-        'rootId': None if row_get(row, 'root_id') is None else str(row_get(row, 'root_id')),
-        'seed': None if row_get(row, 'seed') is None else to_int(row_get(row, 'seed')),
-        'save': {
-            'version': to_int(row_get(row, 'version', 1), 1),
-            'eventId': None if row_get(row, 'event_id') is None else str(row_get(row, 'event_id')),
-            'year': to_int(row_get(row, 'year')),
-            'ended': bool(row_get(row, 'ended')),
-            'str': to_int(row_get(row, 'str')), 'wit': to_int(row_get(row, 'wit')),
-            'physique': to_int(row_get(row, 'physique')), 'fam': to_int(row_get(row, 'fam')),
-            'phy': to_int(row_get(row, 'phy')), 'lick': to_int(row_get(row, 'lick')),
-            'agi': to_int(row_get(row, 'agi')), 'charm': to_int(row_get(row, 'charm')),
-            'site': to_int(row_get(row, 'site')), 'profession': to_int(row_get(row, 'profession')),
-        },
-        'extras': {
-            'talentIds': parse_json(row_get(row, 'talent_ids_json', '[]'), []),
-            'consumed': parse_json(row_get(row, 'consumed_json', '[]'), []),
-            'eventsPlayed': to_int(row_get(row, 'events_played')),
-            'history': parse_json(row_get(row, 'history_json', '[]'), []),
-        },
-    }
-
-
-def legacy_award_rain(con, profile_id):
-    if not table_exists(con, 'award_rains'):
-        return None
-    rain = q1(con, 'SELECT * FROM award_rains WHERE profile_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1', (profile_id,))
-    if not rain:
-        return None
-    balls = []
-    if table_exists(con, 'award_balls'):
-        balls = [{
-            'id': to_int(b['ball_id']), 'value': to_int(b['value']), 'kind': b['kind'], 'side': b['side'],
-            'collectedAt': b['collected_at'],
-        } for b in q(con, 'SELECT ball_id, value, kind, side, collected_at FROM award_balls WHERE rain_id = ? ORDER BY ball_id', (rain['id'],))]
-    return {
-        'id': str(rain['id']),
-        'seed': None if rain['seed'] is None else to_int(rain['seed']),
-        'level': to_int(rain['level']),
-        'totalExp': to_int(rain['total_exp']),
-        'collectedExp': to_int(rain['collected_exp']),
-        'status': rain['status'],
-        'balls': balls,
-    }
-
-
-def legacy_plugin_state(con, profile_id):
-    out = {}
-    if not table_exists(con, 'plugin_state'):
-        return out
-    for row in q(con, 'SELECT plugin_id, version, state_json FROM plugin_state WHERE profile_id = ? ORDER BY plugin_id', (profile_id,)):
-        out[row['plugin_id']] = {'version': to_int(row['version'], 1), 'state': parse_json(row['state_json'], {})}
-    return out
-
-
-def migrate_v4_to_v5(con):
-    """Migrate an open v4 connection to the v5 document-state schema."""
-    con.executescript(SCHEMA_V5.read_text(encoding='utf-8'))
-    con.execute('BEGIN IMMEDIATE')
-    try:
-        ts = now()
-        for profile in q(con, 'SELECT id, updated_at FROM profiles ORDER BY id'):
-            pid = profile['id']
-            ps = q1(con, 'SELECT * FROM profile_state WHERE profile_id = ?', (pid,)) if table_exists(con, 'profile_state') else None
-            state = {
-                'profile': legacy_profile(con, pid, ps),
-                'activeRun': legacy_active_run(con, pid),
-                'awardRain': legacy_award_rain(con, pid),
-                'pluginState': legacy_plugin_state(con, pid),
-            }
-            con.execute(
-                'INSERT OR REPLACE INTO save_state(profile_id, data_json, updated_at) VALUES (?, ?, ?)',
-                (pid, state_dumps(state), profile['updated_at'] or ts),
-            )
-        for table in V4_TABLES:
-            con.execute('DROP TABLE IF EXISTS ' + table)
-        con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('schema_version', ?)", (SCHEMA_VERSION,))
-        if not q1(con, 'SELECT 1 FROM schema_migrations WHERE version = 5'):
-            con.execute(
-                "INSERT OR REPLACE INTO schema_migrations(version, name, checksum, applied_at) VALUES (5, 'v4-to-v5-document-state', 'inline', ?)",
-                (ts,),
-            )
-        con.commit()
-    except Exception:
-        try:
-            con.rollback()
-        except Exception:
-            pass
-        raise
-
-
 def ensure_database(db_path, store_kind='local'):
     path = Path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -374,11 +234,8 @@ def ensure_database(db_path, store_kind='local'):
         version = q1(con, "SELECT value FROM schema_meta WHERE key='schema_version'")
         if not version:
             raise StoreError('MIGRATION_REQUIRED', 'schema_version missing', 409)
-        if version['value'] == '4':
-            migrate_v4_to_v5(con)
-            return
         if version['value'] != SCHEMA_VERSION:
-            raise StoreError('MIGRATION_REQUIRED', 'database schema is %s, expected %s' % (version['value'], SCHEMA_VERSION), 409)
+            raise StoreError('MIGRATION_REQUIRED', 'database schema is %s, expected %s (v4 and older saves are discarded)' % (version['value'], SCHEMA_VERSION), 409)
     finally:
         con.close()
 
@@ -668,9 +525,6 @@ class Store(object):
                 con.close()
                 # Validate/replace using a separate migrate-able connection.
                 version = q1(check, "SELECT value FROM schema_meta WHERE key='schema_version'")
-                if version and version['value'] == '4':
-                    migrate_v4_to_v5(check)
-                    version = q1(check, "SELECT value FROM schema_meta WHERE key='schema_version'")
                 if not version or version['value'] != SCHEMA_VERSION:
                     raise StoreError('VALIDATION_FAILED', 'import bundle is not schema v5')
                 if q1(check, 'PRAGMA integrity_check')[0] != 'ok':

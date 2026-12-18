@@ -1,5 +1,5 @@
 /**
- * LocalSqliteStore: StorePort client for tools/store_server.py (v4 JSON-RPC).
+ * LocalSqliteStore: StorePort client for tools/store_server.py (v5 JSON-RPC).
  * Classic script; loaded by web/index.html only for `?store=local`.
  */
 (() => {

@@ -29,7 +29,7 @@ try {
   // 1. Default headless/webdriver skips intro so existing e2e stay fast.
   const fastPage = await browser.newPage();
   await fastPage.setViewport({ width: 480, height: 900 });
-  await fastPage.goto(BASE + '?store=v4', { waitUntil: 'load' });
+  await fastPage.goto(BASE + '?store=browser', { waitUntil: 'load' });
   await sleep(250);
   assert.equal(await fastPage.$eval('.screen.active', (el) => el.id), 'screen-home',
     'default webdriver run should skip boot intro');
@@ -41,7 +41,7 @@ try {
   // 2. ?intro=0 explicitly skips.
   const skipPage = await browser.newPage();
   await skipPage.setViewport({ width: 480, height: 900 });
-  await skipPage.goto(BASE + '?store=v4&intro=0', { waitUntil: 'load' });
+  await skipPage.goto(BASE + '?store=browser&intro=0', { waitUntil: 'load' });
   await sleep(200);
   assert.equal(await skipPage.$eval('.screen.active', (el) => el.id), 'screen-home', '?intro=0 skips intro');
   await skipPage.close();
@@ -50,7 +50,7 @@ try {
   const page = await browser.newPage();
   await page.setViewport({ width: 480, height: 900 });
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(BASE + '?store=v4&intro=1', { waitUntil: 'load' });
+  await page.goto(BASE + '?store=browser&intro=1', { waitUntil: 'load' });
   const t0 = Date.now();
   await page.waitForFunction(() => document.querySelector('.screen.active')?.id === 'screen-advice', { timeout: 2000 });
   const advice = await page.evaluate(() => {

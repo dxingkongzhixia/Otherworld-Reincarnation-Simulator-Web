@@ -69,10 +69,6 @@
     }
   }
 
-  function tableExists(db, name) {
-    return !!q1(db, "SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ?", [name]);
-  }
-
   function blankRole(id, rank) {
     return {
       id, name: '白洛竹', rank, level: 0, exp: 0,
@@ -422,133 +418,13 @@
     run(db, "INSERT OR REPLACE INTO schema_migrations(version, name, checksum, applied_at) VALUES (5, 'schema-v5', 'inline', ?)", [ts]);
   }
 
-  function legacyProfile(db, profileId, profileRow) {
-    const row = profileRow || {};
-    const roles = tableExists(db, 'bond_roles')
-      ? q(db, 'SELECT * FROM bond_roles WHERE profile_id = ? ORDER BY role_id', [profileId]).map((r) => ({
-        id: toInt(r.role_id), name: r.name == null ? '' : String(r.name), rank: r.rank == null ? '' : String(r.rank),
-        level: toInt(r.level), exp: toInt(r.exp),
-        giftMax: toInt(r.gift_max, 10),
-        giftNumberMax: toInt(r.gift_max, 10),
-        giftNumber: r.gift_number == null ? 5 : toInt(r.gift_number, 5),
-      }))
-      : [];
-    const usedCodes = tableExists(db, 'used_codes')
-      ? q(db, 'SELECT code FROM used_codes WHERE profile_id = ? ORDER BY code', [profileId]).map((r) => r.code)
-      : [];
-    const profile = {
-      level: toInt(row.level),
-      unExperience: toInt(row.un_experience),
-      useProgressExp: toInt(row.use_progress_exp),
-      attribute: toInt(row.attribute),
-      resetUnmber: row.reset_unmber == null ? 1 : toInt(row.reset_unmber, 1),
-      powerAtt: toInt(row.power_att),
-      wisdomAtt: toInt(row.wisdom_att),
-      physiqueAtt: toInt(row.physique_att),
-      familyAtt: toInt(row.family_att),
-      giftTalents: toInt(row.gift_talents),
-      giftsToday: toInt(row.gifts_today),
-      giftDay: row.gift_day == null ? '' : String(row.gift_day),
-      unUsedTime: row.un_used_time == null ? '' : String(row.un_used_time),
-      eventVotes: isObject(parseJson(row.event_votes_json, {})) ? parseJson(row.event_votes_json, {}) : {},
-      usedCodes,
-      roles,
-    };
-    if (!Array.isArray(profile.roles) || profile.roles.length === 0) profile.roles = blankProfile().roles;
-    return profile;
-  }
-
-  function legacyActiveRun(db, profileId) {
-    if (!tableExists(db, 'active_runs')) return null;
-    const row = q1(db, 'SELECT * FROM active_runs WHERE profile_id = ?', [profileId]);
-    if (!row) return null;
-    return {
-      world: row.world,
-      rootId: row.root_id == null ? null : String(row.root_id),
-      seed: row.seed == null ? null : toInt(row.seed),
-      save: {
-        version: toInt(row.version, 1),
-        eventId: row.event_id == null ? null : String(row.event_id),
-        year: toInt(row.year),
-        ended: Boolean(row.ended),
-        str: toInt(row.str), wit: toInt(row.wit), physique: toInt(row.physique), fam: toInt(row.fam),
-        phy: toInt(row.phy), lick: toInt(row.lick), agi: toInt(row.agi), charm: toInt(row.charm),
-        site: toInt(row.site), profession: toInt(row.profession),
-      },
-      extras: {
-        talentIds: parseJson(row.talent_ids_json, []),
-        consumed: parseJson(row.consumed_json, []),
-        eventsPlayed: toInt(row.events_played),
-        history: parseJson(row.history_json, []),
-      },
-    };
-  }
-
-  function legacyAwardRain(db, profileId) {
-    if (!tableExists(db, 'award_rains')) return null;
-    const rain = q1(db, 'SELECT * FROM award_rains WHERE profile_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1', [profileId]);
-    if (!rain) return null;
-    const balls = tableExists(db, 'award_balls')
-      ? q(db, 'SELECT ball_id, value, kind, side, collected_at FROM award_balls WHERE rain_id = ? ORDER BY ball_id', [rain.id]).map((b) => ({
-        id: toInt(b.ball_id), value: toInt(b.value), kind: b.kind, side: b.side,
-        collectedAt: b.collected_at == null ? null : b.collected_at,
-      }))
-      : [];
-    return {
-      id: String(rain.id),
-      seed: rain.seed == null ? null : toInt(rain.seed),
-      level: toInt(rain.level),
-      totalExp: toInt(rain.total_exp),
-      collectedExp: toInt(rain.collected_exp),
-      status: rain.status,
-      balls,
-    };
-  }
-
-  function legacyPluginState(db, profileId) {
-    const out = {};
-    if (!tableExists(db, 'plugin_state')) return out;
-    for (const row of q(db, 'SELECT plugin_id, version, state_json FROM plugin_state WHERE profile_id = ? ORDER BY plugin_id', [profileId])) {
-      out[row.plugin_id] = { version: toInt(row.version, 1), state: parseJson(row.state_json, {}) };
-    }
-    return out;
-  }
-
-  function migrateV4(db) {
-    tx(db, () => {
-      run(db,
-        'CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, checksum TEXT NOT NULL, applied_at TEXT NOT NULL)');
-      run(db,
-        'CREATE TABLE IF NOT EXISTS save_state (profile_id TEXT PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE, data_json TEXT NOT NULL DEFAULT \'{}\', updated_at TEXT NOT NULL)');
-      const ts = now();
-      for (const profile of q(db, 'SELECT id, updated_at FROM profiles ORDER BY id')) {
-        const pid = profile.id;
-        const ps = tableExists(db, 'profile_state') ? q1(db, 'SELECT * FROM profile_state WHERE profile_id = ?', [pid]) : null;
-        const state = {
-          profile: legacyProfile(db, pid, ps),
-          activeRun: legacyActiveRun(db, pid),
-          awardRain: legacyAwardRain(db, pid),
-          pluginState: legacyPluginState(db, pid),
-        };
-        writeState(db, pid, state, profile.updated_at || ts);
-      }
-      for (const table of ['award_balls', 'award_rains', 'active_runs', 'plugin_state', 'used_codes', 'bond_roles', 'profile_state']) {
-        run(db, 'DROP TABLE IF EXISTS ' + table);
-      }
-      run(db, "INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('schema_version', ?)", [SCHEMA_VERSION]);
-      run(db, "INSERT OR REPLACE INTO schema_migrations(version, name, checksum, applied_at) VALUES (5, 'v4-to-v5-document-state', 'inline', ?)", [ts]);
-    });
-  }
-
-  function ensureSchema(db, schemaSql) {
+  function ensureSchema(db) {
     const version = q1(db, "SELECT value FROM schema_meta WHERE key = 'schema_version'");
     if (!version) throw err('MIGRATION_REQUIRED', 'database has no schema_version');
-    if (version.value === SCHEMA_VERSION) return SCHEMA_VERSION;
-    if (version.value === '4') {
-      migrateV4(db);
-      return SCHEMA_VERSION;
+    if (version.value !== SCHEMA_VERSION) {
+      throw err('MIGRATION_REQUIRED', 'database schema is not v5: ' + version.value + ' (v4 and older saves are discarded)');
     }
-    throw err('MIGRATION_REQUIRED', 'database schema is not v5: ' + version.value);
+    return SCHEMA_VERSION;
   }
 
   window.IsekaiSqliteCore = {

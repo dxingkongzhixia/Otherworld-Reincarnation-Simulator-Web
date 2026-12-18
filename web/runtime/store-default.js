@@ -1,26 +1,25 @@
 /**
- * Store mode resolver (v5; v1 legacy storage removed).
+ * Store mode resolver (v5 only; v1 and v4 storage are gone).
  *
- * The double-click entry (`file://`) defaults to v4 browser storage (sql.js +
- * IndexedDB); a served page (`http(s)`) defaults to `local` (same-origin
- * /api/v1/store/rpc mounted by tools/serve.py). `?store=v4|local|remote`
- * overrides; a remembered v4/local choice beats the protocol default.
+ * The double-click entry (`file://`) defaults to `browser` (BrowserSqliteStore:
+ * sql.js + IndexedDB); a served page (`http(s)`) defaults to `local` (same-origin
+ * /api/v1/store/rpc mounted by tools/serve.py). `?store=browser|local|remote`
+ * overrides; a remembered browser/local choice beats the protocol default.
  *
- * This single resolver is used by runtime-boot.js and tests. Legacy values
- * (`v1`, `dualwrite`) are ignored and fall back to the protocol default.
- * Classic script + IIFE so the page still works from file://.
+ * Legacy query/memory values (`v1`, `v4`, `dualwrite`) are ignored and fall
+ * back to the protocol default. Classic script + IIFE so file:// works.
  */
 (() => {
   const KEY = 'isekai.store.mode';
-  const VALID = ['v4', 'local', 'remote'];
-  const REMEMBERED = ['v4', 'local'];
+  const VALID = ['browser', 'local', 'remote'];
+  const REMEMBERED = ['browser', 'local'];
 
   function readRemembered() {
     try { return localStorage.getItem(KEY); } catch (e) { return null; }
   }
 
   function defaultMode() {
-    return location.protocol === 'file:' ? 'v4' : 'local';
+    return location.protocol === 'file:' ? 'browser' : 'local';
   }
 
   function resolve(search, remembered) {

@@ -169,7 +169,7 @@ async function main() {
   assert.equal(imported.snapshot.revision, 3);
   assert.equal(imported.snapshot.profile.unExperience, 108);
 
-  // StoreCompat still hands recordLife a flat v1 payload; the v4 core must
+  // StoreCompat still hands recordLife a flat payload; the v5 core must
   // accept both {life, events} and the legacy flat shape.
   const flatLife = await browser2.recordLife(Object.assign({}, life.life, {
     events: life.events,

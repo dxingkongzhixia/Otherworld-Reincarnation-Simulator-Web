@@ -1,7 +1,6 @@
 # ADR-0106：废弃 v1 存储并升级 v5 文档型存档
 
-- 状态：已接受
-- 日期：2026-12-18
+- 状态：已接受；其中 v4→v5 自动迁移与 `v4` 模式名已被 ADR-0107 取代（v4 亦全盘丢弃）
 - 关联：`db/schema-v5.sql`、`web/adapters/store/*`、`web/compat/*`、`web/runtime/*`、`tools/serve.py`、`tools/store_server.py`、`server/api_v1.py`、`tools/backup_hosted.py`、`tools/restore_hosted.py`、`docs/HANDOVER.md`
 
 ## 背景

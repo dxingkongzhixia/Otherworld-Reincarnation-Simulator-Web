@@ -2,8 +2,8 @@ import { CHROME, E2E_DEPS } from './paths.mjs';
 /**
  * P5 local entry E2E + ADR-0061 http default: play one full life through a bare
  * `http://127.0.0.1:PORT/` served by `tools/serve.py` (no `?store=` and no
- * `?localBase=`). The page must resolve to `local`, use the same-origin v4 store
- * RPC that serve.py now mounts, and land run/lives/award rain in the v4 SQLite
+ * `?localBase=`). The page must resolve to `local`, use the same-origin v5 store
+ * RPC that serve.py now mounts, and land run/lives/award rain in the v5 SQLite
  * database only — nothing mirrored to legacy localStorage or the v3 database.
  */
 import assert from 'node:assert/strict';
@@ -52,7 +52,7 @@ try {
     } catch (e) { /* retry */ }
     await sleep(100);
   }
-  assert.equal(ready, true, 'serve.py did not start with the v4 store RPC mounted');
+  assert.equal(ready, true, 'serve.py did not start with the v5 store RPC mounted');
 
   browser = await puppeteer.launch({
     executablePath: CHROME,

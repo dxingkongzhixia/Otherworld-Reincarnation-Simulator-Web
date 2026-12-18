@@ -212,7 +212,7 @@ try {
   const client = await page.createCDPSession();
 
   // v5: clean browser guest state; there is no v1 localStorage save to seed.
-  await page.goto(DEFAULT_PAGE + '?store=v4&fast=1', { waitUntil: 'load' });
+  await page.goto(DEFAULT_PAGE + '?store=browser&fast=1', { waitUntil: 'load' });
   await page.waitForFunction(() => window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
   await page.evaluate(() => {
     localStorage.removeItem('isekai.remote.session.v1');

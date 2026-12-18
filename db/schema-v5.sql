@@ -9,7 +9,7 @@
 --   5. hosted 的 accounts / auth_* 表属于服务端认证域，不改变游戏数据结构。
 --
 -- 用法：浏览器/本地通过 sqlite-core / store_server 的 ensure_schema 初始化，
---       hosted 在 server/api_v1.py 启动时执行；旧 v4 库会自动迁移到 v5。
+--       hosted 在 server/api_v1.py 启动时执行；v4 及更早的存档已全盘废弃，不迁移。
 
 PRAGMA foreign_keys = ON;
 

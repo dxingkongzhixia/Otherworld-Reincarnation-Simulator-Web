@@ -1,8 +1,8 @@
 /**
- * v5 offline entry test (file://): BrowserSqliteStore (sql.js + IndexedDB)
+ * browser offline entry test (file://): BrowserSqliteStore (sql.js + IndexedDB)
  * creates a schema v5 snapshot, persists profile + activeRun across reloads,
  * and never writes the removed v1 localStorage save keys. `?store=v1` now
- * falls back to the protocol default (v4) instead of a legacy backend.
+ * falls back to the protocol default (browser) instead of a legacy backend.
  */
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -16,7 +16,7 @@ const puppeteer = require('puppeteer-core');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
 const DEFAULT_PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href;
-const V4_PAGE = DEFAULT_PAGE + '?store=v4&fast=1';
+const BROWSER_PAGE = DEFAULT_PAGE + '?store=browser&fast=1';
 
 const RUN = {
   world: 'magic',
@@ -42,10 +42,10 @@ try {
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
-  await page.goto(V4_PAGE, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__v4Store && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
+  await page.goto(BROWSER_PAGE, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__browserStore && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
   const initial = await page.evaluate(async () => {
-    const snap = await window.__v4Store.loadSnapshot();
+    const snap = await window.__browserStore.loadSnapshot();
     return {
       mode: window.IsekaiStoreMode.resolve(),
       backend: window.Store.backend,
@@ -58,7 +58,7 @@ try {
       legacyRun: localStorage.getItem('isekai.run.v1'),
     };
   });
-  assert.equal(initial.mode, 'v4');
+  assert.equal(initial.mode, 'browser');
   assert.equal(initial.backend, 'sqlite');
   assert.equal(initial.formatVersion, 5);
   assert.ok(Number.isInteger(initial.revision) && initial.revision >= 0);
@@ -85,7 +85,7 @@ try {
     await window.Store.flush();
   }, RUN);
   const written = await page.evaluate(async () => {
-    const snap = await window.__v4Store.loadSnapshot();
+    const snap = await window.__browserStore.loadSnapshot();
     return {
       level: snap.profile.level,
       codes: snap.profile.usedCodes,
@@ -105,13 +105,13 @@ try {
   assert.equal(written.legacyRun, null);
 
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.__v4Store && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
+  await page.waitForFunction(() => window.__browserStore && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
   await page.waitForFunction(() => {
     const b = document.querySelector('#btn-resume');
     return b && !b.hidden;
   }, { timeout: 8000 });
   const reloaded = await page.evaluate(async () => {
-    const snap = await window.__v4Store.loadSnapshot();
+    const snap = await window.__browserStore.loadSnapshot();
     return {
       level: window.Meta.data.level,
       unExperience: window.Meta.data.unExperience,
@@ -135,12 +135,12 @@ try {
   assert.equal(reloaded.legacyMeta, null);
   assert.equal(reloaded.legacyRun, null);
 
-  // Removed ?store=v1 query falls back to the protocol default (v4), reading
+  // Removed ?store=v1 query falls back to the protocol default (browser), reading
   // the same v5 browser save and still refusing to create legacy keys.
   await page.goto(DEFAULT_PAGE + '?store=v1&fast=1', { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__v4Store && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
+  await page.waitForFunction(() => window.__browserStore && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
   const pinned = await page.evaluate(async () => {
-    const snap = await window.__v4Store.loadSnapshot();
+    const snap = await window.__browserStore.loadSnapshot();
     return {
       resolved: window.IsekaiStoreMode.resolve(),
       valid: window.IsekaiStoreMode.VALID,
@@ -151,16 +151,16 @@ try {
       legacyRun: localStorage.getItem('isekai.run.v1'),
     };
   });
-  assert.equal(pinned.resolved, 'v4', 'removed ?store=v1 must resolve to the protocol default');
-  assert.deepEqual(pinned.valid, ['v4', 'local', 'remote']);
-  assert.equal(pinned.storageMode, 'v4');
+  assert.equal(pinned.resolved, 'browser', 'removed ?store=v1 must resolve to the protocol default');
+  assert.deepEqual(pinned.valid, ['browser', 'local', 'remote']);
+  assert.equal(pinned.storageMode, 'browser');
   assert.equal(pinned.level, 5);
   assert.equal(pinned.hasLegacy, false, 'legacy v1/dualwrite ports must not exist');
   assert.equal(pinned.legacyMeta, null);
   assert.equal(pinned.legacyRun, null);
   assert.equal(errors.length, 0, errors.join(' | '));
 
-  console.log('V4 ENTRY TEST PASS');
+  console.log('BROWSER ENTRY TEST PASS');
 } finally {
   await browser.close();
 }

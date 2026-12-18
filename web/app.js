@@ -40,7 +40,7 @@ const ui = window.AppUI.create({ state });
 /**
  * run checkpoint 的唯一调度者：
  *  - markRun 在所有后端都 eager（0ms）：当前这一世必须扛得住立刻刷新/关页。
- *    实测 v4 一次 checkpoint 约 2–4ms；若设 400ms，事件后 400ms 内刷新会回退到
+ *    实测 v5 一次 checkpoint 约 2–4ms；若设 400ms，事件后 400ms 内刷新会回退到
  *    上一条事件（pagehide 的 async flush 赶不上 IndexedDB 在 unload 前完成）。
  *  - 普通 profile/plugin checkpoint 按后端防抖：v5 的 browser·local·remote 统一 400ms。
  *  - pagehide / visibilitychange 作为同一 tick 的兜底 flush；endLife 用 critical

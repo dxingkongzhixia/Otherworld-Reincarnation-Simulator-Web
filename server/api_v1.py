@@ -46,7 +46,7 @@ sys.path.insert(0, str(PROJECT_ROOT / 'tools'))
 from store_server import (  # noqa: E402
     Store, StoreError, q1, q, now, parse_json, text_of, to_int,
     SCHEMA_V5, SCHEMA_VERSION, table_columns as _store_table_columns,
-    migrate_v4_to_v5, state_dumps, blank_state, merge_profile,
+    state_dumps, blank_state, merge_profile,
 )
 
 try:
@@ -664,10 +664,8 @@ class Api(object):
             version = q1(con, "SELECT value FROM schema_meta WHERE key='schema_version'")
             if not version:
                 raise StoreError('MIGRATION_REQUIRED', 'database has no schema_version', 409)
-            if version['value'] == '4':
-                migrate_v4_to_v5(con)
-            elif version['value'] != SCHEMA_VERSION:
-                raise StoreError('MIGRATION_REQUIRED', 'database is not v5', 409)
+            if version['value'] != SCHEMA_VERSION:
+                raise StoreError('MIGRATION_REQUIRED', 'database is not v5 (v4 and older saves are discarded)', 409)
             con.executescript(AUTH_SCHEMA)
             # ADR-0058: a database written before the CSRF column existed must
             # not orphan the sessions already in it, so backfill one token each.
@@ -1068,9 +1066,6 @@ class Api(object):
                 if integrity != 'ok':
                     raise StoreError('CORRUPT_DATABASE', 'import integrity_check failed', 400)
                 version = q1(con, "SELECT value FROM schema_meta WHERE key='schema_version'")
-                if version and version['value'] == '4':
-                    migrate_v4_to_v5(con)
-                    version = q1(con, "SELECT value FROM schema_meta WHERE key='schema_version'")
                 if not version or version['value'] != SCHEMA_VERSION:
                     raise StoreError('VALIDATION_FAILED', 'import bundle is not schema v5', 400)
                 profile = q1(con, 'SELECT * FROM profiles LIMIT 1')

@@ -10,7 +10,7 @@
  * Two kinds of marks, two debounce rules:
  *   - run checkpoints (`markRun`) are EAGER (0 ms) on every backend. The active
  *     run is the user's current progress and must survive an immediate
- *     refresh/close. Measured on v4 BrowserSqliteStore: one checkpoint takes
+ *     refresh/close. Measured on v5 BrowserSqliteStore: one checkpoint takes
  *     ~2-4 ms; a 400 ms window loses the last event on refresh (pagehide's
  *     async flush cannot finish an IndexedDB write before unload), which is a
  *     behavior regression against the pre-coordinator per-event commit. So the

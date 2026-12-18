@@ -1,6 +1,6 @@
 import { CHROME, E2E_DEPS } from './paths.mjs';
 /**
- * P5 v4 entry E2E: play one full life through `index.html?store=v4`.
+ * P5 browser entry E2E: play one full life through `index.html?store=browser`.
  * Asserts the run and life history land in BrowserSqliteStore (IndexedDB) and
  * that ADR-0061 (M6) stops mirroring anything back into legacy localStorage.
  */
@@ -13,7 +13,7 @@ const puppeteer = require('puppeteer-core');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
-const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=v4&fast=1';
+const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=browser&fast=1';
 const world = process.argv[2] || 'xiuxian';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -35,7 +35,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
   await page.goto(PAGE, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__v4Store && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
+  await page.waitForFunction(() => window.__browserStore && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
 
   const active = async () => page.$eval('.screen.active', (el) => el.id).catch(() => 'none');
   if ((await active()) !== 'screen-home') fail('did not start on home');
@@ -83,13 +83,13 @@ try {
     return window.Store.flush();
   });
   await page.waitForFunction(async () => {
-    const lives = await window.__v4Store.listLives();
+    const lives = await window.__browserStore.listLives();
     return lives.length >= 1;
   }, { timeout: 15000 });
 
   const result = await page.evaluate(async () => {
-    const snap = await window.__v4Store.loadSnapshot();
-    const lives = await window.__v4Store.listLives();
+    const snap = await window.__browserStore.loadSnapshot();
+    const lives = await window.__browserStore.listLives();
     return {
       backend: window.Store.backend,
       formatVersion: snap.formatVersion,
@@ -105,8 +105,8 @@ try {
   if (result.backend !== 'sqlite') fail('backend not sqlite: ' + result.backend);
   if (result.formatVersion !== 5) fail('snapshot is not v5: ' + result.formatVersion);
   if (result.activeRun) fail('active run was not cleared after death');
-  if (result.lives < 1) fail('life history was not written to v4');
-  if (!result.awardRain) fail('award rain was not written to v4');
+  if (result.lives < 1) fail('life history was not written to v5');
+  if (!result.awardRain) fail('award rain was not written to v5');
   if (result.awardRain.status !== 'pending') fail('award rain status mismatch: ' + result.awardRain.status);
   if (result.lifeWorld !== world) fail('life world mismatch: ' + result.lifeWorld);
   if (result.legacyMeta !== null) fail('v1 legacy meta localStorage must not be written');
@@ -114,7 +114,7 @@ try {
   if (errors.length) fail('page errors: ' + errors.join(' | '));
 
   console.log(`events=${clicks} choices=${choices} lives=${result.lives} level=${result.level}`);
-  console.log('V4 E2E PASS');
+  console.log('BROWSER E2E PASS');
 } finally {
   await browser.close();
 }

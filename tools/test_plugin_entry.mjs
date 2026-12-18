@@ -8,7 +8,7 @@
  *   disable → uninstall, live capabilities (session/history/storage/notify/net
  *   whitelist) and reload persistence (plugin_state in BrowserSqliteStore +
  *   plugin source in IndexedDB + auto-resume of an enabled plugin).
- *   A final stale `?store=v1` page resolves to the protocol default (v4) and
+ *   A final stale `?store=v1` page resolves to the protocol default (browser) and
  *   confirms plugin_state persistence has no v1 fallback path.
  *
  * Phase B — real entry: copies the ACTUAL web/index.html into _tmp, adds a
@@ -370,7 +370,7 @@ async function runPhaseA() {
     assert.equal(mount.stateStoreIsCompatAdapter, true, 'plugin_state should go through window.Store.adapter');
     assert.equal(mount.sourceStore, true);
     assert.equal(mount.persistence.persistent, true, JSON.stringify(mount.persistence));
-    assert.equal(mount.hintHidden, true, 'no non-persistent hint expected on v4');
+    assert.equal(mount.hintHidden, true, 'no non-persistent hint expected on v5');
     assert.equal(mount.contextAi, false, 'AI must stay off for plugins');
     assert.equal(mount.contextPlugins, true);
     assert.equal(mount.runtimeMode, 'standalone');
@@ -555,7 +555,7 @@ async function runPhaseA() {
     assert.equal(snap.list.length, 0);
     assert.equal(snap.sourceCount, 0);
 
-    /* 10. stale ?store=v1 resolves to v4; plugin_state has no legacy fallback */
+    /* 10. stale ?store=v1 resolves to browser; plugin_state has no legacy fallback */
     const v1Page = await browser.newPage();
     const v1Errors = collectErrors(v1Page);
     await v1Page.goto(pathToFileURL(harness).href + '?store=v1', { waitUntil: 'load', timeout: 60000 });
@@ -571,7 +571,7 @@ async function runPhaseA() {
         resolved: window.IsekaiStoreMode.resolve(),
       };
     });
-    assert.equal(v1State.resolved, 'v4', '?store=v1 must resolve to the v4 protocol default');
+    assert.equal(v1State.resolved, 'browser', '?store=v1 must resolve to the browser protocol default');
     assert.equal(v1State.mode, 'standalone', 'stale v1 harness runs on the standalone v5 runtime');
     assert.equal(v1State.persistent, true, 'v5 BrowserSqliteStore persists plugin_state');
     assert.equal(v1State.hint, null, 'no legacy non-persistent hint should appear');

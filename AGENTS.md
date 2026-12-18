@@ -9,15 +9,14 @@
 
 - `source/` 里的 APK 是**原始输入，永不修改**
 - 其余目录都是可重新生成的派生物，或用它做的复刻实现
-- 网页版在 `web/`，**v1 存储已于 ADR-0106 正式废弃**（旧 `isekai.meta.v1` / `isekai.run.v1` localStorage 与 v3 `serve.py` `/api/*` 不读、不写、不迁移）；当前为 **v5 单一 Schema**（`db/schema-v5.sql`），`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}` 一份 JSON，`lives` / `life_events` 保留关系表：
-  - 双击 `web/index.html`（`file://`）→ **默认 v4 模式名、v5 schema**：`BrowserSqliteStore`（sql.js + IndexedDB `isekai-wasm-v2`），无构建、无服务器、无网络依赖；不再导入 v1 localStorage
-  - `python tools/serve.py`（`http://`）→ **页面默认 local**：同源 `POST /api/v1/store/rpc`，落 `saves/isekai-v5.db`（`--db` 可换）；`serve.py` 只保留静态托管、`GET /api/health` 和该 RPC，v1 `/api/save|run|life|lives` 已删除；本地 RPC 不可达时回退 `BrowserSqliteStore`（离线 IndexedDB），不再回退 v1
+- 网页版在 `web/`，**v1 与 v4 存储均已正式废弃（ADR-0106 / ADR-0107）**：旧 v1 localStorage（`isekai.meta.v1` / `isekai.run.v1`）、v3/v4 SQLite、旧 v4 IndexedDB（`isekai-wasm-v2`）与 v4 导出包均不读、不写、不迁移；当前只有 **v5 单一 Schema**（`db/schema-v5.sql`），`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}` 一份 JSON，`lives` / `life_events` 保留关系表：
+  - 双击 `web/index.html`（`file://`）→ **默认 `browser` 模式**：`BrowserSqliteStore`（sql.js + IndexedDB `isekai-wasm-v5`），无构建、无服务器、无网络依赖
+  - `python tools/serve.py`（`http://`）→ **页面默认 local**：同源 `POST /api/v1/store/rpc`，落 `saves/isekai-v5.db`（`--db` 可换）；`serve.py` 只保留静态托管、`GET /api/health` 和该 RPC，v1 `/api/save|run|life|lives` 已删除；本地 RPC 不可达时回退 `BrowserSqliteStore`（离线 IndexedDB），不再回退 v1/v4
   - 页面页脚会显示当前存储；`file://` 离线 IndexedDB 与 `http(s)` local RPC 两条路都必须能跑，别只保一条
-  - 显式入口：`?store=v4` 强制浏览器 v5、`?store=local` 用 local v5（`http(s)` 同源 RPC，`file://` 连 `tools/store_server.py`，也可 `?localBase=`）、`?store=remote` 用 `server/api_v1.py` 的云端库并显示登录/绑定浮层；`?store=v1` / `?dualwrite=1` 已移除并回落到协议默认（`file://` v4，`http(s)` local）
-  - 模式判定仍只有一处实现：`web/runtime/store-default.js` 的 `window.IsekaiStoreMode.resolve()`，优先级为 `显式 ?store= > 记忆 v4/local > 协议默认`；改默认值改这个文件，别在 `index.html` 或 `runtime-boot.js` 里各写一份
+  - 显式入口：`?store=browser` 强制浏览器 v5、`?store=local` 用 local v5（`http(s)` 同源 RPC，`file://` 连 `tools/store_server.py`，也可 `?localBase=`）、`?store=remote` 用 `server/api_v1.py` 的云端库并显示登录/绑定浮层；`?store=v1` / `?store=v4` / `?dualwrite=1` 已移除并回落到协议默认（`file://` browser，`http(s)` local）
+  - 模式判定仍只有一处实现：`web/runtime/store-default.js` 的 `window.IsekaiStoreMode.resolve()`，优先级为 `显式 ?store= > 记忆 browser/local > 协议默认`；改默认值改这个文件，别在 `index.html` 或 `runtime-boot.js` 里各写一份
   - `?store=remote` 的会话凭证（ADR-0058）是服务端下发的 `HttpOnly` cookie（`isekai_at` / `isekai_rt`），**页面读不到、任何地方都不存**：响应体不含 access/refresh token，`runtime-boot.js` 开机还会删掉历史遗留的 `localStorage['isekai.remote.session.v1']`。非敏感状态存 `isekai.remote.ui.v1`（`baseUrl` / `displayName` / `sessionId` / `expiresAt`），写入路径会显式 `delete` token 字段。**不要把 token 加回 localStorage**，也不要把 hosted 提升判定改回「先提升、open 失败再回退」——那会让每个从未登录的 profile 首屏白发一对 401 并写进用户控制台；现在是由 `ui.sessionId` 提示位闸住是否提升
   - hosted 会话有效时，主页必须看得见**常驻登出入口**（ADR-0059）：`#remote-account` 状态条（`云端 · 名字 · 退出云端`）由 `web/remote-auth.js` 点亮。别把它改回「只有登录浮层里能登出」——浮层一确认会话就 `hidden = true`，那等于登录后登不出去；也别把观察窗口改回 10 秒就 `clearInterval`，慢网络下会话最终 open 时状态条会永远点不亮。名字取不到也要显示控件，它的作用是「能登出」而不是好看
-  - 模式判定只有一处实现：`web/runtime/store-default.js` 的 `window.IsekaiStoreMode.resolve()`，优先级为 `显式 ?store= > ?dualwrite=1 > 记忆 > 协议默认`；改默认值改这个文件，别在 `index.html` 或 `runtime-boot.js` 里各写一份
 
 ## 2. 目录职责
 
@@ -63,12 +62,12 @@
    - 入口只加载 `web/core/engine/` + `web/core/meta/`（`web/engine.js` / `web/meta.js` 旧副本已删除，ADR-0062）；改玩法逻辑只改 core 两处，并更新 `test_core_equivalence.mjs` 的行为摘要
    - 应用入口 `web/app.js` 只做装配，屏幕/渲染/事件在 `web/app/{ui,play,meta-ui}.js`；run checkpoint 的唯一调度者是 `web/app/checkpoint-coordinator.js`（run 全后端 eager，profile/plugin 按后端 0/400ms debounce）
    - `window.Store` 现在是 **StoreCompat facade**，底层是 v5 `StorePort`（`BrowserSqliteStore` / `LocalSqliteStore` / `RemoteSqliteStore`）；改存储路径要同时看 `web/runtime/runtime-boot.js`、`web/compat/store-compat.js`、`web/compat/fallback-store-port.js` 和 `web/adapters/store/*`
-   - **v1 存储文件已删除（ADR-0106）**：`web/store.js`、`web/store-mode.js`、`web/compat/legacy-store-port.js`、`web/compat/dual-write-store-port.js`、`db/schema.sql`、`db/schema-v4.sql`（迁移夹具在 `tools/fixtures/schema-v4.sql`）、`tools/migrate_v3_v4.py`；不要再把旧 localStorage 双写/迁移逻辑加回来
-   - 当前入口：`file://` 默认 `BrowserSqliteStore`；`http(s)` 默认 `LocalSqliteStore`（同源 RPC）；local/remote 打开失败由 `FallbackStorePort` 回退 `BrowserSqliteStore`；`?store=v1` 与 `?dualwrite=1` 不再生效（回落协议默认）
-   - **v5 数据库（`db/schema-v5.sql`）**：`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}` 一份 JSON，`lives` / `life_events` 保留关系表；只保留 v4→v5 自动迁移（`sqlite-core.js` 的 `ensureSchema` / `store_server.py` 的 `migrate_v4_to_v5`）；hosted 额外维护 `AUTH_SCHEMA` 认证表，`server/api_v1.py` 与本地共用 schema-v5；备份/恢复脚本校验 `schema_version=5`
+   - **v1 与 v4 存储文件/迁移已删除（ADR-0106 / ADR-0107）**：`web/store.js`、`web/store-mode.js`、`web/compat/legacy-store-port.js`、`web/compat/dual-write-store-port.js`、`db/schema.sql`、`db/schema-v4.sql`、`tools/migrate_v3_v4.py`、`tools/test_migrate_v4_v5.*`、`tools/fixtures/schema-v4.sql`；`sqlite-core.js` / `store_server.py` / `api_v1.py` 不再有 v4→v5 迁移，非 v5 库直接拒绝（`MIGRATION_REQUIRED`）；不要再把旧迁移/双写逻辑加回来
+   - 当前入口：`file://` 默认 `BrowserSqliteStore`（IndexedDB `isekai-wasm-v5`）；`http(s)` 默认 `LocalSqliteStore`（同源 RPC）；local/remote 打开失败由 `FallbackStorePort` 回退 `BrowserSqliteStore`；`?store=v1`、`?store=v4` 与 `?dualwrite=1` 不再生效（回落协议默认）
+   - **v5 数据库（`db/schema-v5.sql`）**：`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}` 一份 JSON，`lives` / `life_events` 保留关系表；hosted 额外维护 `AUTH_SCHEMA` 认证表，`server/api_v1.py` 与本地共用 schema-v5；备份/恢复脚本校验 `schema_version=5`；导入只接受 v5 bundle
    - 插件正式入口是 `web/plugins/plugin-entry.js`（已加入 `web/index.html` 末尾脚本）：右上角插件面板，导入 manifest+js、权限确认、启用/禁用/卸载、刷新恢复；插件仍在 sandbox iframe + manifest 权限内运行，**不得**接触 `web/ai/`、宿主 Cookie/Token
    - hosted：限速与登录失败锁定已持久化到 SQLite（同主机同库共享，非多节点分布式；ADR-0064）；`/auth/refresh` 带 CSRF 才完整旋转，无 token 只换 access；可选 `--ip-allowlist` / `--bind`
-   - v1 专用测试与 `?store=v1` / `?dualwrite=1` 入口已删除；浏览器测试使用 `?store=v4`（file://）或 `?store=local` / `serve.py`（http）；新测试不要读取/写入 `isekai.meta.v1` / `isekai.run.v1` 作为存档
+   - v1/v4 专用入口与测试已删除；浏览器测试使用 `?store=browser`（file://）或 `?store=local` / `serve.py`（http）；新测试不要读取/写入 `isekai.meta.v1` / `isekai.run.v1` 作为存档，也不要依赖 `isekai-wasm-v2`
 5. 所有 Python 脚本都做了 **Python 3.8 兼容**（`functools.cache` polyfill）和**私有 Pillow 注入**，新增脚本请照抄文件头的兼容块
 6. **灵元 ＝ 未使用经验**，是同一个字段（原版 `PlayerSaveData.unExperience`，偏移 0x24）。
    `Meta.data` 里**没有 `currency`**，SQLite 里也**没有 `currency` 列**。别再把它拆成两个值，证据见 `docs/SAVE-FORMAT.md §3`
@@ -89,11 +88,9 @@ node tools/contract-check.mjs --all   # v2 契约门禁（依赖在 _tmp/contrac
 node tools/test_store_compat.mjs       # StorePort 兼容层（已接入入口）
 node tools/test_store_ports.mjs        # Browser/Local StorePort 适配器
 node tools/test_runtime.mjs            # Runtime/Coordinator（已接入入口）
-python tools/test_migrate_v4_v5.py   # v4?v5 ??????????????
-node tools/test_migrate_v4_v5.mjs     # JS sqlite-core v4?v5 ????
 node tools/test_store_default.mjs      # 存储默认值解析器（无需浏览器，fast gate）
-node tools/test_v4_entry.mjs           # v4 主存储：v1 导入 + 刷新
-node tools/e2e_v4.mjs                  # v4 主存储：真实 Chrome 走完一生
+node tools/test_browser_entry.mjs      # browser 离线主存储：v5 持久化 + 刷新
+node tools/e2e_browser.mjs             # browser 主存储：真实 Chrome 走完一生
 node tools/test_local_entry.mjs        # local store server：导入/写入/fallback
 node tools/e2e_local.mjs               # local store server：真实 Chrome 走完一生
 node tools/test_remote_entry.mjs       # remote hosted：登录/绑定/导入/写入

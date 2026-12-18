@@ -161,7 +161,7 @@ node tools\test_plugin_entry.mjs        # 正式入口 E2E：harness + 真实 in
    `runtime-boot.js`）和四个插件脚本（含 `window.__isekai` 会话替身），走完整 UI：
    坏 manifest / 坏 JSON 不安装、权限取消不安装、安装→启用→禁用→重新启用→刷新自动恢复→
    卸载→刷新仍为空；并验证 session/history/storage/notify 与未声明 origin 被拒。
-   最后用遗留参数 `?store=v1` 打开同一 harness，确认其回落到 v4 且插件持久化正常。
+   最后用遗留参数 `?store=v1` 打开同一 harness，确认其回落到 `browser` 且插件持久化正常。
 2. **真实入口**：把当前 `web/index.html` 复制到 `_tmp/p8-plugin-entry/real-entry/`，加
    `<base href>` 与插件 `<script>`（已存在则不重复插入），在真实 app 页面上安装并启用插件、
    开一世后验证 `session.get` 返回活跃会话、刷新后自动恢复、卸载，并确认主菜单/选世界仍在

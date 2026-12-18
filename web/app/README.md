@@ -28,7 +28,7 @@ P5 应用层模块。`web/app.js` 现在只是装配入口；屏幕切换、渲�
 
 `persistRun()` 调 `CheckpointCoordinator.markRun(run, 'app-run')`；Coordinator 是唯一调度者：
 
-- run checkpoint（`markRun`）在所有后端都 **eager（0ms）**：当前这一世必须扛得住立刻刷新/关页。实测 v4 一次
+- run checkpoint（`markRun`）在所有后端都 **eager（0ms）**：当前这一世必须扛得住立刻刷新/关页。实测 v5 一次
   `commitCheckpoint` 约 2–4ms；若设 400ms，事件后 400ms 内刷新会回退到上一条事件（`pagehide` 的 async flush
   赶不上 IndexedDB 在 unload 前完成，见 ADR-0062 的 D1/S1–S3 实测）。
 - 普通 profile/plugin checkpoint（`markProfile`/`markPlugin`）按后端防抖：v5 的
@@ -50,5 +50,5 @@ node tools\test_save_transfer.mjs
 `test_runtime.mjs` 额外锁住：run checkpoint 在 v5 BrowserSqliteStore 下 60ms 内落盘（eager）、
 普通 checkpoint 的 `debounceFor` 策略（browser/local/remote 400ms / 未打开 0ms）、pagehide 与
 visibilitychange→hidden 的 flush、`critical` 先 flush 再 clearRun 且定时器不会回写。
-`test_save_transfer.mjs` 锁住存档包导出 / preview / 导入参数和 16 MiB 上限；`test_v4_entry.mjs` 覆盖刷新续玩与 v5 持久化；
-浏览器侧由 `e2e_v4.mjs`、`e2e_local.mjs`、`test_restoration_play_ui.mjs` 覆盖完整游玩/续玩/结束流程。
+`test_save_transfer.mjs` 锁住存档包导出 / preview / 导入参数和 16 MiB 上限；`test_browser_entry.mjs` 覆盖刷新续玩与 v5 持久化；
+浏览器侧由 `e2e_browser.mjs`、`e2e_local.mjs`、`test_restoration_play_ui.mjs` 覆盖完整游玩/续玩/结束流程。

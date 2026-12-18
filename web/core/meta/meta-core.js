@@ -739,7 +739,7 @@
         balls: r.balls.map((b) => Object.assign({}, b)) };
     },
 
-    /** 从 StorePort 快照恢复经验雨（v4 主存储 / 远程存档）。 */
+    /** 从 StorePort 快照恢复经验雨（v5 主存储 / 远程存档）。 */
     adoptAwardRain(record) {
       if (!record || !Array.isArray(record.balls) || !record.balls.length) return false;
       const balls = record.balls.map((b, i) => ({
@@ -748,7 +748,7 @@
         gold: b.kind ? String(b.kind) === 'gold' : !!b.gold,
         side: b.side === 'right' ? 'right' : 'left',
         collected: !!b.collectedAt || !!b.collected,
-        // v4 快照不存 spawned/timer；恢复后把未收集球视为已生成，避免刷新后永远卡在等待。
+        // v5 快照不存 spawned/timer；恢复后把未收集球视为已生成，避免刷新后永远卡在等待。
         spawned: b.spawned === undefined ? !(!!b.collectedAt || !!b.collected) : !!b.spawned,
         delay: Number(b.delay || 0),
       }));

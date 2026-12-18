@@ -5,13 +5,14 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
-> **2026-12-18 最新交接（ADR-0106：废弃 v1 + v5 文档型存档）：**
+> **2026-12-18 最新交接（ADR-0106 / ADR-0107：v1 与 v4 全部废弃，只保留 v5 文档型存档）：**
 > - v1 存储正式删除：`web/store.js`、`web/store-mode.js`、`LegacyStorePort`、`DualWriteStorePort`、`?store=v1`、`?dualwrite=1`、`db/schema.sql`、`tools/migrate_v3_v4.py`、v1 `/api/save|run|life|lives`、`--v4-db` 均移除；旧 `isekai.meta.v1` / `isekai.run.v1` localStorage 存档**不迁移、彻底丢弃**。
-> - v5 单一 Schema：`db/schema-v5.sql`（生成 `web/adapters/store/schema-v5.js`）。`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}` 一份 JSON；`lives` / `life_events` 保留关系表；`profiles.revision` + `save_revisions` 保留。旧 v4 SQLite / IndexedDB 打开时自动迁移（JS `IsekaiSqliteCore.ensureSchema` / Python `store_server.migrate_v4_to_v5`），旧业务表删除。
-> - 三种落盘位置：`file://` → `BrowserSqliteStore`（sql.js + IndexedDB）；`http(s)` → `LocalSqliteStore`（`tools/serve.py` 同源 `/api/v1/store/rpc`，库默认 `saves/isekai-v5.db`，`serve.py --db`）；`?store=remote` → hosted `server/api_v1.py`。local/remote 打开失败由 `web/compat/fallback-store-port.js` 回退 `BrowserSqliteStore`（离线 v5），不再回退 v1。
+> - **v4 也全盘丢弃（ADR-0107）**：v4→v5 自动迁移代码与测试已删除；旧 v4 SQLite、旧 v4 IndexedDB（`isekai-wasm-v2`）、v4 导出包均不再读取/迁移；浏览器改用新 IndexedDB 名 `isekai-wasm-v5`；非 v5 数据库直接 `MIGRATION_REQUIRED`（需重建库）；导入只接受 v5 bundle。
+> - v5 单一 Schema：`db/schema-v5.sql`（生成 `web/adapters/store/schema-v5.js`）。`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}` 一份 JSON；`lives` / `life_events` 保留关系表；`profiles.revision` + `save_revisions` 保留。
+> - 三种落盘位置：`file://` → `BrowserSqliteStore`（sql.js + IndexedDB，**模式名 `browser`**）；`http(s)` → `LocalSqliteStore`（`tools/serve.py` 同源 `/api/v1/store/rpc`，库默认 `saves/isekai-v5.db`，`serve.py --db`）；`?store=remote` → hosted `server/api_v1.py`。local/remote 打开失败由 `web/compat/fallback-store-port.js` 回退 `BrowserSqliteStore`（离线 v5），不再回退 v1/v4。
 > - 加普通存档字段（profile/activeRun/awardRain/pluginState 内）只需改 `meta-core.js` 的 `blank()` / `normalize()` 与 UI，不再改 SQL 列 / Python 字段映射 / `ALTER TABLE`；`StoreCompat.hydrate` 改为整块拷贝。
-> - 本地预览命令改为：`python tools/serve.py --port 8899 --no-open --db _tmp/preview-v5.db`，页面 URL 无需再带 `?store=v1`（现在会被忽略并回落到协议默认；要强制本地/离线可显式 `?store=local` / `?store=v4`）。
-> - 已删除 v1 专用 `e2e_media/e2e_run/e2e_award` 与 dual-write/store-mode 测试；新增 `test_migrate_v4_v5.mjs` / `test_migrate_v4_v5.py`；其余浏览器测试改用 `?store=v4` 或 `?store=local` 并通过 v5 StorePort 校验。详见 `docs/decisions/ADR-0106-remove-v1-and-v5-document-state.md`。
+> - 本地预览命令：`python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db`；页面 URL 无需再带 `?store=v1` / `?store=v4`（会被忽略并回落协议默认；`file://` 默认 `browser`，`http(s)` 默认 `local`；强制浏览器离线可用 `?store=browser`，强制本地可用 `?store=local`）。
+> - 测试：`test_v4_entry.mjs` → `test_browser_entry.mjs`、`e2e_v4.mjs` → `e2e_browser.mjs`；浏览器测试使用 `?store=browser` 或 `?store=local` 并通过 v5 StorePort 校验；已删除 v1 专用 `e2e_media/e2e_run/e2e_award`、dual-write/store-mode 与 v4→v5 迁移测试。详见 `ADR-0106` / `ADR-0107`。
 
 > **2026-12-17 最新交接（ADR-0093～0103 已提交并推送 GitHub main；relay 202 文件）：**
 > - `web/assets/ai-hq/` 新增 34 个游玩/结算 AI 超分变体（33 PNG + `xiuxian_paper.webp`），原图与 `source/`

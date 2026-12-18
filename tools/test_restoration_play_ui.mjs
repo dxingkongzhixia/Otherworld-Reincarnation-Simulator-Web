@@ -14,7 +14,7 @@ const require = createRequire(path.join(E2E_DEPS, 'package.json'));
 const puppeteer = require('puppeteer-core');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
-const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=v4&fast=1';
+const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=browser&fast=1';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function waitFor(fn, timeout = 8000, step = 40) {
@@ -222,7 +222,7 @@ try {
   const storedVote = await page.evaluate(async (id) => {
     const vote = window.Meta && window.Meta.getEventVote ? window.Meta.getEventVote('xiuxian', id) : null;
     await window.Store.flush();
-    const snap = await window.__v4Store.loadSnapshot();
+    const snap = await window.__browserStore.loadSnapshot();
     const stored = snap.profile && snap.profile.eventVotes ? snap.profile.eventVotes['xiuxian:' + id] : null;
     return { vote, stored };
   }, String(choiceEvent.id));
