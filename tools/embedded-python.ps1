@@ -32,7 +32,15 @@ function Test-Ready {
 
 if (-not (Test-Ready)) {
   if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) { throw "embedded runtime archive missing: $archive" }
-  $actualHash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  $stream = [System.IO.File]::OpenRead($archive)
+  try {
+    $hashBytes = $sha.ComputeHash($stream)
+  } finally {
+    $stream.Dispose()
+    $sha.Dispose()
+  }
+  $actualHash = ([System.BitConverter]::ToString($hashBytes)).Replace('-', '').ToLowerInvariant()
   if ($actualHash -ne ([string]$entry.sha256).ToLowerInvariant()) {
     throw "embedded runtime archive checksum mismatch: $actualHash"
   }
