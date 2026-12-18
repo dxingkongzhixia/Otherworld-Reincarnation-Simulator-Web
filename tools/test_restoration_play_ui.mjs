@@ -138,13 +138,14 @@ try {
   assert.equal(rowState.choicesInRow, true, 'choices should render inside the current row');
   assert.ok(rowState.choiceCount >= 1);
 
-  /* In-row choices follow APK MsgChoice geometry (1440×2560 screenshot measurement):
+  // Wait for SimpleBar enhancement + layout settle before measuring card-relative ratios.
+  await page.waitForFunction(() => !!document.querySelector('#log .simplebar-content-wrapper'), { timeout: 5000 });
+  await sleep(150);
+
+  /* Mobile portrait keeps APK MsgChoice geometry (1440×2560 screenshot measurement):
      centered in the row card with symmetric ~4.1% margins, each button ~35.3% card width,
-     center gap ~21.1% card width. Regression for screen-level centered .choices width/margin
-     leaking into rows and shifting the choices right. */
-  await page.setViewport({ width: 1366, height: 768, deviceScaleFactor: 1 });
-  await sleep(120);
-  const desktopChoiceAlign = await page.evaluate(() => {
+     center gap ~21.1% card width. */
+  const mobileChoiceAlign = await page.evaluate(() => {
     const row = document.querySelector('#log .event-row');
     const choices = row && row.querySelector('.choices.in-row');
     const buttons = choices ? Array.from(choices.querySelectorAll('button')).slice(0, 2) : [];
@@ -154,28 +155,50 @@ try {
     const b0 = buttons[0].getBoundingClientRect();
     const b1 = buttons[1].getBoundingClientRect();
     return {
-      rowLeft: rr.left, rowRight: rr.right, rowWidth: rr.width,
-      choicesLeft: ch.left, choicesRight: ch.right, choicesWidth: ch.width,
       leftMargin: (ch.left - rr.left) / rr.width,
       rightMargin: (rr.right - ch.right) / rr.width,
       buttonWidth: b0.width / rr.width,
       gap: (b1.left - b0.right) / rr.width,
+      symmetric: Math.abs((ch.left - rr.left) - (rr.right - ch.right)) <= 2,
+    };
+  });
+  assert.ok(mobileChoiceAlign, 'mobile choices should exist');
+  assert.ok(mobileChoiceAlign.symmetric,
+    'mobile choices should be centered in the row card per APK: ' + JSON.stringify(mobileChoiceAlign));
+  assert.ok(mobileChoiceAlign.leftMargin > 0.03 && mobileChoiceAlign.leftMargin < 0.055 &&
+    mobileChoiceAlign.rightMargin > 0.03 && mobileChoiceAlign.rightMargin < 0.055,
+    'mobile choice margins should be ~4.1% of row width per APK: ' + JSON.stringify(mobileChoiceAlign));
+  assert.ok(mobileChoiceAlign.buttonWidth > 0.33 && mobileChoiceAlign.buttonWidth < 0.38,
+    'mobile choice buttons should be ~35.3% of row width per APK: ' + JSON.stringify(mobileChoiceAlign));
+  assert.ok(mobileChoiceAlign.gap > 0.19 && mobileChoiceAlign.gap < 0.23,
+    'mobile choice gap should be ~21.1% of row width per APK: ' + JSON.stringify(mobileChoiceAlign));
+
+  /* Desktop wide layout: choices align with the row content column (compact gap),
+     avoiding the awkward far-apart buttons of the portrait APK layout on wide cards. */
+  await page.setViewport({ width: 1366, height: 768, deviceScaleFactor: 1 });
+  await sleep(120);
+  const desktopChoiceAlign = await page.evaluate(() => {
+    const row = document.querySelector('#log .event-row');
+    const content = row && row.querySelector('.row-content');
+    const choices = row && row.querySelector('.choices.in-row');
+    const buttons = choices ? Array.from(choices.querySelectorAll('button')).slice(0, 2) : [];
+    if (!row || !content || !choices || buttons.length < 2) return null;
+    const c = content.getBoundingClientRect();
+    const ch = choices.getBoundingClientRect();
+    const b0 = buttons[0].getBoundingClientRect();
+    const b1 = buttons[1].getBoundingClientRect();
+    return {
+      contentLeft: c.left, contentRight: c.right,
+      choicesLeft: ch.left, choicesRight: ch.right,
       buttonGap: b1.left - b0.right,
-      symmetric: Math.abs((ch.left - rr.left) - (rr.right - ch.right)) <= 2.5,
+      aligned: Math.abs(ch.left - c.left) <= 1.5 && Math.abs(ch.right - c.right) <= 1.5,
     };
   });
   assert.ok(desktopChoiceAlign, 'desktop choices should exist');
-  assert.ok(desktopChoiceAlign.symmetric,
-    'choices must be centered within the row card: ' + JSON.stringify(desktopChoiceAlign));
-  assert.ok(desktopChoiceAlign.leftMargin > 0.03 && desktopChoiceAlign.leftMargin < 0.055 &&
-    desktopChoiceAlign.rightMargin > 0.03 && desktopChoiceAlign.rightMargin < 0.055,
-    'choices margins should be ~4.1% of row width per APK: ' + JSON.stringify(desktopChoiceAlign));
-  assert.ok(desktopChoiceAlign.buttonWidth > 0.33 && desktopChoiceAlign.buttonWidth < 0.38,
-    'choice buttons should be ~35.3% of row width per APK: ' + JSON.stringify(desktopChoiceAlign));
-  assert.ok(desktopChoiceAlign.gap > 0.19 && desktopChoiceAlign.gap < 0.23,
-    'choice gap should be ~21.1% of row width per APK: ' + JSON.stringify(desktopChoiceAlign));
-  assert.ok(desktopChoiceAlign.buttonGap >= 120,
-    'choice buttons need a wide central gap, not a compact content-column gap: ' + JSON.stringify(desktopChoiceAlign));
+  assert.ok(desktopChoiceAlign.aligned,
+    'desktop choices must align with the content column: ' + JSON.stringify(desktopChoiceAlign));
+  assert.ok(desktopChoiceAlign.buttonGap >= 8 && desktopChoiceAlign.buttonGap <= 24,
+    'desktop choice gap should stay compact (~10px): ' + JSON.stringify(desktopChoiceAlign));
   await page.setViewport({ width: 480, height: 900, deviceScaleFactor: 1 });
   await sleep(120);
 
