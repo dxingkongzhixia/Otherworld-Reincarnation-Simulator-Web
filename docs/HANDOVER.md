@@ -98,7 +98,7 @@
 >     `test_restoration_strengthen.mjs`、`test_plugin_entry.mjs`、`test_m4_ui.py`、
 >     `test_resource_guard.py`。
 > - **如何本地预览 / 恢复资源**
->   - 预览：`python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai.db --v4-db _tmp/preview-isekai-v4.db`
+>   - 预览：`python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db`
 >     → `http://127.0.0.1:8899/?store=v1&intro=0`（Ctrl+F5 强刷；真实浏览器不加 `intro=0` 会走约 5.7s
 >     启动流程；`?fast=1` 为测试跳过钩子）。
 >   - 资源恢复：`python tools/restore_assets.py --auto`（本地→relay→APK→fallback）或 `--verify`；

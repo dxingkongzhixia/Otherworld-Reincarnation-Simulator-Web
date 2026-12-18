@@ -54,7 +54,7 @@
 ### 本地预览
 
 ```powershell
-python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai.db --v4-db _tmp/preview-isekai-v4.db
+python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db
 ```
 
 - 打开 `http://127.0.0.1:8899/?store=v1&intro=0`（桌面建议 Ctrl+F5 强刷）
