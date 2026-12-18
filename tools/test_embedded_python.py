@@ -98,7 +98,9 @@ def main():
           'CI includes a Windows job that actually runs the embedded runtime test')
     print('PASS launcher scripts')
 
-    tmp = Path(tempfile.mkdtemp(prefix='isekai-embedded-python-', dir=str(ROOT / '_tmp')))
+    tmp_root = ROOT / '_tmp'
+    tmp_root.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix='isekai-embedded-python-', dir=str(tmp_root)))
     try:
         if sys.platform == 'win32':
             env = dict(os.environ)
