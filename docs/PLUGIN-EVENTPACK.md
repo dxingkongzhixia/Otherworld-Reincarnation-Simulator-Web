@@ -1,6 +1,6 @@
 # 插件声明式事件包（EventPack · E4）
 
-> ADR-0115。E4 给不可信插件一个**受控、声明式**的事件注入通道：插件只能提交 JSON 事件包，由宿主严格校验后追加到已有世界；不能注入脚本/钩子，不能修改或删除基础事件，不能注册机制（机制脚本是 E3 的可信一方代码）。存档 v6 结构不变。
+> ADR-0115（持久化/就绪门控见 ADR-0124）。E4 给不可信插件一个**受控、声明式**的事件注入通道：插件只能提交 JSON 事件包，由宿主严格校验后追加到已有世界；不能注入脚本/钩子，不能修改或删除基础事件，不能注册机制（机制脚本是 E3 的可信一方代码）。存档 v6 Schema 结构不变（事件包作为 `plugin_state` 的可选数据保存）。
 
 ## 1. 权限与协议
 
@@ -29,9 +29,9 @@ const result = await api.request('eventpack.set', {
 await api.request('eventpack.clear', {});
 ```
 
-- `eventpack.set`：注册/替换**该插件自己的**事件包（一个插件同一时间只有一个包；再次调用覆盖旧包）；需要 `content:events`。
-- `eventpack.clear`：清除该插件的事件包；需要 `content:events`。
-- 宿主 `PluginHost.stop()`（禁用/卸载/宿主停止）会自动清除该插件事件包；页面刷新后启用插件由 `PluginManager` autoResume 重新启动插件代码，插件需重新 `eventpack.set`（或保持注册逻辑在入口处执行）。
+- `eventpack.set`：注册/替换**该插件自己的**事件包（一个插件同一时间只有一个包；再次调用覆盖旧包）；需要 `content:events`。成功后宿主把规范化包写入该插件的 `plugin_state` 记录（`eventPack`）。
+- `eventpack.clear`：清除该插件的事件包及其持久化副本；需要 `content:events`。
+- 宿主 `PluginHost.stop()`（禁用/卸载/宿主停止）会自动清除该插件事件包；禁用/卸载/启用失败时管理器同时清除 `plugin_state` 中的持久化副本。刷新后 `PluginManager.restore()` 会先重新校验并注册 `plugin_state` 中已持久化的包，再启动插件 iframe / `autoResume`；插件代码仍可重新 `eventpack.set`（同内容覆盖或更新为新包）。`PluginEntry.packsReady` 在持久化包注册完成后 resolve，`play.js` 的选世界/续玩会等待它，避免玩家抢在插件代码前续玩而缺失插件事件。
 - 调试/测试钩子：`window.PluginEventPack`、`window.PluginEntry.eventPacks`。
 
 ## 2. EventPack 格式（`isekai-eventpack` v1，add-only）
@@ -77,11 +77,11 @@ await api.request('eventpack.clear', {});
 - `web/core/content/registry.js` 新增 `rawPayload(id)`（原始数据脚本对象）与 `payload(id)`（若存在启用插件包则返回合并后的浅拷贝，否则返回原对象）。`injectPayload` 把插件事件按构建器同一紧凑行规则（45 列；含 E2 字段时追加 45..48 列）写入 `events` 拷贝；基础 payload 对象不被修改；无生效插件包时返回原对象，历史行为/对象身份不变。
 - 插件事件在**下一次选择世界或续玩构建 `World` 时**合并（`IsekaiContent.payload(id)` → `WORLD_DATA[id].payload()`）；已在进行中的一世保持当前 `World` 不变，重开/重选/刷新后生效。`tools/simulate.mjs` 不加载插件（仅本地/宿主运行期生效）。
 - 禁用/卸载插件或宿主停止会清除其事件包，新构建的 `World` 不再含插件事件。
-- 存档兼容：v6 Schema 与 `save_state.data_json` 结构不变；插件事件 id 在历史/consumed 中以普通事件 id 记录。若某存档当前事件来自已被禁用/卸载的插件事件，恢复时 `World` 找不到该事件，`resumeRun` 走既有失败路径清理 run 并提示（不静默伪造/不破坏基础事件）。若存档停在基础事件上，禁用插件后仍可正常续玩。
+- 存档兼容：v6 Schema 结构不变，事件包保存在 `save_state.data_json.pluginState` 的 `isekai.plugin-manager` 记录内（仅 `enabled:true` 的插件保存，随存档导出/导入/备份）；插件事件 id 在历史/consumed 中以普通事件 id 记录。若某存档当前事件来自已被禁用/卸载的插件事件，恢复时 `World` 找不到该事件，`resumeRun` 走既有失败路径清理 run 并提示（不静默伪造/不破坏基础事件）。若存档停在基础事件上，禁用插件后仍可正常续玩。
 - 权限边界：插件事件包是纯 JSON 数据，无函数/脚本/表达式；插件仍不能访问 `IsekaiCore`、`registerMechanics`、DOM/存档/Cookie；E3 机制脚本仍是 `web/mechanics/` 下可信一方代码，与插件通道隔离。
 
 ## 4. 测试
 
-- `tools/test_plugin_eventpack.mjs`（fast gate step `plugin-eventpack`）：EventPack 结构/ID 段/内容/长度/金额上限矩阵、pid 引用（基础/同包/缺失/禁止根）、E2 key 校验、冲突/同插件覆盖、registry `rawPayload` vs `payload` 合并、引擎 `World`/`Rec` 正确解析插件事件（含 49 列扩展）、`PluginHost` 权限拒绝/`eventpack.set|clear`/`stop()` 清理与未知方法拒绝。
-- `tools/test_plugin_eventpack_browser.mjs`（full browser step `plugin-eventpack-browser`）：真实 `index.html` + `PluginEntry` + sandbox iframe 插件：确认框显示权限说明、`eventpack.set` 生效、合并 payload 含 900000001 且 raw 不变、无权限插件得到 `PERMISSION_DENIED`、真实开始魔幻世界后 `session.world` 含插件事件、刷新后 autoResume 重新注入、禁用后从新 payload 移除、全程无页面/控制台错误。
+- `tools/test_plugin_eventpack.mjs`（fast gate step `plugin-eventpack`）：EventPack 结构/ID 段/内容/长度/金额上限矩阵、pid 引用（基础/同包/缺失/禁止根）、E2 key 校验（含 E1/E3 `mechanics.attrs` 与 Host 延迟加载机制）、冲突/同插件覆盖、registry `rawPayload` vs `payload` 合并、引擎 `World`/`Rec` 正确解析插件事件（含 49 列扩展）、`PluginHost` 权限拒绝/`eventpack.set|clear`/`stop()` 清理与未知方法拒绝、`plugin_state` 持久化恢复与 `packsReady`。
+- `tools/test_plugin_eventpack_browser.mjs`（full browser step `plugin-eventpack-browser`）：真实 `index.html` + `PluginEntry` + sandbox iframe 插件：确认框显示权限说明、`eventpack.set` 生效、合并 payload 含 900000001 且 raw 不变、无权限插件得到 `PERMISSION_DENIED`、真实开始魔幻世界后 `session.world` 含插件事件、刷新后仅等 `packsReady`（插件代码延迟 1.2s）即确认持久化包已注入、autoResume 后仍正常、禁用后从新 payload 与持久化状态移除、全程无页面/控制台错误。
 - 门禁规模：fast 36 步 / full 61 步（新增 1 fast + 1 full browser 步骤）。

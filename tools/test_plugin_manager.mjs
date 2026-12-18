@@ -180,6 +180,79 @@ async function main() {
     assert.equal(badManager.list().length, 0);
   }
 
+  // ADR-0123: plugin storage persists in plugin_state and is handed back to
+  // the host on restore (initialStorage), keeping the quota/state contract.
+  {
+    const storageStore = fakeStore();
+    const storageSources = fakeSourceStore();
+    const storageHosts = [];
+    const storageFactory = (options) => {
+      const host = {
+        options,
+        started: 0,
+        stopped: 0,
+        async start() {
+          this.started++;
+          if (typeof options.onStorageChange === 'function') {
+            await options.onStorageChange('example.plugin', { counter: { n: 7 } });
+          }
+          return this;
+        },
+        stop() { this.stopped++; },
+      };
+      storageHosts.push(host);
+      return host;
+    };
+    const first = PluginManager.create({ store: storageStore, sourceStore: storageSources, hostFactory: storageFactory });
+    await first.install({ manifest: validManifest(), code: '/* storage */' });
+    await first.enable('example.plugin');
+    assert.equal(storageHosts.length, 1);
+    assert.deepEqual(storageStore.states['isekai.plugin-manager'].state.plugins[0].storage, { counter: { n: 7 } });
+
+    const secondHosts = [];
+    const secondFactory = (options) => {
+      const host = {
+        options,
+        started: 0,
+        stopped: 0,
+        async start() { this.started++; return this; },
+        stop() { this.stopped++; },
+      };
+      secondHosts.push(host);
+      return host;
+    };
+    const second = PluginManager.create({ store: storageStore, sourceStore: storageSources, hostFactory: secondFactory });
+    await second.restore();
+    assert.equal(secondHosts.length, 1);
+    assert.equal(secondHosts[0].started, 1);
+    assert.equal(JSON.stringify(secondHosts[0].options.initialStorage), '{"counter":{"n":7}}');
+    assert.equal(JSON.stringify(second.get('example.plugin').storage), '{"counter":{"n":7}}');
+  }
+
+  // ADR-0123: a source record whose manifest no longer matches the persisted
+  // install manifest is refused before any host starts.
+  {
+    const mismatchStore = fakeStore();
+    const mismatchSources = fakeSourceStore();
+    const managerA = PluginManager.create({ store: mismatchStore, sourceStore: mismatchSources, hostFactory: fakeHostFactory });
+    await managerA.install({ manifest: validManifest(), code: '/* trusted */' });
+    mismatchSources.sources['example.plugin'].manifest = { ...validManifest(), name: 'Tampered' };
+    const mismatchHosts = [];
+    const managerB = PluginManager.create({
+      store: mismatchStore,
+      sourceStore: mismatchSources,
+      hostFactory: (options) => {
+        mismatchHosts.push(options);
+        return { options, async start() { return this; }, stop() {} };
+      },
+    });
+    await managerB.restore();
+    assert.equal(managerB.get('example.plugin').enabled, false);
+    assert.equal(managerB.get('example.plugin').error.code, 'PLUGIN_MANIFEST_MISMATCH');
+    await assert.rejects(managerB.enable('example.plugin'), (e) => e.code === 'PLUGIN_MANIFEST_MISMATCH');
+    assert.equal(mismatchHosts.length, 0, 'manifest-mismatched source must never start a host');
+  }
+
   console.log('PLUGIN MANAGER TEST PASS');
 }
 

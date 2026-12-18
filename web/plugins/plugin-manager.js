@@ -14,6 +14,34 @@
     return e;
   }
 
+  function cloneJson(value) {
+    if (value === undefined) return null;
+    try { return JSON.parse(JSON.stringify(value)); } catch (e) { return null; }
+  }
+
+  function canonical(value) {
+    if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+    if (value && typeof value === 'object') {
+      return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + canonical(value[key])).join(',') + '}';
+    }
+    return JSON.stringify(value);
+  }
+
+  function sameManifest(a, b) {
+    if (!a || typeof a !== 'object' || !b || typeof b !== 'object') return false;
+    try { return canonical(a) === canonical(b); } catch (e) { return false; }
+  }
+
+  function manifestMismatchError(pluginId) {
+    return err('PLUGIN_MANIFEST_MISMATCH', 'plugin source manifest does not match the installed manifest: ' + pluginId);
+  }
+
+  function seedStorage(storage) {
+    if (!storage || typeof storage !== 'object' || Array.isArray(storage)) return {};
+    const copy = cloneJson(storage);
+    return copy && typeof copy === 'object' && !Array.isArray(copy) ? copy : {};
+  }
+
   function PluginManager(options) {
     const opts = options || {};
     this.store = opts.store || null;
@@ -34,6 +62,8 @@
     this.fetchImpl = opts.fetchImpl || null;
     this.plugins = new Map();
     this.lastError = null;
+    this.onPacksReady = typeof opts.onPacksReady === 'function' ? opts.onPacksReady : null;
+    this._saveChain = Promise.resolve();
   }
 
   /** Record the last user-visible failure (code, message, optional manifest errors). */
@@ -52,6 +82,53 @@
     }
     this.lastError = info;
     return info;
+  };
+
+  PluginManager.prototype._clearEventPack = function _clearEventPack(pluginId) {
+    const packs = window.PluginEventPack;
+    if (!packs || typeof packs.clearPluginPack !== 'function') return;
+    try { packs.clearPluginPack(pluginId); } catch (e) { /* ignore */ }
+  };
+
+  PluginManager.prototype._loadSource = async function _loadSource(pluginId, manifest) {
+    if (!this.sourceStore || typeof this.sourceStore.get !== 'function') return { hasStore: false, source: null };
+    let source = null;
+    try {
+      source = await this.sourceStore.get(pluginId);
+    } catch (e) {
+      return { hasStore: true, source: null, loadError: e };
+    }
+    if (!source) return { hasStore: true, source: null };
+    const mismatch = !source.manifest || !sameManifest(source.manifest, manifest);
+    return { hasStore: true, source, mismatch };
+  };
+
+  PluginManager.prototype._onEventPackChange = async function _onEventPackChange(pluginId, pack) {
+    const plugin = this.plugins.get(pluginId);
+    if (!plugin) return;
+    plugin.eventPack = pack ? cloneJson(pack) : null;
+    if (!plugin.enabled) return;
+    try {
+      await this.save();
+    } catch (e) {
+      // The pack is already active in memory; keep it usable and surface the
+      // persistence failure in lastError/UI instead of desyncing the host.
+      this._recordError(e);
+    }
+  };
+
+  PluginManager.prototype._onStorageChange = async function _onStorageChange(pluginId, data) {
+    const plugin = this.plugins.get(pluginId);
+    if (!plugin) return;
+    const previous = plugin.storage;
+    plugin.storage = seedStorage(data);
+    try {
+      await this.save();
+    } catch (e) {
+      plugin.storage = previous;
+      this._recordError(e);
+      throw e;
+    }
   };
 
   /** Drop the notice left by a plugin iframe once it is disabled or uninstalled. */
@@ -106,6 +183,9 @@
       enabled: false,
       host: null,
       error: null,
+      eventPack: null,
+      storage: {},
+      sourceMismatch: false,
     });
     try {
       await this.save();
@@ -132,9 +212,16 @@
     if (plugin.enabled && plugin.host) return plugin;
     let host = null;
     try {
+      if (!plugin.code && plugin.sourceMismatch) throw manifestMismatchError(pluginId);
       if (!plugin.code && this.sourceStore) {
-        const source = await this.sourceStore.get(pluginId);
-        if (source && source.code) plugin.code = source.code;
+        const loaded = await this._loadSource(pluginId, plugin.manifest);
+        if (loaded.source) {
+          if (loaded.mismatch) {
+            plugin.sourceMismatch = true;
+            throw manifestMismatchError(pluginId);
+          }
+          if (loaded.source.code) plugin.code = loaded.source.code;
+        }
       }
       if (!plugin.code) throw err('NOT_FOUND', 'plugin source is missing: ' + pluginId);
       host = this.hostFactory({
@@ -146,6 +233,9 @@
         listHistory: this.listHistory,
         fetchImpl: this.fetchImpl,
         onEvent: (event) => this._onEvent(pluginId, event),
+        initialStorage: seedStorage(plugin.storage),
+        onEventPackChange: (id, pack) => this._onEventPackChange(pluginId, pack),
+        onStorageChange: (id, data) => this._onStorageChange(pluginId, data),
       });
       await host.start();
       plugin.host = host;
@@ -162,7 +252,9 @@
       if (running && typeof running.stop === 'function') {
         try { running.stop(); } catch (stopError) { /* ignore */ }
       }
+      this._clearEventPack(pluginId);
       plugin.host = null;
+      plugin.eventPack = null;
       plugin.error = this._recordError(e);
       plugin.enabled = false;
       try { await this.save(); } catch (saveError) { /* keep the original failure */ }
@@ -177,9 +269,11 @@
     if (plugin.host) {
       try { plugin.host.stop(); } catch (e) { /* ignore */ }
     }
+    this._clearEventPack(pluginId);
     this._clearNotices(pluginId);
     plugin.host = null;
     plugin.enabled = false;
+    plugin.eventPack = null;
     plugin.error = null;
     await this.save();
     this.lastError = null;
@@ -193,6 +287,7 @@
     if (plugin.host) {
       try { plugin.host.stop(); } catch (e) { /* ignore */ }
     }
+    this._clearEventPack(pluginId);
     this._clearNotices(pluginId);
     this.plugins.delete(pluginId);
     if (this.sourceStore && typeof this.sourceStore.delete === 'function') {
@@ -226,48 +321,98 @@
       plugins: Array.from(this.plugins.values()).map((p) => {
         const item = { manifest: p.manifest, enabled: p.enabled };
         if (!this.sourceStore) item.code = p.code;
+        if (p.enabled && p.eventPack) item.eventPack = cloneJson(p.eventPack);
+        if (p.storage && Object.keys(p.storage).length) item.storage = cloneJson(p.storage);
         return item;
       }),
     };
   };
 
-  PluginManager.prototype.save = async function save() {
-    if (!this.store || typeof this.store.savePluginState !== 'function') return null;
-    return this.store.savePluginState(MANAGER_ID, { version: 1, state: this._serialize() });
+  PluginManager.prototype.save = function save() {
+    if (!this.store || typeof this.store.savePluginState !== 'function') return Promise.resolve(null);
+    const run = () => this.store.savePluginState(MANAGER_ID, { version: 1, state: this._serialize() });
+    const next = this._saveChain.catch(() => {}).then(run);
+    this._saveChain = next;
+    return next;
+  };
+
+  PluginManager.prototype._signalPacksReady = function _signalPacksReady() {
+    if (typeof this.onPacksReady !== 'function') return;
+    try { this.onPacksReady(); } catch (e) { /* ignore */ }
   };
 
   PluginManager.prototype.restore = async function restore() {
     if (!this.store || typeof this.store.loadPluginState !== 'function') {
       this.render();
+      this._signalPacksReady();
       return this.list();
     }
     const loaded = await this.store.loadPluginState(MANAGER_ID);
     this.plugins.clear();
     const pending = [];
+    const packCandidates = [];
     if (loaded && loaded.state && Array.isArray(loaded.state.plugins)) {
       for (const item of loaded.state.plugins) {
         if (!item || !item.manifest) continue;
         const validation = window.PluginHost.validateManifest(item.manifest);
         if (!validation.ok) continue;
+        const pluginId = validation.manifest.id;
         let code = item.code || '';
+        let sourceMismatch = false;
         if (this.sourceStore && typeof this.sourceStore.get === 'function') {
           try {
-            const source = await this.sourceStore.get(item.manifest.id);
-            code = source && source.code ? source.code : '';
+            const source = await this.sourceStore.get(pluginId);
+            if (source && source.manifest && sameManifest(source.manifest, validation.manifest)) {
+              code = source.code || '';
+            } else {
+              code = '';
+              if (source) sourceMismatch = true;
+            }
           } catch (e) {
             code = '';
           }
         }
-        this.plugins.set(item.manifest.id, {
+        const error = sourceMismatch ? this._recordError(manifestMismatchError(pluginId)) : null;
+        this.plugins.set(pluginId, {
           manifest: validation.manifest,
           code,
           enabled: false,
           host: null,
-          error: null,
+          error,
+          eventPack: null,
+          storage: seedStorage(item.storage),
+          sourceMismatch,
         });
-        if (item.enabled === true && this.autoResume) pending.push(item.manifest.id);
+        if (item.enabled === true && this.autoResume) {
+          pending.push(pluginId);
+          const perms = validation.manifest.permissions || [];
+          if (!sourceMismatch && item.eventPack && perms.indexOf('content:events') >= 0) {
+            packCandidates.push({ pluginId, pack: item.eventPack });
+          }
+        }
       }
     }
+    // Re-register verified persisted packs before signalling readiness or
+    // starting plugin iframes: a reload/resume then sees the same world content
+    // even if the plugin code changes its registration asynchronously later.
+    for (const candidate of packCandidates) {
+      const plugin = this.plugins.get(candidate.pluginId);
+      if (!plugin) continue;
+      try {
+        const packs = window.PluginEventPack;
+        if (!packs || typeof packs.setPluginPack !== 'function') {
+          throw err('EVENTPACK_UNAVAILABLE', 'plugin event pack module is not loaded');
+        }
+        packs.setPluginPack(candidate.pluginId, candidate.pack);
+        plugin.eventPack = typeof packs.getPluginPack === 'function'
+          ? packs.getPluginPack(candidate.pluginId)
+          : cloneJson(candidate.pack);
+      } catch (e) {
+        plugin.error = this._recordError(e);
+        plugin.eventPack = null;
+      }
+    }
+    this._signalPacksReady();
     this.render();
     // Enabled-before-reload plugins are started again only after the list is
     // rebuilt; a single failing plugin records its own error and does not block

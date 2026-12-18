@@ -5,13 +5,20 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
+> **2026-12-18 最新交接（ADR-0124：插件持久化收口 —— EventPack / 源码 scope / 插件 storage）**
+> - **EventPack 持久化 + 就绪门控**：`PluginManager` 将启用插件的规范化事件包存入 `plugin_state`（`isekai.plugin-manager` 记录的 `eventPack`，禁用/卸载/清包移除），`restore()` 在启动 host 前重新校验注册；`PluginEntry.packsReady` 在持久化包注册后 resolve，`play.js` 的 `selectWorld` / `resumeRun` 建 World 前等待它，刷新后即使插件代码延迟 `eventpack.set` 也不会丢插件事件/误清停在该事件上的 run。
+> - **源码按账号/模式隔离 + manifest 校验**：`PluginSourceStore` 支持 scope（键 `scope:<encoded>:<pluginId>`）；`plugin-entry` 按 `remote:<guestId|displayName>` / `remote:unauthenticated` / `local` 解析；local 兼容旧裸键并下次写入清理，remote 不回落裸键。读取源码时与 `plugin_state` 已授权 manifest 规范化比对，不一致 `PLUGIN_MANIFEST_MISMATCH`，不启动 host。
+> - **插件 storage 持久化**：`PluginHost` 支持 `initialStorage` 与先持久化后提交的 `onStorageChange`；`PluginManager` 将其写入 `plugin_state` 的 `storage`（非空才写）并串行化 `save()`；刷新/禁用后保留、卸载随记录删除；仍受 `storage.quotaBytes` 限制。
+> - **验证**：`test_plugin_eventpack`（持久化恢复/`packsReady`/host storage/配额）、`test_plugin_manager`（storage 恢复、manifest 篡改拒绝）、`test_plugin_source`（alice/bob/local scope 隔离、旧裸键兼容）、`test_plugin_entry`（storage 跨刷新、local scope）、`test_plugin_eventpack_browser`（插件延迟 1.2s 时刷新后 `packsReady` 前事件已注入、禁用清持久化包）、`test_plugin_host`、`test_plugin_manager_ui` 均通过；`node tools/check.mjs --json` → **ok=true，32 pass / 5 skip**；`node tools/check.mjs --all --json` → **ok=true，58 pass / 5 skip**（skip 为缺 `source/*.apk` 的 reverse 步骤）。
+> - **边界**：插件源码仍只在浏览器 IndexedDB（不同步/不入导出包）；旧版 hosted 裸键源码不自动迁移到 scope（防跨账号归属错误，需重装一次）；插件签名/崩溃隔离/`ui.register` 实际渲染/消息频率限制仍按 ADR-0063 未做。详见 `docs/decisions/ADR-0124-plugin-state-source-scope-and-storage.md`。
+
 > **2026-12-18 最新交接（ADR-0123：插件与引擎 E1–E4 能力对齐，见 `docs/decisions/ADR-0123-plugin-engine-alignment.md`）**
 > - **结论**：插件保持独立目录/沙箱/权限边界，不需要并入引擎或给插件开放机制注册；只需把引擎新增状态与属性解析口径同步到插件侧。
 > - **`session.get`**：新增脱敏 `resources` 标量副本（E2 自定义资源；与 `attrs` 同样过滤非标量），不暴露定义/存档/账号/mechanicsState。
 > - **EventPack 属性 key**：`event-pack.js` 对齐 `World` 解析顺序：`payload.attributes` → 可解析的 `payload.mechanics` 的 `mechanics.attrs` → 原版八维；`plugin-host.js` 处理 `eventpack.set` 前通过 `IsekaiMechanicsLoader.ensureForPayload(basePayload)` 尝试加载目标世界的 E3 机制脚本，加载失败时按回落规则校验。
 > - **文档**：同步 `PLUGIN-EVENTPACK.md`、`web/plugins/README.md`，并修正 `ENGINE-MECHANICS.md`/`ENGINE-ATTRIBUTES.md`/`CONTENT-WORLDS.md`/`ARCHITECTURE.md` 中仍把 E3/E4 写成“待做”的说明。
 > - **验证**：`node tools/check.mjs --json` → **ok=true，32 pass / 5 skip**；`test_plugin_eventpack`（新增 mechanics-only 属性世界与 Host 延迟加载机制用例）、`test_plugin_entry`（harness + real page，新增 `resources` 脱敏断言）、`test_plugin_eventpack_browser`、`test_plugin_host`、`test_plugin_manager`、`test_plugin_manager_ui` 均 PASS。
-> - **未改（需要单独拍板）**：① EventPack 仍不持久化到 `plugin_state`，刷新后由插件 autoResume 重新注册；若玩家在插件 iframe/代码完成注册前点击「继续上一世」，World 可能缺少插件事件，若存档正停在插件事件上会走既有失败路径清 run。修复需持久化已校验事件包或给世界构建加插件就绪门控（改 ADR-0115 生命周期约定）。② 插件源码在浏览器 IndexedDB 按 `pluginId` 共享、不随账号/档案隔离；不同账号装同 id 插件可能互相覆盖源码而沿用本账号持久化 manifest 授权，需要按账号/清单指纹隔离或校验源码 manifest。③ 插件 `storage` 仍只在 host 内存，不跨刷新。
+> - **未改（当时待拍板，三项均已由 ADR-0124 实现）**：① EventPack 持久化与续玩竞态；② 插件源码按账号隔离与 manifest 校验；③ 插件 `storage` 持久化。
 > - **提交**：`d105d08` 已推送 `main`，CI run `50321016285` **success**。
 
 > **2026-12-18 最新交接（CI 复核 + 本地全量门禁修复）**

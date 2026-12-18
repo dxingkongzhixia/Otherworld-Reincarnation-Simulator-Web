@@ -203,7 +203,7 @@ StorePort（对象入参）
 ## 12. 插件（`web/plugins/`）
 
 - 正式入口 `plugin-entry.js` 在 `web/index.html` 末尾加载：右上角「插件」面板，支持导入 manifest + js、权限确认、启用/禁用/卸载、刷新恢复。
-- 插件运行在 sandbox iframe（`plugin-host.js` 的 nonce 握手 + postMessage capability API：runtime/session/history/ui/storage/net/eventpack）；源码与 manifest 存 IndexedDB `isekai-plugin-sources`（与游戏存档无关）；启用状态经 StorePort 进 `plugin_state`。
+- 插件运行在 sandbox iframe（`plugin-host.js` 的 nonce 握手 + postMessage capability API：runtime/session/history/ui/storage/net/eventpack）；源码与 manifest 存 IndexedDB `isekai-plugin-sources`（按账号/模式 scope 隔离，与游戏存档无关）；启用状态、已启用插件的 EventPack 与插件 storage 经 StorePort 进 `plugin_state`；刷新时持久化 EventPack 先于插件代码重新注册，`play.js` 建 World 前等待 `PluginEntry.packsReady`（ADR-0124）。
 - 边界：插件拿不到宿主 DOM/Cookie/Token/密码/SQL，也接触不到 `web/ai/`；未声明 HTTPS origin 的网络请求被拒。
 - E4 插件事件包：`plugins/event-pack.js`（`PluginEventPack`）校验 `isekai-eventpack` v1（add-only、ID 保留段 900000000–999999999、pid 引用/冲突/E2 key），`content:events` 权限下经 `eventpack.set/clear` 注册；`IsekaiContent.rawPayload(id)` 保持原始，`IsekaiContent.payload(id)` 在有生效插件包时返回合并浅拷贝；禁用/卸载/host.stop 清除。详见 `docs/PLUGIN-EVENTPACK.md`。
 

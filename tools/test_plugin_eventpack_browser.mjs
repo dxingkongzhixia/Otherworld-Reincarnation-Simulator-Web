@@ -45,6 +45,8 @@ const PLUGIN_CODE = `
       weight: '100', years: '1', str: '1'
     }]
   };
+  // Simulate a slow plugin: persisted packs must already be active after reload.
+  await new Promise(function (resolve) { setTimeout(resolve, 1200); });
   const set = await api.request('eventpack.set', pack);
   parent.postMessage({
     v: 1, channel: 'isekai-plugin', type: 'event', method: 'plugin.result',
@@ -232,8 +234,22 @@ async function main() {
     assert.equal(playInfo.content, '插件事件：来自沙箱的额外一年');
     assert.equal(playInfo.eventCount, 6189);
 
-    // 6. reload: plugin auto-resumes, re-registers pack, merged payload has it again
+    // 6. reload: persisted pack is active before the slow plugin code registers
+    // again, so a quick "continue/resume" can never miss plugin events.
     await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => Boolean(window.PluginEntry && window.PluginEntry.packsReady), { timeout: 20000 });
+    const earlyPack = await page.evaluate(async () => {
+      await window.PluginEntry.packsReady;
+      const p = window.PluginEntry.manager.get('example.eventpack');
+      return {
+        mergedHas: Boolean(window.IsekaiContent.payload('magic').events['900000001']),
+        active: Boolean(window.PluginEventPack.getPluginPack('example.eventpack')),
+        lastEventSeen: Boolean(p && p.lastEvent),
+      };
+    });
+    assert.equal(earlyPack.mergedHas, true, 'persisted EventPack must be merged before packsReady resolves');
+    assert.equal(earlyPack.active, true, 'persisted EventPack must be active before packsReady resolves');
+    assert.equal(earlyPack.lastEventSeen, false, 'plugin code is still delayed; the pack came from plugin_state');
     await page.waitForFunction(() => window.PluginEntry && window.PluginEntry.initialized === true, { timeout: 20000 });
     await page.waitForFunction(() => {
       const p = window.PluginEntry.manager.get('example.eventpack');
@@ -248,13 +264,22 @@ async function main() {
 
     // 7. disable plugin: pack removed from new World payloads; raw untouched
     await page.evaluate(() => window.PluginEntry.manager.disable('example.eventpack'));
-    const afterDisable = await page.evaluate(() => ({
-      enabled: window.PluginEntry.manager.get('example.eventpack').enabled,
-      mergedHas: Boolean(window.IsekaiContent.payload('magic').events['900000001']),
-      active: window.PluginEventPack.listPluginPacks().length,
-      rawCount: Object.keys(window.IsekaiContent.rawPayload('magic').events).length,
-    }));
-    assert.deepEqual(afterDisable, { enabled: false, mergedHas: false, active: 0, rawCount: 6188 });
+    const afterDisable = await page.evaluate(async () => {
+      const stored = await window.PluginEntry.stateStore.loadPluginState('isekai.plugin-manager');
+      const item = stored && stored.state && stored.state.plugins && stored.state.plugins[0];
+      return {
+        enabled: window.PluginEntry.manager.get('example.eventpack').enabled,
+        mergedHas: Boolean(window.IsekaiContent.payload('magic').events['900000001']),
+        active: window.PluginEventPack.listPluginPacks().length,
+        rawCount: Object.keys(window.IsekaiContent.rawPayload('magic').events).length,
+        storedEnabled: item ? item.enabled : null,
+        storedHasEventPack: Boolean(item && item.eventPack),
+      };
+    });
+    assert.deepEqual(afterDisable, {
+      enabled: false, mergedHas: false, active: 0, rawCount: 6188,
+      storedEnabled: false, storedHasEventPack: false,
+    });
 
     assert.deepEqual(errors, [], 'page errors: ' + errors.join(' | '));
     console.log(JSON.stringify({ before, pluginEvent, mergedInfo, denied, playInfo, afterReload, afterDisable }, null, 2));

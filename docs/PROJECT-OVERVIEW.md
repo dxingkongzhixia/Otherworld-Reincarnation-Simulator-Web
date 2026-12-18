@@ -47,7 +47,7 @@
 - Manifest 契约：字段/权限/网络域名对齐 schema，未知字段拒绝，入口防穿越。
 - 沙箱：sandbox iframe、nonce 握手、postMessage capability API（runtime/session/history/ui/storage/net）。
 - 权限：安装前确认；网络经宿主代理（HTTPS origin 白名单 + 方法限制 + 大小/超时）；插件拿不到宿主 DOM/Cookie/Token/密码/SQL，也接触不到 AI 门面。
-- 管理与持久化：右上角插件面板；安装/启用/禁用/卸载/刷新自动恢复；源码与 manifest 存 IndexedDB `isekai-plugin-sources`，启用状态经 StorePort 进 `plugin_state`。
+- 管理与持久化：右上角插件面板；安装/启用/禁用/卸载/刷新自动恢复；源码与 manifest 存 IndexedDB `isekai-plugin-sources`（按账号/模式 scope 隔离并校验 manifest 一致），启用状态、已启用插件的 EventPack 与插件 storage 经 StorePort 进 `plugin_state`（ADR-0124）。
 
 ## 6. AI 预留（按决定搁置）
 

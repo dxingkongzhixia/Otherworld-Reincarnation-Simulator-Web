@@ -35,7 +35,7 @@
 - `tools/test_plugin_entry.mjs`：harness 会话桩增加 `resources` 与嵌套脏值，断言 `session.get.resources` 只保留脱敏标量。
 - 验证：`node tools/check.mjs --json` → **ok=true，32 pass / 5 skip**；`test_plugin_eventpack`、`test_plugin_entry`（harness + real page）、`test_plugin_eventpack_browser`、`test_plugin_host`、`test_plugin_manager`、`test_plugin_manager_ui` 均 PASS。
 
-## 明确未改（后续单独决策）
+## 明确未改（后续单独决策；三项均已由 ADR-0124 实现）
 
 - **EventPack 仍不持久化到 `plugin_state`**：刷新后由插件 autoResume 重新注册。若玩家在插件 iframe/代码完成注册前点击「继续上一世」，World 可能缺少插件事件；若存档正停在插件事件上会走既有失败路径清 run。修复需要持久化已校验事件包或给世界构建加插件就绪门控，会改 ADR-0115 的存档/生命周期约定。
 - **插件源码仍按 `pluginId` 存在浏览器 IndexedDB（`isekai-plugin-sources`）**，不随存档/账号隔离；不同账号/档案安装同 id 插件可能互相覆盖源码而沿用本账号持久化的 manifest 授权。修复需要按账号/清单指纹命名空间化或校验源码 manifest 一致性。

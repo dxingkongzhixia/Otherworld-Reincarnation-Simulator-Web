@@ -102,6 +102,18 @@
       }
     }
 
+    /**
+     * Enabled plugins may inject declarative events; their persisted packs are
+     * re-registered by PluginEntry.packsReady shortly after boot. Wait for that
+     * (never reject) before building a World so a quick "continue" click cannot
+     * silently drop plugin events or invalidate a run sitting on one.
+     */
+    function pluginPacksReady() {
+      const entry = window.PluginEntry;
+      if (!entry || !entry.packsReady || typeof entry.packsReady.then !== 'function') return Promise.resolve();
+      return Promise.resolve(entry.packsReady).catch(() => {});
+    }
+
     function worldProperty() {
       const w = state.world;
       if (w && w.property && Array.isArray(w.property.slots) && w.property.slots.length) {
@@ -543,6 +555,10 @@
     /* ---------------- 世界选择 ---------------- */
 
     function selectWorld(key) {
+      return pluginPacksReady().then(() => selectWorldNow(key));
+    }
+
+    function selectWorldNow(key) {
       const entry = WORLD_DATA[key] || null;
       const Content = window.IsekaiContent;
       const payload = entry ? entry.payload() : (Content && Content.payload ? Content.payload(key) : null);
@@ -1197,6 +1213,10 @@
 
     /** game_session.restore：重开一份 Session，按存档回到当时那条事件 */
     function resumeRun() {
+      return pluginPacksReady().then(() => resumeRunNow());
+    }
+
+    function resumeRunNow() {
       const run = state.runSave;
       if (!run || !run.save || !WORLD_DATA[run.world]) return Promise.resolve(false);
       const payload = WORLD_DATA[run.world].payload();

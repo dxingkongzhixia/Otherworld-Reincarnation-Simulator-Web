@@ -18,6 +18,28 @@
     return e;
   }
 
+  function storageToPlain(map) {
+    const out = Object.create(null);
+    for (const [key, value] of map) out[key] = value;
+    return out;
+  }
+
+  function seedStorage(initial) {
+    const map = new Map();
+    let bytes = 0;
+    if (!initial || typeof initial !== 'object' || Array.isArray(initial)) return { map, bytes };
+    for (const key of Object.keys(initial)) {
+      let encoded;
+      try { encoded = JSON.stringify(initial[key] === undefined ? null : initial[key]); } catch (e) { continue; }
+      if (encoded === undefined) encoded = 'null';
+      let value;
+      try { value = JSON.parse(encoded); } catch (e) { continue; }
+      map.set(String(key), value);
+      bytes += encoded.length;
+    }
+    return { map, bytes };
+  }
+
   function isHttpsOrigin(value) {
     try {
       const u = new URL(value);
@@ -168,8 +190,11 @@
     this.getSession = opts.getSession || (() => null);
     this.listHistory = opts.listHistory || (() => []);
     this.fetchImpl = opts.fetchImpl || (typeof fetch !== 'undefined' ? fetch : null);
-    this.storage = new Map();
-    this.storageBytes = 0;
+    const seededStorage = seedStorage(opts.initialStorage);
+    this.storage = seededStorage.map;
+    this.storageBytes = seededStorage.bytes;
+    this.onEventPackChange = typeof opts.onEventPackChange === 'function' ? opts.onEventPackChange : null;
+    this.onStorageChange = typeof opts.onStorageChange === 'function' ? opts.onStorageChange : null;
     this.onEvent = opts.onEvent || null;
     this.iframe = null;
     this.nonce = null;
@@ -325,21 +350,39 @@
     if (method === 'storage.set') {
       this._require('storage');
       const key = String(payload.key || '');
-      const value = payload.value === undefined ? null : payload.value;
-      const encoded = JSON.stringify(value === undefined ? null : value);
+      let value = payload.value === undefined ? null : payload.value;
+      let encoded;
+      try { encoded = JSON.stringify(value); } catch (e) {
+        throw err('PLUGIN_STORAGE_INVALID', 'storage value must be JSON-serializable');
+      }
+      if (encoded === undefined) { value = null; encoded = 'null'; }
+      try { value = JSON.parse(encoded); } catch (e) {
+        throw err('PLUGIN_STORAGE_INVALID', 'storage value must be JSON-serializable');
+      }
       const old = this.storage.has(key) ? JSON.stringify(this.storage.get(key)).length : 0;
       const next = this.storageBytes - old + encoded.length;
       if (next > Number(this.manifest.storage.quotaBytes || 0)) throw err('PLUGIN_QUOTA_EXCEEDED', 'plugin storage quota exceeded');
+      const nextMap = new Map(this.storage);
+      nextMap.set(key, value);
+      if (this.onStorageChange) {
+        await this.onStorageChange(this.manifest.id, storageToPlain(nextMap));
+      }
+      this.storage = nextMap;
       this.storageBytes = next;
-      this.storage.set(key, value);
       return { ok: true, key };
     }
     if (method === 'storage.delete') {
       this._require('storage');
       const key = String(payload.key || '');
       if (this.storage.has(key)) {
-        this.storageBytes -= JSON.stringify(this.storage.get(key)).length;
-        this.storage.delete(key);
+        const old = JSON.stringify(this.storage.get(key)).length;
+        const nextMap = new Map(this.storage);
+        nextMap.delete(key);
+        if (this.onStorageChange) {
+          await this.onStorageChange(this.manifest.id, storageToPlain(nextMap));
+        }
+        this.storage = nextMap;
+        this.storageBytes -= old;
       }
       return { ok: true, key };
     }
@@ -356,6 +399,10 @@
       if (payload && payload.world) await ensureWorldMechanics(payload.world);
       const result = packs.setPluginPack(this.manifest.id, payload);
       this._eventPackActive = true;
+      if (this.onEventPackChange) {
+        const normalized = typeof packs.getPluginPack === 'function' ? packs.getPluginPack(this.manifest.id) : null;
+        await this.onEventPackChange(this.manifest.id, normalized);
+      }
       return result;
     }
     if (method === 'eventpack.clear') {
@@ -363,6 +410,7 @@
       const packs = window.PluginEventPack;
       if (packs && typeof packs.clearPluginPack === 'function') packs.clearPluginPack(this.manifest.id);
       this._eventPackActive = false;
+      if (this.onEventPackChange) await this.onEventPackChange(this.manifest.id, null);
       return { ok: true };
     }
     throw err('PLUGIN_METHOD_UNSUPPORTED', 'unsupported method: ' + method);
@@ -410,7 +458,10 @@
     if (this._timeout) clearTimeout(this._timeout);
     if (this._listener) window.removeEventListener('message', this._listener);
     if (this.iframe && this.iframe.parentNode) this.iframe.parentNode.removeChild(this.iframe);
-    if (this._eventPackActive && window.PluginEventPack && typeof window.PluginEventPack.clearPluginPack === 'function') {
+    // Always clear this plugin's pack: manager restore may have re-registered a
+    // persisted pack before this host was started, so the local flag alone is
+    // not a reliable indicator.
+    if (window.PluginEventPack && typeof window.PluginEventPack.clearPluginPack === 'function') {
       try { window.PluginEventPack.clearPluginPack(this.manifest.id); } catch (e) { /* ignore */ }
     }
     this._eventPackActive = false;

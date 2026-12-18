@@ -87,6 +87,7 @@ const HARNESS_PLUGIN_CODE = `(async () => {
     out.ctx = await api.request('runtime.getContext');
     out.session = await api.request('session.get');
     out.history = await api.request('history.list', { limit: 2, offset: 0 });
+    out.storageBefore = await api.request('storage.get', { key: 'counter' });
     await api.request('storage.set', { key: 'counter', value: { n: 1 } });
     out.storage = await api.request('storage.get', { key: 'counter' });
     try {
@@ -446,6 +447,8 @@ async function runPhaseA(localStore) {
     });
     assert.ok(sourceAfterInstall.code && sourceAfterInstall.code.indexOf('isekaiPlugin') >= 0, 'source store should hold the plugin code');
     assert.equal(sourceAfterInstall.manifest.id, 'example.plugin');
+    assert.equal(await page.evaluate(() => window.PluginEntry.sourceScope()), 'local',
+      'local mode should scope plugin sources to the local profile');
 
     /* 6. enable: sandbox iframe starts and every capability goes through the host */
     await clickCardAction(page, 'example.plugin', 0);
@@ -478,6 +481,7 @@ async function runPhaseA(localStore) {
     assert.equal(payload.history.items[0].content, '初入异世界');
     assert.equal(payload.history.items[0].delta, '力量+1');
     assert.equal(payload.history.items[1].eventId, 1002);
+    assert.equal(payload.storageBefore.value, null, 'fresh plugin storage starts empty');
     assert.deepEqual(payload.storage, { key: 'counter', value: { n: 1 } });
     assert.equal(payload.netDenied, 'PLUGIN_NETWORK_DENIED', 'undeclared origin must be denied before any fetch');
     snap = await readEntryState(page);
@@ -485,6 +489,8 @@ async function runPhaseA(localStore) {
     assert.equal(snap.notice, '示例插件已就绪');
     assert.equal(snap.cards[0].status, '已启用');
     assert.equal(snap.state.state.plugins[0].enabled, true, 'enabled flag should persist to plugin_state');
+    assert.deepEqual(snap.state.state.plugins[0].storage, { counter: { n: 1 } },
+      'plugin storage should persist into plugin_state');
 
     const iframeInfo = await page.evaluate(() => {
       const iframe = document.querySelector('#isekai-plugin-host iframe');
@@ -521,6 +527,9 @@ async function runPhaseA(localStore) {
     await waitCardStatus(page, 'example.plugin', '已启用');
     await waitPluginResult(page, 'example.plugin');
     await waitNotice(page, '示例插件已就绪');
+    const reloadResult = await lastEventPayload(page, 'example.plugin');
+    assert.deepEqual(reloadResult.payload.storageBefore, { key: 'counter', value: { n: 1 } },
+      'plugin storage should survive reload/auto-resume');
     snap = await readEntryState(page);
     assert.equal(snap.cards.length, 1, 'installed plugin should be restored after reload');
     assert.equal(snap.cards[0].status, '已启用', 'enabled plugin should auto-resume after reload');

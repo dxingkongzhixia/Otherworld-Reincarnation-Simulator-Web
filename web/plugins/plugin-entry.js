@@ -226,6 +226,23 @@
     return { persistent: true, reason: '' };
   }
 
+  /**
+   * Source-code namespace for the browser-side PluginSourceStore. The hosted
+   * store is per account, so plugin code must not be shared between accounts
+   * on the same origin. RemoteSqliteStore.account is filled once the store has
+   * opened (before plugin_state/restore reads the source store).
+   */
+  function pluginSourceScope() {
+    const remote = window.__remoteStore;
+    if (remote && remote.account) {
+      const who = remote.account.guestId || remote.account.displayName || '';
+      if (who) return 'remote:' + String(who);
+    }
+    const runtime = window.__isekaiRuntime;
+    if (runtime && runtime.mode === 'hosted') return 'remote:unauthenticated';
+    return 'local';
+  }
+
   /** Read-only snapshot of the current life. No account/token/save fields. */
   function readSession() {
     const app = window.__isekai || null;
@@ -513,7 +530,18 @@
       return;
     }
 
-    const sourceStore = window.PluginSourceStore ? window.PluginSourceStore.create() : null;
+    let resolvePacksReady = null;
+    let packsReadySettled = false;
+    const packsReady = new Promise((resolve) => { resolvePacksReady = resolve; });
+    function signalPacksReady() {
+      if (packsReadySettled) return;
+      packsReadySettled = true;
+      try { if (resolvePacksReady) resolvePacksReady(); } catch (e) { /* ignore */ }
+    }
+
+    const sourceStore = window.PluginSourceStore
+      ? window.PluginSourceStore.create({ scope: pluginSourceScope })
+      : null;
     const stateStore = resolvePluginStateStore();
     markRuntimePluginsAvailable();
     const hostContext = buildHostContext();
@@ -532,6 +560,7 @@
         getSession: () => readSession(),
         listHistory: (payload) => readHistory(payload),
         fetchImpl: hostFetch,
+        onPacksReady: signalPacksReady,
       });
     } catch (e) {
       dom.body.appendChild(el('p', 'plugin-error', '插件管理器初始化失败：' + (e && e.message ? e.message : e)));
@@ -582,6 +611,8 @@
       body: dom.body,
       hostArea: dom.host,
       ready: null,
+      packsReady,
+      sourceScope: pluginSourceScope,
       isOpen: () => isOpen,
       open: () => setOpen(true),
       close: () => setOpen(false),
@@ -623,6 +654,7 @@
         else manager.lastError = restoreError;
         try { manager.render(); } catch (renderError) { /* ignore */ }
       }
+      signalPacksReady();
       if (restoreError) {
         const reason = '读取插件索引失败（' + restoreError.code + '）：' + restoreError.message +
           '；本次会话内仍可管理插件，但不会跨刷新保留。';

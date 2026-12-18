@@ -361,6 +361,115 @@ async function main() {
   // unsupported method still rejected
   await rejectsWithCode(() => host._handleRequest({ method: 'eventpack.patch', payload: {} }), 'PLUGIN_METHOD_UNSUPPORTED');
 
+  // Plugin storage initial snapshot + persistence callbacks + quota check.
+  const storageChanges = [];
+  const storageHost = new Host({
+    manifest: {
+      ...manifestBase, id: 'storage.plugin', permissions: ['storage'],
+      storage: { quotaBytes: 100 },
+    },
+    code: '',
+    context: {},
+    initialStorage: { counter: { n: 2 } },
+    onStorageChange: async (id, data) => {
+      storageChanges.push({ id, data: JSON.parse(JSON.stringify(data)) });
+    },
+  });
+  const seededGet = await storageHost._handleRequest({ method: 'storage.get', payload: { key: 'counter' } });
+  assert.equal(JSON.stringify(seededGet), '{"key":"counter","value":{"n":2}}');
+  await storageHost._handleRequest({ method: 'storage.set', payload: { key: 'counter', value: { n: 3 } } });
+  assert.equal(storageChanges[0].id, 'storage.plugin');
+  assert.equal(JSON.stringify(storageChanges[0].data), '{"counter":{"n":3}}');
+  await storageHost._handleRequest({ method: 'storage.delete', payload: { key: 'counter' } });
+  assert.equal(JSON.stringify(storageChanges[1].data), '{}');
+  assert.equal((await storageHost._handleRequest({ method: 'storage.get', payload: { key: 'counter' } })).value, null);
+  const changeCount = storageChanges.length;
+  await rejectsWithCode(
+    () => storageHost._handleRequest({ method: 'storage.set', payload: { key: 'big', value: 'x'.repeat(200) } }),
+    'PLUGIN_QUOTA_EXCEEDED');
+  assert.equal(storageChanges.length, changeCount, 'quota rejection must not persist or mutate');
+
+  /* 5. ADR-0123: EventPack persists in plugin_state, survives reload, and is
+     re-registered before packsReady / plugin iframe startup. */
+  const mgrEnv = createEnv(basePayload);
+  vm.runInContext(
+    fs.readFileSync(path.join(ROOT, 'web/plugins/plugin-manager.js'), 'utf8'),
+    mgrEnv.ctx,
+    { filename: 'plugin-manager.js' }
+  );
+  const PluginManager = mgrEnv.ctx.window.PluginManager;
+  assert.ok(PluginManager);
+  const managerStore = {
+    states: {},
+    async loadPluginState(id) { return this.states[id] || null; },
+    async savePluginState(id, state) { this.states[id] = JSON.parse(JSON.stringify(state)); },
+  };
+  const sourceMap = {};
+  const managerSources = {
+    async put(id, source) { sourceMap[id] = JSON.parse(JSON.stringify(source)); },
+    async get(id) { return sourceMap[id] ? JSON.parse(JSON.stringify(sourceMap[id])) : null; },
+    async delete(id) { delete sourceMap[id]; },
+  };
+  let registerOnStart = true;
+  const managerHosts = [];
+  const managerHostFactory = (options) => {
+    const fakeHost = {
+      options,
+      started: 0,
+      stopped: 0,
+      async start() {
+        this.started += 1;
+        if (registerOnStart && typeof options.onEventPackChange === 'function') {
+          const pack = {
+            format: 'isekai-eventpack', version: 1, world: 'demo',
+            add: [{ id: '900000020', pid: '100', content: 'persisted event', weight: '100', years: '1' }],
+          };
+          mgrEnv.packs.setPluginPack(options.manifest.id, pack);
+          await options.onEventPackChange(options.manifest.id, mgrEnv.packs.getPluginPack(options.manifest.id));
+        }
+        return this;
+      },
+      stop() { this.stopped += 1; },
+    };
+    managerHosts.push(fakeHost);
+    return fakeHost;
+  };
+  const managerManifest = { ...manifestBase, id: 'persist.plugin', permissions: ['content:events'] };
+  const managerA = PluginManager.create({
+    store: managerStore, sourceStore: managerSources, hostFactory: managerHostFactory,
+  });
+  await managerA.install({ manifest: managerManifest, code: '/* persist */' });
+  await managerA.enable('persist.plugin');
+  assert.equal(mgrEnv.packs._activeCount(), 1);
+  const savedPackState = managerStore.states['isekai.plugin-manager'].state.plugins[0];
+  assert.equal(savedPackState.eventPack.add[0].id, '900000020');
+  assert.equal(savedPackState.eventPack.add[0].content, 'persisted event');
+
+  // Reload simulation: no code registers the pack this time; restore must bring
+  // the persisted pack back before signalling packsReady.
+  mgrEnv.packs.clearPluginPack('persist.plugin');
+  assert.equal(mgrEnv.packs._activeCount(), 0);
+  registerOnStart = false;
+  let packsReadyCalls = 0;
+  const managerB = PluginManager.create({
+    store: managerStore, sourceStore: managerSources, hostFactory: managerHostFactory,
+    onPacksReady: () => { packsReadyCalls += 1; },
+  });
+  await managerB.restore();
+  assert.equal(packsReadyCalls, 1);
+  assert.equal(mgrEnv.packs.getPluginPack('persist.plugin').add[0].content, 'persisted event');
+  assert.equal(managerB.get('persist.plugin').enabled, true);
+  const mergedPersisted = mgrEnv.content.payload('demo');
+  assert.ok(mergedPersisted.events['900000020']);
+  assert.equal(managerStore.states['isekai.plugin-manager'].state.plugins[0].eventPack.add[0].id, '900000020');
+
+  await managerB.disable('persist.plugin');
+  assert.equal(mgrEnv.packs.getPluginPack('persist.plugin'), null);
+  const disabledState = managerStore.states['isekai.plugin-manager'].state.plugins[0];
+  assert.equal(disabledState.enabled, false);
+  assert.equal(disabledState.eventPack, undefined, 'disable clears the persisted event pack');
+  assert.equal(mgrEnv.content.payload('demo'), basePayload);
+
   console.log('PLUGIN EVENTPACK TEST PASS');
 }
 

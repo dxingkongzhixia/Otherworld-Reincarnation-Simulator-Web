@@ -9,9 +9,9 @@ DOM 标记或额外 CSS（`plugin-entry.js` 自己创建 DOM 并注入作用域�
 | 文件 | 全局名 | 职责 |
 |---|---|---|
 | `event-pack.js` | `window.PluginEventPack` | E4：声明式插件事件包校验（`isekai-eventpack` v1，add-only，ID 保留段）+ 运行期注入到世界 payload |
-| `plugin-source-store.js` | `window.PluginSourceStore` | IndexedDB `isekai-plugin-sources`，按 pluginId 存 `{manifest, code}`（插件源码不进游戏存档） |
-| `plugin-host.js` | `window.PluginHost` | manifest 校验、`sandbox="allow-scripts"` iframe、nonce 握手、postMessage capability API |
-| `plugin-manager.js` | `window.PluginManager` | install / enable / disable / uninstall / restore、`plugin_state` 索引、卡片 UI |
+| `plugin-source-store.js` | `window.PluginSourceStore` | IndexedDB `isekai-plugin-sources`，按 scope + pluginId 存 `{manifest, code}`（插件源码不进游戏存档） |
+| `plugin-host.js` | `window.PluginHost` | manifest 校验、`sandbox="allow-scripts"` iframe、nonce 握手、postMessage capability API；EventPack/storage 变更回调 |
+| `plugin-manager.js` | `window.PluginManager` | install / enable / disable / uninstall / restore、`plugin_state` 索引 + 持久化 EventPack/storage、源码 manifest 校验、卡片 UI |
 | `plugin-entry.js` | `window.PluginEntry` | 正式入口：自挂载面板、权限确认对话框、把真实 StorePort/会话/历史/网络接到 host，自动 restore |
 
 ## 接入 index.html（由 Lead 完成）
@@ -78,10 +78,10 @@ permissions 检查，权限不足 `PERMISSION_DENIED`，未知方法 `PLUGIN_MET
 | `history.list` | `read:history` | 当前一世事件摘要分页：请求 `{offset?, limit?}`（limit 1..100，默认 20），返回 `{items:[{index, year, eventId, content(≤500), delta(≤200)}], total, offset, limit}` |
 | `ui.notify` | `write:ui` | 文本（截断 500）写入 `#isekai-plugin-host .plugin-notice`；每个插件一个通知节点（按 pluginId 区分），互不覆盖 |
 | `ui.register` | `write:ui` | 仅回执 `{ok:true, slot}`；**不真正渲染** slot（见未做） |
-| `storage.get/set/delete` | `storage` | 宿主内存 Map、按 host 实例隔离、按 manifest `storage.quotaBytes` 限额，超限 `PLUGIN_QUOTA_EXCEEDED`；**不跨刷新持久化** |
+| `storage.get/set/delete` | `storage` | 按插件隔离，按 manifest `storage.quotaBytes` 限额（`PLUGIN_QUOTA_EXCEEDED`）；值须可 JSON 序列化（否则 `PLUGIN_STORAGE_INVALID`）；成功写入随 `plugin_state` 持久化，刷新/重载/禁用后保留，卸载删除 |
 | `net.request` | `network` | 宿主代理（页面自己的 `fetch`）：只允许 manifest 声明的精确 HTTPS origin 与 GET/POST，请求体 ≤256 KiB、响应 ≤1 MiB、10s 超时；未声明 origin/method 在校验阶段直接 `PLUGIN_NETWORK_DENIED` |
-| `eventpack.set` | `content:events` | E4 声明式事件包（`isekai-eventpack` v1，仅 `add`）：先经 `IsekaiMechanicsLoader` 尝试加载目标世界机制脚本，再校验结构/保留 ID 段 `900000000–999999999`/`pid` 引用/冲突/E2 属性与资源 key（`attributes` 优先，否则 `mechanics.attrs`，再退原版八维）后注册或替换该插件自己的包；结果 `{ok, pluginId, world, events}`；错误码 `EVENTPACK_INVALID`/`EVENTPACK_CONFLICT`/`EVENTPACK_WORLD_NOT_FOUND`/`EVENTPACK_UNAVAILABLE` |
-| `eventpack.clear` | `content:events` | 清除该插件事件包；`PluginHost.stop()`（禁用/卸载）也会自动清除 |
+| `eventpack.set` | `content:events` | E4 声明式事件包（`isekai-eventpack` v1，仅 `add`）：先经 `IsekaiMechanicsLoader` 尝试加载目标世界机制脚本，再校验结构/保留 ID 段 `900000000–999999999`/`pid` 引用/冲突/E2 属性与资源 key（`attributes` 优先，否则 `mechanics.attrs`，再退原版八维）后注册或替换该插件自己的包，并把规范化包写入 `plugin_state`；结果 `{ok, pluginId, world, events}`；错误码 `EVENTPACK_INVALID`/`EVENTPACK_CONFLICT`/`EVENTPACK_WORLD_NOT_FOUND`/`EVENTPACK_UNAVAILABLE` |
+| `eventpack.clear` | `content:events` | 清除该插件事件包及 `plugin_state` 里的持久化副本；`PluginHost.stop()`（禁用/卸载）也会自动清除 |
 
 `ui.notify` 之外的自定义事件：插件可 `parent.postMessage({v:1, channel:'isekai-plugin',
 type:'event', method:'...', payload:{...}}, '*')`；宿主收到后记入
@@ -91,9 +91,10 @@ type:'event', method:'...', payload:{...}}, '*')`；宿主收到后记入
 
 `plugin-entry.js` 启动后暴露 `window.PluginEntry`：
 
-- `initialized`（bool）、`ready`（Promise，restore 完成后 resolve）、`restoreError`
+- `initialized`（bool）、`ready`（Promise，restore 完成含 autoResume 后 resolve）、`packsReady`（Promise，读取 `plugin_state` 并恢复持久化 EventPack 后 resolve；`play.js` 建 World 前会等待它）、`restoreError`
 - `manager`（`PluginManager`）、`sourceStore`、`stateStore`（plugin_state 适配器）
 - `context`（给插件宿主的脱敏 context）、`persistence`（`{persistent, reason}`）
+- `sourceScope()`：当前源码隔离 scope（hosted 已登录 `remote:<guestId|displayName>`、hosted 未登录 `remote:unauthenticated`、local `local`）
 - `root / panel / toggleButton / closeButton / body / hostArea`（DOM 引用）
 - `open() / close() / toggle() / isOpen() / refresh() / cancelConfirm()`
 
@@ -101,13 +102,13 @@ type:'event', method:'...', payload:{...}}, '*')`；宿主收到后记入
 
 ## 状态持久化
 
-- 索引/manifest/enabled 走 StorePort `plugin_state`：`window.Store.adapter`
+- 索引/manifest/enabled、已启用插件的 EventPack 与插件 storage 走 StorePort `plugin_state`：`window.Store.adapter`
   （StoreCompat，保持与 app 写入同一 revision 序列）→ 若没有则 `window.Store` 上的
   `load/savePluginState` → 再退回 `window.__isekaiRuntime.store`。
-- 源码在独立 IndexedDB `PluginSourceStore`；卸载同时删除 source 与索引。
+- 源码在独立 IndexedDB `PluginSourceStore`，按 `pluginSourceScope()` 命名空间隔离（同源不同账号互不覆盖）；读取时校验源码 manifest 与本账号 `plugin_state` 里已授权 manifest 一致，不一致拒绝启动（`PLUGIN_MANIFEST_MISMATCH`）；卸载同时删除 source 与索引。local scope 兼容旧版裸 pluginId 记录并在下次 scoped 写入时清理。
 - 刷新时 `restore()` 从 `plugin_state` 重建列表、按 id 从 source store 取回 code；
-  上次处于「已启用」的插件会自动重新启用（`autoResume`），失败只标记该插件错误，
-  不影响其它插件与游戏本身。
+  已在 `plugin_state` 持久化的 EventPack 在启用 host / 通知 `packsReady` **之前**重新校验并注册，
+  因此插件代码异步重新注册较慢也不会让续玩丢失插件事件。上次处于「已启用」的插件自动重新启用（`autoResume`），失败只标记该插件错误，不影响其它插件与游戏本身。
 - **v6 两种模式都持久化 `plugin_state`**：local 本地服务（`LocalSqliteStore`）与 remote hosted
   （`RemoteSqliteStore`）都把 `pluginState` 存进 `save_state.data_json`。本地断连显示错误层、服务器未登录显示登录浮层，
   remote 无会话时 `StoreCompatAdapter.suspended` 阻止初始化期间自动打开远程 store；登录后重载恢复。只有在 StorePort 不可用时才提示不持久化。
@@ -179,13 +180,13 @@ node tools\test_plugin_eventpack_browser.mjs  # E4 真实 index + sandbox iframe
 
 `web/mechanics/*.js` 的世界机制脚本（ADR-0114）是可信一方经典脚本，拥有页面全局权限；插件不是机制脚本，仍在 `sandbox="allow-scripts"` iframe 内，**不能注册机制、不能注入脚本/钩子、不能访问 `IsekaiCore`/DOM/Store/Cookie**。
 
-E4（ADR-0115）给插件一个受控声明式通道：申请 `content:events` 权限后调用 `eventpack.set` 提交 `isekai-eventpack` v1 JSON（只允许 `add` 事件、ID 保留段 `900000000–999999999`、`pid` 必须指向已有事件或同包事件、禁止根事件、禁止改删基础事件、冲突拒绝）；宿主 `PluginEventPack` 校验后通过 `IsekaiContent.payload()` 在下次选择世界/续玩构建 `World` 时合并（原始 payload 不变），禁用/卸载/`host.stop()` 清除；刷新后由插件 autoResume 重新注册。详见 `docs/PLUGIN-EVENTPACK.md`。
+E4（ADR-0115）给插件一个受控声明式通道：申请 `content:events` 权限后调用 `eventpack.set` 提交 `isekai-eventpack` v1 JSON（只允许 `add` 事件、ID 保留段 `900000000–999999999`、`pid` 必须指向已有事件或同包事件、禁止根事件、禁止改删基础事件、冲突拒绝）；宿主 `PluginEventPack` 校验后通过 `IsekaiContent.payload()` 在下次选择世界/续玩构建 `World` 时合并（原始 payload 不变），并持久化到 `plugin_state`（ADR-0124）供刷新后先于插件代码生效；禁用/卸载/`host.stop()` 清除持久化副本。详见 `docs/PLUGIN-EVENTPACK.md`。
 
 ## 未做 / 已知限制
 
-详见 `docs/decisions/ADR-0063-plugin-formal-entry.md`。E4 补充：EventPack 仅 `add`（不支持 patch/remove/根事件/跨插件 pid）；不持久化到 `plugin_state`（刷新后由插件入口重新注册）；只在下次构建 `World` 生效；若存档当前事件来自已禁用/卸载的插件事件，续玩走既有失败路径清理 run。其他要点：无插件签名/来源校验；无崩溃检测/
+详见 `docs/decisions/ADR-0063-plugin-formal-entry.md`。E4 补充：EventPack 仅 `add`（不支持 patch/remove/根事件/跨插件 pid）；已持久化到 `plugin_state`（ADR-0124）；只在下次构建 `World` 生效；若存档当前事件来自已禁用/卸载的插件事件，续玩走既有失败路径清理 run。其他要点：无插件签名/来源校验；无崩溃检测/
 自动重启与崩溃计数禁用；无消息频率限制（30/min）与单条消息 256 KiB 上限；无 30s 请求超时/
-`cancel`；`ui.register` 只回执不渲染 slot；插件 `storage` 只在 host 实例内存中，不跨刷新；
+`cancel`；`ui.register` 只回执不渲染 slot；插件 `storage` 随 `plugin_state` 持久化（仍只存当前账号/存档，不同步到其他设备）；
 网络代理走浏览器 fetch，受 CORS 约束且未显式拦截重定向到未声明 origin；不加载/不开放 AI
-门面（按 ADR-0003 / ADR-0060）；插件源码大小/数量没有额外上限（仅浏览器 IndexedDB 配额）；
+门面（按 ADR-0003 / ADR-0060）；插件源码大小/数量没有额外上限（仅浏览器 IndexedDB 配额；旧版 hosted 的裸键源码不自动迁移到 scope，需重装一次）；
 导入时不校验上传文件名与 manifest.entry 一致。

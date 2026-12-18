@@ -88,9 +88,9 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `store-ports` | `node tools/test_store_ports.mjs` | `LocalSqliteStore`（临时 `store_server.py`）+ v6 事件投票 CRUD/幂等/取消、导出导入、v5→v6 迁移 |
 | `embedded-python` | `python tools/test_embedded_python.py` | 内置 Windows/Linux 运行库 manifest 校验、压缩包完整性/内容、启动脚本/CI 接线；当前平台真实解压并 import `sqlite3`/`argon2`（Windows 还验证 `start-local.bat` 强制内置路径） |
 | `plugin-manifest` | `node tools/test_plugin_manifest.mjs` | 插件 manifest 字段/权限/网络域名校验（含 `content:events`） |
-| `plugin-eventpack` | `node tools/test_plugin_eventpack.mjs` | 插件 E4（ADR-0115）：EventPack 结构/保留 ID 段/pid 引用/E2 key/大小上限矩阵、set/覆盖/clear、冲突拒绝、registry raw vs payload、引擎 World/Rec 解析、PluginHost 权限拒绝/set/clear/stop 清理 |
-| `plugin-manager` | `node tools/test_plugin_manager.mjs` | 插件安装/启用/禁用/卸载/restore/autoResume/文件错误 |
-| `plugin-source` | `node tools/test_plugin_source.mjs` | 插件源码 IndexedDB 存储（`fake-indexeddb`） |
+| `plugin-eventpack` | `node tools/test_plugin_eventpack.mjs` | 插件 E4（ADR-0115/0124）：EventPack 结构/保留 ID 段/pid 引用/E2 key（含 mechanics.attrs 与延迟机制加载）/大小上限矩阵、set/覆盖/clear、冲突拒绝、registry raw vs payload、引擎 World/Rec 解析、PluginHost 权限/清理/存储初始值与回调、plugin_state 持久化恢复与 packsReady |
+| `plugin-manager` | `node tools/test_plugin_manager.mjs` | 插件安装/启用/禁用/卸载/restore/autoResume/文件错误；storage 持久化恢复、源码 manifest 篡改拒绝 |
+| `plugin-source` | `node tools/test_plugin_source.mjs` | 插件源码 IndexedDB 存储（`fake-indexeddb`）与 scope 隔离/旧裸键兼容 |
 | `ai-policy` | `python tools/test_ai_policy.py` | AI 边界纯逻辑：origin 规则、能力描述、请求拒绝矩阵、凭证擦除、配额/replay、出站计划 |
 | `ai-service` | `node tools/test_ai_service.mjs` | `web/ai/ai-service.js` 客户端门面（假 fetch） |
 | `reverse-kit` | `python tools/test_reverse_kit.py` | reverse-kit 生成链复现门禁/wrapper（需 `source/*.apk`，本机有源） |
@@ -132,8 +132,8 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `hosted-browser` | `node tools/test_hosted_browser.mjs` | 真实 Chrome + hosted API Cookie 会话（HttpOnly 恢复会话、CSRF、冲突、Cookie 属性） |
 | `plugin-host` | `node tools/test_plugin_host.mjs` | 插件沙箱/nonce/postMessage/capability/网络拒绝/配额 |
 | `plugin-manager-ui` | `node tools/test_plugin_manager_ui.mjs` | 插件管理器卡片 UI（安装/启用/禁用/卸载/持久化） |
-| `plugin-entry` | `node tools/test_plugin_entry.mjs` | 插件正式入口：harness（临时 `store_server.py` + `?localBase=`）与真实 `web/index.html` 副本；含旧参数 `?store=v1` 回落 local |
-| `plugin-eventpack-browser` | `node tools/test_plugin_eventpack_browser.mjs` | 插件 E4 真实页面 E2E：PluginEntry + sandbox iframe 插件 `content:events` 权限说明、eventpack.set 注入/合并 payload、无权限 PERMISSION_DENIED、真实开局魔幻世界含插件事件、刷新 autoResume 重新注入、禁用后移除、无控制台错误 |
+| `plugin-entry` | `node tools/test_plugin_entry.mjs` | 插件正式入口：harness（临时 `store_server.py` + `?localBase=`）与真实 `web/index.html` 副本；含 storage 跨刷新、local source scope、session.get resources；含旧参数 `?store=v1` 回落 local |
+| `plugin-eventpack-browser` | `node tools/test_plugin_eventpack_browser.mjs` | 插件 E4 真实页面 E2E：PluginEntry + sandbox iframe 插件 `content:events` 权限说明、eventpack.set 注入/合并 payload、无权限 PERMISSION_DENIED、真实开局魔幻世界含插件事件、刷新后插件代码延迟 1.2s 时 packsReady 前持久化事件已注入、禁用后从 payload 与 plugin_state 移除、无控制台错误 |
 
 ## 3. 按领域速查
 
