@@ -6,9 +6,11 @@
  * 保留既有 DOM 契约：
  *   article.entry.event-row(.fresh/.is-current)[data-event-id]
  *     > .row-age (.age「N岁：」) + .row-body
- *       > .row-content / .row-author-bar(.author-toggle[aria-expanded] + .row-author-panel[hidden])
- *       > .entry.delta / .row-choice-slot > #choices.choices.in-row > button.btn
- *       > .row-chosen[hidden] / .row-triangle[aria-hidden]
+ *       > .row-content / .entry.delta / .row-choice-slot > #choices.choices.in-row > button.btn
+ *         / .row-chosen[hidden]
+ *     > .row-author-bar（仅作者非空）
+ *       > .author-toggle[aria-expanded] > .row-triangle[aria-hidden] + .row-author-panel[hidden]
+ *   作者开关是行底部居中的小三角（点击展开/收起隐藏的作者、赞、踩），与 APK add_author_toggle 一致。
  * 作者面板开关为行内局部状态（useState），文本全部由 Preact 转义。
  */
 (() => {
@@ -24,7 +26,10 @@
     const [open, setOpen] = useState(false);
     return html`<div class="row-author-bar">
       <button type="button" class="author-toggle" aria-expanded=${open ? 'true' : 'false'}
-        onClick=${(ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); setOpen(!open); }}>作者</button>
+        aria-label="作者信息" title="作者信息"
+        onClick=${(ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); setOpen(!open); }}>
+        <span class="row-triangle" aria-hidden="true"></span>
+      </button>
       <div class="row-author-panel" hidden=${!open}>${String(props.text || '')}</div>
     </div>`;
   }
@@ -43,7 +48,6 @@
         : html`<span class="age">${String(row.year)}岁：</span>`}</div>
       <div class="row-body">
         <div class="row-content">${String(row.content == null ? '' : row.content)}</div>
-        ${row.author ? html`<${AuthorBar} text=${row.author} />` : null}
         ${row.delta ? html`<div class="entry delta">${String(row.delta)}</div>` : null}
         <div class="row-choice-slot">${choices.length
           ? html`<div class="choices in-row" id="choices">${choices.map((c, i) => html`<button
@@ -54,8 +58,8 @@
               }}>${String(c.text || '')}</button>`)}</div>`
           : null}</div>
         <div class="row-chosen" hidden=${!row.chosen}>${String(row.chosen || '')}</div>
-        <div class="row-triangle" aria-hidden="true"></div>
       </div>
+      ${row.author ? html`<${AuthorBar} text=${row.author} />` : null}
     </article>`;
   }
 

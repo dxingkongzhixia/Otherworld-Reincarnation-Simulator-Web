@@ -119,7 +119,9 @@ try {
       content: row.querySelector('.row-content')?.textContent || '',
       age: row.querySelector('.row-age')?.textContent || '',
       hasTriangle: !!row.querySelector('.row-triangle'),
+      triangleInToggle: !!row.querySelector('.author-toggle .row-triangle'),
       authorToggle: !!row.querySelector('.author-toggle'),
+      authorToggleLabel: row.querySelector('.author-toggle')?.getAttribute('aria-label') || '',
       choicesInRow: !!(choices && choices.closest('.event-row') === row &&
         choices.parentElement?.classList.contains('row-choice-slot')),
       choiceCount: choices ? choices.querySelectorAll('button').length : 0,
@@ -129,7 +131,9 @@ try {
   assert.equal(rowState.content, choiceEvent.content);
   assert.match(rowState.age, /5岁：/);
   assert.equal(rowState.hasTriangle, true, 'row should carry the triangle indicator');
+  assert.equal(rowState.triangleInToggle, true, 'the row triangle itself should be the author toggle');
   assert.equal(rowState.authorToggle, true, 'authored event should expose the author toggle');
+  assert.ok(rowState.authorToggleLabel, 'triangle author toggle should have an accessible label');
   assert.equal(rowState.choicesInRow, true, 'choices should render inside the current row');
   assert.ok(rowState.choiceCount >= 1);
 
@@ -173,12 +177,18 @@ try {
 
   const panelBefore = await page.$eval('.row-author-panel', (el) => el.hidden);
   assert.equal(panelBefore, true);
+  const triangleBefore = await page.$eval('.author-toggle .row-triangle', (el) => getComputedStyle(el).transform);
+  assert.equal(triangleBefore, 'none', 'closed triangle should point down');
   await page.click('.author-toggle');
   const panel = await page.$eval('.row-author-panel', (el) => ({ hidden: el.hidden, text: el.textContent }));
   assert.equal(panel.hidden, false);
   assert.ok(panel.text.includes('作者：' + choiceEvent.author), panel.text);
   assert.ok(panel.text.includes('赞 ' + choiceEvent.like), panel.text);
   assert.ok(panel.text.includes('踩 ' + choiceEvent.dislike), panel.text);
+  const toggleOpen = await page.$eval('.author-toggle', (el) => el.getAttribute('aria-expanded'));
+  assert.equal(toggleOpen, 'true', 'opening the panel should mark the triangle toggle expanded');
+  const triangleOpen = await page.$eval('.author-toggle .row-triangle', (el) => getComputedStyle(el).transform);
+  assert.notEqual(triangleOpen, 'none', 'expanded triangle should rotate 180 degrees');
 
   const firstChoiceText = await page.$eval('#choices button', (b) => b.textContent);
   await page.click('#choices button');

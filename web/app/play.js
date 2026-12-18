@@ -332,29 +332,6 @@
       content.textContent = h.content == null ? '' : String(h.content);
       body.appendChild(content);
 
-      const rec = state.world && state.world.get ? state.world.get(String(h.id)) : null;
-      if (rec && rec.author) {
-        const bar = document.createElement('div');
-        bar.className = 'row-author-bar';
-        const toggle = document.createElement('button');
-        toggle.type = 'button';
-        toggle.className = 'author-toggle';
-        toggle.setAttribute('aria-expanded', 'false');
-        toggle.textContent = '作者';
-        const panel = document.createElement('div');
-        panel.className = 'row-author-panel';
-        panel.hidden = true;
-        panel.textContent = authorPanelText(rec);
-        toggle.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          panel.hidden = !panel.hidden;
-          toggle.setAttribute('aria-expanded', String(!panel.hidden));
-        });
-        bar.appendChild(toggle);
-        bar.appendChild(panel);
-        body.appendChild(bar);
-      }
-
       if (h.delta || (state.session && state.session.current &&
           String(state.session.current.id) === String(h.id) && state.session.lastDeltaText)) {
         const delta = document.createElement('div');
@@ -372,13 +349,37 @@
       chosen.hidden = true;
       body.appendChild(chosen);
 
-      const triangle = document.createElement('div');
-      triangle.className = 'row-triangle';
-      triangle.setAttribute('aria-hidden', 'true');
-      body.appendChild(triangle);
+      const rec = state.world && state.world.get ? state.world.get(String(h.id)) : null;
+      let authorBar = null;
+      if (rec && rec.author) {
+        authorBar = document.createElement('div');
+        authorBar.className = 'row-author-bar';
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'author-toggle';
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.setAttribute('aria-label', '作者信息');
+        toggle.title = '作者信息';
+        const triangle = document.createElement('span');
+        triangle.className = 'row-triangle';
+        triangle.setAttribute('aria-hidden', 'true');
+        toggle.appendChild(triangle);
+        const panel = document.createElement('div');
+        panel.className = 'row-author-panel';
+        panel.hidden = true;
+        panel.textContent = authorPanelText(rec);
+        toggle.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          panel.hidden = !panel.hidden;
+          toggle.setAttribute('aria-expanded', String(!panel.hidden));
+        });
+        authorBar.appendChild(toggle);
+        authorBar.appendChild(panel);
+      }
 
       card.appendChild(age);
       card.appendChild(body);
+      if (authorBar) card.appendChild(authorBar);
       appendToLog(card);
       state.lastRow = card;
       scrollLogToBottom();

@@ -993,26 +993,38 @@ body.gift-panel-open { overflow: hidden; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* 作者开关：APK PlayingController.add_author_toggle 把 Button 挂在行底部居中的小三角上；
+ * 作者非空时显示三角，点击后旋转 180° 并在三角下方展开作者/赞/踩文本，默认隐藏。 */
 .event-row .row-author-bar {
+  grid-column: 1 / -1;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   margin-top: 8px;
 }
 .author-toggle {
-  padding: 2px 9px;
-  border: 1px solid #5a4a85;
-  border-radius: 10px;
-  background: rgba(20, 14, 43, .7);
-  color: var(--gold);
-  font-family: inherit;
-  font-size: 11px;
-  letter-spacing: 1px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 30px;
+  margin: 0 auto;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: transparent;
+  font-size: 0;
+  line-height: 0;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.author-toggle:hover { border-color: var(--gold); }
+.author-toggle:hover { background: rgba(217, 180, 106, .08); }
+.author-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .row-author-panel {
+  width: 100%;
+  box-sizing: border-box;
   padding: 2px 8px;
   border: 1px solid #3a2f61;
   border-radius: 4px;
@@ -1020,6 +1032,7 @@ body.gift-panel-open { overflow: hidden; }
   color: #cbbfe4;
   font-size: 12px;
   line-height: 1.6;
+  text-align: left;
 }
 .row-author-panel[hidden] { display: none; }
 .event-row .entry.delta {
@@ -1061,14 +1074,19 @@ body.gift-panel-open { overflow: hidden; }
 }
 .row-chosen[hidden] { display: none; }
 .row-triangle {
+  display: block;
+  flex: 0 0 auto;
   width: 0;
   height: 0;
-  margin: 9px auto 0;
-  border-left: 7px solid transparent;
-  border-right: 7px solid transparent;
-  border-top: 10px solid var(--gold-dim);
+  margin: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-top: 11px solid var(--gold-dim);
   opacity: .8;
+  transform-origin: center;
+  transition: none;
 }
+.author-toggle[aria-expanded="true"] .row-triangle { transform: rotate(180deg); }
 .entry.event-row.is-current .row-triangle { border-top-color: var(--gold); opacity: 1; }
 
 /* ---------- 结算页（end_view / share / rebirth） ---------- */
@@ -3231,31 +3249,44 @@ html.ui-art-ready #screen-play .event-row .entry.delta {
   font-size: 12.5px;
   line-height: 1.55;
 }
-html.ui-art-ready #screen-play .event-row .row-author-bar { margin-top: 2px; gap: 6px; }
+html.ui-art-ready #screen-play .event-row .row-author-bar { margin-top: 2px; gap: 2px; }
 html.ui-art-ready #screen-play .author-toggle {
-  padding: 0 2px;
+  min-width: 44px;
+  min-height: 34px;
+  padding: 4px 8px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: transparent;
+  font-size: 0;
+  line-height: 0;
+  letter-spacing: 0;
+  text-shadow: none;
+  text-decoration: none;
+  opacity: 1;
+}
+html.ui-art-ready #screen-play .author-toggle:hover {
+  background: rgba(138, 99, 57, .08);
+  opacity: 1;
+  filter: none;
+}
+html.ui-art-ready #screen-play .author-toggle:focus-visible { outline: 2px solid #8a6339; outline-offset: 2px; }
+html.ui-art-ready #screen-play .row-author-panel {
+  padding: 2px 0 4px;
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: #967049;
-  font-size: 11px;
-  letter-spacing: .5px;
-  text-shadow: none;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  opacity: .82;
-}
-html.ui-art-ready #screen-play .author-toggle:hover { color: #774a22; opacity: 1; filter: none; }
-html.ui-art-ready #screen-play .row-author-panel {
-  border: 1px solid rgba(130, 90, 50, .3);
-  background: rgba(255, 248, 222, .8);
-  color: #7b4f2a;
-  font-size: 11px;
+  color: rgba(158, 140, 120, 1);
+  font-size: clamp(11.5px, 1vw, 12.5px);
+  line-height: 1.65;
+  text-align: left;
 }
 html.ui-art-ready #screen-play .row-triangle {
-  margin: 5px auto 0;
-  border-top-color: #8a6339;
-  opacity: .88;
+  margin: 0;
+  border-left: clamp(8px, 1.25vw, 15px) solid transparent;
+  border-right: clamp(8px, 1.25vw, 15px) solid transparent;
+  border-top: clamp(11px, 1.6vw, 19px) solid #8a6339;
+  opacity: .9;
 }
 html.ui-art-ready #screen-play .event-row.is-current .row-triangle { border-top-color: #8a6339; opacity: 1; }
 html.ui-art-ready #screen-play .row-chosen {
@@ -3951,14 +3982,8 @@ html.ui-art-ready #screen-play .event-row .entry.delta {
   line-height: 1.6;
 }
 html.ui-art-ready #screen-play .event-row .row-author-bar { margin-top: 4px; }
-html.ui-art-ready #screen-play .author-toggle {
-  color: #825d36;
-  font-size: 12px;
-  font-weight: 600;
-  opacity: .94;
-}
 html.ui-art-ready #screen-play .row-author-panel {
-  font-size: 12px;
+  font-size: clamp(11.5px, 1vw, 12.5px);
   line-height: 1.65;
 }
 html.ui-art-ready #screen-play .row-chosen { font-size: 14px; }

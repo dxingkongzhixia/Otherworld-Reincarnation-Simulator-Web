@@ -735,6 +735,7 @@ Advice=0, Loading=1, Start=2, Talent=3, Property=4, Playing=5
     + `    踩 ` + `dislike`（`0x58`），字面量分别在 `0x165d7c0` / `0x165d7b8` /
     `0x1652568` / `0x1652570`；
   - 面板 `Text` 作为行的子物体，默认关闭，点击作者开关 `SetActive(!active)`。
+  - 补充（2026-12-17 ADR-0104）：`add_author_toggle` 先在行下创建全宽 42 高的 `ForAuthor` 条带，再在其下创建 48×31.5 的三角 Image（`Triangle` 精灵）；仅当 `author.Trim()` 非空时启用该 Image 并给**三角 GameObject** 挂 `Button`（`targetGraphic=Image`、`transition=None`）及点击监听。点击时懒创建 `create_author_panel`，切换面板 `SetActive`，并把三角旋转 180°（`0x376eac = π`）。面板挂在行下、在三角条带之后，由行 `VerticalLayoutGroup` 排到内容/三角下方并撑高行卡；`Text` 字号 20、颜色 `(0.62,0.55,0.47,1)`、`MiddleLeft`、Wrap/Overflow、支持富文本，高度约 34。
 - `bind_choice`（`0xA86EF4`）：读取 `event_record.option_text`（`yes` 0x60 / `no` 0x68）填两个
   按钮；按钮回调闭包 `<>c__DisplayClass39_0` 调 `choose_in_row`（`0xA86C90`）。
 - `choose_in_row`（`0xA86C90`）：
