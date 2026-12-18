@@ -5,7 +5,7 @@
 > **开源仓库资源边界**：APK、解包产物、原始素材、`web/assets`、Spine 运行资源、存档和截图不提交；事件/天赋/礼物等文字数据可以直接提交。  
 > 缺少图片/音频时页面会自动进入程序化“简易模式”，不会白屏。详见 [docs/OPEN-SOURCE-ASSETS.md](docs/OPEN-SOURCE-ASSETS.md)。
 
-**本地开始玩（一键启动）**：Windows 双击 `start-local.bat`，Linux/macOS 运行 `./start-local.sh`。启动器优先使用系统 Python 3.8+；系统没有 Python 时会自动解压并调用内置的 Windows/Linux x64 Python 运行库（`vendor/python/`，含 sqlite3 与 argon2-cffi），然后启动 `tools/serve.py` 并打开浏览器。直接双击 `web/index.html`（`file://`）不再支持，旧浏览器 IndexedDB 存档按 ADR-0109 不再读取。
+**本地开始玩（一键启动）**：Windows 双击 `start-local.bat`，Linux/macOS 运行 `./start-local.sh`。启动器优先使用系统 Python 3.8+；系统没有 Python 时会自动解压并调用内置的 Windows/Linux x64 Python 运行库（`vendor/python/`，含 sqlite3 与 argon2-cffi），然后启动 `tools/serve.py` 并打开浏览器。直接双击 `web/index.html`（`file://`）不再支持：页面会立即显示静态指引（不加载应用、不发起请求），旧浏览器 IndexedDB 存档按 ADR-0109 不再读取。本地默认端口 `127.0.0.1:8787`，被占用时会明确报错并提示用 `--port` 改端口；系统 Python 需为 3.8+ 且带 sqlite3，macOS 没有系统 Python 时会提示先安装（内置运行库只覆盖 Windows/Linux x64）。
 
 **开源仓库 clone 后**：事件文字可直接提交；如果 `web/assets` 或 `web/data/spine.js` 缺失，页面会进入程序化“简易模式”（占位图、静音、简易事件），不会白屏。恢复完整资源：
 

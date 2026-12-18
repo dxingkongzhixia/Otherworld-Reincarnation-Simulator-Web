@@ -6,6 +6,7 @@
  * login/bind the page reloads and runtime-boot promotes RemoteSqliteStore.
  */
 (() => {
+  if (window.__ISEKAI_FILE_BLOCKED__) return;
   const params = new URLSearchParams(location.search);
   if (params.get('store') !== 'remote') return;
   const panel = document.getElementById('remote-auth');

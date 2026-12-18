@@ -1,5 +1,7 @@
 # v2 总体设计完成度报告
 
+> **历史文档提示（ADR-0109）**：本文记录的是当时的多模式/浏览器离线设计（browser/IndexedDB、v1/v4 或三模式等），相关内容已被 ADR-0106 / ADR-0107 / ADR-0108 / ADR-0109 取代。当前只保留本地一键启动（`start-local.bat/.sh` → `serve.py`，无系统 Python 时自动使用内置 Windows/Linux x64 运行库）与服务器模式（`?store=remote` + hosted API）；当前口径以 `docs/HANDOVER.md` 顶部与 `docs/decisions/ADR-0109-two-modes-and-embedded-python.md` 为准。
+
 > 状态：设计阶段完成，P0-0～P0-4 + P4 完成，P5 engine/meta/run-state/boot + Runtime 入口桥接 + 双写观察 + `?store=v4` / `?store=local` / `?store=remote` 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认切到 v4（ADR-0057）+ **http(s) 默认切到 local v4 + M6 镜像收窄（ADR-0061）+ app.js 拆分 / checkpoint 接入 / 删旧 engine-meta 副本（ADR-0062）** 完成，P6 API v1 + 安全加固（CORS/限速/审计 + **HttpOnly Cookie + CSRF，ADR-0058** + **回显 Origin 收紧与登录失败锁定，ADR-0059** + **SQLite 持久化限速/锁定与清理 + refresh 两档 CSRF + 可选 IP 白名单，ADR-0064**）完成，P7 RemoteStore/hosted E2E/export-import 完成，P8 插件沙箱/管理器/source 存储 + **正式入口（ADR-0063）** 完成，P9 reverse-kit 复现门禁 + APK 预检 + stage executor + evidence + claim registry + method claims + **IL2CPP/反汇编/字符串包装命令**、P10 运维模板/备份恢复 + **健康巡检/告警模板与演练 runbook（ADR-0065）**、统一 check 门禁、CI fast/full gate、开源资源守卫/恢复、**P11 AI Provider 第一部分（边界契约 + 预留接口 + 门禁，ADR-0060）** 完成；P11 其余（路由/真实适配器/UI，第二部分暂缓）、`remote` 默认晋升、彻底删镜像代码、多节点分布式限速/锁定与真实 Linux 演练未完成。
 >
 > 本文是所有 v2 设计文档的汇总入口。设计阶段没有修改现有游戏代码、正式 saves、source 或生成数据。

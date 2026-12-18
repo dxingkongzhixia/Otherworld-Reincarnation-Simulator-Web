@@ -4274,3 +4274,7 @@ html.ui-art-ready #screen-play .event-row .row-age {
 .boot-error-card p { margin: 0 0 10px; line-height: 1.7; font-size: 14px; color: #c9d2e8; }
 .boot-error-detail { font-size: 12px !important; color: #8f9bb8 !important; word-break: break-word; }
 .boot-error-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+/* ADR-0109: file:// static guidance replaces the whole app until opened via start-local. */
+#file-blocked { display: none; }
+html[data-file-blocked] #file-blocked { display: flex; }
+html[data-file-blocked] body > *:not(#file-blocked) { display: none !important; }

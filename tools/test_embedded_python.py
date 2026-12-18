@@ -84,12 +84,18 @@ def main():
     ps1 = (ROOT / 'tools' / 'embedded-python.ps1').read_text(encoding='utf-8')
     sh_emb = (ROOT / 'tools' / 'embedded-python.sh').read_text(encoding='utf-8')
     check('embedded-python.ps1' in bat and 'tools\\serve.py' in bat, 'start-local.bat prefers system Python then embedded runtime')
+    check('sqlite3' in bat and 'ISEKAI_FORCE_EMBEDDED_PYTHON' in bat, 'start-local.bat probes sqlite3 + force hook')
     check('embedded-python.sh' in sh_local and 'tools/serve.py' in sh_local, 'start-local.sh prefers system Python then embedded runtime')
+    check('sqlite3' in sh_local and 'Darwin' in sh_local, 'start-local.sh probes sqlite3 + gives macOS guidance')
     check('run-hosted.sh' in (ROOT / 'deploy' / 'isekai-api.service').read_text(encoding='utf-8'),
           'systemd unit uses deploy/run-hosted.sh')
     check('embedded-python.sh' in sh_hosted and 'server/api_v1.py' in sh_hosted, 'hosted launcher uses embedded runtime fallback')
     check(linux['id'] in sh_emb and linux['sha256'] in sh_emb, 'embedded-python.sh pins manifest id + sha256')
+    check('ISEKAI_RUNTIME_ROOT' in sh_emb and 'ISEKAI_RUNTIME_ROOT' in ps1, 'embedded runtime scripts document ISEKAI_RUNTIME_ROOT fallback guidance')
     check('runtime-manifest.json' in ps1, 'embedded-python.ps1 reads runtime-manifest.json')
+    workflow = (ROOT / '.github' / 'workflows' / 'ci.yml').read_text(encoding='utf-8')
+    check('embedded-python-windows' in workflow and 'windows-latest' in workflow and 'test_embedded_python.py' in workflow,
+          'CI includes a Windows job that actually runs the embedded runtime test')
     print('PASS launcher scripts')
 
     tmp = Path(tempfile.mkdtemp(prefix='isekai-embedded-python-', dir=str(ROOT / '_tmp')))

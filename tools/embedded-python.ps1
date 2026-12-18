@@ -37,9 +37,9 @@ if (-not (Test-Ready)) {
     throw "embedded runtime archive checksum mismatch: $actualHash"
   }
   $parent = Split-Path -Parent $target
-  New-Item -ItemType Directory -Force -Path $parent | Out-Null
   $staging = Join-Path $parent ($Platform + '.tmp-' + [Guid]::NewGuid().ToString('N'))
   try {
+    New-Item -ItemType Directory -Force -Path $parent | Out-Null
     if ($Platform -eq 'win-x64') {
       Add-Type -AssemblyName System.IO.Compression.FileSystem
       [System.IO.Compression.ZipFile]::ExtractToDirectory($archive, $staging)
@@ -52,8 +52,8 @@ if (-not (Test-Ready)) {
     if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
     Move-Item -LiteralPath $staging -Destination $target
   } catch {
-    if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
-    throw
+    if ($staging -and (Test-Path -LiteralPath $staging)) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
+    throw "Failed to prepare embedded Python runtime at '$parent': $($_.Exception.Message). Move the project to a writable location or set ISEKAI_RUNTIME_ROOT to a writable directory and retry."
   }
 }
 

@@ -127,6 +127,7 @@
   });
 
   window.addEventListener('DOMContentLoaded', () => {
+    if (window.__ISEKAI_FILE_BLOCKED__) return;
     if (!window.IsekaiResources) {
       document.querySelectorAll('img').forEach((img) => {
         if (img.complete && img.naturalWidth === 0) markImage(img);

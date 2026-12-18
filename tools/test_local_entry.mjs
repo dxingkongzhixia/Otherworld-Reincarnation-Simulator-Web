@@ -171,12 +171,47 @@ try {
   assert.equal(reloaded.legacyMeta, null);
   assert.equal(errors.length, 0, errors.join(' | '));
 
-  // Unreachable local RPC now shows an explicit retry state (no IndexedDB fallback).
+  // Direct file:// without test hooks: static guidance, no app boot, no network requests.
+  const filePage = await browser.newPage();
+  await filePage.setViewport({ width: 480, height: 900, deviceScaleFactor: 1 });
+  const fileRequests = [];
+  const filePageErrors = [];
+  filePage.on('request', (r) => { if (!r.url().startsWith('file:')) fileRequests.push(r.url()); });
+  filePage.on('pageerror', (e) => filePageErrors.push('pageerror: ' + e.message));
+  await filePage.goto(DEFAULT_PAGE + '?fast=1', { waitUntil: 'load' });
+  const fileBlocked = await filePage.evaluate(() => {
+    const el = document.getElementById('file-blocked');
+    const style = el ? getComputedStyle(el) : null;
+    const app = document.getElementById('app');
+    return {
+      flagged: window.__ISEKAI_FILE_BLOCKED__ === true,
+      attr: document.documentElement.getAttribute('data-file-blocked'),
+      display: style && style.display,
+      text: el ? el.textContent : '',
+      hasStore: Boolean(window.__storePort || window.Store),
+      hasAppHook: Boolean(window.__isekai),
+      appDisplay: app ? getComputedStyle(app).display : null,
+      backend: window.__storageBackend || null,
+    };
+  });
+  assert.equal(fileBlocked.flagged, true, 'file:// must set the static blocked flag');
+  assert.equal(fileBlocked.attr, '1');
+  assert.equal(fileBlocked.display, 'flex', 'static guidance overlay must be visible');
+  assert.ok(fileBlocked.text.includes('start-local.bat') && fileBlocked.text.includes('start-local.sh'), fileBlocked.text);
+  assert.equal(fileBlocked.hasStore, false, 'file:// must not initialize any store');
+  assert.equal(fileBlocked.hasAppHook, false, 'file:// must not boot the app');
+  assert.equal(fileBlocked.appDisplay, 'none', 'app shell must stay hidden behind static guidance');
+  assert.equal(fileBlocked.backend, null, 'file:// must not attempt storage boot');
+  assert.deepEqual(fileRequests, [], 'file:// guidance must not issue network/RPC requests');
+  assert.equal(filePageErrors.length, 0, 'file:// guidance must not throw: ' + filePageErrors.join(' | '));
+  await filePage.close();
+
+  // Unreachable local RPC (served over http) shows an explicit retry state (no IndexedDB fallback).
   const errorPage = await browser.newPage();
   await errorPage.setViewport({ width: 480, height: 900, deviceScaleFactor: 1 });
   const errorPageErrors = [];
   errorPage.on('pageerror', (e) => errorPageErrors.push('pageerror: ' + e.message));
-  await errorPage.goto(DEFAULT_PAGE + '?localBase=' + encodeURIComponent('http://127.0.0.1:1/api/v1/store/rpc') + '&fast=1', { waitUntil: 'load' });
+  await errorPage.goto(SERVE_BASE + '?localBase=' + encodeURIComponent('http://127.0.0.1:1/api/v1/store/rpc') + '&fast=1', { waitUntil: 'load' });
   await errorPage.waitForFunction(() => {
     const el = document.getElementById('boot-error');
     return Boolean(el && el.textContent.includes('无法连接本地存档服务'));
@@ -277,6 +312,30 @@ try {
   assert.equal(serveReload.legacyMeta, null);
   assert.equal(serveErrors.length, 0, serveErrors.join(' | '));
   await servePage.close();
+
+  // Port already in use: serve.py must fail clearly (exit 1) and suggest --port,
+  // never silently pick another port.
+  const blocker = net.createServer();
+  await new Promise((resolve, reject) => {
+    blocker.once('error', reject);
+    blocker.listen(0, '127.0.0.1', resolve);
+  });
+  const busyPort = blocker.address().port;
+  const conflict = spawn('python', [
+    path.join(PROJECT, 'tools', 'serve.py'), '--port', String(busyPort), '--no-open',
+    '--db', path.join(tmp, 'port-conflict.db'),
+  ], { cwd: PROJECT, stdio: ['ignore', 'pipe', 'pipe'] });
+  const conflictChunks = [];
+  conflict.stdout.on('data', (d) => conflictChunks.push(d));
+  conflict.stderr.on('data', (d) => conflictChunks.push(d));
+  const conflictCode = await new Promise((resolve) => {
+    const timer = setTimeout(() => { try { conflict.kill(); } catch (e) { /* ignore */ } resolve(-1); }, 10000);
+    conflict.on('close', (code) => { clearTimeout(timer); resolve(code); });
+  });
+  await new Promise((resolve) => blocker.close(resolve));
+  const conflictText = Buffer.concat(conflictChunks).toString('utf8');
+  assert.equal(conflictCode, 1, 'occupied port must exit with code 1, got ' + conflictCode + ': ' + conflictText);
+  assert.ok(conflictText.includes('--port'), 'port conflict message must suggest --port: ' + conflictText);
 
   console.log('LOCAL ENTRY TEST PASS');
   console.log('HTTP DEFAULT LOCAL TEST PASS');

@@ -4,12 +4,14 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CHROME, E2E_DEPS } from './paths.mjs';
+import { startLocalStore } from './lib/test-local-store.mjs';
 
 const require = createRequire(path.join(E2E_DEPS, 'package.json'));
 const puppeteer = require('puppeteer-core');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
 const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href;
+const localStore = await startLocalStore({ name: 'resource-chain' });
 const LOGO = path.join(PROJECT, 'web', 'assets', 'Game_logo.png');
 const LOGO_BYTES = fs.readFileSync(LOGO);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -47,7 +49,7 @@ async function openCase(browser, opts) {
   });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(PAGE + '?assetVersion=' + version, { waitUntil: 'load' });
+  await page.goto(PAGE + '?' + localStore.query('assetVersion=' + version), { waitUntil: 'load' });
   await page.waitForFunction(() => window.IsekaiResources, { timeout: 20000 });
   return { page, seen, state, errors };
 }
@@ -122,7 +124,7 @@ try {
     if (url === 'https://server.test/assets/Game_logo.png') { cachedSeen.server++; request.abort(); return; }
     request.continue();
   });
-  await cachedPage.goto(PAGE + '?assetVersion=' + version, { waitUntil: 'load' });
+  await cachedPage.goto(PAGE + '?' + localStore.query('assetVersion=' + version), { waitUntil: 'load' });
   await cachedPage.waitForFunction(() => window.IsekaiResources, { timeout: 20000 });
   const cachedState = await waitLogo(cachedPage);
   assert.equal(cachedSeen.relay, 0, JSON.stringify(cachedSeen));

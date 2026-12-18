@@ -1,5 +1,7 @@
 # v2 AI Provider 边界（P11 第一部分）
 
+> **历史文档提示（ADR-0109）**：本文记录的是当时的多模式/浏览器离线设计（browser/IndexedDB、v1/v4 或三模式等），相关内容已被 ADR-0106 / ADR-0107 / ADR-0108 / ADR-0109 取代。当前只保留本地一键启动（`start-local.bat/.sh` → `serve.py`，无系统 Python 时自动使用内置 Windows/Linux x64 运行库）与服务器模式（`?store=remote` + hosted API）；当前口径以 `docs/HANDOVER.md` 顶部与 `docs/decisions/ADR-0109-two-modes-and-embedded-python.md` 为准。
+
 > 状态：**边界已冻结、接口已预留，未接路由、未发网络请求、未实现玩家 AI**。
 > 决定记录见 `docs/decisions/ADR-0060-ai-provider-contract.md`；设计边界源头是 ADR-0003。
 > 契约文件：`contracts/ai-capability.schema.json`、`contracts/ai-request.schema.json`、`contracts/ai-response.schema.json`。

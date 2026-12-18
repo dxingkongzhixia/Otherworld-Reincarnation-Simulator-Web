@@ -65,6 +65,21 @@
 - `reverse-kit/claims/core.json` 的 `record-life-atomic` 证据文件从已删除的 `sqlite-core.js` 改为 `tools/store_server.py`。
 - 文档（AGENTS/HANDOVER/README/架构/存档/测试/部署）改为两模式 + 内置运行库口径，新建本 ADR。
 
+## 讨论定稿细节（2026-12-18 复核）
+
+1. **服务器入口**：保留 `?store=remote` + `deploy/Caddyfile.example` 的 `redir / /index.html?store=remote 302`，不引入 `runtime-config.js` 之类部署期配置注入；文档注明直接访问 `/index.html` 需带参数（或走 `/`）。
+2. **file:// 立即静态指引**：`web/index.html` `<head>` 内联脚本在 `file://`（且没有测试钩子 `?localBase=` / `?store=remote&remoteBase=`）时设置 `__ISEKAI_FILE_BLOCKED__` 与 `html[data-file-blocked]`，只显示 `#file-blocked` 静态卡片（Windows 用 `start-local.bat`、Linux/macOS 用 `start-local.sh`、服务器用 `?store=remote`）；`runtime-boot.js`、`app.js`、`remote-auth.js`、`plugin-entry.js`、`resource-loader.js`、`fallback.js` 检测标记后直接跳过，不初始化 Store、不发起 RPC/资源探测请求。`?localBase=` 与 `?store=remote&remoteBase=` 是仅测试钩子，仍可在 `file://` 下加载。
+3. **本地启动器**：保留 ASCII 文件名 `start-local.bat` / `start-local.sh`；默认 `127.0.0.1:8787`；`tools/serve.py` 遇到端口占用时捕获 `OSError`，输出明确中文提示并返回退出码 1（可传 `--port` 改端口，不自动换端口）；系统 Python 探测条件增加 `import sqlite3`（`python` / `py -3` / `python3` 均检查版本 ≥3.8 且 sqlite3 可导入）；`start-local.sh` 在 macOS 无系统 Python 时明确提示“请安装 Python 3.8+（内置运行库仅支持 Windows/Linux x64）”，不再抛 Linux 运行库原始错误。批处理消息保持 ASCII（避免中文 Windows cmd 编码问题），启动错误时保留 `pause`。
+4. **本地数据库文件名**：继续使用 `saves/isekai-v5.db`（`serve.py --db` 可改，默认文件名历史沿用，内部 schema 自动迁为 v6）；不做新文件名迁移分支。文档反复标注“文件名 v5 / schema v6”。
+5. **内置运行库解压目录**：本地默认项目 `.runtime/python/<platform>`；不可写时 `embedded-python.ps1` / `.sh` 给出明确错误并提示设置 `ISEKAI_RUNTIME_ROOT` 到可写目录（不自动回退用户缓存）；服务器 systemd 固定 `ISEKAI_RUNTIME_ROOT=/var/lib/isekai/runtime`。解压前校验 SHA-256，写 `.runtime-id`，二次启动复用。
+6. **Python 优先级**：本地保持“系统 Python（≥3.8 且 sqlite3）优先，否则内置”；服务器 `deploy/run-hosted.sh` / `run-tool.sh` 保持“`.venv/bin/python` 优先，否则内置 Linux 运行库（不直接探测系统 Python，因为需要 argon2-cffi）”。`ISEKAI_FORCE_EMBEDDED_PYTHON=1` 可强制跳过系统/venv 走内置（测试用）。
+7. **平台/版本**：接受 Windows x64 Python 3.12.10（官方 embeddable）与 Linux x64 Python 3.12.16（python-build-standalone）的补丁版本差；支持矩阵仅 Windows x64 + Linux x64；macOS 依赖系统 Python ≥3.8（无内置），arm64/musl/Alpine 不内置。压缩包共约 42 MB 入 Git，`.runtime/` 不入库。
+8. **CI Windows 验证**：`.github/workflows/ci.yml` 新增 `embedded-python-windows` job（windows-latest + setup-python 3.12），执行 `python tools/test_embedded_python.py`，真实解压 Windows 压缩包、运行内置 `python.exe` 导入 sqlite3/argon2，并验证 `start-local.bat` 强制内置路径；Ubuntu fast-gate 继续验证 Linux 压缩包与 `embedded-python.sh`。
+9. **Remote 未登录界面**：保持模态登录浮层 + `StoreCompatAdapter.suspended`（不发 401、不写本地 guest 存档，登录/绑定后重载解除）；不在登录前冻结整个应用初始化，登录浮层背后的插件“本次不持久化”提示用户不可见且登录重载后恢复。
+10. **测试钩子与 CORS**：`file://` + `?localBase=`（临时 `store_server.py`）与 `file://` + `?store=remote&remoteBase=`（hosted CORS 回环测试）保留为内部测试钩子；hosted API 对 `file://`/回环来源的既有 CORS 兼容保留，文档标注不是产品入口。
+11. **文档调整范围**：权威文档（AGENTS/README/HANDOVER/ARCHITECTURE/SAVE-FORMAT/TESTING/PROJECT-OVERVIEW/HANDOVER-V2/deploy/server/web READMEs/vendor README）按两模式 + 内置运行库 + 本定稿全面对齐；`docs/human/*` 与旧 ADR/HANDOVER 历史段落不重写正文，只在顶部加“历史文档/已被 ADR-0109 取代”提示；AGENTS 规则按本 ADR 的建议整套写入。
+12. **测试同步**：`test_local_entry.mjs` 增加 `file://` 静态指引断言（无 Store、无 app hook、无网络请求），本地 RPC 失败错误层改在 HTTP 页面（`localBase` 指向不可达端口）验证；`tools/test_embedded_python.py` 在 Windows 额外验证 `start-local.bat` 强制内置路径；CI 增加 Windows job。
+
 ## 后果
 
 - **收益**：前端不再加载约 930 KB sql.js 脚本/WASM，不再维护浏览器 SQLite 二进制、IndexedDB 持久化/迁移、JS/Python 双份存储核心和 fallback 分叉；模式判定/UI/测试夹具显著简化，本地与服务器失败语义清晰。

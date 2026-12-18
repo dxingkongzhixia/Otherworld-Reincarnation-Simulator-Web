@@ -159,6 +159,16 @@ def main():
     Handler.store = store
     Handler.db_path = db_path
 
+    try:
+        server = ThreadingHTTPServer((args.host, args.port), Handler)
+    except OSError as exc:
+        sys.stderr.write(
+            '错误：无法监听 %s:%d（%s）。端口可能已被占用，请关闭占用该端口的程序，'
+            '或使用 --port 指定其他端口（例如 --port 8788）。\n'
+            % (args.host, args.port, exc)
+        )
+        return 1
+
     url = 'http://%s:%d/' % (args.host, args.port)
     print('web dir : %s' % WEB_DIR)
     print('database: %s  (v6 SQLite, store RPC)' % db_path)
@@ -167,14 +177,14 @@ def main():
     if not args.no_open:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
 
-    server = ThreadingHTTPServer((args.host, args.port), Handler)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print('\nbye')
     finally:
         server.server_close()
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

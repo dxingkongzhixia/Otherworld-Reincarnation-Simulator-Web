@@ -37,18 +37,23 @@ if [ ! -x "$PY" ] || [ ! -f "$MARKER" ] || [ "$(cat "$MARKER" 2>/dev/null || tru
       exit 1
     fi
   fi
-  mkdir -p "$RUNTIME_ROOT/python"
   STAGING="$TARGET.tmp.$$"
-  rm -rf "$STAGING"
-  mkdir -p "$STAGING"
+  if ! mkdir -p "$RUNTIME_ROOT/python" 2>/dev/null || ! mkdir -p "$STAGING" 2>/dev/null; then
+    echo "embedded-python.sh: runtime directory is not writable: $RUNTIME_ROOT" >&2
+    echo "embedded-python.sh: move the project to a writable location or set ISEKAI_RUNTIME_ROOT to a writable directory and retry." >&2
+    exit 1
+  fi
   if ! tar -xzf "$ARCHIVE" -C "$STAGING"; then
     rm -rf "$STAGING"
-    echo "embedded-python.sh: extraction failed" >&2
+    echo "embedded-python.sh: extraction failed for $ARCHIVE" >&2
     exit 1
   fi
   printf '%s\n' "$RUNTIME_ID" > "$STAGING/.runtime-id"
-  rm -rf "$TARGET"
-  mv "$STAGING" "$TARGET"
+  if ! rm -rf "$TARGET" 2>/dev/null || ! mv "$STAGING" "$TARGET" 2>/dev/null; then
+    rm -rf "$STAGING"
+    echo "embedded-python.sh: cannot install runtime into $TARGET; set ISEKAI_RUNTIME_ROOT to a writable directory" >&2
+    exit 1
+  fi
 fi
 
 printf '%s\n' "$PY"

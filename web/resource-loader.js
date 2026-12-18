@@ -352,7 +352,10 @@
   };
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { scanImages(); installCssAssets(); installUiArtFlag(); });
+    document.addEventListener('DOMContentLoaded', () => {
+    if (window.__ISEKAI_FILE_BLOCKED__) return;
+    scanImages(); installCssAssets(); installUiArtFlag();
+  });
   } else {
     scanImages();
     installCssAssets();

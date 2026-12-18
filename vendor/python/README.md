@@ -50,6 +50,7 @@
 - 升级运行库：替换两个压缩包 → 更新 `runtime-manifest.json`（`id`/`sha256`/`bytes`/`pythonVersion`）
   → 同步 `tools/embedded-python.ps1`（读 manifest，无需硬编码）与 `tools/embedded-python.sh` 中的
   `RUNTIME_ID` / `EXPECTED_SHA256` 常量 → 运行 `python tools/test_embedded_python.py`。
-- CI fast gate 的 `embedded-python` 步骤会在 Linux 上真实解压并 import `sqlite3`/`argon2`；
-  Windows 本地运行同一测试会验证 Windows 包。
+- CI fast gate 的 `embedded-python` 步骤会在 Ubuntu 上真实解压 Linux 包并 import `sqlite3`/`argon2`；
+  `.github/workflows/ci.yml` 的 `embedded-python-windows` job（windows-latest）真实执行 Windows 包并验证
+  `start-local.bat` 强制内置路径。`ISEKAI_FORCE_EMBEDDED_PYTHON=1` 可跳过系统/venv 强制走内置。
 - 这些是运行时二进制，不属于游戏素材；`tools/repo_guard.py` 允许 `vendor/python/`。

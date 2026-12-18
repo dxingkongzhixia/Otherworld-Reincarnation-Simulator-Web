@@ -1,5 +1,7 @@
 # v2 开发方案（浏览器服务化 + SQLite 存档）
 
+> **历史文档提示（ADR-0109）**：本文记录的是当时的多模式/浏览器离线设计（browser/IndexedDB、v1/v4 或三模式等），相关内容已被 ADR-0106 / ADR-0107 / ADR-0108 / ADR-0109 取代。当前只保留本地一键启动（`start-local.bat/.sh` → `serve.py`，无系统 Python 时自动使用内置 Windows/Linux x64 运行库）与服务器模式（`?store=remote` + hosted API）；当前口径以 `docs/HANDOVER.md` 顶部与 `docs/decisions/ADR-0109-two-modes-and-embedded-python.md` 为准。
+
 > 状态：已确认，P0-0 契约定版和 P0-1 `contract-check` 已完成，游戏代码尚未实施。
 >
 > 本文是 v2 的真人开发入口。当前 APK 复刻成果继续保留，v2 只调整架构、存档、在线服务、插件和 AI 扩展边界。

@@ -1,5 +1,7 @@
 # v2 迁移、reverse-kit、运维与导入导出设计
 
+> **历史文档提示（ADR-0109）**：本文记录的是当时的多模式/浏览器离线设计（browser/IndexedDB、v1/v4 或三模式等），相关内容已被 ADR-0106 / ADR-0107 / ADR-0108 / ADR-0109 取代。当前只保留本地一键启动（`start-local.bat/.sh` → `serve.py`，无系统 Python 时自动使用内置 Windows/Linux x64 运行库）与服务器模式（`?store=remote` + hosted API）；当前口径以 `docs/HANDOVER.md` 顶部与 `docs/decisions/ADR-0109-two-modes-and-embedded-python.md` 为准。
+
 > 状态：设计完成，未实施。本文补充 `V2-DEVELOPMENT.md`、`V2-CONTRACTS.md` 的落地顺序与运行手册，不修改现有游戏代码。
 
 ## 1. 设计边界与不变量

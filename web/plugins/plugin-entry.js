@@ -479,6 +479,7 @@
   }
 
   function boot() {
+    if (window.__ISEKAI_FILE_BLOCKED__) return;
     if (window.PluginEntry && window.PluginEntry.__booted) return;
     if (!window.PluginManager || !window.PluginHost) {
       if (typeof console !== 'undefined' && console.warn) {

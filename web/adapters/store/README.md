@@ -28,6 +28,7 @@ StorePort 投票方法（对象入参）：`getEventStats({ world, eventIds })` 
 - **local**：`start-local.bat` / `start-local.sh` 启动 `tools/serve.py`；页面同源 `/api/v1/store/rpc`，落本地 `saves/isekai-v5.db`（文件名沿用，schema 自动 v6）。`?localBase=` 仅保留给测试夹具。
 - **remote**：`?store=remote` + hosted `server/api_v1.py`；登录由 `web/remote-auth.js` 处理。
 - local RPC 不可达：`AppBoot` 返回错误，`app.js` 显示 `#boot-error` 重试层；不再回退 IndexedDB。
+- 直接 `file://`（无测试钩子）：`index.html` 立即显示 `#file-blocked` 静态指引，不初始化 Store、不发请求；`?localBase=` / `?store=remote&remoteBase=` 只作内部测试钩子。
 - remote 未登录/会话失效：停在 `RemoteSqliteStore`（closed）+ 登录浮层；不再有 browser guest 或“先用本地”按钮。
 
 ## Tests

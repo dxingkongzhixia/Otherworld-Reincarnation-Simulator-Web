@@ -10,8 +10,29 @@
 <link rel="icon" href="assets/Game_logo.png">
 <link rel="stylesheet" href="vendor/simplebar/simplebar.min.css">
 <link rel="stylesheet" href="style.css">
+<script>
+/* ADR-0109: file:// is no longer a supported entry; show static guidance and let
+   boot scripts skip app initialization/network work (no RPC/asset probes).
+   Test-only hooks on file://: ?localBase=... (local store fixture) and
+   ?store=remote&remoteBase=... (hosted CORS tests) keep working. */
+(function () {
+  if (location.protocol !== 'file:') return;
+  var p = new URLSearchParams(location.search);
+  var testHook = p.has('localBase') || (p.get('store') === 'remote' && p.has('remoteBase'));
+  if (testHook) return;
+  window.__ISEKAI_FILE_BLOCKED__ = true;
+  document.documentElement.setAttribute('data-file-blocked', '1');
+})();
+</script>
 </head>
 <body>
+<div class="boot-error" id="file-blocked" role="alertdialog" aria-modal="true" aria-labelledby="file-blocked-title">
+  <div class="boot-error-card">
+    <h2 id="file-blocked-title">请通过启动脚本打开本地版</h2>
+    <p>直接双击 index.html（file://）已不再支持，旧浏览器离线存档也不再读取。</p>
+    <p>Windows 请双击项目根目录的 start-local.bat；Linux/macOS 请运行 ./start-local.sh。服务器模式请访问部署地址（?store=remote）。</p>
+  </div>
+</div>
 <div class="store-modal" id="save-transfer" hidden>
   <div class="store-modal-card">
     <h2 id="save-transfer-title">存档导入 / 导出</h2>

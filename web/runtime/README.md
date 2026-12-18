@@ -26,6 +26,7 @@ web/core/engine/engine-core.js + web/core/meta/meta-core.js + web/app/event-vote
 ```
 
 - 本地默认 `local`；页面只能由 `start-local.bat` / `start-local.sh` → `serve.py`（或测试夹具）提供。
+- 直接 `file://`（无 `?localBase=` / `?store=remote&remoteBase=` 测试钩子）立即显示 `#file-blocked` 静态指引，不加载 app/Store、不发请求。
 - 打开失败不回退：local 显示 `#boot-error`（可重试）；remote 未登录停在上层登录浮层，不写本地 guest 存档。
 - browser/IndexedDB、v1/v4 存档与 `FallbackStorePort` 已删除（ADR-0106 / ADR-0107 / ADR-0109）。
 

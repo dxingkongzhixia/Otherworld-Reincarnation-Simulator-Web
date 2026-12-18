@@ -5,10 +5,10 @@ cd /d "%~dp0"
 set "PY_CMD="
 if /i "%ISEKAI_FORCE_EMBEDDED_PYTHON%"=="1" goto :embedded
 
-python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)" >nul 2>nul
+python -c "import sys, sqlite3; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)" >nul 2>nul
 if not errorlevel 1 set "PY_CMD=python"
 if not defined PY_CMD (
-  py -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)" >nul 2>nul
+  py -3 -c "import sys, sqlite3; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)" >nul 2>nul
   if not errorlevel 1 set "PY_CMD=py -3"
 )
 

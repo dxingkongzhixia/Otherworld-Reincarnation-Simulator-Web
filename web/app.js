@@ -1,4 +1,5 @@
 (() => {
+if (window.__ISEKAI_FILE_BLOCKED__) return;
 /**
  * 异世界转生模拟器 · 网页复刻版 —— 装配入口
  *

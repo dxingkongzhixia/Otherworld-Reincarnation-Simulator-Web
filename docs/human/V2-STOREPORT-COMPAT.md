@@ -1,5 +1,7 @@
 # StorePort 兼容层设计
 
+> **历史文档提示（ADR-0109）**：本文记录的是当时的多模式/浏览器离线设计（browser/IndexedDB、v1/v4 或三模式等），相关内容已被 ADR-0106 / ADR-0107 / ADR-0108 / ADR-0109 取代。当前只保留本地一键启动（`start-local.bat/.sh` → `serve.py`，无系统 Python 时自动使用内置 Windows/Linux x64 运行库）与服务器模式（`?store=remote` + hosted API）；当前口径以 `docs/HANDOVER.md` 顶部与 `docs/decisions/ADR-0109-two-modes-and-embedded-python.md` 为准。
+
 > 状态：设计完成，P0-4 兼容层已实现；当前完成**双写观察期**、**`?store=v4` / `?store=local` / `?store=remote` 主存储原型**（Runtime + LegacyStorePort + StoreCompat 已接入入口，Browser/Local/Remote StorePort 可 opt-in 成为 primary）。
 >
 > 目标：在渐进式拆分期间，让既有 `window.Store`、`window.Meta` 和 `app.js` 同步调用继续可用，同时把新 Runtime/Application Service 统一到异步 `StorePort`。

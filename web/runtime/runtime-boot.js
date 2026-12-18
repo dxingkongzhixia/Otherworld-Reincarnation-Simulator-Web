@@ -13,6 +13,7 @@
  * writing local guest saves. Classic script + IIFE.
  */
 (() => {
+  if (window.__ISEKAI_FILE_BLOCKED__) return;
   if (!window.IsekaiRuntime || !window.StoreCompat) {
     if (typeof console !== 'undefined' && console.warn) {
       console.warn('[runtime-boot] bridge prerequisites missing');

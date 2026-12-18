@@ -70,6 +70,20 @@ jobs:
             _tmp/check/**
           if-no-files-found: warn
 
+  embedded-python-windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run embedded Python runtime test (Windows x64)
+        shell: pwsh
+        run: python tools/test_embedded_python.py
+
   full-gate:
     if: github.event_name == 'workflow_dispatch' && inputs.full
     runs-on: ubuntu-latest
