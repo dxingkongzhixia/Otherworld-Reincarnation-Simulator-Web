@@ -67,7 +67,7 @@ await api.request('eventpack.clear', {});
   - `id`：正整数 int32 字符串/数字，且必须在**插件保留段 `900000000..999999999`**；同一包内不可重复。
   - `pid`：正整数 int32；必须指向目标世界已有事件，或同一包 `add` 中另一条事件；不能 `id == pid`（禁止插件自造根事件，保持世界 roots/defaultRootId 不变）。
   - `content`：非空字符串，≤ 4000 字符。
-  - 其余标量字段允许 string/number（数字需有限，字符串长度 ≤ 4000）；`effects`/`resourceEffects` 为 `key -> int32`，`gates`/`resourceGates` 为 `key -> {min?, max?}`（至少一个、min ≤ max）；E2 key 必须已在该世界声明（省略 `attributes` 时默认八维；无资源字段时 `resource*` 不能引用 key）。
+- 其余标量字段允许 string/number（数字需有限，字符串长度 ≤ 4000）；`effects`/`resourceEffects` 为 `key -> int32`，`gates`/`resourceGates` 为 `key -> {min?, max?}`（至少一个、min ≤ max）；属性 key 必须已在该世界声明：优先取 `payload.attributes`（E2）；省略时取该世界 `payload.mechanics` 解析出的 `mechanics.attrs`（E1/E3）。经 `PluginHost` 调用 `eventpack.set` 时，宿主会先让 `IsekaiMechanicsLoader.ensureForPayload` 加载该世界的机制脚本，再做校验；脚本未加载/加载失败或两者都没有时回落原版八维。无资源字段时 `resource*` 不能引用 key。
 - 冲突：`id` 不能与基础世界事件或**其他启用插件**的 `id` 相同（`EVENTPACK_CONFLICT`）；同一插件覆盖自己的旧包不算冲突。校验失败不会修改当前生效包。
 - 错误码：`PERMISSION_DENIED`、`EVENTPACK_INVALID`（`details.errors` 给出 `{path,message}` 列表）、`EVENTPACK_CONFLICT`（`details.errors` 带 `conflict:true`）、`EVENTPACK_WORLD_NOT_FOUND`、`EVENTPACK_UNAVAILABLE`。
 

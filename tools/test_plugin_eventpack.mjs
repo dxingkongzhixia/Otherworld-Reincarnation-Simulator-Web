@@ -190,6 +190,74 @@ async function main() {
   assert.equal(conflictCheck.ok, false);
   assert.ok(conflictCheck.errors[0].conflict);
 
+  // mechanics.attrs (E1/E3) are the engine's attribute definitions when
+  // payload.attributes is omitted. EventPack validation must follow that.
+  const mechPayload = {
+    name: 'Demo', world: 'demo', roots: ['100'], mechanics: { id: 'demo_mech' },
+    events: {
+      100: row(probeApi, { pid: '100', content: 'root', weight: '100', years: '0' }),
+      101: row(probeApi, { pid: '100', content: 'year1', weight: '100', years: '1' }),
+    },
+  };
+  const mechEnv = createEnv(mechPayload);
+  mechEnv.api.registerMechanics('demo_mech', {
+    attrs: [{ key: 'hp', label: '生命', initial: 10 }, { key: 'str', label: '武力', initial: 0 }],
+  });
+  const mechPack = {
+    format: 'isekai-eventpack', version: 1, world: 'demo',
+    add: [{
+      id: '900000010', pid: '100', content: '机制属性事件', weight: '100', years: '1',
+      effects: { hp: 2 }, gates: { str: { min: 1 } },
+    }],
+  };
+  const mechShape = mechEnv.packs.validateShape(mechPack);
+  assert.equal(mechShape.ok, true, JSON.stringify(mechShape.errors));
+  assert.equal(mechEnv.packs.validateForWorld(mechShape.pack, mechPayload, []).ok, true);
+  const mechBad = JSON.parse(JSON.stringify(mechPack));
+  mechBad.add[0].effects = { not_declared: 1 };
+  const mechBadShape = mechEnv.packs.validateShape(mechBad);
+  const mechBadCheck = mechEnv.packs.validateForWorld(mechBadShape.pack, mechPayload, []);
+  assert.equal(mechBadCheck.ok, false);
+  assert.ok(mechBadCheck.errors.some((e) => e.path === '/add/0/effects/not_declared'));
+  assert.equal(mechEnv.packs.setPluginPack('pm', mechPack).ok, true);
+  const mechWorld = new mechEnv.api.World(mechEnv.content.payload('demo'));
+  assert.deepEqual(Array.from(mechWorld.attrKeys), ['hp', 'str']);
+  const mechRec = mechWorld.get('900000010');
+  assert.equal(mechRec.attrEffectFor('hp'), 2);
+  assert.equal(mechRec.attrGateMin('str'), 1);
+  assert.equal(mechEnv.packs.clearPluginPack('pm'), true);
+
+  // Host eventpack.set asks the E3 loader to register the world's mechanics
+  // before validation, so mechanics-only attribute keys resolve even before
+  // the player selects that world.
+  const latePayload = { ...mechPayload, mechanics: { id: 'late_mech' } };
+  const lateEnv = createEnv(latePayload);
+  let loadedMechanics = 0;
+  lateEnv.ctx.window.IsekaiMechanicsLoader = {
+    async ensureForPayload(payload) {
+      loadedMechanics += 1;
+      assert.equal(payload, latePayload);
+      lateEnv.api.registerMechanics('late_mech', {
+        attrs: [{ key: 'mana', label: '魔力', initial: 3 }],
+      });
+      return true;
+    },
+  };
+  const latePack = {
+    format: 'isekai-eventpack', version: 1, world: 'demo',
+    add: [{ id: '900000011', pid: '100', content: '晚加载机制事件', weight: '100', years: '1', effects: { mana: 1 } }],
+  };
+  const lateHost = new lateEnv.Host({
+    manifest: { ...manifestBase, id: 'late.plugin', permissions: ['content:events'] }, code: '', context: {},
+  });
+  const lateSet = await lateHost._handleRequest({ method: 'eventpack.set', payload: latePack });
+  assert.equal(lateSet.ok, true);
+  assert.equal(lateSet.pluginId, 'late.plugin');
+  assert.equal(loadedMechanics, 1);
+  assert.equal(lateEnv.packs.getPluginPack('late.plugin').add[0].effects.mana, 1);
+  lateHost.stop();
+  assert.equal(lateEnv.packs.getPluginPack('late.plugin'), null);
+
   /* 3. set / replace / conflict / clear lifecycle + registry injection */
   assert.equal(content.rawPayload('demo'), basePayload);
   assert.equal(content.payload('demo'), basePayload, 'no packs: payload returns raw object');

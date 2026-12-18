@@ -228,6 +228,19 @@
     if (basePayload && Array.isArray(basePayload.attributes) && basePayload.attributes.length) {
       return basePayload.attributes.map((a) => String(a && a.key));
     }
+    // 引擎 World 在没有 payload.attributes 时使用 mechanics.attrs（E1/E3）。
+    // 机制脚本是异步按世界加载的，未注册时 resolveMechanicsSpec 会抛错；
+    // 此时退回旧八维，与未声明属性世界的默认行为一致。
+    const spec = basePayload && basePayload.mechanics;
+    const core = window.IsekaiCore;
+    if (spec && core && typeof core.resolveMechanicsSpec === 'function') {
+      try {
+        const mech = core.resolveMechanicsSpec(spec);
+        if (mech && Array.isArray(mech.attrs) && mech.attrs.length) {
+          return mech.attrs.map((a) => String(a && a.key));
+        }
+      } catch (e) { /* mechanics script not loaded yet: fall back to legacy keys */ }
+    }
     return DEFAULT_ATTR_KEYS.slice();
   }
 

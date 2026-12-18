@@ -152,6 +152,7 @@ window.__isekai = {
     eventsPlayed: 12,
     finished: false,
     attrs: { str: 11, wit: 7, mag: 9, fam: 5, phy: 1, lick: 2, agi: 3, charm: 4 },
+    resources: { energy: 4, corrupted: { nested: true } },
     history: [
       { year: 3, id: 1001, content: '初入异世界', delta: '力量+1' },
       { year: 5, id: 1002, content: '遇到白洛竹', delta: '魅力+2' },
@@ -465,6 +466,8 @@ async function runPhaseA(localStore) {
     assert.equal(payload.session.rootId, 1000001);
     assert.equal(payload.session.finished, false);
     assert.equal(payload.session.attrs.str, 11);
+    assert.deepEqual(payload.session.resources, { energy: 4 },
+      'session.get should expose a sanitized copy of E2 resources');
     assert.equal(payload.session.hasSavedRun, true);
     assert.equal(payload.history.total, 3);
     assert.equal(payload.history.offset, 0);

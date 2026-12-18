@@ -156,7 +156,7 @@ talent_id, istalent_id, deltalent, branchyears, str..charm, lessstr..lesscharm, 
 | 想加 | 改哪 |
 |---|---|
 | 内容型新世界 | 新增 `content/worlds/<id>.json` + `content/events/`（overlay 或原始事件数组）+ 可选 `content/talents/`，重跑 `python tools/build_web_data.py data web/data`；无需改 JS/引擎/`index.html`（详见 `docs/CONTENT-WORLDS.md`）。可选 `mechanics: {id, config?}` 可引用已注册机制（E1，ADR-0112） |
-| 机制型新世界（E1+E2+E3 部分） | 世界包声明 `mechanics`（`{id, config?, script?, minVersion?}` + 可选 `attributes/resources/property/hud`），机制脚本放 `web/mechanics/<name>.js` 并由 `IsekaiMechanicsLoader` 在构造 `World` 前按白名单加载/校验；脚本内调用 `Isekai.registerMechanics(id, {version?, attrs?, config?, hooks})` 注册条件/效果/结局/生命周期钩子；自定义属性/资源/HUD 数据驱动（E2）。插件 EventPack/沙箱内受控注入待 E4（详见 `docs/ENGINE-SCRIPTS.md`） |
+| 机制型新世界（E1+E2+E3+E4） | 世界包声明 `mechanics`（`{id, config?, script?, minVersion?}` + 可选 `attributes/resources/property/hud`），机制脚本放 `web/mechanics/<name>.js` 并由 `IsekaiMechanicsLoader` 在构造 `World` 前按白名单加载/校验；脚本内调用 `Isekai.registerMechanics(id, {version?, attrs?, config?, hooks})` 注册条件/效果/结局/生命周期钩子；自定义属性/资源/HUD 数据驱动（E2）；不可信插件只能走 E4 声明式 EventPack（`docs/PLUGIN-EVENTPACK.md`、`docs/ENGINE-SCRIPTS.md`） |
 | 新界面 | `index.html` 加 `<section class="screen" id="screen-xxx">`；`app/ui.js` 的 `show()`；对应屏幕逻辑放 `app/{play,meta-ui}.js` 或新组件（`app/ui/*.js` 并加入 `index.html` 加载顺序、`html.js` 之后） |
 | 新普通存档字段（`profile` 内） | `core/meta/meta-core.js` 的 `blank()` / `normalize()` 与 UI；v6 整体写进 `save_state.data_json`，不改 SQL 列、不改 Python 字段映射、不需要 `ALTER TABLE` |
 | 新关系表/索引（`lives`/`life_events`/`event_votes`/`event_stats`/hosted 认证） | `db/schema-v6.sql`，并同步 `tools/store_server.py`、`server/api_v1.py`、备份/恢复校验与迁移夹具 |

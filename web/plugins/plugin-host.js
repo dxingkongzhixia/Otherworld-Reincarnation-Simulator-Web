@@ -182,6 +182,23 @@
     this._eventPackActive = false;
   }
 
+  /**
+   * E3 mechanics scripts can define mechanics.attrs (custom attribute keys).
+   * Before validating an EventPack for a world, give the whitelisted loader a
+   * chance to register that world's mechanics so attribute keys match what
+   * World will actually resolve. Failure is ignored: EventPack validation then
+   * falls back to payload.attributes / legacy eight keys.
+   */
+  async function ensureWorldMechanics(worldId) {
+    const loader = window.IsekaiMechanicsLoader;
+    const content = window.IsekaiContent;
+    if (!loader || typeof loader.ensureForPayload !== 'function' ||
+        !content || typeof content.rawPayload !== 'function') return;
+    const basePayload = content.rawPayload(worldId);
+    if (!basePayload) return;
+    try { await loader.ensureForPayload(basePayload); } catch (e) { /* fall back */ }
+  }
+
   PluginHost.prototype.start = async function start() {
     if (!this.manifestResult.ok) throw err('VALIDATION_FAILED', 'invalid plugin manifest', { errors: this.manifestResult.errors });
     if (this.iframe) return this;
@@ -336,6 +353,7 @@
       if (!packs || typeof packs.setPluginPack !== 'function') {
         throw err('EVENTPACK_UNAVAILABLE', 'plugin event pack module is not loaded');
       }
+      if (payload && payload.world) await ensureWorldMechanics(payload.world);
       const result = packs.setPluginPack(this.manifest.id, payload);
       this._eventPackActive = true;
       return result;

@@ -74,13 +74,13 @@ permissions 检查，权限不足 `PERMISSION_DENIED`，未知方法 `PLUGIN_MET
 | 方法 | 权限 | 入口接法（plugin-entry.js） |
 |---|---|---|
 | `runtime.getContext` | 无 | 来自 `window.__isekaiRuntime.toJSON()`，覆盖 `plugins:true`、`ai:false`；返回 mode/apiVersion/clientVersion/capabilities |
-| `session.get` | `read:session` | 只读脱敏快照：`{active, world, rootId, year, eventsPlayed, finished, attrs, hasSavedRun}`；无账号/令牌/存档字段 |
+| `session.get` | `read:session` | 只读脱敏快照：`{active, world, rootId, year, eventsPlayed, finished, attrs, resources, hasSavedRun}`；`attrs`/`resources` 是脱敏标量副本（含 E2 自定义属性与资源）；无账号/令牌/存档字段 |
 | `history.list` | `read:history` | 当前一世事件摘要分页：请求 `{offset?, limit?}`（limit 1..100，默认 20），返回 `{items:[{index, year, eventId, content(≤500), delta(≤200)}], total, offset, limit}` |
 | `ui.notify` | `write:ui` | 文本（截断 500）写入 `#isekai-plugin-host .plugin-notice`；每个插件一个通知节点（按 pluginId 区分），互不覆盖 |
 | `ui.register` | `write:ui` | 仅回执 `{ok:true, slot}`；**不真正渲染** slot（见未做） |
 | `storage.get/set/delete` | `storage` | 宿主内存 Map、按 host 实例隔离、按 manifest `storage.quotaBytes` 限额，超限 `PLUGIN_QUOTA_EXCEEDED`；**不跨刷新持久化** |
 | `net.request` | `network` | 宿主代理（页面自己的 `fetch`）：只允许 manifest 声明的精确 HTTPS origin 与 GET/POST，请求体 ≤256 KiB、响应 ≤1 MiB、10s 超时；未声明 origin/method 在校验阶段直接 `PLUGIN_NETWORK_DENIED` |
-| `eventpack.set` | `content:events` | E4 声明式事件包（`isekai-eventpack` v1，仅 `add`）：校验结构/保留 ID 段 `900000000–999999999`/`pid` 引用/冲突/E2 key 后注册或替换该插件自己的包；结果 `{ok, pluginId, world, events}`；错误码 `EVENTPACK_INVALID`/`EVENTPACK_CONFLICT`/`EVENTPACK_WORLD_NOT_FOUND`/`EVENTPACK_UNAVAILABLE` |
+| `eventpack.set` | `content:events` | E4 声明式事件包（`isekai-eventpack` v1，仅 `add`）：先经 `IsekaiMechanicsLoader` 尝试加载目标世界机制脚本，再校验结构/保留 ID 段 `900000000–999999999`/`pid` 引用/冲突/E2 属性与资源 key（`attributes` 优先，否则 `mechanics.attrs`，再退原版八维）后注册或替换该插件自己的包；结果 `{ok, pluginId, world, events}`；错误码 `EVENTPACK_INVALID`/`EVENTPACK_CONFLICT`/`EVENTPACK_WORLD_NOT_FOUND`/`EVENTPACK_UNAVAILABLE` |
 | `eventpack.clear` | `content:events` | 清除该插件事件包；`PluginHost.stop()`（禁用/卸载）也会自动清除 |
 
 `ui.notify` 之外的自定义事件：插件可 `parent.postMessage({v:1, channel:'isekai-plugin',

@@ -239,6 +239,16 @@
         if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') attrs[key] = value;
       }
     }
+    // E2 custom resources are part of the live session state; expose a
+    // sanitized scalar copy just like attrs (never definitions/assets/save).
+    let resources = null;
+    if (session && session.resources && typeof session.resources === 'object') {
+      resources = {};
+      for (const key of Object.keys(session.resources)) {
+        const value = session.resources[key];
+        if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') resources[key] = value;
+      }
+    }
     // `rootId` is 0 before a life starts, even when a saved run is waiting to be
     // resumed; fall back to the run's root in that case.
     const rootId = app && app.rootId ? Number(app.rootId)
@@ -251,6 +261,7 @@
       eventsPlayed: session && typeof session.eventsPlayed === 'number' ? session.eventsPlayed : null,
       finished: session ? Boolean(session.finished) : null,
       attrs,
+      resources,
       hasSavedRun: Boolean(runSave),
     };
   }

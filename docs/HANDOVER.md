@@ -5,6 +5,14 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
+> **2026-12-18 最新交接（ADR-0123：插件与引擎 E1–E4 能力对齐，见 `docs/decisions/ADR-0123-plugin-engine-alignment.md`）**
+> - **结论**：插件保持独立目录/沙箱/权限边界，不需要并入引擎或给插件开放机制注册；只需把引擎新增状态与属性解析口径同步到插件侧。
+> - **`session.get`**：新增脱敏 `resources` 标量副本（E2 自定义资源；与 `attrs` 同样过滤非标量），不暴露定义/存档/账号/mechanicsState。
+> - **EventPack 属性 key**：`event-pack.js` 对齐 `World` 解析顺序：`payload.attributes` → 可解析的 `payload.mechanics` 的 `mechanics.attrs` → 原版八维；`plugin-host.js` 处理 `eventpack.set` 前通过 `IsekaiMechanicsLoader.ensureForPayload(basePayload)` 尝试加载目标世界的 E3 机制脚本，加载失败时按回落规则校验。
+> - **文档**：同步 `PLUGIN-EVENTPACK.md`、`web/plugins/README.md`，并修正 `ENGINE-MECHANICS.md`/`ENGINE-ATTRIBUTES.md`/`CONTENT-WORLDS.md`/`ARCHITECTURE.md` 中仍把 E3/E4 写成“待做”的说明。
+> - **验证**：`node tools/check.mjs --json` → **ok=true，32 pass / 5 skip**；`test_plugin_eventpack`（新增 mechanics-only 属性世界与 Host 延迟加载机制用例）、`test_plugin_entry`（harness + real page，新增 `resources` 脱敏断言）、`test_plugin_eventpack_browser`、`test_plugin_host`、`test_plugin_manager`、`test_plugin_manager_ui` 均 PASS。
+> - **未改（需要单独拍板）**：① EventPack 仍不持久化到 `plugin_state`，刷新后由插件 autoResume 重新注册；若玩家在插件 iframe/代码完成注册前点击「继续上一世」，World 可能缺少插件事件，若存档正停在插件事件上会走既有失败路径清 run。修复需持久化已校验事件包或给世界构建加插件就绪门控（改 ADR-0115 生命周期约定）。② 插件源码在浏览器 IndexedDB 按 `pluginId` 共享、不随账号/档案隔离；不同账号装同 id 插件可能互相覆盖源码而沿用本账号持久化 manifest 授权，需要按账号/清单指纹隔离或校验源码 manifest。③ 插件 `storage` 仍只在 host 内存，不跨刷新。
+
 > **2026-12-18 最新交接（CI 复核 + 本地全量门禁修复）**
 > - **CI**：最新 `main`（`f5835ed`）的 `ci` 工作流已 **success**（Actions run `50300766438`）；`eb02624` 的 run 因随后提交被取消，以最新提交结果为准。
 > - **本地资源**：按 `README.md` 从项目 relay 补回缺失的 165 个文件；`python tools/restore_assets.py --verify` → **204/204 ok**。此前因本机只有 15/204 资源而失败的两个浏览器测试（`test_restoration_play_ui.mjs`、`test_plugin_eventpack_browser.mjs`）在资源齐全后均 **PASS**。
