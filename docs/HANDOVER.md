@@ -10,7 +10,7 @@
 > - **本地资源**：按 `README.md` 从项目 relay 补回缺失的 165 个文件；`python tools/restore_assets.py --verify` → **204/204 ok**。此前因本机只有 15/204 资源而失败的两个浏览器测试（`test_restoration_play_ui.mjs`、`test_plugin_eventpack_browser.mjs`）在资源齐全后均 **PASS**。
 > - **Chrome 158 测试兼容**：Chrome 158 + puppeteer-core 26 下 `handle.click({clickCount:3})` 不再触发 `textarea` 全选，导致 `event-designer-browser` 在编辑正文断言处失败；测试改为点击后 `el.select()` 再替换文本，并在 `docs/TESTING.md` 常见问题补充。产品行为未改。
 > - **验证**：`node tools/check.mjs --all --json` → **ok=true，58 pass / 5 skip**（skip 为缺 `source/*.apk` 的 reverse 步骤）；`fast` 仍为 32 pass / 5 skip（ok=true）。
-> - **改动**：`tools/test_event_designer_browser.mjs`、`docs/TESTING.md`、本交接；随后提交推送。
+> - **改动**：`tools/test_event_designer_browser.mjs`、`docs/TESTING.md`、本交接；提交 `a477358` 已推送 `main`，CI run `50307522278` **success**。
 
 > **2026-12-18 最新交接（ADR-0122：引擎扩展基础 + 性能整改，见 `docs/ENGINE-REMEDIATION-2026-12-18.md`）**
 > - **性能（行为不变）**：`Rec` 构造期预解析不可变字段（解析数组/分支区间/jump id/标量），`Session` 缓存 `_hooks` 无钩子直接走 `base*`，空 `gates/effects` 跳过查询；第二轮 `pickFatherEvent`/`pickJumpTarget`/`proceed` 内联 fast path + `World.poolOf` 缓存；headless 1000 局实测 `magic` 0.75→0.12 ms/局（约 6.2×）、`xiuxian` 5.4→0.49 ms/局（约 11×）。
