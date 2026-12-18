@@ -122,7 +122,7 @@ def main():
     check('style gates art mode', 'html.ui-art-ready' in css)
     check('resource-loader probes UI art flag', 'installUiArtFlag' in read('web/resource-loader.js'))
     check('resource-loader sets ui-art-ready', "classList.add('ui-art-ready')" in read('web/resource-loader.js'))
-    for sel in ['#screen-attrs #btn-roll', '#btn-upgrade', '#btn-st-reset', '.death-actions #btn-share', '.death-actions #btn-again', '#btn-gift-send']:
+    for sel in ['#screen-attrs #btn-roll', '#screen-attrs #btn-attrs-back', '#btn-upgrade', '#btn-st-reset', '.death-actions #btn-share', '.death-actions #btn-again', '#btn-gift-send']:
         # hidden-text/art button rules must be prefixed by html.ui-art-ready
         prefixed = ('html.ui-art-ready ' + sel + ' {') in css
         check('art rule scoped: ' + sel, prefixed)

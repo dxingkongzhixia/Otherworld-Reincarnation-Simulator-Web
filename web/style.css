@@ -1554,6 +1554,12 @@ html.ui-art-ready #screen-attrs .attr-row button {
 }
 html.ui-art-ready #screen-attrs .attr-row button[data-d="-1"] { background-image: url("assets/btn_min_gold.png"); }
 html.ui-art-ready #screen-attrs .attr-row button[data-d="1"] { background-image: url("assets/btn_add_gold.png"); }
+html.ui-art-ready #screen-attrs .play-footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: center;
+}
 html.ui-art-ready #screen-attrs #btn-attrs-ok {
   height: 58px;
   padding: 0;
@@ -1562,6 +1568,26 @@ html.ui-art-ready #screen-attrs #btn-attrs-ok {
   color: transparent;
   font-size: 0;
   background: transparent url("assets/IntoLife.png") center / contain no-repeat;
+}
+html.ui-art-ready #screen-attrs #btn-attrs-back {
+  height: 58px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: #fff;
+  font-size: 16px;
+  letter-spacing: 1px;
+  text-shadow: 0 1px 3px rgba(20, 12, 40, .88);
+  background: transparent url("assets/Talent_btn.png") center / contain no-repeat;
+  transition: transform .15s ease, filter .15s ease;
+}
+html.ui-art-ready #screen-attrs #btn-attrs-back:hover { filter: brightness(1.08); }
+html.ui-art-ready #screen-attrs #btn-attrs-back:active { transform: scale(.98); }
+html.ui-art-ready #screen-attrs #btn-attrs-back:focus-visible {
+  filter: brightness(1.08);
+  outline: 2px solid rgba(255, 226, 160, .85);
+  outline-offset: 2px;
 }
 #screen-attrs .talents-preview .talent-chip {
   background:
@@ -3789,6 +3815,7 @@ html:not(.ui-art-ready) .fallback-banner {
   }
   #screen-attrs .talents-preview .talent-chip { padding: 10px 12px; font-size: 14px; }
   #screen-attrs .play-footer { width: min(620px, 100%); margin: 16px auto 0; }
+  html.ui-art-ready #screen-attrs #btn-attrs-back { background-size: 100% 100%; }
 
   /* ---------- 天赋选择：两列网格 ---------- */
   #screen-talents.active { display: flex; flex-direction: column; align-items: center; }
