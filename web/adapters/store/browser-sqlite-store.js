@@ -1,6 +1,6 @@
 /**
- * BrowserSqliteStore: StorePort over sql.js + IndexedDB.
- * Classic script; loaded by web/index.html only for `?dualwrite=1` observation.
+ * BrowserSqliteStore: StorePort over sql.js + IndexedDB (schema v5).
+ * Classic script; used for the file:// offline entry and fallback.
  *
  * WASM must be supplied as embedded bytes:
  *   window.__ISEKAI_SQL_WASM_BASE64__ (from web/vendor/sql.js/sql-wasm-base64.js)
@@ -133,8 +133,8 @@
 
   BrowserSqliteStore.prototype._schemaSql = function _schemaSql() {
     const sql = this.options.schemaSql ||
-      (typeof window !== 'undefined' ? window.__ISEKAI_SCHEMA_V4__ : null);
-    if (!sql) throw err('NOT_OPEN', 'schema-v4 SQL is missing');
+      (typeof window !== 'undefined' ? window.__ISEKAI_SCHEMA_V5__ : null);
+    if (!sql) throw err('NOT_OPEN', 'schema-v5 SQL is missing');
     return sql;
   };
 
@@ -179,7 +179,7 @@
     const bytes = this.db.export();
     const revision = CORE.getStatus(this.db, this.profileId).revision;
     const meta = {
-      schemaVersion: 4,
+      schemaVersion: 5,
       revision,
       byteLength: bytes.length,
       sha256: await hashBytes(bytes),
@@ -202,12 +202,6 @@
     return meta;
   };
 
-  BrowserSqliteStore.prototype._checkSchema = function _checkSchema(db) {
-    const row = CORE.q1(db, "SELECT value FROM schema_meta WHERE key = 'schema_version'");
-    if (!row) throw err('MIGRATION_REQUIRED', 'database has no schema_version');
-    if (row.value !== '4') throw err('MIGRATION_REQUIRED', 'database schema is not v4: ' + row.value);
-  };
-
   BrowserSqliteStore.prototype.open = async function open(options) {
     if (this.status === 'open') return this.getStatus();
     this.options = Object.assign({}, this.options, options || {});
@@ -224,16 +218,13 @@
         } catch (e) {
           throw err('CORRUPT_DATABASE', 'cannot open stored database: ' + e.message);
         }
-        this._checkSchema(this.db);
-        this._migrateColumns();
+        const before = CORE.q1(this.db, "SELECT value FROM schema_meta WHERE key = 'schema_version'");
+        CORE.ensureSchema(this.db, this._schemaSql());
+        created = !!(before && before.value === '4');
       } else {
         this.db = new this.SQL.Database();
         this.db.exec('PRAGMA foreign_keys = ON');
-        this.db.exec(this._schemaSql());
-        CORE.run(this.db, "INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('schema_version', '4')");
-        CORE.run(this.db, "INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('store_kind', 'browser')");
-        CORE.run(this.db, "INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('created_at', ?)", [now()]);
-        CORE.run(this.db, "INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('updated_at', ?)", [now()]);
+        CORE.initSchema(this.db, this._schemaSql(), 'browser');
         created = true;
       }
       CORE.ensureProfile(this.db, this.profileId, this.guestId, this.options.displayName || 'local');
@@ -246,25 +237,6 @@
       this.lastError = e;
       throw e;
     }
-  };
-
-  BrowserSqliteStore.prototype._migrateColumns = function _migrateColumns() {
-    // Older IndexedDB saves were created before bond_roles.gift_number existed.
-    try {
-      const info = this.db.exec("PRAGMA table_info('bond_roles')");
-      const cols = info[0] ? info[0].values.map((v) => String(v[1])) : [];
-      if (cols.length && cols.indexOf('gift_number') < 0) {
-        this.db.exec('ALTER TABLE bond_roles ADD COLUMN gift_number INTEGER NOT NULL DEFAULT 5');
-      }
-      const pinfo = this.db.exec("PRAGMA table_info('profile_state')");
-      const pcols = pinfo[0] ? pinfo[0].values.map((v) => String(v[1])) : [];
-      if (pcols.length && pcols.indexOf('un_used_time') < 0) {
-        this.db.exec("ALTER TABLE profile_state ADD COLUMN un_used_time TEXT NOT NULL DEFAULT ''");
-      }
-      if (pcols.length && pcols.indexOf('event_votes_json') < 0) {
-        this.db.exec("ALTER TABLE profile_state ADD COLUMN event_votes_json TEXT NOT NULL DEFAULT '{}'");
-      }
-    } catch (e) { /* schema already migrated or table missing */ }
   };
 
   BrowserSqliteStore.prototype._core = function _core() {
@@ -343,7 +315,7 @@
       throw err('CORRUPT_DATABASE', 'cannot open import bundle: ' + e.message);
     }
     try {
-      this._checkSchema(next);
+      CORE.ensureSchema(next, this._schemaSql());
       const integrity = CORE.q1(next, 'PRAGMA integrity_check');
       const value = integrity ? Object.values(integrity)[0] : null;
       if (value !== 'ok') throw err('CORRUPT_DATABASE', 'import integrity_check failed');

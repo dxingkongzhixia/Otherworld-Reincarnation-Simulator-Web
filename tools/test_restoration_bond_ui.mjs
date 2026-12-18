@@ -17,7 +17,7 @@ const require = createRequire(path.join(E2E_DEPS, 'package.json'));
 const puppeteer = require('puppeteer-core');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
-const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=v1&fast=1';
+const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=v4&fast=1';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function waitFor(fn, timeout = 8000, step = 30) {
@@ -44,10 +44,10 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
   await page.goto(PAGE, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__storageBackend === 'local', { timeout: 15000 });
+  await page.waitForFunction(() => window.__storageBackend === 'sqlite', { timeout: 15000 });
   await page.evaluate(() => localStorage.removeItem('isekai.meta.v1'));
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.__storageBackend === 'local', { timeout: 15000 });
+  await page.waitForFunction(() => window.__storageBackend === 'sqlite', { timeout: 15000 });
   await sleep(200);
 
   await page.evaluate(() => {

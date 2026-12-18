@@ -211,14 +211,15 @@ try {
   const count401 = () => statusNoise.filter((c) => c === 401).length;
   const client = await page.createCDPSession();
 
-  // Seed the v1 keys on the pinned legacy path (ADR-0057 makes a bare load v4).
-  await page.goto(DEFAULT_PAGE + '?store=v1', { waitUntil: 'load' });
-  await page.evaluate((meta, run) => {
-    localStorage.setItem('isekai.meta.v1', JSON.stringify(meta));
-    localStorage.setItem('isekai.run.v1', JSON.stringify(run));
+  // v5: clean browser guest state; there is no v1 localStorage save to seed.
+  await page.goto(DEFAULT_PAGE + '?store=v4&fast=1', { waitUntil: 'load' });
+  await page.waitForFunction(() => window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
+  await page.evaluate(() => {
     localStorage.removeItem('isekai.remote.session.v1');
     localStorage.removeItem('isekai.remote.ui.v1');
-  }, META, RUN);
+    localStorage.removeItem('isekai.meta.v1');
+    localStorage.removeItem('isekai.run.v1');
+  });
 
   const boot401Before = count401();
   await page.goto(REMOTE_PAGE, { waitUntil: 'load' });
@@ -251,9 +252,17 @@ try {
   // session exists. (An earlier core revision promoted hosted and let the open fail
   // into a fallback, which proved the same end state but burned a 401 pair and wrote
   // two console errors on every fresh profile.)
-  assert.equal(await page.evaluate(() => typeof window.__dualWrite), 'undefined',
-    'clean boot must not promote hosted storage without a session hint');
-  await page.waitForFunction(() => window.Store && window.Store.backend === 'local', { timeout: 20000 });
+  const guestBoot = await page.evaluate(() => ({
+    dual: typeof window.__dualWrite,
+    storeBackend: window.__storePort && window.__storePort.getStatus ? window.__storePort.getStatus().backend : null,
+    legacyMeta: localStorage.getItem('isekai.meta.v1'),
+    legacyRun: localStorage.getItem('isekai.run.v1'),
+  }));
+  assert.equal(guestBoot.dual, 'undefined', 'dual-write port must be removed');
+  assert.equal(guestBoot.storeBackend, 'browser-sqlite', 'unauthenticated remote mode uses the offline browser guest store');
+  assert.equal(guestBoot.legacyMeta, null, 'v1 meta localStorage must not be written');
+  assert.equal(guestBoot.legacyRun, null, 'v1 run localStorage must not be written');
+  await page.waitForFunction(() => window.Store && window.Store.getStatus().status === 'open', { timeout: 20000 });
   {
     const { cookies } = await client.send('Network.getAllCookies');
     assert.ok(!cookies.some((c) => c.name === 'isekai_at'), 'no session cookie before bind');
@@ -274,25 +283,51 @@ try {
     page.click('#remote-bind'),
   ]);
   await page.waitForFunction(() => window.__remoteStore && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
-  const imported = await page.evaluate(async () => {
+  const afterBind = await page.evaluate(async () => {
     const snap = await window.__remoteStore.loadSnapshot();
     return {
-      imported: window.__dualWrite.imported,
-      fellBack: window.__dualWrite.fellBack,
+      fellBack: window.__storePort && window.__storePort.fellBack,
       backend: window.Store.backend,
+      portBackend: window.Store.getStatus().backend,
       auth: window.__remoteStore.getStatus(),
-      snapshot: snap,
+      formatVersion: snap.formatVersion,
+      level: snap.profile.level,
+      activeRun: snap.activeRun,
+      legacyMeta: localStorage.getItem('isekai.meta.v1'),
+      legacyRun: localStorage.getItem('isekai.run.v1'),
     };
   });
-  assert.equal(imported.fellBack, false);
-  assert.equal(imported.imported, true);
-  assert.equal(imported.backend, 'sqlite');
-  assert.equal(imported.auth.authMode, 'cookie');
-  assert.equal(imported.auth.authenticated, true);
-  assert.ok(imported.auth.sessionId, 'open session must expose a sessionId');
-  assert.equal(imported.snapshot.profile.level, 5);
-  assert.ok(imported.snapshot.profile.usedCodes.includes('SEED'));
-  assert.equal(imported.snapshot.activeRun.world, 'magic');
+  assert.equal(afterBind.fellBack, false);
+  assert.equal(afterBind.backend, 'sqlite');
+  assert.equal(afterBind.portBackend, 'remote-sqlite');
+  assert.equal(afterBind.auth.authMode, 'cookie');
+  assert.equal(afterBind.auth.authenticated, true);
+  assert.ok(afterBind.auth.sessionId, 'open session must expose a sessionId');
+  assert.equal(afterBind.formatVersion, 5, 'hosted snapshot uses v5');
+  assert.equal(afterBind.level, 0, 'new hosted account starts from a blank v5 profile');
+  assert.equal(afterBind.activeRun, null);
+  assert.equal(afterBind.legacyMeta, null);
+  assert.equal(afterBind.legacyRun, null);
+
+  await page.evaluate(async ({ meta, run }) => {
+    Object.assign(window.Meta.data, meta);
+    window.Meta.save();
+    await window.Store.saveRun(run);
+    await window.Store.flush();
+  }, { meta: META, run: RUN });
+  const seedCheck = await page.evaluate(async () => {
+    const snap = await window.__remoteStore.loadSnapshot();
+    return {
+      level: snap.profile.level,
+      usedCodes: snap.profile.usedCodes,
+      activeWorld: snap.activeRun && snap.activeRun.world,
+      activeYear: snap.activeRun && snap.activeRun.save && snap.activeRun.save.year,
+    };
+  });
+  assert.equal(seedCheck.level, 5);
+  assert.ok(seedCheck.usedCodes.includes('SEED'));
+  assert.equal(seedCheck.activeWorld, 'magic');
+  assert.equal(seedCheck.activeYear, 2);
 
   await page.evaluate(async () => {
     window.Meta.data.level = 6;
@@ -333,13 +368,13 @@ try {
   const reload401 = count401() - reload401Before;
   assert.equal(reload401, 0, 'live cookie must restore the session without an AUTH_REQUIRED probe (' + reload401 + ' new 401s)');
   const reload = await page.evaluate(() => ({
-    imported: window.__dualWrite.imported,
+    fellBack: window.__storePort && window.__storePort.fellBack,
     level: window.Meta.data.level,
     usedCodes: window.Meta.data.usedCodes,
     rain: window.Meta.awardRainState(),
     rainId: window.Meta.awardRain && window.Meta.awardRain.id,
   }));
-  assert.equal(reload.imported, false);
+  assert.equal(reload.fellBack, false);
   assert.equal(reload.level, 6);
   assert.ok(reload.usedCodes.includes('NEXT'));
   assert.ok(reload.rain);
@@ -416,10 +451,12 @@ try {
     required: window.__remoteAuthRequired,
     ui: JSON.parse(localStorage.getItem('isekai.remote.ui.v1') || 'null'),
     dual: typeof window.__dualWrite,
+    storeBackend: window.__storePort && window.__storePort.getStatus ? window.__storePort.getStatus().backend : null,
     chipHidden: document.getElementById('remote-account').hidden,
   }));
   assert.equal(chipBoot.required, true, 'chip logout must bring the overlay back');
-  assert.equal(chipBoot.dual, 'undefined', 'a cleared hint must not promote hosted on the next boot');
+  assert.equal(chipBoot.dual, 'undefined', 'legacy dual-write port remains removed');
+  assert.equal(chipBoot.storeBackend, 'browser-sqlite', 'signed-out remote mode uses the browser guest store');
   assert.equal(chipBoot.ui && chipBoot.ui.sessionId, null, 'logout must clear the sessionId hint');
   assert.equal(chipBoot.chipHidden, true, 'the chip must hide again once signed out');
   assert.equal(count401() - chip401Before, 0, 'boot after a proper logout must fire no credential probes');

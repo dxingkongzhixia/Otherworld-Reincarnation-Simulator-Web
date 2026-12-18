@@ -45,8 +45,8 @@ def check_db(path):
         if fk:
             raise RuntimeError('foreign_key_check failed: %d rows' % len(fk))
         version = con.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()
-        if not version or str(version[0]) != '4':
-            raise RuntimeError('schema_version is not 4: %s' % (version,))
+        if not version or str(version[0]) != '5':
+            raise RuntimeError('schema_version is not 5: %s' % (version,))
     finally:
         con.close()
 

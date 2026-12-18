@@ -15,7 +15,7 @@ DOM 标记或额外 CSS（`plugin-entry.js` 自己创建 DOM 并注入作用域�
 
 ## 接入 index.html（由 Lead 完成）
 
-在 `web/index.html` 的 `</body>` 之前（`store-mode.js` 与 remote-auth 条件块之后）按顺序加入：
+在 `web/index.html` 的 `</body>` 之前（`remote-auth.js` 之后）按顺序加入：
 
 ```html
 <script src="plugins/plugin-source-store.js"></script>
@@ -34,7 +34,7 @@ DOM 标记或额外 CSS（`plugin-entry.js` 自己创建 DOM 并注入作用域�
 ## 界面在哪里
 
 - 入口按钮：固定右上角、静音按钮左侧（`#isekai-plugin-toggle`，`top:12px; right:56px`，
-  不遮挡静音按钮；`z-index:60`，低于 `remote-auth` 1000、`store-migrate` 1001、
+  不遮挡静音按钮；`z-index:60`，低于 `remote-auth` 1000、
   `fallback-banner` 1500、`resource-missing` 2000）。
   选这里的理由：页面没有「设置」屏，底部已有随内容滚动的 `play-footer` 与固定
   `fallback-banner`，右上角静音按钮旁是既有固定控件位，不需要改现有布局。
@@ -104,10 +104,9 @@ type:'event', method:'...', payload:{...}}, '*')`；宿主收到后记入
 - 刷新时 `restore()` 从 `plugin_state` 重建列表、按 id 从 source store 取回 code；
   上次处于「已启用」的插件会自动重新启用（`autoResume`），失败只标记该插件错误，
   不影响其它插件与游戏本身。
-- **需要 StorePort 真正落盘 `plugin_state` 的模式**：`file://` 默认 v4（IndexedDB）、
-  可用的 local store、已登录的 remote。`?store=v1` / `?dualwrite=1` / local 回退到 v1 /
-  云端未登录时，索引只在内存里；面板底部会显示对应提示，刷新后需重新安装。
-  这是既有 v1 legacy bridge 没有 `plugin_state` 持久化的直接结果，不是本入口新增的限制。
+- **v5 三种落盘位置都持久化 `plugin_state`**：`file://` 默认 BrowserSqliteStore（IndexedDB）、
+  local store、remote hosted；local/remote 打开失败或云端未登录时的 `BrowserSqliteStore`
+  离线回退也会把 `pluginState` 存进 `save_state.data_json`。只有在 StorePort 不可用时才提示不持久化。
 
 ## 写一个插件（最小示例）
 
@@ -158,11 +157,11 @@ node tools\test_plugin_entry.mjs        # 正式入口 E2E：harness + 真实 in
 
 `test_plugin_entry.mjs` 依赖 `D:\dshWork\_tmp\e2e` 的 puppeteer-core 与本机 Chrome，分两段：
 
-1. **entry harness**：加载真实存储栈（`store.js` + `BrowserSqliteStore` + StoreCompat +
+1. **entry harness**：加载真实 v5 存储栈（`BrowserSqliteStore` + StoreCompat + `fallback-store-port.js` +
    `runtime-boot.js`）和四个插件脚本（含 `window.__isekai` 会话替身），走完整 UI：
    坏 manifest / 坏 JSON 不安装、权限取消不安装、安装→启用→禁用→重新启用→刷新自动恢复→
    卸载→刷新仍为空；并验证 session/history/storage/notify 与未声明 origin 被拒。
-   最后用 `?store=v1` 打开同一 harness，确认持久化提示出现、v4 索引不会串到 v1。
+   最后用遗留参数 `?store=v1` 打开同一 harness，确认其回落到 v4 且插件持久化正常。
 2. **真实入口**：把当前 `web/index.html` 复制到 `_tmp/p8-plugin-entry/real-entry/`，加
    `<base href>` 与插件 `<script>`（已存在则不重复插入），在真实 app 页面上安装并启用插件、
    开一世后验证 `session.get` 返回活跃会话、刷新后自动恢复、卸载，并确认主菜单/选世界仍在

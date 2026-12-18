@@ -17,7 +17,7 @@ const require = createRequire(path.join(E2E_DEPS, 'package.json'));
 const puppeteer = require('puppeteer-core');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
-const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=v1&fast=1';
+const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=v4&fast=1';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function waitFor(fn, timeout = 6000, step = 40) {
@@ -42,7 +42,7 @@ try {
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   await page.goto(PAGE, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__storageBackend === 'local' && !!window.Meta, { timeout: 15000 });
+  await page.waitForFunction(() => window.__storageBackend === 'sqlite' && !!window.Meta, { timeout: 15000 });
 
   /* 0. start_float：四属性「＋」字形线性浮动（幅度 45/60/30/45 按 32/252 缩到字形上） */
   await page.click('#btn-strengthen');

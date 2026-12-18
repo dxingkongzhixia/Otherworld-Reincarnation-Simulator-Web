@@ -1,58 +1,49 @@
 # web/adapters/store
 
-P4 StorePort adapters. Loaded by `web/index.html` only for opt-in modes:
-`?dualwrite=1` (observation), `?store=v4` (BrowserSqliteStore primary),
-`?store=local` (LocalSqliteStore primary) and `?store=remote` (RemoteSqliteStore primary).
+v5 StorePort 适配器。`web/index.html` 静态加载全部适配器，运行时由 `store-default.js` 决定 primary。
 
 | File | Role |
 |---|---|
-| `sqlite-core.js` | Shared SQL logic over a sql.js database handle: snapshot, checkpoint, recordLife, award collect, lives, plugin state |
-| `browser-sqlite-store.js` | `BrowserSqliteStore`: sql.js + IndexedDB, pending-key persistence |
-| `local-sqlite-store.js` | `LocalSqliteStore`: HTTP client for `tools/store_server.py` |
-| `remote-sqlite-store.js` | `RemoteSqliteStore`: hosted API v1 client (`server/api_v1.py`)，含按用户 export/import |
-| `schema-v4.js` | Generated embed of `db/schema-v4.sql` for file:// |
+| `sqlite-core.js` | v5 SQLite 核心：schema 初始化/v4→v5 迁移、`save_state.data_json` 读写、checkpoint/life/award/plugin、lives |
+| `browser-sqlite-store.js` | `BrowserSqliteStore`：sql.js + IndexedDB，pending-key 持久化 |
+| `local-sqlite-store.js` | `LocalSqliteStore`：`tools/store_server.py` / `serve.py` 的 `/api/v1/store/rpc` 客户端 |
+| `remote-sqlite-store.js` | `RemoteSqliteStore`：hosted API v1 客户端（`server/api_v1.py`），含按用户 export/import |
+| `schema-v5.js` | 由 `db/schema-v5.sql` 生成的 file:// 内嵌 DDL |
 
-Browser requirements:
+## Schema v5
+
+- `profiles`：身份与 `revision`
+- `save_state(profile_id, data_json, updated_at)`：`{ profile, activeRun, awardRain, pluginState }` 一份 JSON
+- `lives` / `life_events`：人生历史关系表
+- `save_revisions`：revision 审计
+- `accounts` 与 hosted 认证表
+
+旧 v4 库打开时由 `IsekaiSqliteCore.ensureSchema()`（JS）或 `store_server.migrate_v4_to_v5()`（Python）自动迁移，旧业务表删除；v1/v3 不迁移。
+
+## Browser requirements
 
 ```html
 <script src="web/vendor/sql.js/sql-wasm.js"></script>
 <script src="web/vendor/sql.js/sql-wasm-base64.js"></script>
-<script src="web/adapters/store/schema-v4.js"></script>
+<script src="web/adapters/store/schema-v5.js"></script>
 <script src="web/adapters/store/sqlite-core.js"></script>
 <script src="web/adapters/store/browser-sqlite-store.js"></script>
 ```
 
-`BrowserSqliteStore` never fetches `.wasm` from `file://`; it uses the embedded
-base64 asset (`__ISEKAI_SQL_WASM_BASE64__`). P0-2 proved relative fetch is
-blocked by CORS.
+`BrowserSqliteStore` 不 fetch `.wasm`，使用内嵌 base64（`__ISEKAI_SQL_WASM_BASE64__`），因此 `file://` 可用。
 
-Local mode:
+## Local mode
 
 ```powershell
-python tools/store_server.py --db _tmp/storeport-p4/local.db --port 8794
+python tools/store_server.py --db _tmp/storeport-v5/local.db --port 8794
 ```
 
-```js
-const local = LocalSqliteStore.create({
-  baseUrl: 'http://127.0.0.1:8794/api/v1/store/rpc',
-});
-```
+`http(s)` 页面默认 `local`，`runtime-boot.js` 将地址指向同源 `location.origin + '/api/v1/store/rpc'`（`serve.py` 挂载）；`file://` 的 `?store=local` 默认连 `tools/store_server.py` 的 8794（`?localBase=` 覆盖）。打开失败由 `FallbackStorePort` 回退 `BrowserSqliteStore`，不回退 v1。
 
-Since ADR-0061 `http(s)` pages default to local mode and `web/runtime/runtime-boot.js` points it at the
-same-origin `location.origin + '/api/v1/store/rpc'` (served by `tools/serve.py`, falling back to v1 when
-unreachable); `?localBase=` overrides. `tools/store_server.py` on 8794 stays the `file://` default.
-
-Tests:
+## Tests
 
 ```powershell
 node tools/test_store_ports.mjs
+node tools/test_migrate_v4_v5.mjs
+python tools/test_migrate_v4_v5.py
 ```
-
-The test uses real sql.js, fake IndexedDB for BrowserSqliteStore, and spawns
-`tools/store_server.py` for LocalSqliteStore. It covers profile checkpoint,
-active run, checkpoint awardRain, recordLife/events (both `{life, events}` and
-v1 flat shape), award rain collect/idempotence, lives, plugin state, export, and
-BrowserSqliteStore persistence across close/open.
-
-Real `file://` harness: `_tmp/storeport-p4/run-browser.mjs` (writes, reloads,
-verifies IndexedDB persistence without `--allow-file-access-from-files`).

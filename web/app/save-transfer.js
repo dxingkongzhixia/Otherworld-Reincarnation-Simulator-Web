@@ -30,13 +30,12 @@
 
   function supportsBundle() {
     const port = primaryPort();
-    if (!port || typeof port.exportBundle !== 'function' || typeof port.importBundle !== 'function') return false;
-    return !/Legacy/i.test(port.constructor && port.constructor.name ? port.constructor.name : '');
+    return !!(port && typeof port.exportBundle === 'function' && typeof port.importBundle === 'function');
   }
 
   function modeLabel() {
     const status = currentStatus();
-    if (!supportsBundle()) return 'localStorage / 旧版存档';
+    if (!supportsBundle()) return '当前存储';
     if (status.mode === 'hosted' || status.backend === 'remote-sqlite') return '云端 SQLite';
     if (status.backend === 'browser-sqlite') return '浏览器 v4（IndexedDB）';
     if (status.backend === 'local-sqlite') return '本地 SQLite 服务';

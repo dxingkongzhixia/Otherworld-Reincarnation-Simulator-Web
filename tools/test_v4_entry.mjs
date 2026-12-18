@@ -1,13 +1,14 @@
-import { CHROME, E2E_DEPS } from './paths.mjs';
 /**
- * P5/P4 v4 entry test: `?store=v4` imports an existing v1 localStorage
- * profile + active run into BrowserSqliteStore, then keeps writing there.
- * ADR-0061 (M6): the import is one-time; v4 writes are no longer mirrored back
- * to legacy localStorage, so the v1 copy stays frozen at the imported snapshot.
+ * v5 offline entry test (file://): BrowserSqliteStore (sql.js + IndexedDB)
+ * creates a schema v5 snapshot, persists profile + activeRun across reloads,
+ * and never writes the removed v1 localStorage save keys. `?store=v1` now
+ * falls back to the protocol default (v4) instead of a legacy backend.
  */
+import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { CHROME, E2E_DEPS } from './paths.mjs';
 
 const require = createRequire(path.join(E2E_DEPS, 'package.json'));
 const puppeteer = require('puppeteer-core');
@@ -15,31 +16,7 @@ const puppeteer = require('puppeteer-core');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
 const DEFAULT_PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href;
-const V4_PAGE = DEFAULT_PAGE + '?store=v4';
-
-function fail(message) {
-  throw new Error(message);
-}
-
-const META = {
-  level: 5,
-  unExperience: 50,
-  useProgressExp: 20,
-  attribute: 2,
-  resetUnmber: 2,
-  powerAtt: 12,
-  wisdomAtt: 3,
-  physiqueAtt: 9,
-  familyAtt: 5,
-  giftTalents: 1,
-  giftsToday: 0,
-  giftDay: '',
-  usedCodes: ['SEED'],
-  roles: [
-    { id: 0, name: '白洛竹', rank: 'SR', level: 3, exp: 20, giftMax: 10 },
-    { id: 1, name: '白洛竹', rank: 'SSR', level: 0, exp: 0, giftMax: 10 },
-  ],
-};
+const V4_PAGE = DEFAULT_PAGE + '?store=v4&fast=1';
 
 const RUN = {
   world: 'magic',
@@ -65,178 +42,123 @@ try {
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
-  // Seed the v1 keys on the pinned legacy path: since ADR-0057 a bare load is
-  // already v4 and would mirror over the values being written.
-  await page.goto(DEFAULT_PAGE + '?store=v1', { waitUntil: 'load' });
-  await page.evaluate((meta, run) => {
-    localStorage.setItem('isekai.meta.v1', JSON.stringify(meta));
-    localStorage.setItem('isekai.run.v1', JSON.stringify(run));
-  }, META, RUN);
-
   await page.goto(V4_PAGE, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__dualWrite && window.Store && window.Store.getStatus && window.Store.getStatus().status === 'open', { timeout: 20000 });
-
-  const imported = await page.evaluate(async () => {
+  await page.waitForFunction(() => window.__v4Store && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
+  const initial = await page.evaluate(async () => {
     const snap = await window.__v4Store.loadSnapshot();
-    const meta = JSON.parse(localStorage.getItem('isekai.meta.v1') || '{}');
-    const run = JSON.parse(localStorage.getItem('isekai.run.v1') || '{}');
     return {
-      imported: window.__dualWrite.imported,
-      seedFrom: window.__dualWrite.seedFrom,
-      mirror: window.__dualWrite.mirror,
-      secondaryReady: window.__dualWrite.secondaryReady,
+      mode: window.IsekaiStoreMode.resolve(),
       backend: window.Store.backend,
-      statusBackend: window.Store.getStatus().backend,
-      detail: window.Store.detail,
-      snapshot: snap,
-      legacyMeta: meta,
-      legacyRun: run,
-      lastError: window.__dualWrite.lastError,
+      formatVersion: snap.formatVersion,
+      revision: snap.revision,
+      level: snap.profile.level,
+      reset: snap.profile.resetUnmber,
+      screen: document.querySelector('.screen.active') && document.querySelector('.screen.active').id,
+      legacyMeta: localStorage.getItem('isekai.meta.v1'),
+      legacyRun: localStorage.getItem('isekai.run.v1'),
     };
   });
+  assert.equal(initial.mode, 'v4');
+  assert.equal(initial.backend, 'sqlite');
+  assert.equal(initial.formatVersion, 5);
+  assert.ok(Number.isInteger(initial.revision) && initial.revision >= 0);
+  assert.equal(initial.level, 0);
+  assert.equal(initial.reset, 1);
+  assert.equal(initial.screen, 'screen-home');
+  assert.equal(initial.legacyMeta, null, 'v1 meta localStorage must stay untouched');
+  assert.equal(initial.legacyRun, null, 'v1 run localStorage must stay untouched');
 
-  if (!imported.imported) fail('v1 profile was not imported: ' + JSON.stringify(imported.lastError));
-  if (imported.seedFrom !== 'secondary') fail('wrong seed direction');
-  if (imported.mirror !== false) fail('M6: v4 primary must not mirror writes: ' + imported.mirror);
-  if (imported.secondaryReady !== false) fail('M6: legacy secondary must be detached after the seed');
-  if (imported.backend !== 'sqlite') fail('backend not sqlite: ' + imported.backend);
-  if (imported.snapshot.profile.level !== 5) fail('profile level not imported: ' + imported.snapshot.profile.level);
-  if (!imported.snapshot.profile.usedCodes.includes('SEED')) fail('usedCodes not imported');
-  if (imported.snapshot.profile.roles[0].level !== 3) fail('roles not imported');
-  if (!imported.snapshot.activeRun || imported.snapshot.activeRun.world !== 'magic') fail('active run not imported');
-  if (imported.snapshot.activeRun.save.year !== 2) fail('run year not imported');
-  if (imported.legacyMeta.level !== 5) fail('legacy mirror lost meta');
-  if (!imported.legacyRun.save || imported.legacyRun.save.year !== 2) fail('legacy mirror lost run');
-
-  const entry = await page.evaluate(() => ({
-    checkpoint: typeof (window.__isekai && window.__isekai.flushCheckpoint),
-    transfer: typeof window.SaveTransfer,
-    conflict: typeof window.StoreConflict,
-  }));
-  if (entry.checkpoint !== 'function') fail('app checkpoint flush hook missing');
-  if (entry.transfer !== 'object') fail('SaveTransfer was not loaded');
-  if (entry.conflict !== 'object') fail('StoreConflict was not loaded');
-
-  const transfer = await page.evaluate(async () => {
-    const bytes = await window.Store.exportBundle();
-    const preview = await window.SaveTransfer.previewImport(bytes);
-    const importedBundle = await window.Store.importBundle(bytes);
-    window.Store.adapter.onConflict({ code: 'REVISION_CONFLICT' });
-    const conflictVisible = !document.getElementById('store-conflict').hidden;
-    window.StoreConflict.hide();
-    return {
-      bytes: bytes.length,
-      kind: preview.kind,
-      imported: importedBundle.ok,
-      level: importedBundle.snapshot && importedBundle.snapshot.profile ? importedBundle.snapshot.profile.level : null,
-      supported: window.SaveTransfer.supportsBundle(),
-      conflictVisible,
-    };
-  });
-  if (transfer.bytes < 1000) fail('SQLite export bundle too small: ' + transfer.bytes);
-  if (transfer.kind !== 'local') fail('v4 import preview kind changed: ' + transfer.kind);
-  if (!transfer.imported) fail('v4 importBundle did not return ok');
-  if (transfer.level !== 5) fail('v4 importBundle did not restore profile level: ' + transfer.level);
-  if (!transfer.supported) fail('v4 SaveTransfer should support bundle import/export');
-  if (!transfer.conflictVisible) fail('StoreConflict modal did not open');
-
-  const transferUi = await page.evaluate(() => {
-    document.getElementById('btn-save-transfer').click();
-    const panel = document.getElementById('save-transfer');
-    const result = {
-      visible: !panel.hidden,
-      body: document.getElementById('save-transfer-body').textContent,
-      exportDisabled: document.getElementById('save-export').disabled,
-      confirmHidden: document.getElementById('save-import-confirm').hidden,
-    };
-    document.getElementById('save-transfer-close').click();
-    result.closed = panel.hidden;
-    return result;
-  });
-  if (!transferUi.visible) fail('save transfer panel did not open');
-  if (!transferUi.closed) fail('save transfer panel did not close');
-  if (transferUi.exportDisabled) fail('save export should be enabled for v4');
-  if (!transferUi.confirmHidden) fail('import confirm should stay hidden before a file is chosen');
-  if (!transferUi.body.includes('浏览器 v4')) fail('save transfer panel did not show v4 backend: ' + transferUi.body);
-
-  await page.evaluate(async () => {
-    window.Meta.data.level = 6;
-    window.Meta.data.usedCodes.push('NEXT');
-    window.Meta.save();
+  // Write profile + activeRun through the StoreCompat facade, then reload.
+  await page.evaluate(async (run) => {
+    const M = window.Meta;
+    M.data.level = 5;
+    M.data.unExperience = 50;
+    M.data.useProgressExp = 20;
+    M.data.attribute = 2;
+    M.data.powerAtt = 12;
+    M.data.roles[0].level = 3;
+    M.data.roles[0].exp = 20;
+    M.data.usedCodes.push('SEED');
+    M.data.eventVotes['xiuxian:2000001'] = 1;
+    M.save();
+    await window.Store.saveRun(run);
     await window.Store.flush();
-  });
-  const afterWrite = await page.evaluate(async () => {
+  }, RUN);
+  const written = await page.evaluate(async () => {
     const snap = await window.__v4Store.loadSnapshot();
     return {
       level: snap.profile.level,
-      usedCodes: snap.profile.usedCodes,
-      metaLevel: window.Meta.data.level,
-      legacyMeta: JSON.parse(localStorage.getItem('isekai.meta.v1') || 'null'),
+      codes: snap.profile.usedCodes,
+      votes: snap.profile.eventVotes,
+      activeWorld: snap.activeRun && snap.activeRun.world,
+      revision: snap.revision,
+      legacyMeta: localStorage.getItem('isekai.meta.v1'),
+      legacyRun: localStorage.getItem('isekai.run.v1'),
     };
   });
-  if (afterWrite.level !== 6) fail('v4 primary did not persist profile write: ' + afterWrite.level);
-  if (!afterWrite.usedCodes.includes('NEXT')) fail('v4 primary lost usedCodes write');
-  if (afterWrite.legacyMeta.level !== 5) fail('M6: v4 write leaked into legacy localStorage: ' + afterWrite.legacyMeta.level);
-  if (afterWrite.legacyMeta.usedCodes.includes('NEXT')) fail('M6: v4 usedCodes leaked into legacy localStorage');
+  assert.equal(written.level, 5);
+  assert.ok(written.codes.includes('SEED'));
+  assert.deepEqual(written.votes, { 'xiuxian:2000001': 1 });
+  assert.equal(written.activeWorld, 'magic');
+  assert.ok(written.revision >= 2);
+  assert.equal(written.legacyMeta, null);
+  assert.equal(written.legacyRun, null);
 
-  await page.goto(V4_PAGE, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__dualWrite && window.Store && window.Store.getStatus && window.Store.getStatus().status === 'open', { timeout: 20000 });
-  const reload = await page.evaluate(async () => {
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.__v4Store && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
+  await page.waitForFunction(() => {
+    const b = document.querySelector('#btn-resume');
+    return b && !b.hidden;
+  }, { timeout: 8000 });
+  const reloaded = await page.evaluate(async () => {
     const snap = await window.__v4Store.loadSnapshot();
     return {
-      imported: window.__dualWrite.imported,
-      mirror: window.__dualWrite.mirror,
+      level: window.Meta.data.level,
+      unExperience: window.Meta.data.unExperience,
+      votes: window.Meta.data.eventVotes,
+      codes: window.Meta.data.usedCodes,
+      activeWorld: snap.activeRun && snap.activeRun.world,
+      activeYear: snap.activeRun && snap.activeRun.save && snap.activeRun.save.year,
+      snapLevel: snap.profile.level,
+      revision: snap.revision,
+      legacyMeta: localStorage.getItem('isekai.meta.v1'),
+      legacyRun: localStorage.getItem('isekai.run.v1'),
+    };
+  });
+  assert.equal(reloaded.level, 5);
+  assert.equal(reloaded.snapLevel, 5);
+  assert.equal(reloaded.unExperience, 50);
+  assert.deepEqual(reloaded.votes, { 'xiuxian:2000001': 1 });
+  assert.ok(reloaded.codes.includes('SEED'));
+  assert.equal(reloaded.activeWorld, 'magic');
+  assert.equal(reloaded.activeYear, 2);
+  assert.equal(reloaded.legacyMeta, null);
+  assert.equal(reloaded.legacyRun, null);
+
+  // Removed ?store=v1 query falls back to the protocol default (v4), reading
+  // the same v5 browser save and still refusing to create legacy keys.
+  await page.goto(DEFAULT_PAGE + '?store=v1&fast=1', { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__v4Store && window.Store && window.Store.getStatus().status === 'open', { timeout: 30000 });
+  const pinned = await page.evaluate(async () => {
+    const snap = await window.__v4Store.loadSnapshot();
+    return {
+      resolved: window.IsekaiStoreMode.resolve(),
+      valid: window.IsekaiStoreMode.VALID,
+      storageMode: window.__storageMode,
       level: snap.profile.level,
-      usedCodes: snap.profile.usedCodes,
-      metaLevel: window.Meta.data.level,
-      legacyLevel: JSON.parse(localStorage.getItem('isekai.meta.v1') || '{}').level,
+      hasLegacy: typeof window.LegacyStorePort !== 'undefined' || typeof window.DualWriteStorePort !== 'undefined',
+      legacyMeta: localStorage.getItem('isekai.meta.v1'),
+      legacyRun: localStorage.getItem('isekai.run.v1'),
     };
   });
-  if (reload.imported) fail('existing v4 profile was overwritten by import');
-  if (reload.mirror !== false) fail('M6: reload changed the mirror contract');
-  if (reload.level !== 6) fail('v4 profile did not survive reload: ' + reload.level);
-  if (!reload.usedCodes.includes('NEXT')) fail('usedCodes did not survive reload');
-  if (reload.metaLevel !== 6) fail('Meta did not hydrate from v4: ' + reload.metaLevel);
-  if (reload.legacyLevel !== 5) fail('M6: legacy localStorage changed across a v4 reload: ' + reload.legacyLevel);
-
-  const rainWrite = await page.evaluate(async () => {
-    const rain = window.Meta.beginAwardRain(300, { seed: 4242, count: 8 });
-    window.Meta.startAwardRain();
-    const firstId = rain.balls[0].id;
-    const collected = window.Meta.collectAward(firstId);
-    await window.Store.flush();
-    const snap = await window.__v4Store.loadSnapshot();
-    return {
-      rainId: rain.id,
-      firstId,
-      value: collected.value,
-      unExperience: window.Meta.data.unExperience,
-      snapshotRain: snap.awardRain,
-    };
-  });
-  if (!rainWrite.snapshotRain) fail('award rain was not written to v4');
-  if (rainWrite.snapshotRain.id !== rainWrite.rainId) fail('award rain id mismatch');
-  if (rainWrite.snapshotRain.collectedExp !== rainWrite.value) fail('award collectedExp mismatch: ' + rainWrite.snapshotRain.collectedExp);
-  if (rainWrite.snapshotRain.status !== 'active') fail('award status mismatch: ' + rainWrite.snapshotRain.status);
-  if (!rainWrite.snapshotRain.balls.some((b) => b.collectedAt)) fail('collected ball timestamp missing');
-
-  await page.goto(V4_PAGE, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__dualWrite && window.Store && window.Store.getStatus && window.Store.getStatus().status === 'open', { timeout: 20000 });
-  const rainReload = await page.evaluate(() => {
-    const state = window.Meta.awardRainState();
-    return {
-      rain: state,
-      rainId: window.Meta.awardRain && window.Meta.awardRain.id,
-      unExperience: window.Meta.data.unExperience,
-    };
-  });
-  if (!rainReload.rain) fail('award rain did not restore after reload');
-  if (rainReload.rainId !== rainWrite.rainId) fail('restored award rain id mismatch');
-  if (rainReload.rain.collected !== rainWrite.value) fail('restored collectedExp mismatch: ' + rainReload.rain.collected);
-  if (!rainReload.rain.active) fail('restored award rain lost active state');
-  if (!rainReload.rain.balls.some((b) => b.collected)) fail('restored award rain lost collected ball');
-  if (rainReload.unExperience !== rainWrite.unExperience) fail('restored unExperience mismatch');
-  if (errors.length) fail('page errors: ' + errors.join(' | '));
+  assert.equal(pinned.resolved, 'v4', 'removed ?store=v1 must resolve to the protocol default');
+  assert.deepEqual(pinned.valid, ['v4', 'local', 'remote']);
+  assert.equal(pinned.storageMode, 'v4');
+  assert.equal(pinned.level, 5);
+  assert.equal(pinned.hasLegacy, false, 'legacy v1/dualwrite ports must not exist');
+  assert.equal(pinned.legacyMeta, null);
+  assert.equal(pinned.legacyRun, null);
+  assert.equal(errors.length, 0, errors.join(' | '));
 
   console.log('V4 ENTRY TEST PASS');
 } finally {

@@ -14,7 +14,7 @@ const require = createRequire(path.join(E2E_DEPS, 'package.json'));
 const puppeteer = require('puppeteer-core');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
-const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=v1&fast=1';
+const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=v4&fast=1';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function waitFor(fn, timeout = 8000, step = 40) {
@@ -72,13 +72,14 @@ function seedRun(page, ev) {
         history: [{ year: 5, id: event.id, eventId: event.id, content: event.content, delta: '' }],
       },
     };
-    localStorage.setItem('isekai.run.v1', JSON.stringify(run));
+    await window.Store.saveRun(run);
+    await window.Store.flush();
   }, ev);
 }
 
 async function openResume(page) {
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.__storageBackend === 'local', { timeout: 15000 });
+  await page.waitForFunction(() => window.__storageBackend === 'sqlite', { timeout: 15000 });
   const visible = await waitFor(() => page.evaluate(() => {
     const b = document.querySelector('#btn-resume');
     return b && !b.hidden;
@@ -101,7 +102,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
   await page.goto(PAGE, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__storageBackend === 'local', { timeout: 15000 });
+  await page.waitForFunction(() => window.__storageBackend === 'sqlite', { timeout: 15000 });
 
   /* 1. 行卡 + 作者面板 + 行内选项 */
   const choiceEvent = await pickEvent(page, (row, F) =>
@@ -218,17 +219,15 @@ try {
     [String(baseLike + 1), String(baseDislike), 'true', true],
     'like should add one to this event only'
   );
-  const storedVote = await page.evaluate((id) => {
-    let vote = window.Meta && window.Meta.getEventVote ? window.Meta.getEventVote('xiuxian', id) : null;
-    let stored = null;
-    try {
-      const raw = JSON.parse(localStorage.getItem('isekai.meta.v1') || '{}');
-      stored = raw.eventVotes ? raw.eventVotes['xiuxian:' + id] : null;
-    } catch (e) { stored = 'parse-error'; }
+  const storedVote = await page.evaluate(async (id) => {
+    const vote = window.Meta && window.Meta.getEventVote ? window.Meta.getEventVote('xiuxian', id) : null;
+    await window.Store.flush();
+    const snap = await window.__v4Store.loadSnapshot();
+    const stored = snap.profile && snap.profile.eventVotes ? snap.profile.eventVotes['xiuxian:' + id] : null;
     return { vote, stored };
   }, String(choiceEvent.id));
   assert.equal(storedVote.vote, 1, 'Meta should keep the vote for world:event');
-  assert.equal(storedVote.stored, 1, 'vote should be persisted in Meta local data');
+  assert.equal(storedVote.stored, 1, 'vote should be persisted in the v5 profile snapshot');
   await page.click('.row-author-panel .vote-dislike');
   votes = await voteState();
   assert.deepEqual(

@@ -27,18 +27,26 @@ def sha(path):
 def make_db(path):
     con = sqlite3.connect(str(path))
     try:
-        con.executescript((ROOT / 'db' / 'schema-v4.sql').read_text(encoding='utf-8'))
-        con.execute("INSERT INTO schema_meta(key, value) VALUES ('schema_version', '4')")
+        con.executescript((ROOT / 'db' / 'schema-v5.sql').read_text(encoding='utf-8'))
+        con.execute("INSERT INTO schema_meta(key, value) VALUES ('schema_version', '5')")
         con.execute("INSERT INTO schema_meta(key, value) VALUES ('store_kind', 'hosted')")
         con.execute(
             'INSERT INTO profiles(id, guest_id, kind, display_name, revision, created_at, updated_at) '
             "VALUES ('profile_test', 'guest_test', 'bound-account', 'tester', 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')"
         )
+        import json
+        state = {
+            'profile': {
+                'level': 3, 'unExperience': 123, 'resetUnmber': 1,
+                'powerAtt': 8, 'wisdomAtt': 0, 'physiqueAtt': 8, 'familyAtt': 4,
+                'usedCodes': ['SEED'],
+            },
+            'activeRun': None, 'awardRain': None, 'pluginState': {},
+        }
         con.execute(
-            'INSERT INTO profile_state(profile_id, level, un_experience, reset_unmber, power_att, physique_att, family_att, updated_at) '
-            "VALUES ('profile_test', 3, 123, 1, 8, 8, 4, '2026-01-01T00:00:00Z')"
+            'INSERT INTO save_state(profile_id, data_json, updated_at) VALUES (?, ?, ?)',
+            ('profile_test', json.dumps(state, separators=(',', ':')), '2026-01-01T00:00:00Z'),
         )
-        con.execute("INSERT INTO used_codes(profile_id, code, redeemed_at) VALUES ('profile_test', 'SEED', '2026-01-01T00:00:00Z')")
         con.commit()
     finally:
         con.close()
@@ -76,8 +84,7 @@ def main():
     assert sha(db) == source_hash, 'backup must not modify the source database'
 
     con = sqlite3.connect(str(db))
-    con.execute("UPDATE profile_state SET un_experience = 999 WHERE profile_id = 'profile_test'")
-    con.execute("DELETE FROM used_codes WHERE profile_id = 'profile_test'")
+    con.execute("UPDATE save_state SET data_json = '{}' WHERE profile_id = 'profile_test'")
     con.commit()
     con.close()
 
@@ -90,8 +97,10 @@ def main():
     assert safety and Path(safety).is_file()
 
     con = sqlite3.connect(str(db))
-    level, exp = con.execute("SELECT level, un_experience FROM profile_state WHERE profile_id = 'profile_test'").fetchone()
-    codes = [r[0] for r in con.execute("SELECT code FROM used_codes WHERE profile_id = 'profile_test'")]
+    data = json.loads(con.execute("SELECT data_json FROM save_state WHERE profile_id = 'profile_test'").fetchone()[0])
+    level = data['profile']['level']
+    exp = data['profile']['unExperience']
+    codes = data['profile']['usedCodes']
     integrity = con.execute('PRAGMA integrity_check').fetchone()[0]
     con.close()
     assert (level, exp) == (3, 123), (level, exp)
@@ -111,7 +120,7 @@ def main():
     shutil.copy2(str(backup), str(tampered))
     shutil.copy2(str(backup) + '.sha256', str(tampered) + '.sha256')
     con = sqlite3.connect(str(tampered))
-    con.execute("UPDATE profile_state SET un_experience = 1 WHERE profile_id = 'profile_test'")
+    con.execute("UPDATE save_state SET data_json = '{}' WHERE profile_id = 'profile_test'")
     con.commit()
     con.close()
     code, report, stdout, stderr = run([

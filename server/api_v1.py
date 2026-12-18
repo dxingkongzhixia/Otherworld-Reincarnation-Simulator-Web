@@ -43,7 +43,11 @@ from urllib.parse import urlparse
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / 'tools'))
-from store_server import Store, StoreError, q1, q, now, parse_json, text_of, to_int  # noqa: E402
+from store_server import (  # noqa: E402
+    Store, StoreError, q1, q, now, parse_json, text_of, to_int,
+    SCHEMA_V5, SCHEMA_VERSION, table_columns as _store_table_columns,
+    migrate_v4_to_v5, state_dumps, blank_state, merge_profile,
+)
 
 try:
     from argon2 import PasswordHasher
@@ -650,26 +654,25 @@ class Api(object):
             con.execute('PRAGMA journal_mode = WAL')
             has_meta = q1(con, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_meta'")
             if not has_meta:
-                schema = (PROJECT_ROOT / 'db' / 'schema-v4.sql').read_text(encoding='utf-8')
-                con.executescript(schema)
-                con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('schema_version', '4')")
+                con.executescript(SCHEMA_V5.read_text(encoding='utf-8'))
+                ts = now()
+                con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('schema_version', ?)", (SCHEMA_VERSION,))
                 con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('store_kind', 'hosted')")
-                con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('created_at', ?)", (now(),))
-                con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('updated_at', ?)", (now(),))
+                con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('created_at', ?)", (ts,))
+                con.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('updated_at', ?)", (ts,))
+                con.execute("INSERT OR REPLACE INTO schema_migrations(version, name, checksum, applied_at) VALUES (5, 'schema-v5', 'inline', ?)", (ts,))
             version = q1(con, "SELECT value FROM schema_meta WHERE key='schema_version'")
-            if not version or version['value'] != '4':
-                raise StoreError('MIGRATION_REQUIRED', 'database is not v4', 409)
+            if not version:
+                raise StoreError('MIGRATION_REQUIRED', 'database has no schema_version', 409)
+            if version['value'] == '4':
+                migrate_v4_to_v5(con)
+            elif version['value'] != SCHEMA_VERSION:
+                raise StoreError('MIGRATION_REQUIRED', 'database is not v5', 409)
             con.executescript(AUTH_SCHEMA)
             # ADR-0058: a database written before the CSRF column existed must
             # not orphan the sessions already in it, so backfill one token each.
             if 'csrf_token' not in table_columns(con, 'auth_sessions'):
                 con.execute('ALTER TABLE auth_sessions ADD COLUMN csrf_token TEXT')
-            if 'gift_number' not in table_columns(con, 'bond_roles'):
-                con.execute('ALTER TABLE bond_roles ADD COLUMN gift_number INTEGER NOT NULL DEFAULT 5')
-            if 'un_used_time' not in table_columns(con, 'profile_state'):
-                con.execute("ALTER TABLE profile_state ADD COLUMN un_used_time TEXT NOT NULL DEFAULT ''")
-            if 'event_votes_json' not in table_columns(con, 'profile_state'):
-                con.execute("ALTER TABLE profile_state ADD COLUMN event_votes_json TEXT NOT NULL DEFAULT '{}'")
             con.execute('UPDATE auth_sessions SET csrf_token = ? WHERE csrf_token IS NULL',
                         (new_token(24),))
             con.commit()
@@ -823,11 +826,8 @@ class Api(object):
                 (profile_id, account_id, guest_id, 'bound-account', display_name, ts, ts),
             )
             con.execute(
-                'INSERT INTO profile_state(profile_id, level, un_experience, use_progress_exp, attribute, reset_unmber, '
-                'power_att, wisdom_att, physique_att, family_att, gift_talents, gifts_today, gift_day, '
-                'play_event_number, local_award_number, award_frequency, updated_at) '
-                "VALUES (?, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, '', 0, 0, 0, ?)",
-                (profile_id, ts),
+                'INSERT INTO save_state(profile_id, data_json, updated_at) VALUES (?, ?, ?)',
+                (profile_id, state_dumps(blank_state()), ts),
             )
             con.commit()
         finally:
@@ -1020,9 +1020,9 @@ class Api(object):
                 raise StoreError('NOT_FOUND', 'profile not found', 404)
             dst = sqlite3.connect(tmp.name)
             try:
-                dst.executescript((PROJECT_ROOT / 'db' / 'schema-v4.sql').read_text(encoding='utf-8'))
+                dst.executescript(SCHEMA_V5.read_text(encoding='utf-8'))
                 ts = now()
-                dst.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('schema_version', '4')")
+                dst.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('schema_version', ?)", (SCHEMA_VERSION,))
                 dst.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('store_kind', 'local')")
                 dst.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('created_at', ?)", (ts,))
                 dst.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('updated_at', ?)", (ts,))
@@ -1033,19 +1033,13 @@ class Api(object):
                     (dst_profile, 'exported-guest', profile['kind'], to_int(profile['revision']), ts, ts),
                 )
                 counts = {}
-                for table in ['profile_state', 'bond_roles', 'used_codes', 'active_runs', 'lives', 'life_events',
-                              'award_rains', 'plugin_state']:
+                counts['save_state'] = copy_profile_rows(con, dst, 'save_state', session['profile_id'], dst_profile)
+                for table in ['lives', 'life_events']:
                     counts[table] = copy_profile_rows(con, dst, table, session['profile_id'], dst_profile)
-                rain_ids = [r['id'] for r in con.execute('SELECT id FROM award_rains WHERE profile_id = ?', (session['profile_id'],))]
-                cols = table_columns(con, 'award_balls')
-                placeholders = ','.join(['?'] * len(cols))
-                ball_count = 0
-                for rid in rain_ids:
-                    for row in con.execute('SELECT * FROM award_balls WHERE rain_id = ?', (rid,)).fetchall():
-                        dst.execute('INSERT INTO award_balls(' + ','.join(cols) + ') VALUES (' + placeholders + ')',
-                                    [row[c] for c in cols])
-                        ball_count += 1
-                counts['award_balls'] = ball_count
+                state_row = q1(con, 'SELECT data_json FROM save_state WHERE profile_id = ?', (session['profile_id'],))
+                state = parse_json(state_row['data_json'], {}) if state_row else {}
+                rain = state.get('awardRain') if isinstance(state, dict) else None
+                counts['award_balls'] = len(rain.get('balls') or []) if isinstance(rain, dict) else 0
                 dst.commit()
             finally:
                 dst.close()
@@ -1074,17 +1068,28 @@ class Api(object):
                 if integrity != 'ok':
                     raise StoreError('CORRUPT_DATABASE', 'import integrity_check failed', 400)
                 version = q1(con, "SELECT value FROM schema_meta WHERE key='schema_version'")
-                if not version or version['value'] != '4':
-                    raise StoreError('VALIDATION_FAILED', 'import bundle is not schema v4', 400)
+                if version and version['value'] == '4':
+                    migrate_v4_to_v5(con)
+                    version = q1(con, "SELECT value FROM schema_meta WHERE key='schema_version'")
+                if not version or version['value'] != SCHEMA_VERSION:
+                    raise StoreError('VALIDATION_FAILED', 'import bundle is not schema v5', 400)
                 profile = q1(con, 'SELECT * FROM profiles LIMIT 1')
                 if not profile:
                     raise StoreError('VALIDATION_FAILED', 'import bundle has no profile', 400)
                 if q1(con, "SELECT count(*) AS c FROM accounts WHERE password_hash IS NOT NULL")['c']:
                     raise StoreError('VALIDATION_FAILED', 'import bundle must not contain password hashes', 400)
-                summary = {}
-                for table in ['profile_state', 'bond_roles', 'used_codes', 'active_runs', 'lives', 'life_events',
-                              'award_rains', 'award_balls', 'plugin_state']:
-                    summary[table] = q1(con, 'SELECT count(*) AS c FROM ' + table)['c']
+                summary = {
+                    'save_state': q1(con, 'SELECT count(*) AS c FROM save_state')['c'],
+                    'lives': q1(con, 'SELECT count(*) AS c FROM lives')['c'],
+                    'life_events': q1(con, 'SELECT count(*) AS c FROM life_events')['c'],
+                }
+                ball_count = 0
+                for state_row in q(con, 'SELECT data_json FROM save_state'):
+                    state = parse_json(state_row['data_json'], {})
+                    rain = state.get('awardRain') if isinstance(state, dict) else None
+                    if isinstance(rain, dict) and isinstance(rain.get('balls'), list):
+                        ball_count += len(rain['balls'])
+                summary['award_balls'] = ball_count
                 source_revision = to_int(profile['revision'])
             finally:
                 con.close()
@@ -1144,20 +1149,11 @@ class Api(object):
                     raise StoreError('VALIDATION_FAILED', 'import bundle has no profile', 400)
                 src_pid = src_profile['id']
                 con.execute('BEGIN IMMEDIATE')
-                con.execute('DELETE FROM award_balls WHERE rain_id IN (SELECT id FROM award_rains WHERE profile_id = ?)', (session['profile_id'],))
-                con.execute('DELETE FROM award_rains WHERE profile_id = ?', (session['profile_id'],))
                 con.execute('DELETE FROM life_events WHERE profile_id = ?', (session['profile_id'],))
                 con.execute('DELETE FROM lives WHERE profile_id = ?', (session['profile_id'],))
-                con.execute('DELETE FROM active_runs WHERE profile_id = ?', (session['profile_id'],))
-                con.execute('DELETE FROM bond_roles WHERE profile_id = ?', (session['profile_id'],))
-                con.execute('DELETE FROM used_codes WHERE profile_id = ?', (session['profile_id'],))
-                con.execute('DELETE FROM plugin_state WHERE profile_id = ?', (session['profile_id'],))
-                con.execute('DELETE FROM profile_state WHERE profile_id = ?', (session['profile_id'],))
+                con.execute('DELETE FROM save_state WHERE profile_id = ?', (session['profile_id'],))
 
-                copy_profile_rows(src, con, 'profile_state', src_pid, session['profile_id'])
-                copy_profile_rows(src, con, 'bond_roles', src_pid, session['profile_id'])
-                copy_profile_rows(src, con, 'used_codes', src_pid, session['profile_id'])
-                copy_profile_rows(src, con, 'plugin_state', src_pid, session['profile_id'])
+                copy_profile_rows(src, con, 'save_state', src_pid, session['profile_id'])
 
                 prefix = body['importToken'][:8]
                 life_rows = src.execute('SELECT * FROM lives WHERE profile_id = ?', (src_pid,)).fetchall()
@@ -1172,8 +1168,6 @@ class Api(object):
                             values.append(new_id)
                         elif c == 'profile_id':
                             values.append(session['profile_id'])
-                        elif c == 'award_rain_id':
-                            values.append(None)
                         else:
                             values.append(row[c])
                     con.execute('INSERT INTO lives(' + ','.join(live_cols) + ') VALUES (' + ','.join(['?'] * len(live_cols)) + ')', values)
@@ -1190,57 +1184,16 @@ class Api(object):
                             values.append(row[c])
                     con.execute('INSERT INTO life_events(' + ','.join(event_cols) + ') VALUES (' + ','.join(['?'] * len(event_cols)) + ')', values)
 
-                rain_rows = src.execute('SELECT * FROM award_rains WHERE profile_id = ?', (src_pid,)).fetchall()
-                rain_map = {}
-                rain_cols = table_columns(con, 'award_rains')
-                for i, row in enumerate(rain_rows):
-                    new_id = 'import_%s_rain_%d' % (prefix, i)
-                    rain_map[row['id']] = new_id
-                    values = []
-                    for c in rain_cols:
-                        if c == 'id':
-                            values.append(new_id)
-                        elif c == 'profile_id':
-                            values.append(session['profile_id'])
-                        elif c == 'life_id':
-                            values.append(life_map.get(row[c], row[c]) if row[c] else None)
-                        else:
-                            values.append(row[c])
-                    con.execute('INSERT INTO award_rains(' + ','.join(rain_cols) + ') VALUES (' + ','.join(['?'] * len(rain_cols)) + ')', values)
-
-                for src_life in life_rows:
-                    new_life = life_map[src_life['id']]
-                    new_rain = rain_map.get(src_life['award_rain_id']) if src_life['award_rain_id'] else None
-                    if new_rain:
-                        con.execute('UPDATE lives SET award_rain_id = ? WHERE id = ?', (new_rain, new_life))
-
-                ball_cols = table_columns(con, 'award_balls')
-                for rid in rain_map:
-                    for row in src.execute('SELECT * FROM award_balls WHERE rain_id = ?', (rid,)).fetchall():
-                        values = []
-                        for c in ball_cols:
-                            values.append(rain_map[rid] if c == 'rain_id' else row[c])
-                        con.execute('INSERT INTO award_balls(' + ','.join(ball_cols) + ') VALUES (' + ','.join(['?'] * len(ball_cols)) + ')', values)
-
-                active_cols = table_columns(con, 'active_runs')
-                for row in src.execute('SELECT * FROM active_runs WHERE profile_id = ?', (src_pid,)).fetchall():
-                    values = []
-                    for c in active_cols:
-                        if c == 'profile_id':
-                            values.append(session['profile_id'])
-                        elif c == 'award_rain_id':
-                            values.append(rain_map.get(row[c]) if row[c] else None)
-                        else:
-                            values.append(row[c])
-                    con.execute('INSERT INTO active_runs(' + ','.join(active_cols) + ') VALUES (' + ','.join(['?'] * len(active_cols)) + ')', values)
-
                 revision = store.bump(con, 'import')
                 con.commit()
                 con.execute('DELETE FROM import_tokens WHERE token = ?', (body['importToken'],))
                 con.commit()
                 snapshot = store.snapshot(con)
-                imported = {t: q1(src, 'SELECT count(*) AS c FROM ' + t)['c'] for t in
-                            ['profile_state', 'bond_roles', 'used_codes', 'active_runs', 'lives', 'life_events', 'award_rains', 'award_balls', 'plugin_state']}
+                imported = {
+                    'save_state': q1(src, 'SELECT count(*) AS c FROM save_state')['c'],
+                    'lives': q1(src, 'SELECT count(*) AS c FROM lives')['c'],
+                    'life_events': q1(src, 'SELECT count(*) AS c FROM life_events')['c'],
+                }
                 return {'revision': revision, 'snapshot': snapshot, 'imported': imported}
             except Exception:
                 con.rollback()
@@ -1268,12 +1221,16 @@ class Api(object):
         con = store.connect()
         try:
             store.check_revision(con, body.get('expectedRevision'))
-            used = q1(con, 'SELECT 1 FROM used_codes WHERE profile_id = ? AND code = ?', (profile_id, hit['code']))
-            if used:
+            state, _, _ = store.load_state(con)
+            profile = state['profile']
+            codes = profile.get('usedCodes') if isinstance(profile.get('usedCodes'), list) else []
+            if hit['code'] in codes:
                 raise StoreError('VALIDATION_FAILED', 'code already used', 409)
-            con.execute('INSERT INTO used_codes(profile_id, code, redeemed_at) VALUES (?, ?, ?)', (profile_id, hit['code'], now()))
-            con.execute('UPDATE profile_state SET un_experience = un_experience + ?, gift_talents = gift_talents + ?, updated_at = ? WHERE profile_id = ?',
-                        (to_int(hit.get('experience')), to_int(hit.get('talents')), now(), profile_id))
+            codes.append(hit['code'])
+            profile['usedCodes'] = codes
+            profile['unExperience'] = to_int(profile.get('unExperience')) + to_int(hit.get('experience'))
+            profile['giftTalents'] = to_int(profile.get('giftTalents')) + to_int(hit.get('talents'))
+            store.save_state(con, state)
             revision = store.bump(con, 'reward-redeem')
             con.commit()
             return {'revision': revision, 'code': hit['code'], 'experience': to_int(hit.get('experience')), 'talents': to_int(hit.get('talents')), 'snapshot': store.snapshot(con)}

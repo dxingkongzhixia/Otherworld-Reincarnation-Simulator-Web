@@ -217,7 +217,7 @@ def main():
     check('AppShell components cover home/world/advice/loading/modals and mount before app init',
           'mountInto(' in shell_ui_js and 'HomeScreen' in shell_ui_js and 'WorldScreen' in shell_ui_js and
           'AdviceScreen' in shell_ui_js and 'LoadingScreen' in shell_ui_js and
-          'StoreMigrateModal' in shell_ui_js and 'SaveTransferModal' in shell_ui_js and
+          'SaveTransferModal' in shell_ui_js and
           'StoreConflictModal' in shell_ui_js and 'RemoteAuthModal' in shell_ui_js and
           'mountAppShell()' in app_js and app_js.find('mountAppShell()') < app_js.find('play.init()'))
 

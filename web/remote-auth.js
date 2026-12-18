@@ -213,12 +213,12 @@
       clearInterval(timer);
       return;
     }
-    if (window.__dualWrite && window.__dualWrite.fellBack) {
+    if (window.__storePort && window.__storePort.fellBack) {
       show('云端不可用，已回退本地；可重新登录');
       clearInterval(timer);
       return;
     }
-    if (window.__dualWrite && window.Store && window.Store.getStatus && window.Store.getStatus().status === 'open') {
+    if (window.__storePort && window.Store && window.Store.getStatus && window.Store.getStatus().status === 'open') {
       panel.hidden = true;
       renderChip(true);
       clearInterval(timer);

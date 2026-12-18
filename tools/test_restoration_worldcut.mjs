@@ -22,7 +22,7 @@ const BASE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function enterPlay(page, world) {
-  await page.goto(BASE + '?store=v1&intro=0', { waitUntil: 'load' });
+  await page.goto(BASE + '?store=v4&intro=0', { waitUntil: 'load' });
   await page.waitForFunction(() => window.GameAudio && window.Meta && window.Store, { timeout: 20000 });
   await sleep(120);
   await page.click('#btn-enter');
@@ -154,7 +154,7 @@ try {
   assert.equal(await overlayState(page), null, 'xiuxian overlay removed after hold+total');
 
   // ?fast=1 跳过过渡层（既有浏览器测试钩子）
-  await page.goto(BASE + '?store=v1&intro=0&fast=1', { waitUntil: 'load' });
+  await page.goto(BASE + '?store=v4&intro=0&fast=1', { waitUntil: 'load' });
   await page.waitForFunction(() => window.GameAudio && window.Meta && window.Store, { timeout: 20000 });
   await sleep(120);
   await page.click('#btn-enter');

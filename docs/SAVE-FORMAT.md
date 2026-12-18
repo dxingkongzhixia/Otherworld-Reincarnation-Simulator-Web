@@ -1,3 +1,5 @@
+> **2026-12-18 存储口径（ADR-0106，优先于下文历史描述）**：v1 存储已删除，旧 `isekai.meta.v1` / `isekai.run.v1` localStorage 与 v3 `serve.py` `/api/*` 不再读写/迁移；当前使用唯一 `db/schema-v5.sql`（`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}`，`lives`/`life_events` 保留关系表）。`file://` → `BrowserSqliteStore`（sql.js + IndexedDB）；`http(s)` → `LocalSqliteStore`（`serve.py` 同源 `/api/v1/store/rpc`，默认 `saves/isekai-v5.db`）；`?store=remote` → hosted API；local/remote 失败回退 `BrowserSqliteStore`。`?store=v1` / `?dualwrite=1`、`LegacyStorePort`、`DualWriteStorePort`、`store-mode.js` 已移除。详见 `docs/decisions/ADR-0106-remove-v1-and-v5-document-state.md`。
+
 # 存档格式与数据存储
 
 > 这份文档回答两件事：

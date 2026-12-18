@@ -226,10 +226,10 @@ assert.ok(/gift-panel-open/.test(metaUi) && /restoreScroll/.test(metaUi),
 assert.ok(/'礼物次数：' \+ role\.giftNumber \+ '\/' \+ role\.giftNumberMax/.test(metaUi),
   'gift count text matches 礼物次数：n/max');
 assert.ok(/bondRichText/.test(metaUi), 'meta-ui renders color rich text');
-const schemaV4 = fs.readFileSync(path.join(ROOT, 'db', 'schema-v4.sql'), 'utf8');
-assert.ok(/gift_number\s+INTEGER NOT NULL DEFAULT 5/.test(schemaV4), 'v4 schema has bond_roles.gift_number');
-const schemaEmbed = fs.readFileSync(path.join(ROOT, 'web', 'adapters', 'store', 'schema-v4.js'), 'utf8');
-assert.ok(schemaEmbed.includes('gift_number INTEGER NOT NULL DEFAULT 5'), 'embedded v4 schema matches');
+const schemaV5 = fs.readFileSync(path.join(ROOT, 'db', 'schema-v5.sql'), 'utf8');
+assert.ok(/CREATE TABLE IF NOT EXISTS save_state/.test(schemaV5), 'v5 schema has save_state');
+const schemaEmbed = fs.readFileSync(path.join(ROOT, 'web', 'adapters', 'store', 'schema-v5.js'), 'utf8');
+assert.ok(schemaEmbed.includes('CREATE TABLE IF NOT EXISTS save_state'), 'embedded v5 schema matches');
 
 // keep tamper-evident hash of the meta-data source this test was written against
 const metaDataHash = crypto.createHash('sha256')

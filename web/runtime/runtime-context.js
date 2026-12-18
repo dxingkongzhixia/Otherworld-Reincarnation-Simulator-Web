@@ -5,7 +5,7 @@
 (() => {
   const API_VERSION = 1;
   const CLIENT_VERSION = '0.2.0';
-  const SAVE_FORMAT_VERSION = 4;
+  const SAVE_FORMAT_VERSION = 5;
 
   function err(code, message) {
     const e = new Error(message || code);

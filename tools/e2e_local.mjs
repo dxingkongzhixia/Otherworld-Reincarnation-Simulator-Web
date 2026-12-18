@@ -26,15 +26,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const tmp = path.join(PROJECT, '_tmp', 'local-entry');
 fs.mkdirSync(tmp, { recursive: true });
-const v3Db = path.join(tmp, 'e2e-local-v3.db');
-const v4Db = path.join(tmp, 'e2e-local-v4.db');
-for (const file of [v3Db, v4Db]) {
-  if (fs.existsSync(file)) fs.unlinkSync(file);
-}
+const v5Db = path.join(tmp, 'e2e-local-v5.db');
+if (fs.existsSync(v5Db)) fs.unlinkSync(v5Db);
 
 const child = spawn('python', [
   path.join(PROJECT, 'tools', 'serve.py'),
-  '--port', String(PORT), '--no-open', '--db', v3Db, '--v4-db', v4Db,
+  '--port', String(PORT), '--no-open', '--db', v5Db,
 ], {
   cwd: PROJECT,
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -66,7 +63,12 @@ try {
   await page.setViewport({ width: 480, height: 900, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    // The removed v1 /api/save|run probes below intentionally return 404.
+    if (/Failed to load resource: the server responded with a status of 404/.test(m.text())) return;
+    errors.push('console: ' + m.text());
+  });
 
   // Bare URL: no store parameter, no localBase. This is the default path.
   await page.goto(BASE + '?fast=1', { waitUntil: 'load' });
@@ -76,19 +78,17 @@ try {
     mode: window.IsekaiStoreMode.resolve(),
     base: window.__localBase,
     backend: window.Store.backend,
-    mirror: window.__dualWrite && window.__dualWrite.mirror,
-    fellBack: window.__dualWrite && window.__dualWrite.fellBack,
+    fellBack: window.__storePort && window.__storePort.fellBack,
     hasLocal: typeof window.LocalSqliteStore !== 'undefined',
-    hasSqlJs: typeof window.initSqlJs !== 'undefined' || typeof window.BrowserSqliteStore !== 'undefined',
+    hasFallback: typeof window.BrowserSqliteStore !== 'undefined',
     screen: document.querySelector('.screen.active') && document.querySelector('.screen.active').id,
   }));
   assert.equal(boot.mode, 'local', 'a bare served page must default to local');
   assert.equal(boot.base, RPC, 'http default local must target the same-origin RPC');
   assert.equal(boot.backend, 'sqlite');
-  assert.equal(boot.mirror, false, 'M6: the http default local port is import-only');
   assert.equal(boot.fellBack, false);
   assert.equal(boot.hasLocal, true);
-  assert.equal(boot.hasSqlJs, false, 'http default local must not download sql.js');
+  assert.equal(boot.hasFallback, true, 'offline browser fallback adapter is loaded');
   assert.equal(boot.screen, 'screen-home');
 
   const active = async () => page.$eval('.screen.active', (el) => el.id).catch(() => 'none');
@@ -142,40 +142,34 @@ try {
   const result = await page.evaluate(async () => {
     const snap = await window.__localStore.loadSnapshot();
     const lives = await window.__localStore.listLives();
-    const v3save = await (await fetch('/api/save')).json();
-    const v3run = await (await fetch('/api/run')).json();
+    const v1SaveRes = await fetch('/api/save');
+    const v1RunRes = await fetch('/api/run');
     return {
       backend: window.Store.backend,
-      fellBack: window.__dualWrite.fellBack,
-      mirror: window.__dualWrite.mirror,
-      secondaryReady: window.__dualWrite.secondaryReady,
-      imported: window.__dualWrite.imported,
+      formatVersion: snap.formatVersion,
+      fellBack: window.__storePort.fellBack,
       activeRun: snap.activeRun,
       lives: lives.length,
       lifeWorld: lives[0] && lives[0].world,
       awardRain: snap.awardRain,
-      lastError: window.__dualWrite.lastError,
       legacyMeta: localStorage.getItem('isekai.meta.v1'),
       legacyRun: localStorage.getItem('isekai.run.v1'),
-      v3Save: v3save.save,
-      v3Run: v3run.run,
+      v1SaveStatus: v1SaveRes.status,
+      v1RunStatus: v1RunRes.status,
     };
   });
   assert.equal(result.backend, 'sqlite');
+  assert.equal(result.formatVersion, 5);
   assert.equal(result.fellBack, false);
-  assert.equal(result.mirror, false);
-  assert.equal(result.secondaryReady, false, 'M6: legacy secondary must be detached');
-  assert.equal(result.imported, false, 'a fresh v4 database has nothing to import');
   assert.equal(result.activeRun, null);
-  assert.ok(result.lives >= 1, 'life history missing from the v4 database');
+  assert.ok(result.lives >= 1, 'life history missing from the v5 database');
   assert.equal(result.lifeWorld, world);
-  assert.ok(result.awardRain, 'award rain missing from the v4 database');
+  assert.ok(result.awardRain, 'award rain missing from the v5 database');
   assert.equal(result.awardRain.status, 'pending');
-  assert.equal(result.lastError, null, JSON.stringify(result.lastError));
-  assert.equal(result.legacyMeta, null, 'M6: default local must not write legacy meta localStorage');
-  assert.equal(result.legacyRun, null, 'M6: default local must not write legacy run localStorage');
-  assert.equal(result.v3Save, null, 'M6: default local must not write the serve.py v3 save');
-  assert.equal(result.v3Run, null, 'M6: default local must not write the serve.py v3 run');
+  assert.equal(result.legacyMeta, null, 'v1 legacy meta localStorage must not be written');
+  assert.equal(result.legacyRun, null, 'v1 legacy run localStorage must not be written');
+  assert.equal(result.v1SaveStatus, 404, 'removed v1 /api/save endpoint must be 404');
+  assert.equal(result.v1RunStatus, 404, 'removed v1 /api/run endpoint must be 404');
   assert.equal(errors.length, 0, errors.join(' | '));
 
   console.log(`events=${clicks} choices=${choices} lives=${result.lives}`);

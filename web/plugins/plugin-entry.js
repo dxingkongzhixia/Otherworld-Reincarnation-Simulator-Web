@@ -215,29 +215,12 @@
 
   /**
    * Describes whether plugin_state survives a reload under the current store
-   * mode. Used only for an honest hint in the panel; persistence itself is the
-   * StorePort's job (the legacy v1 bridge keeps plugin_state in memory only).
+   * mode. Used only for an honest hint in the panel; all v5 StorePort backends
+   * (including the BrowserSqliteStore fallback) persist pluginState.
    */
   function pluginStatePersistence() {
-    let mode = null;
-    try {
-      if (window.IsekaiStoreMode && typeof window.IsekaiStoreMode.resolve === 'function') mode = window.IsekaiStoreMode.resolve();
-    } catch (e) { mode = null; }
     if (!resolvePluginStateStore()) {
       return { persistent: false, reason: '未找到 StorePort：本次会话内可管理插件，但插件索引不会跨刷新保留。' };
-    }
-    const dual = window.__dualWrite;
-    if (dual && dual.fellBack) {
-      return { persistent: false, reason: 'v4/local 存储不可用，当前已回退到 v1：插件索引不会跨刷新保留。' };
-    }
-    if (mode === 'v1') {
-      return { persistent: false, reason: '当前是 ?store=v1 旧存档路径：plugin_state 只保存在内存中，刷新后需重新安装插件（切回 v4 存档时 v4 里的插件索引仍在）。' };
-    }
-    if (mode === 'dualwrite') {
-      return { persistent: false, reason: '当前是 ?dualwrite=1 观察模式：插件索引不会跨刷新恢复。' };
-    }
-    if (mode === 'remote' && !dual) {
-      return { persistent: false, reason: '云端尚未登录：当前使用本地回退存储，插件索引不会跨刷新保留。' };
     }
     return { persistent: true, reason: '' };
   }
@@ -595,7 +578,7 @@
     /**
      * Re-evaluate persistence after restore: an open failure (IndexedDB blocked,
      * local RPC unreachable, remote session invalid) only flips
-     * `DualWriteStorePort.fellBack` while the store is being opened, so the
+     * `FallbackStorePort.fellBack` while the store is being opened, so the
      * hint computed at mount time can be stale.
      */
     function refreshPersistenceHint() {

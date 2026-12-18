@@ -23,7 +23,6 @@
  *   所以送礼和升级抢同一个池子，这个池子也就是礼包码和每世结算往里加的东西。
  */
 (() => {
-  const STORE_KEY = 'isekai.meta.v1';
 
   /** exp_for_level：升到下一级所需经验 */
   function expForLevel(level) {
@@ -213,12 +212,9 @@
     awardFlow: null,
 
     load() {
-      try {
-        const raw = localStorage.getItem(STORE_KEY);
-        this.data = raw ? Object.assign(blank(), JSON.parse(raw)) : blank();
-      } catch (e) {
-        this.data = blank();
-      }
+      // v1 localStorage 存档已废弃：启动时先载入空白档案，随后由 Store.hydrate
+      // 从 v5 存储快照整体覆盖。
+      this.data = blank();
       this.awardFlow = null;
       this.normalize();
       return this.data;
@@ -258,12 +254,8 @@
     },
 
     save() {
-      // Store 负责落盘：localStorage 一定写，SQLite 后端下再异步推一份进库
-      if (window.Store) {
-        window.Store.push(this.data, this.awardRain);
-        return;
-      }
-      try { localStorage.setItem(STORE_KEY, JSON.stringify(this.data)); } catch (e) { /* 忽略隐私模式 */ }
+      // v5：所有持久化都走 StorePort（StoreCompat facade），不再写 v1 localStorage。
+      if (window.Store) window.Store.push(this.data, this.awardRain);
     },
 
     /* ---------- 灵魂强化 ---------- */
@@ -475,7 +467,7 @@
       this.data.usedCodes.push(hit.code);
       this.data.unExperience += exp;
       // 原版 GiftCodeController.send（VA 0xA832D8）：talents>=1 加到 upDateTalentsCount（0x4C），
-      // 网页沿用已有 profile_state.gift_talents 列承载该计数。
+      // 网页沿用已有 profile.giftTalents 字段承载该计数。
       if (talents >= 1) this.data.giftTalents += talents;
       this.save();
       return {

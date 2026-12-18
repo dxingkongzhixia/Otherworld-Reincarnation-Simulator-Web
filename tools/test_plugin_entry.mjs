@@ -1,15 +1,15 @@
 /**
  * P8 plugin formal entry E2E (browser, file:// + real Chrome + puppeteer-core).
  *
- * Phase A — entry harness: loads the real storage stack (store.js +
+ * Phase A — entry harness: loads the real storage stack (v5 storage stack +
  *   BrowserSqliteStore + StoreCompat + RuntimeContext/runtime-boot) and the four
  *   plugin scripts in the order Lead will add to index.html. Drives the panel UI:
  *   bad manifest / malformed JSON rejected, permission refusal, install → enable →
  *   disable → uninstall, live capabilities (session/history/storage/notify/net
  *   whitelist) and reload persistence (plugin_state in BrowserSqliteStore +
  *   plugin source in IndexedDB + auto-resume of an enabled plugin).
- *   A final `?store=v1` page checks the non-persistent hint and that v4's
- *   plugin index does not leak into the legacy path.
+ *   A final stale `?store=v1` page resolves to the protocol default (v4) and
+ *   confirms plugin_state persistence has no v1 fallback path.
  *
  * Phase B — real entry: copies the ACTUAL web/index.html into _tmp, adds a
  *   <base href> so relative assets/scripts resolve to web/, and injects the same
@@ -133,16 +133,14 @@ function harnessHtml() {
 <link rel="stylesheet" href="style.css">
 </head><body>
 <div id="app"><section class="screen active" id="screen-home"><div class="menu"></div></section></div>
-<script src="store.js"></script>
 <script src="runtime/store-default.js"></script>
 <script src="vendor/sql.js/sql-wasm.js"></script>
 <script src="vendor/sql.js/sql-wasm-base64.js"></script>
-<script src="adapters/store/schema-v4.js"></script>
+<script src="adapters/store/schema-v5.js"></script>
 <script src="adapters/store/sqlite-core.js"></script>
 <script src="adapters/store/browser-sqlite-store.js"></script>
 <script src="compat/store-compat.js"></script>
-<script src="compat/legacy-store-port.js"></script>
-<script src="compat/dual-write-store-port.js"></script>
+<script src="compat/fallback-store-port.js"></script>
 <script src="runtime/runtime-context.js"></script>
 <script src="runtime/runtime-boot.js"></script>
 <script>
@@ -557,7 +555,7 @@ async function runPhaseA() {
     assert.equal(snap.list.length, 0);
     assert.equal(snap.sourceCount, 0);
 
-    /* 10. ?store=v1: legacy bridge has no plugin_state persistence -> honest hint */
+    /* 10. stale ?store=v1 resolves to v4; plugin_state has no legacy fallback */
     const v1Page = await browser.newPage();
     const v1Errors = collectErrors(v1Page);
     await v1Page.goto(pathToFileURL(harness).href + '?store=v1', { waitUntil: 'load', timeout: 60000 });
@@ -570,12 +568,14 @@ async function runPhaseA() {
         hint: hint && !hint.hidden ? hint.textContent : null,
         cards: document.querySelectorAll('#isekai-plugin-body .plugin-card').length,
         mode: window.PluginEntry.context.mode,
+        resolved: window.IsekaiStoreMode.resolve(),
       };
     });
-    assert.equal(v1State.mode, 'standalone', 'v1 harness still runs on the standalone runtime');
-    assert.equal(v1State.persistent, false, '?store=v1 must report non-persistent plugin_state');
-    assert.ok(v1State.hint && v1State.hint.indexOf('?store=v1') >= 0, 'v1 panel should show the persistence hint: ' + JSON.stringify(v1State));
-    assert.equal(v1State.cards, 0, 'v4 plugin_state must not leak into the ?store=v1 mode');
+    assert.equal(v1State.resolved, 'v4', '?store=v1 must resolve to the v4 protocol default');
+    assert.equal(v1State.mode, 'standalone', 'stale v1 harness runs on the standalone v5 runtime');
+    assert.equal(v1State.persistent, true, 'v5 BrowserSqliteStore persists plugin_state');
+    assert.equal(v1State.hint, null, 'no legacy non-persistent hint should appear');
+    assert.equal(v1State.cards, 0, 'uninstalled plugin_state remains empty');
     assert.equal(v1Errors.length, 0, 'Phase A (?store=v1) page errors: ' + v1Errors.join(' | '));
     await v1Page.close();
 
@@ -585,6 +585,7 @@ async function runPhaseA() {
       fileProtocol: 'file://',
       mount,
       confirm: { focused: confirmInfo.focused, approveText: confirmInfo.approveText },
+      v1Resolved: v1State.resolved,
       v1PersistenceHint: v1State.hint,
       pluginResult: {
         mode: payload.ctx.mode,

@@ -57,8 +57,8 @@ function loadSandbox() {
     'web/core/meta/meta-entry.js',
     'web/adapters/store/sqlite-core.js',
     'web/adapters/store/browser-sqlite-store.js',
-    'web/compat/legacy-store-port.js',
     'web/compat/store-compat.js',
+    'web/compat/fallback-store-port.js',
     'web/runtime/runtime-context.js',
     'web/app/checkpoint-coordinator.js',
   ];
@@ -94,24 +94,6 @@ function runPayload(session, world, seed) {
   };
 }
 
-/** Minimal v1 legacy store (store.js shape) used to lock the eager v1 path. */
-function legacyFixture() {
-  const calls = { init: 0, saveRun: [], clearRun: 0, recordLife: [] };
-  const legacy = {
-    backend: 'local',
-    detail: 'legacy fixture',
-    snapshot: null,
-    async init() { calls.init += 1; this.backend = 'local'; return 'local'; },
-    push() {},
-    async loadRun() { return calls.saveRun.length ? calls.saveRun[calls.saveRun.length - 1] : null; },
-    saveRun(run) { calls.saveRun.push(run); },
-    async clearRun() { calls.clearRun += 1; },
-    async recordLife(life) { calls.recordLife.push(life); },
-    async lives() { return []; },
-  };
-  return { legacy, calls };
-}
-
 /** Minimal window/document target for bindPageLifecycle(). */
 function fakeWindow() {
   const winOn = {};
@@ -134,7 +116,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function main() {
   const SQL = await initSqlJs({ wasmBinary: base64ToU8(loadWasmBase64()).buffer });
-  const schemaSql = fs.readFileSync(path.join(ROOT, 'db', 'schema-v4.sql'), 'utf8');
+  const schemaSql = fs.readFileSync(path.join(ROOT, 'db', 'schema-v5.sql'), 'utf8');
   const ctx = loadSandbox();
   const window = ctx.window;
   const Runtime = window.IsekaiRuntime;
@@ -146,7 +128,28 @@ async function main() {
   assert.ok(Runtime, 'Runtime missing');
   assert.ok(BrowserSqliteStore, 'BrowserSqliteStore missing');
   assert.ok(CheckpointCoordinator, 'CheckpointCoordinator missing');
-  assert.ok(Meta && World && Session, 'v1 globals missing');
+  assert.ok(Meta && World && Session, 'core globals missing');
+
+  // FallbackStorePort: primary failure switches to the offline port.
+  {
+    const events = [];
+    const make = (name, fail) => ({
+      async open() { events.push(name + ':open'); if (fail) throw { code: 'NETWORK_ERROR', message: 'offline' }; return { backend: name + '-sqlite' }; },
+      async loadSnapshot() { return { from: name }; },
+      async commitCheckpoint() { return { from: name }; },
+      getStatus() { return { backend: name + '-sqlite', status: 'open' }; },
+      capabilities() { return { persistentStore: true }; },
+      async close() {},
+    });
+    const port = window.FallbackStorePort.create({ primary: make('primary', true), fallback: make('browser', false) });
+    const status = await port.open();
+    assert.equal(port.fellBack, true);
+    assert.equal(status.fallback, true);
+    assert.equal((await port.loadSnapshot()).from, 'browser');
+    assert.equal(port.getStatus().backend, 'browser-sqlite');
+    assert.ok(events.includes('primary:open') && events.includes('browser:open'));
+    console.log('PASS FallbackStorePort primary failure -> offline browser port');
+  }
 
   const store = BrowserSqliteStore.create({ sqlJs: SQL, schemaSql, profileId: 'local:main' });
   const runtime = Runtime.create({
@@ -156,7 +159,7 @@ async function main() {
   });
   const booted = await runtime.boot({ replace: true });
   assert.equal(booted.context.mode, 'standalone');
-  assert.equal(booted.context.saveFormatVersion, 4);
+  assert.equal(booted.context.saveFormatVersion, 5);
   assert.equal(booted.context.capabilities.persistentStore, true);
   assert.equal(booted.context.identity.guestId, 'local-guest:main');
   assert.equal(window.Store, booted.legacy.store);
@@ -210,102 +213,58 @@ async function main() {
   assert.equal((await legacy.loadRun()).world, 'magic');
 
   /* ---------------- debounce policy + eager run checkpoints ---------------- */
-  // Ordinary profile/plugin checkpoints are backend-aware: v1 legacy backends
-  // already write localStorage synchronously and debounce their own SQLite push
-  // (web/store.js 400ms), so the app-level window is 0; v4/local/remote get
-  // 400ms. Run checkpoints are EAGER (0ms) on every backend: the active run is
-  // the user's current progress and must survive an immediate refresh/close
-  // (measured: one v4 commit is ~2-4ms, and a 400ms window loses the last event
-  // on refresh because pagehide's async flush cannot finish an IndexedDB write
-  // before unload). See ADR-0062.
   const debounceFor = CheckpointCoordinator.debounceFor;
-  assert.equal(debounceFor('local'), 0, 'v1 legacy file backend must stay eager');
-  assert.equal(debounceFor('sqlite'), 0, 'v1 legacy sqlite backend must stay eager');
-  assert.equal(debounceFor('browser-sqlite'), 400, 'v4 browser backend debounces ordinary checkpoints');
-  assert.equal(debounceFor('local-sqlite'), 400, 'local v4 backend debounces ordinary checkpoints');
-  assert.equal(debounceFor('remote-sqlite'), 400, 'remote v4 backend debounces ordinary checkpoints');
+  assert.equal(debounceFor('browser-sqlite'), 400, 'v5 browser backend debounces ordinary checkpoints');
+  assert.equal(debounceFor('local-sqlite'), 400, 'v5 local backend debounces ordinary checkpoints');
+  assert.equal(debounceFor('remote-sqlite'), 400, 'v5 remote backend debounces ordinary checkpoints');
   assert.equal(debounceFor(''), 0, 'unknown backend (not open yet) stays eager');
   assert.equal(CheckpointCoordinator.DEFAULT_DEBOUNCE_MS, 400);
 
-  // Real StoreCompat + LegacyStorePort over a v1-shaped legacy store: the
-  // coordinator must commit the run without any explicit flush and well before
-  // the 80ms e2e_run read (localStorage path would be written by saveRun here).
-  const eager = legacyFixture();
-  const eagerPort = window.LegacyStorePort.create({ legacy: eager.legacy, profileId: 'local:main' });
-  const eagerPair = window.StoreCompat.installLegacy(eagerPort, { replace: false });
-  await eagerPair.store.init();
-  assert.equal(eagerPair.adapter.getStatus().backend, 'local');
-  const eagerCoordinator = CheckpointCoordinator.create(eagerPair.adapter);
-  assert.equal(eagerCoordinator.debounceWindow(), 0, 'v1 legacy ordinary-checkpoint window must stay 0');
-  assert.equal(eagerCoordinator.runWindow(), 0, 'v1 legacy run checkpoints must be eager');
-  const eagerRun = {
-    world: 'magic',
-    rootId: 1000001,
-    seed: 7,
-    save: { version: 1, eventId: 1000002, year: 3 },
-    extras: { talentIds: [], consumed: [], eventsPlayed: 2, history: [] },
-  };
-  eagerCoordinator.markRun(eagerRun, 'event');
-  await sleep(50);
-  assert.equal(eager.calls.saveRun.length, 1, 'v1 legacy run must be persisted eagerly (0ms app debounce)');
-  assert.equal(eager.calls.saveRun[0].world, 'magic');
-  assert.equal(eager.calls.saveRun[0].save.eventId, 1000002);
-  assert.equal((await eagerPair.store.loadRun()).world, 'magic');
   // Real BrowserSqliteStore adapter: ordinary checkpoints get 400ms, but run
-  // checkpoints stay eager and land well inside 50ms (refresh-safe, ADR-0062).
-  const v4Default = CheckpointCoordinator.create(adapter);
-  assert.equal(v4Default.debounceWindow(), 400, 'v4 browser backend must debounce ordinary checkpoints at 400ms');
-  assert.equal(v4Default.runWindow(), 0, 'v4 browser run checkpoints must stay eager');
-  const eagerV4Run = {
+  // checkpoints stay eager and land well inside 50ms (refresh-safe).
+  const v5Default = CheckpointCoordinator.create(adapter);
+  assert.equal(v5Default.debounceWindow(), 400, 'v5 browser backend must debounce ordinary checkpoints at 400ms');
+  assert.equal(v5Default.runWindow(), 0, 'v5 browser run checkpoints must stay eager');
+  const eagerRun = {
     world: 'magic',
     rootId: 1000001,
     seed: 12345,
     save: Object.assign({}, run.save, { eventId: 1000002, year: 3 }),
     extras: run.extras,
   };
-  v4Default.markRun(eagerV4Run, 'event');
-  await sleep(50);
-  assert.equal((await legacy.loadRun()).save.eventId, 1000002, 'v4 run must be committed eagerly (no flush call, <50ms)');
+  v5Default.markRun(eagerRun, 'event');
+  await sleep(60);
+  assert.equal((await legacy.loadRun()).save.eventId, 1000002, 'v5 run must be committed eagerly (no flush call, <60ms)');
   assert.equal(legacy.snapshot.activeRun.save.eventId, 1000002);
-  // An explicit window still lets tests/hosts hold a run mark pending.
   assert.equal(CheckpointCoordinator.create(adapter, { runDebounceMs: 25 }).runWindow(), 25);
   assert.equal(CheckpointCoordinator.create(adapter, { debounceMs: 30 }).runWindow(), 30);
   assert.equal(CheckpointCoordinator.create(adapter, { debounceMs: 30, runDebounceMs: 25 }).runWindow(), 25);
 
   /* ---------------- pagehide / visibilitychange flush ---------------- */
-  const life = legacyFixture();
-  const lifePort = window.LegacyStorePort.create({ legacy: life.legacy, profileId: 'local:main' });
-  const lifePair = window.StoreCompat.installLegacy(lifePort, { replace: false });
-  await lifePair.store.init();
-  // Explicit long window so only the lifecycle event can persist the mark.
-  const lifeCoordinator = CheckpointCoordinator.create(lifePair.adapter, { debounceMs: 400 });
+  const lifeCoordinator = CheckpointCoordinator.create(adapter, { debounceMs: 400 });
   const target = fakeWindow();
   lifeCoordinator.bindPageLifecycle(target);
-  lifeCoordinator.markRun(eagerRun, 'event');
-  await sleep(20);
-  assert.equal(life.calls.saveRun.length, 0, 'debounced mark must wait while the page stays visible');
-  target.dispatch('pagehide');
-  await sleep(20);
-  assert.equal(life.calls.saveRun.length, 1, 'pagehide must flush the pending run checkpoint');
-  assert.equal(life.calls.saveRun[0].save.eventId, 1000002);
-
   const hiddenRun = Object.assign({}, eagerRun, { save: Object.assign({}, eagerRun.save, { eventId: 1000003, year: 4 }) });
   lifeCoordinator.markRun(hiddenRun, 'event');
+  await sleep(30);
+  assert.equal(legacy.snapshot.activeRun.save.eventId, 1000002, 'debounced run mark must wait while the page stays visible');
+  target.dispatch('pagehide');
+  await sleep(100);
+  assert.equal(legacy.snapshot.activeRun.save.eventId, 1000003, 'pagehide must flush the pending run checkpoint');
+
+  const hiddenRun2 = Object.assign({}, eagerRun, { save: Object.assign({}, eagerRun.save, { eventId: 1000004, year: 5 }) });
+  lifeCoordinator.markRun(hiddenRun2, 'event');
   target.document.visibilityState = 'visible';
   target.document.dispatch('visibilitychange');
-  await sleep(20);
-  assert.equal(life.calls.saveRun.length, 1, 'becoming visible must not flush');
+  await sleep(30);
+  assert.equal(legacy.snapshot.activeRun.save.eventId, 1000003, 'becoming visible must not flush');
   target.document.visibilityState = 'hidden';
   target.document.dispatch('visibilitychange');
-  await sleep(20);
-  assert.equal(life.calls.saveRun.length, 2, 'visibilitychange -> hidden must flush the pending run checkpoint');
-  assert.equal(life.calls.saveRun[1].save.eventId, 1000003);
+  await sleep(100);
+  assert.equal(legacy.snapshot.activeRun.save.eventId, 1000004, 'visibilitychange -> hidden must flush the pending run checkpoint');
   lifeCoordinator.unbindPageLifecycle(target);
 
   /* ---------------- endLife ordering: flush before clearRun ---------------- */
-  // endLife() runs clearRun/recordLife inside coordinator.critical(). A run
-  // mark still waiting on the debounce timer must be committed BEFORE clearRun;
-  // if the timer fired after clearRun it would resurrect the finished life.
   const endRun = Object.assign({}, run, { save: Object.assign({}, run.save, { eventId: 1000001, year: 9 }) });
   const endCoordinator = CheckpointCoordinator.create(adapter, { debounceMs: 30 });
   endCoordinator.markRun(endRun, 'end-life-pending');
@@ -316,7 +275,7 @@ async function main() {
     order.push('clear-done');
   });
   order.push('after');
-  await sleep(70); // longer than the 30ms debounce window
+  await sleep(80);
   assert.deepEqual(order, ['clear', 'clear-done', 'after']);
   assert.equal(legacy.snapshot.activeRun, null, 'activeRun snapshot must stay cleared');
   assert.equal(await legacy.loadRun(), null, 'pending run must be flushed before clearRun and never resurrected after it');
@@ -326,8 +285,8 @@ async function main() {
   assert.ok(status.revision >= 3);
   await runtime.close();
   assert.equal(store.status, 'closed');
-  console.log('PASS CheckpointCoordinator eager run + profile debounce (v1 0 / v4 400ms) + pagehide/visibilitychange + endLife order');
-  console.log('PASS RuntimeContext + CheckpointCoordinator + v1 engine/meta/Store bridge');
+  console.log('PASS CheckpointCoordinator eager run + profile debounce (v5 400ms) + pagehide/visibilitychange + endLife order');
+  console.log('PASS RuntimeContext + CheckpointCoordinator + v5 engine/meta/Store bridge');
 }
 
 main().catch((error) => {

@@ -31,9 +31,8 @@ P5 应用层模块。`web/app.js` 现在只是装配入口；屏幕切换、渲�
 - run checkpoint（`markRun`）在所有后端都 **eager（0ms）**：当前这一世必须扛得住立刻刷新/关页。实测 v4 一次
   `commitCheckpoint` 约 2–4ms；若设 400ms，事件后 400ms 内刷新会回退到上一条事件（`pagehide` 的 async flush
   赶不上 IndexedDB 在 unload 前完成，见 ADR-0062 的 D1/S1–S3 实测）。
-- 普通 profile/plugin checkpoint（`markProfile`/`markPlugin`）按后端防抖：v1 legacy（`local`/`sqlite`）0ms
-  （`web/store.js` 已同步写 localStorage 并自带 400ms 的 SQLite 防抖）；v4 / local / remote
-  （`browser-sqlite`/`local-sqlite`/`remote-sqlite`）400ms；后端未打开前按 0ms（eager）。
+- 普通 profile/plugin checkpoint（`markProfile`/`markPlugin`）按后端防抖：v5 的
+  `browser-sqlite` / `local-sqlite` / `remote-sqlite` 统一 400ms；后端未打开前按 0ms（eager）。
 - `pagehide` / `visibilitychange → hidden` 作为同一 tick 的兜底 flush（timer 还没触发的那份）。
 - `endLife()` 用 `critical('end-life', …)`：先 flush 未落盘的 run，再 `clearRun` + `recordLife`，避免定时器在清掉后
   回写已完成的一世；续玩恢复失败同样先 flush 再 `clearRun`。
@@ -48,9 +47,8 @@ node tools\test_runtime.mjs
 node tools\test_save_transfer.mjs
 ```
 
-`test_runtime.mjs` 额外锁住：run checkpoint 在 v1 legacy 与 v4 BrowserSqliteStore 下都在 50ms 内落盘（eager）、
-普通 checkpoint 的 `debounceFor` 策略（v1 0ms / v4·local·remote 400ms / 未打开 0ms）、pagehide 与
+`test_runtime.mjs` 额外锁住：run checkpoint 在 v5 BrowserSqliteStore 下 60ms 内落盘（eager）、
+普通 checkpoint 的 `debounceFor` 策略（browser/local/remote 400ms / 未打开 0ms）、pagehide 与
 visibilitychange→hidden 的 flush、`critical` 先 flush 再 clearRun 且定时器不会回写。
-`test_save_transfer.mjs` 锁住存档包导出 / preview / 导入参数和 16 MiB 上限；`test_v4_entry.mjs` 在真实浏览器里覆盖导出 → preview → 导入和冲突弹窗入口。
-浏览器侧由六套 v1 E2E（含 `e2e_run.mjs` 的 80ms localStorage 断言、刷新续玩、同 tick 重开不回写）与
-`e2e_v4.mjs` 覆盖。
+`test_save_transfer.mjs` 锁住存档包导出 / preview / 导入参数和 16 MiB 上限；`test_v4_entry.mjs` 覆盖刷新续玩与 v5 持久化；
+浏览器侧由 `e2e_v4.mjs`、`e2e_local.mjs`、`test_restoration_play_ui.mjs` 覆盖完整游玩/续玩/结束流程。

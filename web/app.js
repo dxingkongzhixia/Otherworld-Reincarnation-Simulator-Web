@@ -42,8 +42,7 @@ const ui = window.AppUI.create({ state });
  *  - markRun 在所有后端都 eager（0ms）：当前这一世必须扛得住立刻刷新/关页。
  *    实测 v4 一次 checkpoint 约 2–4ms；若设 400ms，事件后 400ms 内刷新会回退到
  *    上一条事件（pagehide 的 async flush 赶不上 IndexedDB 在 unload 前完成）。
- *  - 普通 profile/plugin checkpoint 按后端防抖：v1 legacy 0ms（store.js 已同步写
- *    localStorage 并自带 400ms SQLite 防抖）/ v4·local·remote 400ms。
+ *  - 普通 profile/plugin checkpoint 按后端防抖：v5 的 browser·local·remote 统一 400ms。
  *  - pagehide / visibilitychange 作为同一 tick 的兜底 flush；endLife 用 critical
  *    保证先 flush 再 clearRun / recordLife。
  */
@@ -100,8 +99,8 @@ window.__isekai = {
 
 /* ---------------- 启动：探测存档后端 ---------------- */
 /**
- * 双击 index.html（file://）时这里几乎立刻返回 local；
- * 用 tools/serve.py 打开（http://）时会探测到 SQLite，然后用库里的存档覆盖内存那份。
+ * 启动存档：Store.init() 打开当前 v5 StorePort（file:// 为 BrowserSqliteStore，
+ * http(s) 为 LocalSqliteStore，失败时回退 BrowserSqliteStore），再用快照覆盖内存档案。
  */
 async function boot() {
   const result = await AppBoot.bootPersistence({ store: Store, meta: Meta });
@@ -122,8 +121,8 @@ async function boot() {
   const badge = document.querySelector('#storage-badge');
   if (badge) {
     badge.textContent = '存档：' + (backend === 'sqlite'
-      ? 'SQLite（' + Store.detail + '）'
-      : '浏览器本地（双击打开）');
+      ? 'SQLite v5（' + Store.detail + '）'
+      : '离线存储不可用');
     badge.classList.toggle('is-sqlite', backend === 'sqlite');
   }
   window.__storageBackend = backend;

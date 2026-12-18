@@ -241,7 +241,7 @@
     const data = payload.data || {};
     const snapshot = {
       format: 'isekai-save-snapshot',
-      formatVersion: 4,
+      formatVersion: 5,
       revision: typeof payload.revision === 'number' ? payload.revision : (data.revision || this.revision),
       updatedAt: new Date().toISOString(),
       profile: data.profile,

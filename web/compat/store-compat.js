@@ -13,11 +13,15 @@
  *   - no localStorage, no SQL, no DOM here.
  */
 (() => {
-  const PROFILE_KEYS = [
-    'level', 'unExperience', 'useProgressExp', 'attribute', 'resetUnmber',
-    'powerAtt', 'wisdomAtt', 'physiqueAtt', 'familyAtt',
-    'giftTalents', 'giftsToday', 'giftDay', 'unUsedTime', 'eventVotes',
-  ];
+  function cloneValue(value) {
+    if (Array.isArray(value)) return value.map(cloneValue);
+    if (value && typeof value === 'object') {
+      const out = {};
+      for (const key of Object.keys(value)) out[key] = cloneValue(value[key]);
+      return out;
+    }
+    return value;
+  }
 
   function errorInfo(error) {
     if (!error) return { code: 'UNKNOWN', message: 'unknown error' };
@@ -389,21 +393,12 @@
     const snapshot = this.snapshot;
     if (!snapshot || !snapshot.profile || !data) return 0;
     let adopted = 0;
-    for (const key of PROFILE_KEYS) {
+    // v5: adopt the whole profile document generically; no per-field key list.
+    for (const key of Object.keys(snapshot.profile)) {
       if (snapshot.profile[key] !== undefined && snapshot.profile[key] !== null) {
-        data[key] = key === 'eventVotes'
-          ? Object.assign({}, snapshot.profile[key])
-          : snapshot.profile[key];
+        data[key] = cloneValue(snapshot.profile[key]);
         adopted++;
       }
-    }
-    if (Array.isArray(snapshot.profile.roles) && snapshot.profile.roles.length === 2) {
-      data.roles = snapshot.profile.roles.map((role) => Object.assign({}, role));
-      adopted++;
-    }
-    if (Array.isArray(snapshot.profile.usedCodes)) {
-      data.usedCodes = snapshot.profile.usedCodes.slice();
-      adopted++;
     }
     return adopted;
   };

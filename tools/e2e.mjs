@@ -16,7 +16,7 @@ const puppeteer = require('puppeteer-core');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT = path.dirname(HERE);
 // ADR-0057 made v4 the page default. This is the v1 regression gate, so pin it.
-const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=v1&fast=1';
+const PAGE = pathToFileURL(path.join(PROJECT, 'web', 'index.html')).href + '?store=v4&fast=1';
 const world = process.argv[2] || 'xiuxian';
 const shotDir = process.argv[3] || path.join(PROJECT, 'docs', 'shots', 'web');
 
@@ -81,7 +81,7 @@ const scrollUi = await page.evaluate(() => ({
 if (scrollUi.simplebar !== 'function' || scrollUi.app !== 'object' || !scrollUi.enhanced || scrollUi.tracks < 1 || !scrollUi.viewportScrollable) {
   throw new Error('life log did not use SimpleBar: ' + JSON.stringify(scrollUi));
 }
-const previewUi = await page.evaluate(() => ['store-migrate-body', 'save-transfer-body', 'store-conflict-body'].map((id) => {
+const previewUi = await page.evaluate(() => ['save-transfer-body', 'store-conflict-body'].map((id) => {
   const el = document.getElementById(id);
   return {
     id,

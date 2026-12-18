@@ -92,31 +92,25 @@ try {
     const lives = await window.__v4Store.listLives();
     return {
       backend: window.Store.backend,
-      imported: window.__dualWrite.imported,
-      mirror: window.__dualWrite.mirror,
-      secondaryReady: window.__dualWrite.secondaryReady,
+      formatVersion: snap.formatVersion,
       activeRun: snap.activeRun,
       level: snap.profile.level,
       lives: lives.length,
       lifeWorld: lives[0] && lives[0].world,
       awardRain: snap.awardRain,
-      lastError: window.__dualWrite.lastError,
       legacyMeta: localStorage.getItem('isekai.meta.v1'),
       legacyRun: localStorage.getItem('isekai.run.v1'),
     };
   });
   if (result.backend !== 'sqlite') fail('backend not sqlite: ' + result.backend);
-  if (result.imported) fail('fresh v4 entry should not import');
-  if (result.mirror !== false) fail('M6: v4 entry must not mirror writes: ' + result.mirror);
-  if (result.secondaryReady !== false) fail('M6: legacy secondary must be detached');
+  if (result.formatVersion !== 5) fail('snapshot is not v5: ' + result.formatVersion);
   if (result.activeRun) fail('active run was not cleared after death');
   if (result.lives < 1) fail('life history was not written to v4');
   if (!result.awardRain) fail('award rain was not written to v4');
   if (result.awardRain.status !== 'pending') fail('award rain status mismatch: ' + result.awardRain.status);
   if (result.lifeWorld !== world) fail('life world mismatch: ' + result.lifeWorld);
-  if (result.lastError) fail('dual-write error: ' + JSON.stringify(result.lastError));
-  if (result.legacyMeta !== null) fail('M6: v4 writes leaked into legacy meta localStorage');
-  if (result.legacyRun !== null) fail('M6: v4 run writes leaked into legacy run localStorage');
+  if (result.legacyMeta !== null) fail('v1 legacy meta localStorage must not be written');
+  if (result.legacyRun !== null) fail('v1 legacy run localStorage must not be written');
   if (errors.length) fail('page errors: ' + errors.join(' | '));
 
   console.log(`events=${clicks} choices=${choices} lives=${result.lives} level=${result.level}`);

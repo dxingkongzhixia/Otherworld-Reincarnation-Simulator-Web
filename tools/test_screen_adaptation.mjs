@@ -48,7 +48,7 @@ const server = await new Promise((resolve) => {
   });
   s.listen(0, '127.0.0.1', () => resolve(s));
 });
-const PAGE_URL = `http://127.0.0.1:${server.address().port}/index.html?store=v1&intro=0&fast=1`;
+const PAGE_URL = `http://127.0.0.1:${server.address().port}/index.html?store=v4&intro=0&fast=1`;
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -108,7 +108,6 @@ function rects(page) {
       enter: rect('#btn-enter'),
       tools: rect('.home-tools'),
       saveTransfer: rect('#btn-save-transfer'),
-      storeMode: rect('#btn-store-mode'),
       gift: rect('#btn-giftcode'),
       resume: rect('#btn-resume'),
       ageTipsBtn: !!document.querySelector('#btn-age-tips'),
@@ -197,12 +196,12 @@ try {
         `hero=${home.hero.left.toFixed(1)}..${home.hero.right.toFixed(1)} side=${home.side.left.toFixed(1)}..${home.side.right.toFixed(1)}`);
       check('桌面菜单按钮在首屏内且足够宽', home.enter.bottom <= cfg.height + 1 && home.enter.width >= 260,
         `bottom=${home.enter.bottom.toFixed(1)} width=${home.enter.width.toFixed(1)}`);
-      check('存档导入/启用放在菜单上方且与菜单左右对齐',
+      check('存档导入放在菜单上方且与菜单左右对齐',
         home.tools.top + home.tools.height <= home.enter.top + 1 &&
         near(home.tools.left, home.enter.left, 1.5) && near(home.tools.right, home.enter.right, 1.5) &&
-        home.saveTransfer && home.storeMode && near(home.saveTransfer.left, home.tools.left, 1.5) &&
-        near(home.storeMode.right, home.tools.right, 1.5) && near(home.saveTransfer.width, home.storeMode.width, 1.5),
-        `tools=${home.tools.left.toFixed(0)}..${home.tools.right.toFixed(0)} y=${home.tools.top.toFixed(0)} enterY=${home.enter.top.toFixed(0)}`);
+        home.saveTransfer && near(home.saveTransfer.left, home.tools.left, 1.5) &&
+        near(home.saveTransfer.right, home.tools.right, 1.5),
+        `tools=${home.tools.left.toFixed(0)}..${home.tools.right.toFixed(0)} y=${home.tools.top.toFixed(0)} enterY=${home.enter.top.toFixed(0)} save=${home.saveTransfer.left.toFixed(0)}..${home.saveTransfer.right.toFixed(0)}`);
       const menuLook = await page.evaluate(() => {
         const cs = (sel) => getComputedStyle(document.querySelector(sel));
         return {

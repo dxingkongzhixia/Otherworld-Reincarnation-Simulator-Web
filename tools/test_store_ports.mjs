@@ -85,7 +85,7 @@ function lifePayload() {
 
 async function main() {
   const SQL = await initSqlJs({ wasmBinary: base64ToU8(loadWasmBase64()).buffer });
-  const schemaSql = fs.readFileSync(path.join(ROOT, 'db', 'schema-v4.sql'), 'utf8');
+  const schemaSql = fs.readFileSync(path.join(ROOT, 'db', 'schema-v5.sql'), 'utf8');
   const browserCtx = loadSandbox([
     'web/adapters/store/sqlite-core.js',
     'web/adapters/store/browser-sqlite-store.js',

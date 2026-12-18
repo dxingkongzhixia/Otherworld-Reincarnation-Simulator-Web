@@ -19,28 +19,22 @@
  *     same-tick race where the timer has not fired yet.
  *   - ordinary profile / plugin checkpoints (`markProfile` / `markPlugin`) are
  *     backend-aware:
- *       v1 legacy (`local` / `sqlite`): 0 ms — store.js already writes
- *         localStorage synchronously and debounces its own SQLite push (400 ms);
- *         a second app-level window would only delay the mirror (e2e_run reads
- *         `isekai.run.v1` 80 ms after an event) and stack 400 ms + 400 ms on the
- *         HTTP run_save path.
- *       v4 / local / remote (`browser-sqlite` / `local-sqlite` /
+ *       v5 browser / local / remote (`browser-sqlite` / `local-sqlite` /
  *         `remote-sqlite`): 400 ms — these do real SQLite / IndexedDB / network
- *         work per checkpoint, so ordinary checkpoints are coalesced.
- *       unknown (adapter not open yet): 0 ms, i.e. eager like before, so a
- *         click before boot never waits on a debounce timer.
+ *         work per checkpoint, so ordinary checkpoints are coalesced;
+ *       unknown (adapter not open yet): 0 ms — eager, so a click before boot
+ *         never waits on a debounce timer.
+ *     (The removed v1 legacy localStorage/SQLite backend no longer exists.)
  * Explicit `options.debounceMs` (number/function) overrides both windows;
  * explicit `options.runDebounceMs` overrides only the run window (tests use it
  * to force a pending run mark).
  */
 (() => {
   const DEFAULT_DEBOUNCE_MS = 400;
-  const LEGACY_BACKENDS = ['local', 'sqlite'];
   const DEBOUNCED_BACKENDS = ['browser-sqlite', 'local-sqlite', 'remote-sqlite'];
 
   /** App-level debounce window for an ordinary checkpoint on a backend, in ms. */
   function debounceFor(backend) {
-    if (LEGACY_BACKENDS.indexOf(backend) !== -1) return 0;
     if (DEBOUNCED_BACKENDS.indexOf(backend) !== -1) return DEFAULT_DEBOUNCE_MS;
     return 0;
   }

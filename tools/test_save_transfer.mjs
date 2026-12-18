@@ -61,8 +61,8 @@ await assert.rejects(Transfer.previewImport(new Uint8Array(Transfer.MAX_BYTES + 
 
 ctx.window.Store.adapter.port = { exportBundle() {}, importBundle() {} };
 assert.equal(Transfer.supportsBundle(), true);
-ctx.window.Store.adapter.port = { constructor: { name: 'LegacyStorePort' }, exportBundle() {}, importBundle() {} };
+ctx.window.Store.adapter.port = {};
 assert.equal(Transfer.supportsBundle(), false);
-assert.equal(Transfer.modeLabel(), 'localStorage / 旧版存档');
+assert.equal(Transfer.modeLabel(), '当前存储');
 
 console.log('SAVE TRANSFER TEST PASS');

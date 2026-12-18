@@ -12,21 +12,6 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="store-modal" id="store-migrate" hidden>
-  <div class="store-modal-card">
-    <h2 id="store-migrate-title">迁移到 v4</h2>
-    <pre class="store-migrate-body" id="store-migrate-body" data-scrollbar-enhance="migrate-preview" aria-label="????"></pre>
-    <p class="store-migrate-note" id="store-migrate-note"></p>
-    <div class="store-modal-actions">
-      <button class="btn primary" type="button" id="store-migrate-confirm">确认迁移</button>
-      <button class="btn small" type="button" id="store-migrate-download">下载 v1 备份</button>
-      <button class="btn small ghost" type="button" id="store-migrate-cancel">取消</button>
-      <button class="btn small" type="button" id="store-migrate-report">下载迁移报告</button>
-      <button class="btn small ghost" type="button" id="store-migrate-close">关闭</button>
-      <button class="btn small" type="button" id="store-migrate-rollback">回到 v1</button>
-    </div>
-  </div>
-</div>
 <div class="store-modal" id="save-transfer" hidden>
   <div class="store-modal-card">
     <h2 id="save-transfer-title">存档导入 / 导出</h2>
@@ -111,7 +96,6 @@
         <div class="storage" id="storage-badge"></div>
         <div class="home-tools">
           <button class="btn small ghost store-mode-btn" id="btn-save-transfer" type="button">存档导入 / 导出</button>
-          <button class="btn small ghost store-mode-btn" id="btn-store-mode" type="button" hidden></button>
           <div class="remote-account" id="remote-account" hidden>
             <span class="remote-account-label">云端</span>
             <span class="remote-account-name" id="remote-account-name"></span>
@@ -309,34 +293,17 @@
 <script src="core/engine/engine-core.js"></script>
 <script src="core/engine/engine-entry.js"></script>
 <script src="audio.js"></script>
-<script src="store.js"></script>
 <script src="runtime/store-default.js"></script>
-<script>
-  // ADR-0057 / ADR-0061: the double-click file:// entry defaults to v4 (sql.js +
-  // IndexedDB), which is the frozen v2 storage for standalone mode. A served page
-  // now defaults to local (LocalSqliteStore -> the same-origin v4 store RPC, or
-  // store_server.py from file://), falling back to v1 when the store is unreachable.
-  // `?store=v1` pins the legacy path and skips the WASM download entirely;
-  // `?dualwrite=1` keeps the legacy primary and only mirrors into v4 for observation.
-  var storeMode = window.IsekaiStoreMode.resolve();
-  if (storeMode === 'local') {
-    document.write('<script src="adapters/store/local-sqlite-store.js"><\/script>');
-  }
-  if (storeMode === 'remote') {
-    document.write('<script src="adapters/store/remote-sqlite-store.js"><\/script>');
-  }
-  if (storeMode === 'v4' || storeMode === 'dualwrite') {
-    document.write('<script src="vendor/sql.js/sql-wasm.js"><\/script>');
-    document.write('<script src="vendor/sql.js/sql-wasm-base64.js"><\/script>');
-    document.write('<script src="adapters/store/schema-v4.js"><\/script>');
-    document.write('<script src="adapters/store/sqlite-core.js"><\/script>');
-    document.write('<script src="adapters/store/browser-sqlite-store.js"><\/script>');
-  }
-</script>
+<script src="vendor/sql.js/sql-wasm.js"></script>
+<script src="vendor/sql.js/sql-wasm-base64.js"></script>
+<script src="adapters/store/schema-v5.js"></script>
+<script src="adapters/store/sqlite-core.js"></script>
+<script src="adapters/store/browser-sqlite-store.js"></script>
+<script src="adapters/store/local-sqlite-store.js"></script>
+<script src="adapters/store/remote-sqlite-store.js"></script>
 <script src="spine.js"></script>
 <script src="compat/store-compat.js"></script>
-<script src="compat/legacy-store-port.js"></script>
-<script src="compat/dual-write-store-port.js"></script>
+<script src="compat/fallback-store-port.js"></script>
 <script src="runtime/runtime-context.js"></script>
 <script src="runtime/runtime-boot.js"></script>
 <script src="core/meta/meta-core.js"></script>
@@ -361,12 +328,7 @@
 <script src="app.js"></script>
 <script src="app/save-transfer.js"></script>
 <script src="app/store-conflict.js"></script>
-<script src="store-mode.js"></script>
-<script>
-  if (window.IsekaiStoreMode.resolve() === 'remote') {
-    document.write('<script src="remote-auth.js"><\/script>');
-  }
-</script>
+<script src="remote-auth.js"></script>
 <script src="plugins/plugin-source-store.js"></script>
 <script src="plugins/plugin-host.js"></script>
 <script src="plugins/plugin-manager.js"></script>

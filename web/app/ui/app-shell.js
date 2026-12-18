@@ -3,10 +3,10 @@
  *   - 主页 HomeScreen（含主页两栏、主菜单、继续上一世、存档工具、人生流水占位）；
  *   - 世界选择 WorldScreen（原版 2×2 面板）；
  *   - 启动健康提示 AdviceScreen / 加载页 LoadingScreen；
- *   - 四个外部脚本驱动的弹窗（store-migrate / save-transfer / store-conflict / remote-auth）外壳。
+ *   - 三个外部脚本驱动的弹窗（save-transfer / store-conflict / remote-auth）外壳。
  *
  * 说明：这些壳只负责首次声明式渲染，保留与 index.html 静态标记完全一致的 id/class/aria/data-* 契约。
- * 外部模块（play.js / meta-ui.js / ui.js / save-transfer.js / store-mode.js / store-conflict.js /
+ * 外部模块（play.js / meta-ui.js / ui.js / save-transfer.js / store-conflict.js /
  * remote-auth.js）仍在同一批 DOM 节点上做事件绑定与命令式状态更新（resume 文案、storage badge、
  * 云端账号条、流水列表、弹窗文本等），因此壳组件挂载后不会被再次重渲染，避免覆盖外部状态。
  * 无 Preact/htm 时保留 index.html 的静态标记与手写逻辑回退。
@@ -19,22 +19,6 @@
       HomeScreen: null, WorldScreen: null, AdviceScreen: null, LoadingScreen: null, mountAppShell: null,
     });
     return;
-  }
-
-  function StoreMigrateModal() {
-    return html`<div class="store-modal-card">
-      <h2 id="store-migrate-title">迁移到 v4</h2>
-      <pre class="store-migrate-body" id="store-migrate-body" data-scrollbar-enhance="migrate-preview" aria-label="????"></pre>
-      <p class="store-migrate-note" id="store-migrate-note"></p>
-      <div class="store-modal-actions">
-        <button class="btn primary" type="button" id="store-migrate-confirm">确认迁移</button>
-        <button class="btn small" type="button" id="store-migrate-download">下载 v1 备份</button>
-        <button class="btn small ghost" type="button" id="store-migrate-cancel">取消</button>
-        <button class="btn small" type="button" id="store-migrate-report">下载迁移报告</button>
-        <button class="btn small ghost" type="button" id="store-migrate-close">关闭</button>
-        <button class="btn small" type="button" id="store-migrate-rollback">回到 v1</button>
-      </div>
-    </div>`;
   }
 
   function SaveTransferModal() {
@@ -118,7 +102,6 @@
           <div class="storage" id="storage-badge"></div>
           <div class="home-tools">
             <button class="btn small ghost store-mode-btn" id="btn-save-transfer" type="button">存档导入 / 导出</button>
-            <button class="btn small ghost store-mode-btn" id="btn-store-mode" type="button" hidden=${true}></button>
             <div class="remote-account" id="remote-account" hidden=${true}>
               <span class="remote-account-label">云端</span>
               <span class="remote-account-name" id="remote-account-name"></span>
@@ -163,7 +146,6 @@
 
   function mountAppShell() {
     if (!Preact || !html) return false;
-    mountInto('#store-migrate', html`<${StoreMigrateModal} />`);
     mountInto('#save-transfer', html`<${SaveTransferModal} />`);
     mountInto('#store-conflict', html`<${StoreConflictModal} />`);
     mountInto('#remote-auth', html`<${RemoteAuthModal} />`);
@@ -176,7 +158,7 @@
 
   window.IsekaiUI = Object.assign(UI, {
     HomeScreen, WorldScreen, AdviceScreen, LoadingScreen,
-    StoreMigrateModal, SaveTransferModal, StoreConflictModal, RemoteAuthModal,
+    SaveTransferModal, StoreConflictModal, RemoteAuthModal,
     mountAppShell,
   });
 })();
