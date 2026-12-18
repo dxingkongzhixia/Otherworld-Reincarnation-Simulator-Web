@@ -3374,8 +3374,28 @@ html.ui-art-ready #screen-play .row-chosen {
   opacity: .86;
 }
 
-/* 行内选项 */
-html.ui-art-ready #screen-play .choices.in-row { gap: 10px; margin-top: 6px; }
+/* 行内选项：按 APK 原版 MsgChoice 布局（1440×2560 截图实测）——
+ * 两个按钮整体在行卡内左右对称居中（左右各留 ~4.1% 卡宽），按钮各占 ~35.3% 卡宽，中间间隔 ~21.1%；
+ * 不再是文字列宽度，也不能继承屏幕级选项的居中宽度/自动外边距。
+ * DOM 仍在 .row-body 内，所以用负外边距向左跨过年龄列并右扩到卡内对称位置：
+ * 修仙：--row-age-col 17%、pad-left 2.8%、pad-right 3.6% → 左 -18.8%、右 +0.64%（相对 row-body 宽度）。
+ * 魔幻：--row-age-col 13.5%、pad-left 1.8%、pad-right 3.0% → 左 -12.8%、右 +1.34%。 */
+html.ui-art-ready #screen-play .choices.in-row {
+  display: flex;
+  justify-content: center;
+  gap: 23%;
+  width: auto;
+  margin: 6px 0.64% 0 -18.8%;
+}
+html.ui-art-ready #app[data-world="magic"] #screen-play .choices.in-row {
+  margin-left: -12.8%;
+  margin-right: 1.34%;
+}
+html.ui-art-ready #screen-play .choices.in-row button {
+  flex: 0 0 38.5%;
+  width: 38.5%;
+  min-width: 0;
+}
 html.ui-art-ready #screen-play .choices.in-row button {
   min-height: 42px;
   padding: 8px 10px;
@@ -3853,7 +3873,7 @@ html:not(.ui-art-ready) .fallback-banner {
     margin: 14px auto 0;
     padding: 30px 34px 32px;
   }
-  html.ui-art-ready #screen-play .choices {
+  html.ui-art-ready #screen-play .choices:not(.in-row) {
     width: min(860px, calc(100% - 64px - var(--safe-left) - var(--safe-right)));
     margin: 14px auto 0;
   }
@@ -3992,7 +4012,7 @@ html:not(.ui-art-ready) .fallback-banner {
     width: min(880px, calc(100% - 64px - var(--safe-left) - var(--safe-right)));
     height: calc(var(--stage-h) - 310px - var(--safe-top) - var(--safe-bottom));
   }
-  html.ui-art-ready #screen-play .choices {
+  html.ui-art-ready #screen-play .choices:not(.in-row) {
     width: min(880px, calc(100% - 64px - var(--safe-left) - var(--safe-right)));
   }
 }
