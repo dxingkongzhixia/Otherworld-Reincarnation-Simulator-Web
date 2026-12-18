@@ -14,14 +14,18 @@ saves/
 _tmp/
 web/assets/
 web/data/spine.js
+web/data/*.json
 docs/shots/
+vendor/pylibs/
+.runtime/
 ```
 
 允许提交：
 
 - 源代码、测试、文档、schema、部署模板；
 - **事件/天赋/礼物/对话等文字数据**：`data/`、`web/data/*.js`（`spine.js` 除外）；
-- `web/vendor/`（pixi/sql.js/SimpleBar/Preact 10.29.8 及 hooks 为 MIT；htm 3.1.1 为 Apache-2.0，含 `web/vendor/htm/LICENSE` 与 `web/vendor/NOTICE.txt` 声明；Preact/htm 以经典 UMD 脚本引入，无构建/无网络依赖，见 ADR-0090/0091）；
+- `web/vendor/`（pixi 7.4.2 / pixi-spine 4.0.6、SimpleBar 6.3.3、Preact 10.29.8 及 hooks 为 MIT；htm 3.1.1 为 Apache-2.0，含 `web/vendor/htm/LICENSE` 与 `web/vendor/NOTICE.txt` 声明；Preact/htm 以经典 UMD 脚本引入，无构建/无网络依赖，见 ADR-0090/0091；`web/vendor/sql.js/` 已随 browser 模式删除，ADR-0109）；
+- `vendor/python/`（Windows x64 / Linux x64 内置 Python 运行库压缩包 + `argon2-cffi` 离线包 + `runtime-manifest.json` + `LICENSE-PYTHON.txt`，约 42 MB，ADR-0109）；
 - `resource-manifest.json`（只有路径/hash，无素材字节）；
 - `tools/`、`reverse-kit/`。
 
@@ -108,7 +112,7 @@ copy web/assets/fonts/*.ttf from assets/fonts
 ```
 
 `--from-apk` 是完全自包含的离线恢复路径，不依赖 relay；`--dry-run` 只打印命令。
-APK 路径与 relay 路径恢复的文件集合一致（manifest 160 文件：spine.js + 147 贴图 + 字体 + 8 音频 + 3 Spine）。
+APK 路径恢复 manifest 中有 `apkSource` 的 168 个文件（`spine.js` + 155 张贴图 + 字体 + 8 音频 + 3 Spine）；34 个 `ai-hq` 超分变体只有 relay 来源，离线恢复时缺失，页面按 CSS 回退原图。
 
 ## 5.1 自动加载链
 
@@ -171,7 +175,7 @@ CI 使用仓库 secret：
 ISEKAI_ASSET_RELAY
 ```
 
-未配置时 CI 会在 `Require restored resources` 步骤失败，并提示配置。
+未配置时手动触发的 `full-gate` 会在 `Require full browser resources` 步骤失败，并提示配置；默认的 `fast-gate` 不恢复资源、也不跑浏览器步骤。
 
 ### 6.1 relay 状态与资源恢复双通道（2026-12-16 更新）
 
@@ -185,19 +189,20 @@ ISEKAI_ASSET_RELAY
   本地已有 `source/*.apk` 或外部 APK 时无需 relay，`apk_restore` 会执行 `extract_font.py` 提取
   `pingfang_bold.ttf`，并按 manifest 的 `apkSource` 复制 147 张 PNG 与字体，产物与 relay 路径一致。
 - 2026-12-16 已将 M4/WorldCutTo/字体/xiu_hud 资源上传到 relay 并重新运行
-  `python tools/restore_assets.py --write-manifest`（27 → 156 → 160 → 168 条）；`web/assets/YanZhi.png`、
+  `python tools/restore_assets.py --write-manifest`（27 → 156 → 160 → 168 条）；2026-12-17 再把
+  34 个 `ai-hq` 超分变体上传 relay，manifest 扩至 **202 条**（ADR-0103）。`web/assets/YanZhi.png`、
   `absorb.png`、`exp_ball.png`、`ProgressHeart.png`、`Level5.png`、`健康游戏文案.png`、
-  `mofazhen.png`、`xuixian1.png`、`xuixian2.png`、`xiu_str.png` 等 8 张、
-  `web/assets/fonts/pingfang_bold.ttf` 等现在均为 200。
+  `mofazhen.png`、`xuixian1.png`、`xuixian2.png`、`xiu_str.png`、`web/assets/fonts/pingfang_bold.ttf`
+  等均已同步。
 - `tools/restore_assets.py` 的 relay 下载会对 manifest 路径做 URL 百分号编码（`urllib.parse.quote`），
   以支持非 ASCII 文件名（如 `健康游戏文案.png`）；`tools/test_resource_guard.py` 已补该路径回归。
 - 验证：`python tools/restore_assets.py --root <临时目录> --manifest resource-manifest.json
-  --relay-base https://relay.strongholdprotocolcsym.top:51695 --json` 下载 168 文件并逐项 SHA-256 通过（含字体/xiu_hud）。
+  --relay-base https://relay.strongholdprotocolcsym.top:51695 --json` 下载 202 文件并逐项 SHA-256 通过（含字体/xiu_hud/ai-hq）。
 - `web/data/magic.js` 等文字数据仍直接提交，不放 relay。后续新增贴图的顺序：先上传/镜像到 relay，
   再 `python tools/restore_assets.py --write-manifest` + `--verify`；不要清单先于镜像导致 full-gate 失败。
 - `--from-apk --apk <APK>` 仍支持外部 APK（会重跑生成链并重建 `web/data/*.js`，需单独评估 diff），
-  且已接入 `tools/extract_font.py` 提取原版字体；relay 与 APK 解析两条路都可恢复完整 160 文件。
-  `--server` 模式不请求 relay，缺资源直接走简易模式。
+  且已接入 `tools/extract_font.py` 提取原版字体；APK 路径恢复 168 个有 `apkSource` 的文件，34 个 `ai-hq`
+  超分变体只能由 relay 恢复。`--server` 模式不请求 relay，缺资源直接走简易模式。
 - 不要把研究参考目录（`D:\dshWork\isekai-rebirth-simulator`）里的贴图直接复制进主线
   `web/assets/`；`web/assets/` 在 `.gitignore` 中，只用于本机运行/测试。
 
@@ -277,8 +282,8 @@ server = location.origin（同源）
 relay 通过部署配置
 ```
 
-`http(s)` 页面本地缺失时先请求 relay，relay 失败再请求 server，
-最后才用占位图；`file://` 离线页面没有默认 server，relay/APK 通过恢复工具处理。
+local（`http(s)://127.0.0.1:8787`）与 remote 页面本地缺失时先请求 relay，relay 失败再请求 server，
+最后才用占位图；`file://` 直接打开只显示静态指引，仅测试钩子（`?localBase=` 等）会加载页面，此时没有默认 server，relay/APK 通过恢复工具处理。
 
 ## 8.1 极简运行模式
 
@@ -302,7 +307,7 @@ relay 通过部署配置
 测试：
 
 ```powershell
-node tools\test_fallback_mode.mjs
 node tools\test_resource_chain.mjs
 node tools\test_resource_cache_protocols.mjs
+python tools\test_m4_ui.py
 ```

@@ -77,15 +77,17 @@
 5. 所有 Python 脚本都做了 **Python 3.8 兼容**（`functools.cache` polyfill）和**私有 Pillow 注入**，新增脚本请照抄文件头的兼容块
 6. **灵元 ＝ 未使用经验**，是同一个字段（原版 `PlayerSaveData.unExperience`，偏移 0x24）。
    `Meta.data` 里**没有 `currency`**，SQLite 里也**没有 `currency` 列**。别再把它拆成两个值，证据见 `docs/SAVE-FORMAT.md §3`
-7. **Spine 的加载方式别改回 URL**：`file://` 下 fetch 被拦，`web/spine.js` 是自己接管
-   fetch 适配器 + 手工建 TextureAtlas + `<img>` 载贴图的，改成 `PIXI.Assets.load('xxx.json')` 会在双击场景下挂
+7. **Spine 的加载方式别改回 URL**：`file://` 测试钩子下 fetch 被拦，`web/spine.js` 是自己接管
+   fetch 适配器 + 手工建 TextureAtlas + `<img>` 载贴图的，改成 `PIXI.Assets.load('xxx.json')` 会在 `file://`/测试夹具下挂
 8. **加普通存档字段（profile/activeRun/awardRain/pluginState 内）只改核心逻辑**：`core/meta/meta-core.js` 的 `blank()` / `normalize()` 与对应 UI；v6 把它们整体存进 `save_state.data_json`，不需要改 SQLite 列、不需要 `ALTER TABLE`、不需要改 Python 字段映射或 `StoreCompat` 白名单。若改的是 `lives` / `life_events` / `event_votes` / `event_stats` / hosted 认证表等关系结构，则改 `db/schema-v6.sql`，并同步 `store_server.py`、`api_v1.py`、备份/恢复校验与迁移夹具（已无 JS `sqlite-core`/内嵌 schema）
 9. **进行中的一世是 `save_state.data_json.activeRun`**（v6 `snapshot.activeRun`），不再是单独 `run_save` 表或 `isekai.run.v1`；改它要同时看 `core/engine/engine-core.js` 的 `toSaveData()`/`restore()`、`app/run-state.js`、`app/play.js` 的 run checkpoint 与 `web/adapters/store/local-sqlite-store.js`
 
 ## 4. 跑测试
 
 ```powershell
-cd D:\dshWork\isekai-rebirth-simulator
+cd D:\dshWork\isekai-rebirth-simulator-full-20261214
+node tools/check.mjs --json     # fast 总门禁（31 步）
+node tools/check.mjs --all --json  # 全量门禁（54 步，含浏览器/hosted）
 node tools/simulate.mjs 60      # 引擎无头模拟（不需要浏览器）
 node tools/e2e.mjs xiuxian      # 主流程（Chrome 真实点击）
 node tools/e2e_meta.mjs         # 灵魂强化 + 灵魂羁绊
@@ -132,8 +134,8 @@ node tools/test_plugin_entry.mjs       # 插件正式入口（真实 index.html�
 python tools/test_deploy_templates.py  # 部署模板静态检查 + 健康巡检单测（fast gate）
 ```
 
-`e2e*.mjs` 依赖 `puppeteer-core`，它装在 **`D:\dshWork\_tmp\e2e`**（不在项目内）。
-如果 `_tmp` 被清空，重装：
+`e2e*.mjs` / 浏览器测试依赖 `puppeteer-core`，它装在 **`D:\dshWork\_tmp\e2e`**（不在项目内）。
+如果 `_tmp` 被清空，按 `docs/TESTING.md §1.1` 重装全部测试依赖（puppeteer-core、fake-indexeddb、ajv、argon2-cffi）：
 
 ```powershell
 mkdir D:\dshWork\_tmp\e2e; cd D:\dshWork\_tmp\e2e
@@ -145,7 +147,7 @@ npm init -y; npm install puppeteer-core
 | 项 | 现状 |
 |---|---|
 | 存档载体 | 原版三个文件（`PlayerData.dat`/`friendship_save.json`/`isekai_save.json`，都是 JSON）；网页版只有两种模式：本地 `LocalSqliteStore`（`serve.py` 同源 RPC，SQLite 文件）与服务器 `RemoteSqliteStore`（hosted SQLite）；`save_state.data_json` + 关系型 `lives`/`life_events`/`event_votes`/`event_stats`；browser/IndexedDB、v1 localStorage 与 v4 已废弃 |
-| 经验来源 | 网页版每世按事件数发经验；原版是「经验雨」小游戏点球收集 |
+| 经验来源 | 原版 `finish_life`/`show_end` 不直接发经验，`localAwardNumber` 只有调试入口写（`debug_trigger_rain` 20–29 颗）；网页版一世结束不自动发经验（`expGain=0`），经验雨由灵魂强化页/调试入口触发，逐球收集入账（ADR-0071/0073/0101） |
 | 天赋数值字段 | 原版 `TalentData` 虽有八维字段，但当前 native 开局调用链只注册天赋 id，未发现消费；网页端现按 id 处理，不再直接加属性 |
 | 天赋 89–93 | ✅ 已接：`apply_talents` 阈值 5/15/20（SR）与 5/15（SSR），开局并进本局天赋 id 列表 |
 | 属性变化文案 | 结构与反汇编一致（`属性 力量+3，魅力-1`），前缀/分隔符两个字面量未静态解析 |

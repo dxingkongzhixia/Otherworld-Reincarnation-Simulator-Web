@@ -73,7 +73,7 @@ python tools\unity_export.py unpacked\assets\bin\Data assets\textassets "." text
 
 ## 5. 已用进网页版的
 
-`web/assets/` 下 15 个文件：Logo、4 张背景、3 个主菜单按钮、礼包图标、属性标题、白洛竹头像与徽章、`RoleShadow`。
+原版 UI 贴图主题已接入 **155 张**（`tools/ui_textures.py` 分组映射并 `--sync` 到 `web/assets/`），另有 34 个 `web/assets/ai-hq/` 超分变体（仅 relay 恢复）、1 个原版字体、8 段音频与 3 个 Spine 文件；`resource-manifest.json` 共 **202** 条（见 `OPEN-SOURCE-ASSETS.md`、`docs/UI-SPEC.md`）。程序化兜底主题在缺资源时接管。
 
 ## 6. Spine 立绘（已接进网页）
 
@@ -96,15 +96,15 @@ python tools\build_web_spine.py assets\textassets assets\textures web
 
 | 输出 | 用途 |
 |---|---|
-| `web/data/spine.js` | `window.__SPINE__ = {version, image, animations, atlas, skeleton}`，**双击 file:// 时用这份** |
+| `web/data/spine.js` | `window.__SPINE__ = {version, image, animations, atlas, skeleton}`，**运行时 `web/spine.js` 直接加载这份**（入库恢复前不入库） |
 | `web/assets/spine/bailuozu.png` | 图集贴图 |
 | `web/assets/spine/bailuozhu.json` / `.atlas` | 标准三件套，给别的 Spine 工具或调试用 |
 
 运行时是 `pixi 7.4.2` + `pixi-spine 4.0.6`（内置 3.7/3.8/4.0/4.1 加载器），
 放在 `web/vendor/`，**都是 MIT 许可**，和游戏素材不同，可以随项目走。
 
-> 为什么绕一圈：`file://` 下 pixi 的 fetch 管线读不到本地 json，连贴图都过 fetch 适配器。
-> 所以 `web/spine.js` 把三样东西都自己接管了（骨架走内存 + fetch 适配器伪装、图集手工建
-> TextureAtlas、贴图用 `<img>` 标签）。这样 http 和 file 两种打开方式都**不发任何网络请求**。
-> 详细取舍见 `ARCHITECTURE.md §7`。
+> 为什么绕一圈：该写法最初为 `file://` 双击产生（fetch 被拦），现在 `file://` 仅测试钩子
+> （`?localBase=`）还会走到，所以 `web/spine.js` 继续自己接管三样东西（骨架走内存 + fetch
+> 适配器伪装、图集手工建 TextureAtlas、贴图用 `<img>` 标签），运行时不发 `assets/spine/*.json` 请求。
+> 详细取舍见 `docs/ARCHITECTURE.md §10`。
 

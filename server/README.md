@@ -68,7 +68,7 @@ PUT  /api/v1/event-votes                                     # { world, eventId,
   access/refresh token。
 - `--cookie-secure auto|on|off`、`--cookie-samesite auto|none|lax|strict`（默认 auto）：
   auto 在 `X-Forwarded-Proto=https` 或 loopback Host 下取 `Secure; SameSite=None`，
-  否则 `SameSite=Lax` 不带 Secure（明文 http 的非 loopback 部署因此无法使用 `file://` 入口）。
+  否则 `SameSite=Lax` 不带 Secure（明文 http 的非 loopback 部署下浏览器不会跨站携带 cookie，请用 HTTPS 反代；产品入口为 `?store=remote` 同源页面，`file://` 仅内部测试钩子）。
 - 公网部署必须显式 `--allow-origin https://你的前端源`：默认 `*` 只对 `file://`、loopback 与
   API 自身 host 回显 credentialed CORS，并且启动 JSON 会把这件事写进 `warnings`。
   ADR-0059 起还要再窄一层：**`file://` / `null` 的回显只在 `Host` 是回环地址时才成立**，

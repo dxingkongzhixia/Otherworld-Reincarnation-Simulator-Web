@@ -459,9 +459,15 @@
 
 ---
 
-## 最新交接（2026-12-15 玩法侧复原会话结束）
+## 历史交接存档（2026-12-16 及更早；以下内容仅作沿革，口径以本文件顶部 2026-12-18 交接与 `AGENTS.md` 为准）
 
-**新会话第一句话：**「读 `docs/HANDOVER.md`、`docs/RESTORATION-MATRIX.md` 和 `docs/HANDOVER-V2.md` 顶部状态，接着做游玩 UI 复原」。
+> ⚠ 下面从「2026-12-15 玩法侧复原会话结束」到文末的记录均已被后续 ADR（0077～0109）取代：
+> browser/IndexedDB、v1/v4 存档与相关测试/脚本已删除；当前为 local 一键启动 + remote 两模式、Schema v6。
+> 其中提到的 `isekai-rebirth-simulator-web`、`file://` 双击、`e2e_v4`/`e2e_run`/`e2e_award`/`e2e_media`/`test_fallback_mode` 等路径/命令均已不存在。
+
+### 历史记录：2026-12-15 玩法侧复原会话结束
+
+**新会话第一句话（历史）：**「读 `docs/HANDOVER.md`、`docs/RESTORATION-MATRIX.md` 和 `docs/HANDOVER-V2.md` 顶部状态，接着做游玩 UI 复原」。
 
 ### 当前状态
 
@@ -503,60 +509,63 @@
 
 ---
 
-## 0. 三十秒现状
+## 0. 三十秒现状（2026-12-18）
 
 ```powershell
-cd D:\dshWork\isekai-rebirth-simulator-web
-start web\index.html          # 立刻能玩（file:// 默认 v4 IndexedDB；?store=v1 才走 localStorage）
-python tools\serve.py         # 或者这条（http:// 默认 local v4，落 saves\isekai-v4.db）
+cd D:\dshWork\isekai-rebirth-simulator-full-20261214
+.\start-local.bat              # Windows 一键启动：优先系统 Python 3.8+（带 sqlite3），否则用 vendor/python 内置运行库
+# 或 ./start-local.sh（Linux/macOS）；等价于 python tools/serve.py（默认 http://127.0.0.1:8787）
+node tools\check.mjs --json         # fast gate：31/31 PASS
+node tools\check.mjs --all --json   # 全量门禁：54/54 PASS（2026-12-18 实测）
 ```
 
-**六套浏览器 E2E + 一套无头模拟，全绿**：
-`simulate`（无头）/ `e2e` / `e2e_meta` / `e2e_gift` / `e2e_media` / `e2e_run` / `e2e_award`（后两套是第七、八轮加的）。
-最后验证时间：2026-12-13。
+- 当前只有两种存储模式：**local 一键启动**（`serve.py` → `LocalSqliteStore`，`saves/isekai-v5.db`，内部 schema v6）与 **remote**（`?store=remote` → hosted `server/api_v1.py`）。直接 `file://` 打开只显示 `#file-blocked` 静态指引。
+- 远端 `main`：`0527b3d6`（ADR-0109 收尾，CI success）；本地工作区与远端受控文件一致、无 `.git`（推送走 `gh api` 模板，见 `_tmp/push_*.py`）。
+- 工作区：`D:\dshWork\isekai-rebirth-simulator-full-20261214`（含 `source/`、`assets/`、`web/assets/` 等研究资源）；`D:\dshWork\isekai-rebirth-simulator` 是空壳历史目录，不要用。
+- 旧 `isekai-rebirth-simulator-web` clone 已不存在，不要再按该路径找。
 
-**已经做完的不要重做**，下面这些花了很多时间，回头重做纯浪费：
+**已经做完的不要重做**：
 
-1. **Spine 立绘的加载方式** —— 被 `file://` 逼出来的特殊写法，改回常规 URL 加载会挂。见 `AGENTS.md` 第 6 条。
-2. **单货币模型** —— 灵元 ＝ 未使用经验，同一个字段。拆回两个值就是错的。见 `SAVE-FORMAT.md §3`。
-3. **双存档后端** —— localStorage 和 SQLite 自动探测，两条路都必须能跑。
-4. **「进行中的一世」是第二份独立存档** —— 元进度跨世累积，这一世随生随灭；
-   `run_save` 表 / `localStorage['isekai.run.v1']`，别和 `player_state` 混。见 `SAVE-FORMAT.md §5`。
-5. **天赋有两套表示** —— `session.talentIds` 是纯 id 集合（等价原版 `PlayerMod.talentId`，`can_use` 判它），
-   `session.talents` 只是天赋表里真有记录的那些（显示用）。羁绊解锁的 89–93 只进前者。
+1. **Spine 立绘加载方式** —— 为 `file://` 测试钩子保留的内存骨架 + 手工 TextureAtlas + `<img>` 贴图写法，改回 URL/pixi fetch 会挂（`web/spine.js`）。
+2. **单货币模型** —— 灵元 ＝ 未使用经验（`unExperience`），没有 `currency`。见 `SAVE-FORMAT.md §3`。
+3. **两模式 + v6 单一 Schema** —— local/remote 共用 Python Store 实现的 v6；不要再加回 browser/IndexedDB、v1/v4、FallbackStorePort。
+4. **「进行中的一世」是 `save_state.data_json.activeRun`** —— 不是单独表或 localStorage；见 `SAVE-FORMAT.md §5`。
+5. **天赋有两套表示** —— `session.talentIds` 是纯 id 集合（等价原版 `PlayerMod.talentId`，`can_use` 判它），`session.talents` 只是天赋表里真有记录的那些（显示用）；羁绊解锁的 89–93 只进前者。
+6. **Preact 边界与非托管容器** —— `#log`（SimpleBar `.simplebar-content` 内的 LogView root）、`#bd-stage`、`#bd-gifts`、`#award-stage`、`#st-fly-layer` 等不要被组件重渲染清空；无 Preact 回退保留。
 
 ---
 
 ## 1. 上手要读的四份
 
-按顺序，读完就能干活：
-
 | 顺序 | 文件 | 读它干嘛 |
 |---|---|---|
-| 1 | `AGENTS.md` | 项目规则 + **8 条禁令**，先看这个避免踩雷 |
+| 1 | `AGENTS.md` | 项目规则与红线，先看这个避免踩雷 |
 | 2 | `docs/INDEX.md` | 文档导航 |
-| 3 | `docs/ARCHITECTURE.md` | 网页版每个文件负责什么、加载顺序、想加东西改哪 |
-| 4 | `docs/SAVE-FORMAT.md` | 存档格式（原版三文件 + SQLite 表结构 + `/api/run`） |
+| 3 | `docs/ARCHITECTURE.md` | 网页版现行两模式/v6 架构、目录职责、加载顺序、改动落点 |
+| 4 | `docs/SAVE-FORMAT.md` | 原版三文件 + v6 Schema/`save_state.data_json`/RPC/迁移 |
 
-要改规则/公式时再查 `docs/REVERSE.md`（逐方法反汇编伪代码）。
+要改规则/公式时再查 `docs/REVERSE.md`；要跑/加测试看 `docs/TESTING.md`。
 
 ---
 
-## 2. 环境事实（别猜）
+## 2. 环境事实（2026-12-18）
 
 | 项 | 值 |
 |---|---|
-| Python | **3.8.6**，脚本都做了兼容（`functools.cache` polyfill）；Pillow 太旧，用 `vendor/pylibs` 的 10.4 |
+| Python | 系统 `python` 3.12（脚本保持 3.8+ 兼容，含 `functools.cache` polyfill）；Pillow 用 `vendor/pylibs` 的 10.4；hosted 测试用 `_tmp/api-v1/pylibs` 的 argon2-cffi |
+| 内置运行库 | `vendor/python/windows-x64/python-runtime.zip`（3.12.10）、`vendor/python/linux-x64/python-runtime.tar.gz`（3.12.16）；`python tools/test_embedded_python.py` 校验 |
 | Node | v24 |
 | Chrome | `C:\Program Files\Google\Chrome\Application\chrome.exe` |
-| puppeteer-core | `D:\dshWork\_tmp\e2e\node_modules`（**不在项目内**，`_tmp` 清空了要重装，见 `TESTING.md §7`） |
-| ffmpeg | **没有**。音频降采样是用 `wave`+`audioop` 自己写的 |
-| 模拟器 | 雷电 14 `D:\leidian\LDPlayer14`，**当前未启动**（APK 已装过） |
-| 项目体积 | 346 MB（`assets/audio` 30 MB + `web/assets/audio` 16 MB 是两份） |
+| 测试依赖（不在项目内） | `D:\dshWork\_tmp\e2e`（puppeteer-core）、`_tmp\sqlite-wasm-validation`（fake-indexeddb）、`_tmp\contract-check`（ajv）、`_tmp\api-v1\pylibs`（argon2-cffi）；清空后按 `docs/TESTING.md §1.1` 重装 |
+| ffmpeg | 没有；音频降采样用 `wave`+`audioop`（仅 `tools/build_web_audio.py`） |
+| 模拟器 | 雷电 14 `D:\leidian\LDPlayer14`，当前未启动（APK 已装过） |
+| 推送 | 本机可用 `gh` CLI（`gh auth status` 已登录 `dxingkongzhixia`）；`git fetch/push` 直连不可用，走 `gh api` Git Data API（参考 `_tmp/push_*.py`） |
 
 ---
 
-## 3. 接下来做什么
+> **以下 §3～§7 为 2026-12-15 及更早的历史记录，命令/数值/结论多已过时，仅作沿革参考；现行口径见顶部与 `AGENTS.md`、`docs/ARCHITECTURE.md`、`docs/TESTING.md`。**
+
+## 3. 接下来做什么（历史）
 
 按「性价比」排：
 

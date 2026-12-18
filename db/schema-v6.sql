@@ -1,7 +1,7 @@
 -- 异世界转生模拟器 · SQLite schema v6
 --
 -- 设计目标：
---   1. 所有落盘位置（浏览器 sql.js / 本地 store_server / hosted API）共用这一份 Schema。
+--   1. 所有落盘位置（本地 tools/serve.py → tools/store_server.py / hosted server/api_v1.py）共用这一份 Schema。
 --   2. profile / activeRun / awardRain / pluginState 这四块整体读写的状态存进
 --      save_state.data_json 一份 JSON 文档，不再按字段拆列。
 --   3. 只追加查询的人生历史保留 lives / life_events 两张表。
@@ -10,8 +10,8 @@
 --
 -- v6 变更：新增 event_votes（每设备/档案对每个事件的一票）与 event_stats（跨用户聚合增量）；
 --           v5 数据库首次打开时自动补齐两张表并把 profile.eventVotes 迁出；v4 及更早存档仍废弃。
--- 用法：浏览器/本地通过 sqlite-core / store_server 的 ensure_schema 初始化，
---       hosted 在 server/api_v1.py 启动时执行。
+-- 用法：本地通过 tools/store_server.py 的 ensure_database 初始化（serve.py 启动时调用），
+--       hosted 在 server/api_v1.py 启动时执行（ADR-0109 后已无 JS 端 SQLite/sql.js 实现）。
 
 PRAGMA foreign_keys = ON;
 

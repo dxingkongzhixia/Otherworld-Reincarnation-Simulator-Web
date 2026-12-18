@@ -175,74 +175,57 @@
 
 ---
 
-## 0. 当前结论
-
-项目分为两个阶段：
+## 0. 当前结论（2026-12-18，ADR-0109 后）
 
 ```text
-v1：APK 逆向 + 网页复刻       已完成，继续保持可玩
-v2：结构化、在线服务、插件、AI 预留   设计完成，P0-0～P0-4 + P4 + P5（入口桥接/双写/v4/local/remote 主存储/经验雨持久化/file:// 默认 v4/http 默认 local + M6 镜像收窄 + app 拆分与 checkpoint 接入 + 旧 engine/meta 副本删除）+ P6 API v1 + 安全加固（Cookie/CSRF 持久化限速与锁定/清理/IP 白名单）+ P7 + P8 插件（含正式入口）+ P9 reverse-kit（含 IL2CPP/反汇编/字符串包装命令）+ P10 运维（含健康巡检/告警模板）+ P11 AI Provider 第一部分（边界契约/预留接口/门禁；第二部分暂缓）已完成
+v1：APK 逆向 + 网页复刻                 已完成，可玩
+v2：结构化、存储、在线服务、插件、AI 预留   已完成并收敛为「两模式 + v6 单一 Schema」
 ```
 
-当前没有在 v2 设计阶段修改游戏代码、原始 APK、生成数据或正式存档。
+- **现行存储（ADR-0106/0107/0108/0109）**：只保留 **local 一键启动**（`start-local.bat/.sh` → `serve.py` → `LocalSqliteStore`，无系统 Python 时用 `vendor/python/` 内置运行库，落 `saves/isekai-v5.db`，schema v6）与 **remote**（`?store=remote` → `RemoteSqliteStore` → `server/api_v1.py`）。v1/v4 存储、browser/IndexedDB 模式、sql.js、FallbackStorePort、双写观察与模式记忆均已删除。
+- **Schema v6**：`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}`；`lives`/`life_events`/`save_revisions`/`event_votes`/`event_stats`（hosted 另有认证表）；v5 库首开自动迁移，v4 及更早拒绝。
+- **前端/玩法**：Preact 渐进组件化 P0～P5 完成（ADR-0090～0097）；原版 UI 贴图/字体/音频触发/屏幕适配/桌面多栏/世界选择页/天赋页等已对齐（ADR-0077～0105）；RNG 为 Unity Mono `System.Random` 等价实现（ADR-0098）；作者开关/事件赞踩按 APK 修正（ADR-0104/0105）。
+- **门禁**：fast 31 步 / full 54 步，2026-12-18 本机实测全绿（见 `docs/TESTING.md`）。远端 `main` 基线 `0527b3d6`（CI success）。
+- 下文 §2～§8 中出现的 standalone/browser、`?store=v4`、`?dualwrite=1`、v1→v4 迁移、33/33 等均为历史阶段记录，以顶部最新口径与本段为准。
 
-**项目定位与搁置决定（2026-12-14，用户确认）**：这是一个同人复刻/研究项目。上面列出的已完成范围
-即交付主线；以下剩余项对同人项目**非必要，已搁置**，不再作为主线待办，未来需要时再单独开：
-P11 AI 后续（路由/真实适配器/审计/UI/成本告警）、`remote` 默认晋升、彻底删除镜像代码与
-`?dualwrite=1` 观察模式去留、多节点分布式限速/锁定与 `--trusted-proxy`/设备指纹/验证码/TLS-HSTS
-及真实 Linux/Caddy/systemd 演练、插件签名/来源校验/崩溃隔离/全量限流/`ui.register` slot/storage
-跨刷新持久化、真实 APK 上的 Il2CppDumper/反汇编执行证据。
+**项目定位与搁置决定（同人项目）**：已交付范围即主线；以下剩余项**非必要，已搁置**，不再作为主线待办：
+P11 AI 后续（路由/真实适配器/审计/UI/成本告警）、多节点分布式限速/锁定、设备指纹/验证码/TLS-HSTS 真实演练、插件签名/来源校验/崩溃隔离/`ui.register` slot/storage 跨刷新持久化、真实 iOS/Android 真机安全区烟测。
 
 ---
 
-## 1. 必读文档顺序
+## 1. 必读文档顺序（2026-12-18）
 
-1. `AGENTS.md`
-2. `docs/HANDOVER.md` —— v1 复刻现状和历史逆向结论
-3. `docs/human/V2-FINAL-DESIGN-STATUS.md` —— v2 设计总览
-4. `docs/human/V2-DEVELOPMENT.md` —— v2 总体架构
-5. `docs/human/V2-CONTRACTS.md` —— Runtime / StorePort / SaveSnapshot
-6. `docs/human/V2-SCHEMA-V4.md` —— SQLite schema v4
-7. `docs/human/V2-API-V1.md` —— 在线 API v1
-8. `docs/human/V2-API-SECURITY-PLUGIN.md` —— 账号安全和插件协议
-9. `docs/human/V2-AI-PROVIDER.md` —— AI Provider 边界（预留路由/契约/凭证/配额/不进存档；P11 第一部分）
-10. `docs/human/V2-SQLITE-WASM-VALIDATION.md` —— file:// SQLite WASM 验证矩阵
-11. `docs/human/V2-MIGRATION-V3-V4.md` —— 数据迁移协议
-12. `docs/human/V2-STOREPORT-COMPAT.md` —— 旧 Store 兼容层
-13. `docs/human/V2-MIGRATION-OPS-UX.md` —— 代码迁移、运维、导入导出 UX
-14. `docs/human/V2-CONTRACT-CHECK.md` —— 契约门禁
-15. `docs/human/V2-TEST-GATES.md` —— 总测试门禁
-16. `docs/decisions/` —— ADR-0001 至 ADR-0083
-17. `docs/ai/V2-CONTEXT.md` —— AI 工作规则
+1. `AGENTS.md` —— 项目规则/红线
+2. `docs/HANDOVER.md` 顶部 —— 最新交接
+3. `docs/INDEX.md` —— 导航
+4. `docs/ARCHITECTURE.md`、`docs/SAVE-FORMAT.md`、`docs/TESTING.md` —— 现行架构/存档/测试（权威活文档）
+5. `docs/decisions/` —— ADR-0001 至 ADR-0109（最新 0106～0109 为存储收敛/两模式/内置运行库）
+6. `docs/ai/V2-CONTEXT.md` —— AI 工作规则（已对齐当前口径）
+7. 历史设计记录（仅供追溯，顶部均有 ADR-0109 历史提示）：`docs/human/V2-*.md`（V2-FINAL-DESIGN-STATUS / V2-DEVELOPMENT / V2-CONTRACTS / V2-SCHEMA-V4 / V2-API-V1 / V2-API-SECURITY-PLUGIN / V2-AI-PROVIDER / V2-SQLITE-WASM-VALIDATION / V2-MIGRATION-V3-V4 / V2-STOREPORT-COMPAT / V2-MIGRATION-OPS-UX / V2-CONTRACT-CHECK / V2-TEST-GATES）
 
 ---
 
 ## 2. v2 已冻结的关键决定
 
-### 运行模式
+### 运行模式（已由 ADR-0109 收敛为两模式；以下为历史设计，现行口径见顶部）
 
 ```text
-standalone/file://
-  SQLite WASM + IndexedDB
-
-local
-  tools/serve.py + 原生 SQLite
-
-hosted
-  HTTPS API + 服务器 SQLite
+（历史）standalone/file:// → SQLite WASM + IndexedDB     ← 已删除
+local  → 一键启动 start-local.bat/.sh → tools/serve.py → LocalSqliteStore（同源 RPC）
+remote → ?store=remote → RemoteSqliteStore → server/api_v1.py（hosted SQLite）
 ```
 
 不做桌面客户端，主入口是浏览器。
 
-### 存档
+### 存档（以下为原则；现行实现为 v6 单一 Schema，见 `docs/SAVE-FORMAT.md`）
 
-- SQLite 是主存档格式；
+- SQLite 是主存档格式（v6：`save_state.data_json` + `lives`/`life_events`/`save_revisions`/`event_votes`/`event_stats`）；
 - JSON 只用于调试、交换和迁移；
-- localStorage 不保存游戏数据，只允许极小运行缓存；
-- 本地和在线存档相互独立；
-- 本地 v1 → v4 自 ADR-0057 起在 `file://` 自动导入（带备份与一键回滚）；跨设备/在线仍使用导入、导出、覆盖进行人工迁移；
+- localStorage 不保存游戏数据/凭证，只允许极小运行缓存与非敏感 UI 提示位；
+- 本地和在线存档相互独立；旧 v1/v4 本地库与 browser IndexedDB 存档已按 ADR-0106/0107/0109 放弃，v5 库首开自动迁 v6；
+- 跨设备/在线使用导入、导出、覆盖进行人工迁移；
 - 在线写入使用 revision 冲突检测，不自动合并；
-- 经验雨以 `awardRain` 进入 SaveSnapshot，逐球入账必须原子且幂等，导出包含 award 表。
+- 经验雨以 `awardRain` 进入 v6 `save_state.data_json`，逐球入账原子且幂等，local 导出包含投票/奖励状态。
 
 ### 身份
 
@@ -1378,80 +1361,32 @@ node tools/e2e_award.mjs
 
 ---
 
-## 7. 主线仓库与本地研究参考
+## 7. 主线仓库与本地工作区（2026-12-18）
 
-从 2026-12-14 起，**GitHub 远程仓库是 v2 的唯一主线和后续任务主工作区**：
+- 远端主线：`https://github.com/dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web`（`main`，基线 `0527b3d6`）。
+- **本地完整研究工作区**（含 APK/解包/逆向/素材/`web/assets`，无 `.git`）：`D:\dshWork\isekai-rebirth-simulator-full-20261214`。研究资源不入库，`source/`、`unpacked/`、`reverse/`、`assets/`、`saves/`、`web/assets/`、`web/data/spine.js`、`docs/shots/`、`_tmp/` 等由 `.gitignore` 与 `tools/repo_guard.py` 保护。
+- `D:\dshWork\isekai-rebirth-simulator` 只是空的旧目录（仅 `docs/shots/web`），不要在其中开发。
+- 旧的 `D:\dshWork\isekai-rebirth-simulator-web` clone 已不存在。
+- 公开资源边界由 `AGENTS.md`、`.gitignore`、`tools/repo_guard.py`、`docs/OPEN-SOURCE-ASSETS.md` 控制；文字数据（`data/`、`web/data/*.js` 除 spine）与 `vendor/python/` 运行库压缩包允许提交。
 
-```text
-https://github.com/dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web
-```
+### 7.1 本机环境与推送/CI 核查（2026-12-18 实测）
 
-本地 clone 后，默认在 clone 目录中执行开发、测试、提交和推送。
-
-完整研究项目 `D:\dshWork\isekai-rebirth-simulator` 仅作为本地参考资料：
-
-```text
-source/       原始 APK
-unpacked/     APK 解包物
-reverse/      原始逆向产物
-assets/       本地研究素材
-saves/        本地运行存档
-```
-
-这些内容不得自动复制、提交或推送到主线仓库。需要参考原始数据时，必须明确记录来源和必要性。
-
-主线仓库地址：
-
-```text
-https://github.com/dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web
-```
-
-主线仓库的公开资源边界由 `AGENTS.md`、`.gitignore`、`tools/repo_guard.py` 和 `docs/OPEN-SOURCE-ASSETS.md` 共同控制。原则上排除：
-
-```text
-source/
-unpacked/
-reverse/
-assets/
-data/
-web/assets/
-web/data/
-saves/
-```
-
-完整研究项目换机包只在本地 `_staging` 保存，不要推送到公开仓库。
-
-### 7.1 本机环境与 CI 核查（换会话别重新摸一遍）
-
-- **测试依赖在仓库之外**：`D:\dshWork\_tmp\e2e`（puppeteer-core）、`_tmp\contract-check`（ajv）、
-  `_tmp\sqlite-wasm-validation`（sql.js + fake-indexeddb）、`_tmp\api-v1\pylibs`（argon2-cffi）。
-  `_tmp` 随时可能被整体删除，缺了就按项目 `AGENTS.md` §4 重装，**不要**装进仓库内（会撞资源守卫）。
-- Chrome 在 `C:\Program Files\Google\Chrome\Application\chrome.exe`，浏览器测试跑 headless。
-  端口占用只按端口定位 PID 再杀（`8896`–`8905`），**不要**全局 `Stop-Process node/python`——
-  误杀过用户自己的 `mcp-for-blender` python 进程。
-- 本机没有 `gh` CLI；`web_fetch` 打 `api.github.com` 会证书失败。查 CI 用 PowerShell：
-
-  ```powershell
-  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-  Invoke-RestMethod -Headers @{ 'User-Agent' = 'dsh-check'; 'Accept' = 'application/vnd.github+json' } `
-    -Uri 'https://api.github.com/repos/dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web/commits/<sha>/check-runs'
-  ```
-
-  push 触发的是 `fast-gate`（应 success）；`full-gate` 在 push 上是 **skipped**，那是设计如此
-  （只手动 dispatch），别当成失败，也别为了好看把它接进 push。
-- `git push` 偶发 `408` / `502`（远端挂断，不是本地问题），按 20 秒间隔重试即可推上。
-  推完用 `git ls-remote origin main` 确认真落上去了——失败的那次里 git 也会打印
-  `Everything up-to-date`，那句话不可信。
-- `tools/check.mjs` 的报告落在仓库内 `_tmp\check\`（已 gitignore），提交前 `git status` 里不该有它。
+- **测试依赖在项目外** `D:\dshWork\_tmp`：`e2e`（puppeteer-core）、`contract-check`（ajv/ajv-formats）、`sqlite-wasm-validation`（fake-indexeddb；sql.js 已无运行时消费者）、`api-v1\pylibs`（argon2-cffi）。缺了就按 `docs/TESTING.md §1.1` 重装，**不要**装进仓库内。
+- Chrome：`C:\Program Files\Google\Chrome\Application\chrome.exe`（headless）；`tools/paths.mjs` 可用环境变量覆盖。端口占用只按端口定位 PID 再处理，不要全局杀 node/python。
+- **`gh` CLI 可用**（已登录 `dxingkongzhixia`）：查看远端提交/CI 用 `gh api repos/dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web/commits` / `.../actions/runs`；本机 `git fetch/push` 直连 github.com 不通，推送用 `gh api` 的 Git Data API（base_tree + blob + commit + PATCH ref，模板见 `_tmp/push_*.py`），或临时 clean clone + 白名单同步。提交前 `python tools/repo_guard.py --staged`。
+- CI：push 触发 `fast-gate`（ubuntu）与 `embedded-python-windows`（windows）两个 job，应 success；`full-gate` 只在 `workflow_dispatch` 且 `inputs.full=true` 时运行，普通 push 上 skipped 是设计如此。
+- 本地验证：`node tools/check.mjs --json`（fast 31 步）、`node tools/check.mjs --all --json`（54 步）；报告落在 `_tmp/check/`（已 gitignore）。
+- 推送后核对本地受控文件与远端 `main` 一致（逐 blob SHA 比对，本地应 diff 0 / missing 0）。
 
 ---
 
-## 8. 接手时的标准回复
-
-接手后先回复：
+## 8. 接手时的标准回复（2026-12-18）
 
 ```text
-已读 HANDOVER-V2.md。GitHub 远程仓库是主线；v2 的 P0-0～P0-4 + P4 + P5（入口桥接 + 双写观察 + v4/local/remote 主存储 + 经验雨持久化 + 默认 v4 迁移确认/备份报告 + `file://` 默认 v4、`http(s)` 默认 local v4（ADR-0061；serve.py 同源 RPC）+ M6 镜像收窄（v4 主路径不再写 legacy，`?dualwrite=1` 观察模式保留镜像）+ app 拆分/checkpoint 接入/旧 engine-meta 副本删除（ADR-0062））+ P6 API v1 + 安全加固（CORS/限速/审计 + HttpOnly Cookie + CSRF + 回显 Origin 收紧 + 登录失败锁定 + SQLite 持久化限速/锁定与清理 + refresh 两档 CSRF 自举 + 可选 IP 白名单，ADR-0064）+ P7 + P8 插件（含正式入口，ADR-0063）+ P9 reverse-kit（含 IL2CPP/反汇编/字符串包装命令）+ P10 运维（含健康巡检/告警模板与 runbook，ADR-0065）+ **P11 AI Provider 第一部分（AI 边界契约 + 预留接口 + fast-gate 门禁，ADR-0060；不实现玩家 AI、不接路由；第二部分已决定暂缓，只保留扩展接口）** + 统一 check 门禁 + 开源资源守卫/恢复已完成；hosted 会话凭证不在 localStorage（ADR-0058），可带凭证面收紧（ADR-0059）；仍未做项（remote 默认晋升、彻底删除镜像代码、多节点分布式限速/锁定、设备指纹/验证码/TLS-HSTS 与真实 Linux 演练、P11 其余、插件签名/崩溃隔离等）已按同人项目定位**搁置**，不作为主线待办；下一步先看远程 `main` 最新提交和 CI，再按仓库文档继续，不覆盖本地研究目录。
+已读 AGENTS.md / docs/HANDOVER.md 顶部 / docs/HANDOVER-V2.md / docs/ARCHITECTURE.md / docs/SAVE-FORMAT.md / docs/TESTING.md。
+当前口径：ADR-0109 两模式（local 一键启动 start-local.bat/.sh → serve.py → LocalSqliteStore，无系统 Python 时用 vendor/python 内置运行库；remote ?store=remote → RemoteSqliteStore → server/api_v1.py），Schema v6（db/schema-v6.sql），v1/v4/browser/IndexedDB 已删除。
+本地工作区 D:\dshWork\isekai-rebirth-simulator-full-20261214（无 .git），远端 main 基线 0527b3d6，CI success；fast 31/31、full 54/54 已实测 PASS。
+AI 只保留边界门禁、不接路由；其余搁置项按同人项目定位不再作为主线待办。下一步按用户指示进行，先看远端 main 最新提交与文档。
 ```
 
-然后读取对应 v2 文档和 ADR，再开始行动。
+然后读取对应文档和 ADR，再开始行动。

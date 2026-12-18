@@ -1,9 +1,9 @@
-# 美术优化交接文档（给下一位 GPT）
+# 美术优化交接文档
 
-- 日期：2026-12-17
+- 日期：2026-12-17 初稿，2026-12-18 对齐 ADR-0109（两模式 + v6）
 - 工作区：`D:\dshWork\isekai-rebirth-simulator-full-20261214`（本地完整研究工作区，**无 `.git`**）
 - 现状：玩法/组件/测试基线已闭环；下一阶段目标是在现有「原版美术主题 + 程序化兜底主题」上做视觉优化。
-- 重要约定：**暂不推送到 GitHub 远端**；不要初始化/改写 git 历史，除非用户明确要求。
+- 远端同步：ADR-0077～0109 已提交并推送 GitHub `main`（2026-12-18 基线 `0527b3d6`，CI success）；改完是否推送以用户指示为准，不要自行 `git init` 或改写 git 历史。
 
 ---
 
@@ -20,21 +20,22 @@
    - `ADR-0084/0085/0086/0087/0088/0089` 屏幕适配、桌面多栏、世界选择美术、主页/天赋页/礼包对齐
    - `ADR-0090～0097` Preact 渐进迁移（美术改动要避免破坏组件边界）
    - `ADR-0099/0100` WorldCutTo 逐帧坐标、`update_milestones` 直接写色与 Text Outline 描边
+   - `ADR-0103` AI 超分游玩/结算贴图（`web/assets/ai-hq/`）与行卡布局；`ADR-0104/0105` 作者三角开关与事件赞/踩
 6. `docs/OPEN-SOURCE-ASSETS.md`（资源边界与恢复流程）
-7. `docs/TESTING.md`（门禁与各浏览器测试断言）
+7. `docs/TESTING.md`（门禁与各浏览器测试断言）、`docs/ARCHITECTURE.md`（现行两模式/v6 架构）
 
 ---
 
 ## 1. 红线（必须遵守）
 
-1. **`file://` 双击可玩**：无构建、无 ES Module、无 CDN、无网络依赖；全部 `web/*.js` 保持经典脚本 IIFE；Preact 10.29.8 + hooks + htm 3.1.1 仅用 `web/vendor/` 本地 UMD。
+1. **无构建前端**：无打包器、无 ES Module、无 CDN；全部 `web/*.js` 保持经典脚本 IIFE；Preact 10.29.8 + hooks + htm 3.1.1 仅用 `web/vendor/` 本地 UMD。入口是 `start-local.bat/.sh` → `serve.py`（local，ADR-0109）；直接 `file://` 只显示静态指引，测试夹具用 `file://` + `?localBase=` 钩子。
 2. **不修改 `source/`**；**不要手改 `web/data/*.js`**（由 `tools/build_web_*.py` 生成；这是文字数据，不是美术资源，但同样别手改）。
 3. **不提交游戏资源**：`web/assets/`、`web/data/spine.js`、`source/`、`unpacked/`、`reverse/`、`assets/`、`docs/shots/`、`_tmp/` 等都在 `.gitignore`。提交前跑 `python tools/repo_guard.py --staged`（本机无 `.git` 时按文档/白名单同步流程走）。
 4. **保留双主题**：
    - 原版主题只作用于 `html.ui-art-ready`（由 `web/resource-loader.js` 在关键贴图探测 + 字体加载成功后加类）；
-   - `html:not(.ui-art-ready)` 的**程序化兜底主题必须一直可玩**（`tools/test_fallback_mode.mjs` 会检查，禁止破坏 fallback 样式/文字按钮可见性/不让 fallback 额外请求字体）。
+   - `html:not(.ui-art-ready)` 的**程序化兜底主题必须一直可玩**（禁止破坏 fallback 样式/文字按钮可见性/不让 fallback 额外请求字体；`tools/test_m4_ui.py` 有 `html.ui-art-ready` 作用域静态断言，`tools/test_resource_chain.mjs` 覆盖占位图/兜底横幅；原 `test_fallback_mode.mjs` 已随 browser 模式删除，缺资源场景需人工核对）。
 5. **保留 DOM 契约**：所有 `id` / class / `data-*` / `data-sfx` / `aria-*` 被组件与测试依赖（见 `tools/test_screen_adaptation.mjs`、`test_restoration_*`、`e2e*.mjs`、`test_m4_ui.py`）。样式优化不能改名/删节点。
-6. **不要重渲染外部模块更新的节点**：AppShell 壳只首次渲染；`resume` 文案、storage badge、云端账号条、人生流水、弹窗文本、loading 进度由外部模块命令式更新（`web/app.js`、`web/app/save-transfer.js`、`web/store-mode.js`、`web/app/store-conflict.js`、`web/remote-auth.js`、`web/app/ui.js` 等）。
+6. **不要重渲染外部模块更新的节点**：AppShell 壳只首次渲染；`resume` 文案、storage badge、云端账号条、人生流水、弹窗文本、loading 进度由外部模块命令式更新（`web/app.js`、`web/app/save-transfer.js`、`web/app/store-conflict.js`、`web/remote-auth.js`、`web/app/ui.js` 等）。
 7. **非托管命令式容器**不能被 Preact 更新清掉：`#log` 的 SimpleBar `.simplebar-content`（Preact LogView root）、`#bd-stage` 内 Spine canvas、`#bd-gifts` 礼物网格、`#award-stage` 雨球、`#st-fly-layer` 飞行层、`#bd-gift-panel` 等。
 8. **不要恢复 12+ 适龄提示入口/弹层**（已按用户要求移除：`#btn-age-tips`/`#age-tips-panel` 不存在，测试断言如此）；健康游戏忠告启动页保留。
 9. **relay 由项目开发者 d星空之下长期提供**，不是临时依赖；本机无推送权限/网络直连不稳定时不要擅自改 relay 地址。新增资源必须遵循「先上传 relay（或 APK 离线恢复路径）→ 再更新 `resource-manifest.json`」；**不要直接把未上传的文件加进 manifest**，否则 `restore_assets.py --verify` / full-gate 会失败。
@@ -44,12 +45,13 @@
 
 ## 2. 当前基线与工具环境
 
-- fast gate：`node tools/check.mjs --json` → **33/33 PASS**
+- fast gate：`node tools/check.mjs --json` → **31/31 PASS**（2026-12-18 实测）
+- 全量门禁：`node tools/check.mjs --all --json` → **54/54 PASS**（2026-12-18 实测，含浏览器/hosted）
 - 屏幕适配：`node tools/test_screen_adaptation.mjs` → **137/137 PASS**
   （桌面 1366×768 / 1024×768 / 1920×1080、手机 390×844、异型屏 393×852、横屏 844×390；安全区用 CDP `Emulation.setSafeAreaInsetsOverride` 验证真实 `env(safe-area-inset-*)`）
-- 最近通过的浏览器流程：`e2e.mjs`、`e2e_v4.mjs`、`e2e_local.mjs`、`e2e_run.mjs`、`e2e_media.mjs`、`e2e_meta.mjs`、`e2e_award.mjs`、`test_restoration_play_ui.mjs`、`test_restoration_intro_ui.mjs`、`test_restoration_audio_triggers.mjs`、`test_restoration_worldcut.mjs`、`test_restoration_strengthen.mjs`、`test_restoration_bond_ui.mjs`、`test_fallback_mode.mjs`、`test_plugin_entry.mjs`、`test_store_mode.mjs`、`test_local_entry.mjs`、`test_v4_entry.mjs`
+- 当前浏览器流程（均在 `check.mjs --all`）：`e2e.mjs`、`test_screen_adaptation.mjs`、`test_restoration_play_ui.mjs`、`test_restoration_intro_ui.mjs`、`test_restoration_audio_triggers.mjs`、`test_restoration_worldcut.mjs`、`test_restoration_strengthen.mjs`、`test_restoration_bond_ui.mjs`、`e2e_meta.mjs`、`e2e_gift.mjs`、`e2e_local.mjs`、`test_resource_chain.mjs`、`test_resource_cache_protocols.mjs`、`test_local_entry.mjs`、`test_remote_entry.mjs`、`test_hosted_browser.mjs`、`test_plugin_host.mjs`、`test_plugin_manager_ui.mjs`、`test_plugin_entry.mjs`
 - 测试依赖：`puppeteer-core` 在 `D:\dshWork\_tmp\e2e`；Chrome 在 `C:\Program Files\Google\Chrome\Application\chrome.exe`
-- 本地改动状态：ADR-0093～0102 及相关改动**已在本地，未提交/未推送**。
+- 本地改动状态：截至 2026-12-18 本地工作区与远端 `main`（`0527b3d6`）一致，无未推送改动。
 
 ### 本地预览
 
@@ -57,10 +59,10 @@
 python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db
 ```
 
-- 打开 `http://127.0.0.1:8899/?store=v1&intro=0`（桌面建议 Ctrl+F5 强刷）
+- 打开 `http://127.0.0.1:8899/?intro=0`（桌面建议 Ctrl+F5 强刷；local 默认模式，无需 `?store=` 参数）
 - `?intro=0` 跳过启动流程；`?intro=1` 强制启动流程；`?fast=1` 跳过 0.4s 推进闸门、WorldCutTo、加速经验雨/对话隐藏等（**仅测试钩子**）
-- `file://.../web/index.html?store=v1&intro=0&fast=1` 可直接验证双击模式
-- 默认存档：`file://` → v4 IndexedDB；`http(s)` → local v4；`?store=v1` 强制旧 v1 路径（测试用）
+- 直接 `file://` 打开只显示 `#file-blocked` 静态指引；做 file:// 夹具时带 `?localBase=http://127.0.0.1:<port>`（`tools/lib/test-local-store.mjs` 的做法）
+- 默认存档：local → SQLite v6（`saves/isekai-v5.db`，文件名沿用）；remote → `?store=remote` + hosted API；旧 `?store=v1|v4|browser` 一律回落 local
 - 页面状态：不要用旧会话的临时服务假设，测试脚本大多自起临时端口；改完样式请用 `test_screen_adaptation` 和对应 E2E 复核
 
 ---
@@ -96,13 +98,13 @@ python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db
 
 - `web/resource-loader.js`：探测关键 UI 贴图（约 21 张）与字体 `Isekai PingFang`，全部通过后才给 `<html>` 加 `ui-art-ready`；另处理 `--asset-*` 等资源变量和失败事件。
 - `web/fallback.js`：数据/资源缺失时给出 `fallback-banner`、图片兜底；fallback 模式下不应额外请求 `web/assets` 字体。
-- `web/style.css` 的兜底主题依赖 `html:not(.ui-art-ready)`；`test_fallback_mode.mjs` 会让资源缺失并断言主页 CSS 标题/菜单标签/按钮可见尺寸/完整走完简易模式。
+- `web/style.css` 的兜底主题依赖 `html:not(.ui-art-ready)`；`tools/test_m4_ui.py` 校验隐藏文字/图片文字规则都带 `html.ui-art-ready` 前缀；改兜底主题时人工以资源缺失方式核对主页/菜单/按钮可读与简易模式。
 - 原版字体：`web/assets/fonts/pingfang_bold.ttf`（`@font-face "Isekai PingFang"`，仅 `html.ui-art-ready` 启用）；由 `tools/extract_font.py` 提取。
 
 ### 3.4 资源与资产工具
 
-- 本地美术资源在 `web/assets/`（**ignored，不提交**）：当前 155 张 PNG + 字体 + 8 音频 + 3 个 Spine 文件（共 167 个本地文件）。
-- `resource-manifest.json` 当前 **168 文件**（1 `web/data/spine.js` + 155 PNG + 1 字体 + 8 音频 + 3 spine；`source` 为 `apk:*` / `generated:*`）。
+- 本地美术资源在 `web/assets/`（**ignored，不提交**）：155 张原版 PNG + 34 个 `ai-hq/` 超分变体（33 PNG + `xiuxian_paper.webp`）+ 字体 + 8 音频 + 3 个 Spine 文件。
+- `resource-manifest.json` 当前 **202 文件**（1 `web/data/spine.js` + 155 PNG + 34 `ai-hq` 超分变体 + 1 字体 + 8 音频 + 3 spine；`ai-hq` 为 `source=generated:ai-hq-upscale`、无 `apkSource`，仅 relay 恢复；ADR-0103）。
 - `tools/ui_textures.py`：显式贴图映射（12 组：`common(8), home(9), world(16), attrs(22), talents(14), play(36), strengthen(23), bond(34), giftcode(7), loading(5), worldcut(3), xiu_hud(8)`，唯一 155 张）：
   - `python tools/ui_textures.py --list`
   - `python tools/ui_textures.py --check`
@@ -117,7 +119,7 @@ python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db
   - `python tools/restore_assets.py --verify`
   - `python tools/restore_assets.py --from-apk [--apk ...]`（离线自包含恢复）
   - 清单重建：`python tools/restore_assets.py --write-manifest`（**仅当资源已在本地且已同步 relay/APK 后**）
-  - relay 基址：`https://relay.strongholdprotocolcsym.top:51695`（镜像 `resource-manifest.json` 168 文件）；上传/镜像操作请参考 ADR-0080/0082 与维护者约定，不要随便覆盖。
+  - relay 基址：`https://relay.strongholdprotocolcsym.top:51695`（镜像 `resource-manifest.json` 全部 202 文件）；上传/镜像操作请参考 ADR-0080/0082/0103 与维护者约定，不要随便覆盖。
 - 原始纹理清单：`assets/textures/manifest.tsv`（219 条）；原始实机截图 `docs/shots/*.png`（1440×2560 竖屏）；当前网页截图参考 `docs/shots/web/*.png`。
 
 ---
@@ -136,10 +138,10 @@ python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db
 | 游玩 Play | `play-screen.js`、`log-view.js`、`play.js`、`style.css` 游玩层 | 明亮主题；`fantasy_bg/XiuxianBg` 背景、`fantBg/titlebg/cloud`；HUD 双套同名贴图（魔幻绿/修仙 `xiu_*` 米色）；卷轴 `fantasy_content/xiuxian_content`；行卡 `conmitbg/boxbgnobtn/boxxiuxian`；行内选项 `click_btn/xiuxian_button`（魔幻/修仙不同描边色）；作者开关/面板、delta 行、三角、行裁剪/SimpleBar | 行卡纹理拉伸/九宫格观感、长文本换行、选项 hover/点击态、当前行高亮；**`#log`/`.simplebar-content` 是 SimpleBar+Preact 托管边界，不要包 wrapper、不要清空 innerHTML**；行内选项 DOM 契约见 `test_restoration_play_ui` |
 | 结算 / 死亡 Death | `play-screen.js` `DeathScreen`、`style.css` DeathAnimator | `Lose_death/Win_death/Stele`；`DeathAnimator` 纯 CSS 覆盖层：败 4.2s / 胜 2.8s，可点击跳过；`sharelife.png`/`returnlife.png` 文字烘焙在图中；兜底模式按钮显示文字并带 Outline | 死亡动画层次/粒子、结算面板排版；保留 `#screen-death`、`#death-anim`、`#btn-share`、`#btn-again`、`#death-summary`、`#death-share-status` 及动画时序测试 |
 | 灵魂强化 Strengthen | `strengthen-screen.js`、`strengthen-fx.js`、`meta-ui.js`、`style.css` 强化层 | `UpdateBg/TitleBgNoLine/ProgressBar*`、四属性 `Power/Wisdom/Physique/Family`、`UndateExpUi_1/2`、`absorb/exp_ball/JiyuanTextW/G/JiyuanTextG/Waward/Gaward`；`absorb_anim` 4.0s、`play_fly` 1.0s、四属性浮动、经验雨球贝塞尔+脉动、长按/重置提示 | 强化页层次/动效节奏、雨球与吸收曲线观感；`#award-stage`/`#st-fly-layer` 是非托管容器（`strengthen-fx.js` 逐帧写 transform），不要被组件重渲染清空 |
-| 灵魂羁绊 Bond | `bond-screen.js`、`meta-ui.js`、`spine.js`、`style.css` 羁绊层 | `RoleContentBg/RoleShadow` 舞台、`FriendsShipGold*`、`BaiName`、`LockRole`、`TalkBtn/GiftBtn`、`ProgressHeart`+`Level5/15/20`、`ProgressLine*`、`GivrGiftTips`；14 个礼物图标（`--gift-icon` 变量）；Spine 立绘超采样 `min(3,max(2,dpr×1.25))`+LINEAR/mipmap，待机/聊天送礼/换动作动画；底部礼物面板 7×2 网格 | **已知视觉近似**：未达里程碑心形用 `opacity:.8; filter:grayscale(1) brightness(.42)` 近似原版 `Image.color=(0.35,0.35,0.4,0.8)` 乘色，可研究更精确的 CSS 乘色方案；面板背景/对话面板出现隐藏动画可继续对齐；`#bd-stage` canvas、`#bd-gifts` 网格非托管；`file://` 下 WebGL 本地图片纹理跨源失败会降级静态头像（预期行为，不要改回导致报错） |
+| 灵魂羁绊 Bond | `bond-screen.js`、`meta-ui.js`、`spine.js`、`style.css` 羁绊层 | `RoleContentBg/RoleShadow` 舞台、`FriendsShipGold*`、`BaiName`、`LockRole`、`TalkBtn/GiftBtn`、`ProgressHeart`+`Level5/15/20`、`ProgressLine*`、`GivrGiftTips`；14 个礼物图标（`--gift-icon` 变量）；Spine 立绘超采样 `min(3,max(2,dpr×1.25))`+LINEAR/mipmap，待机/聊天送礼/换动作动画；底部礼物面板 7×2 网格 | **已知视觉近似**：未达里程碑心形用 `opacity:.8; filter:grayscale(1) brightness(.42)` 近似原版 `Image.color=(0.35,0.35,0.4,0.8)` 乘色，可研究更精确的 CSS 乘色方案；面板背景/对话面板出现隐藏动画可继续对齐；`#bd-stage` canvas、`#bd-gifts` 网格非托管；`file://` 测试钩子下 WebGL 本地图片纹理跨源失败会降级静态头像（预期行为，不要改回导致报错） |
 | 礼包码 Giftcode | `app-shell.js`/`ui.js`、`style.css` 礼包层 | `dcd1b1fe…` 背景、`ActivationBg/InputTextBg/GiftYesBtn/XXX/ReturnUpBtn`、提示/失败状态；成功 2s 后自动关闭 | 输入框/按钮焦点态、结果提示层次；保留 `#gift-input`、`#btn-gift-send`、`#gift-result` 等契约 |
 | 加载 / 健康游戏 / 启动 | `app-shell.js` `AdviceScreen`/`LoadingScreen`、`ui.js` | `AdvicePage` 3.0s 健康游戏文案图 → `LoadingPage` 0.4s+2.0s+0.3s（`LaadingAuido` + 进度条/百分比）→ Start；`?intro=0` 跳过、webdriver 默认跳过；12+ 相关已删 | 进度条/加载背景质感；不要恢复 12+ 入口；启动时序测试 `test_restoration_intro_ui.mjs` 会断言中间态/100%/静音按钮 |
-| 存档/迁移/冲突/云端/插件面板（网页附加） | `app-shell.js` 弹窗、`save-transfer.js`、`store-mode.js`、`store-conflict.js`、`remote-auth.js`、`plugins/plugin-entry.js`、`style.css` | 功能已有，视觉偏工程 UI；SimpleBar 增强迁移/导入/冲突预览 `pre`；云端账号条 `#remote-account` 登录后常驻 | 可统一成与游戏一致的卡片/按钮视觉，但**不要改功能/DOM id/隐藏逻辑/CSRF/存储流程**；SimpleBar 的 `.simplebar-content` 结构不要破坏 |
+| 存档/迁移/冲突/云端/插件面板（网页附加） | `app-shell.js` 弹窗、`save-transfer.js`、`store-conflict.js`、`remote-auth.js`、`plugins/plugin-entry.js`、`style.css` | 功能已有，视觉偏工程 UI；SimpleBar 增强迁移/导入/冲突预览 `pre`；云端账号条 `#remote-account` 登录后常驻 | 可统一成与游戏一致的卡片/按钮视觉，但**不要改功能/DOM id/隐藏逻辑/CSRF/存储流程**；SimpleBar 的 `.simplebar-content` 结构不要破坏 |
 
 ### 场景中当前未被引用的贴图（供参考，不要盲目加）
 
@@ -157,9 +159,9 @@ python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db
 4. **`safe-area`**：`--safe-*=env(safe-area-inset-*)`；测试用 CDP 覆盖验证真实 `env()` 管线（393×852 top47/bottom34；844×390 left/right21）。真机系统 UI 显隐仍需环境验证，不要用固定 px 覆盖掉 `env()`。
 5. **WorldCutTo**：已改为 rAF 逐帧（ADR-0099），CSS 里**没有** `world-cut-fade` / `world-cut-disk-spin` / `world-cut-left-out` 等 keyframes；`tools/test_m4_ui.py` 有静态断言不要加回去；`?fast=1` 跳过过渡；`pointer-events:none` 是已知取舍。
 6. **`update_milestones`**：原版直接写颜色无补间，CSS 已移除颜色过渡；不要加回 0.2s 过渡。
-7. **Spine `file://` 降级**：Chrome `file://` 下 WebGL 上传本地图片纹理跨源受限 → `SpineView.status='failed'` 并显示静态头像；这是 `e2e_media.mjs` 断言，别当 bug 修。
+7. **Spine `file://` 降级**：Chrome `file://` 下 WebGL 上传本地图片纹理跨源受限 → `SpineView.status='failed'` 并显示静态头像；这是历史 `e2e_media.mjs` 断言（该脚本已随 browser 模式删除），但 `web/spine.js` 仍保留静态降级，别当 bug 修。
 8. **`prefers-reduced-motion`**：目前 TalentShine/WorldCutTo 有降级（隐藏扫光/过渡层）；新增动效建议一并考虑。
-9. **非原版弹窗和插件面板**：视觉统一时注意它们有各自外部脚本和焦点/键盘逻辑；不要动存储协议（v1/v4/local/remote 双路）。
+9. **非原版弹窗和插件面板**：视觉统一时注意它们有各自外部脚本和焦点/键盘逻辑；不要动存储协议（v6 两模式 local/remote）。
 10. **新增资源流程**：未经 relay/APK 同步不要改 `resource-manifest.json`；本地 `web/assets/` 改动不会进仓库，且 test_m4_ui 本地有 `_tmp/scene-full.json`/`assets/textures`/`web/assets` 时会校验 105 个场景 sprite 全覆盖与同步。
 
 ---
@@ -175,22 +177,22 @@ python tools/serve.py --port 8899 --no-open --db _tmp/preview-isekai-v5.db
 ### 必跑门禁
 
 ```powershell
-node tools/check.mjs --json                       # fast gate：33/33 PASS
+node tools/check.mjs --json                       # fast gate：31/31 PASS
+node tools/check.mjs --all --json                 # 全量门禁：54/54 PASS（约 2m20s）
 python tools/test_m4_ui.py                        # 贴图映射/manifest/主题接线/静态断言
 node tools/test_screen_adaptation.mjs             # 137/137 PASS（几何/多栏/安全区/Spine）
-node tools/test_fallback_mode.mjs                 # 兜底主题与无资源可玩
+node tools/test_resource_chain.mjs                # 资源链 local → relay → server → placeholder
 node tools/test_restoration_play_ui.mjs           # 游玩行卡/选项/死亡/结算
 node tools/test_restoration_bond_ui.mjs           # 羁绊页/礼物/心形
 node tools/test_restoration_strengthen.mjs        # 强化页/经验雨/动效
 node tools/test_restoration_audio_triggers.mjs    # 字体/心形提示/音频触发
 node tools/test_restoration_worldcut.mjs          # WorldCutTo rAF 精确几何
-node tools/e2e.mjs                                # 真实 Chromium 走完一生
+node tools/e2e.mjs xiuxian                        # 真实 Chromium 走完一生
 node tools/test_restoration_intro_ui.mjs          # 启动流程 3s+2s
-node tools/e2e_media.mjs                          # 音频/Spine/SQLite
-node tools/e2e_meta.mjs / e2e_run.mjs / e2e_award.mjs / e2e_local.mjs / e2e_v4.mjs
+node tools/e2e_meta.mjs / e2e_gift.mjs / e2e_local.mjs / test_local_entry.mjs
 ```
 
-测试脚本多数会自起临时端口和临时 DB；Chrome/puppeteer 路径见 `tools/paths.mjs`（依赖在 `D:\dshWork\_tmp\e2e`）。全量门禁 `node tools/check.mjs --all`（约 63 步）本机未完整跑，改动大时再考虑。
+测试脚本多数会自起临时端口和临时 DB（经 `tools/lib/test-local-store.mjs` 起 `store_server.py`，页面走 `file://` + `?localBase=` 或真实 `serve.py` HTTP）；Chrome/puppeteer 路径见 `tools/paths.mjs`（依赖在 `D:\dshWork\_tmp\e2e`）。完整步骤与依赖见 `docs/TESTING.md`。
 
 ### 新增/调整贴图的流程（谨慎）
 1. 确认素材在本地 `assets/textures/`（由逆向导出）或需要从 APK 提取；**不要改 `source/`**。
@@ -199,15 +201,15 @@ node tools/e2e_meta.mjs / e2e_run.mjs / e2e_award.mjs / e2e_local.mjs / e2e_v4.m
 4. 新增隐藏文字/图片按钮规则务必以 `html.ui-art-ready` 为前提，并保留 `aria-label`/文字 fallback。
 
 ### 提交/推送
-- **当前用户明确暂不推送**；本工作区无 `.git`，不要为了提交自行 `git init` 或改写远端。
-- 若未来用户要求推送：按 `docs/HANDOVER.md` 的流程用 `gh api`（已登录 `dxingkongzhixia`）或干净 clone + 白名单同步；提交前 `python tools/repo_guard.py --staged`；把 `web/assets/`、`web/data/spine.js`、`source/`、`unpacked/`、`reverse/`、`assets/`、`saves/`、`_tmp/`、`docs/shots/` 排除。
+- 本工作区无 `.git`，不要为了提交自行 `git init` 或改写远端；是否推送按用户指示。
+- 需要推送时：用 `gh api`（已登录 `dxingkongzhixia`）或干净 clone + 白名单同步到 `dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web` 的 `main`（参考 `_tmp/push_*.py` 模板）；提交前 `python tools/repo_guard.py --staged`；排除 `web/assets/`、`web/data/spine.js`、`source/`、`unpacked/`、`reverse/`、`assets/`、`saves/`、`_tmp/`、`docs/shots/`。
 
 ---
 
 ## 7. 接手后的建议第一步
 
-1. 先跑 `node tools/check.mjs --json` 和 `node tools/test_screen_adaptation.mjs` 确认基线（应分别为 33/33、137/137）。
+1. 先跑 `node tools/check.mjs --json` 和 `node tools/test_screen_adaptation.mjs` 确认基线（应分别为 31/31、137/137）。
 2. 启动本地预览，在桌面 1366×768 / 1920×1080 和手机 390×844 下各截一次图，对照 `docs/UI-SPEC.md` 与 `docs/shots` 列出 3～5 个最明显的视觉问题。
 3. 优先处理“高收益、低风险”的 CSS 视觉优化（间距、排版、层次、hover/active/过渡、低风险贴图对齐），每次改完跑 `test_m4_ui.py` + `test_screen_adaptation.mjs` + 受影响屏幕测试。
-4. 涉及心形乘色、羁绊面板动画、缺失贴图接入等难点时，先写小 ADR（放 `docs/decisions/ADR-0103-...`）记录证据/取舍，再实现并补测试。
+4. 涉及心形乘色、羁绊面板动画、缺失贴图接入等难点时，先写小 ADR（放 `docs/decisions/`，下一个可用编号为 ADR-0110）记录证据/取舍，再实现并补测试。
 5. 每次交接/暂停时更新 `docs/HANDOVER.md` 顶部与 `docs/HANDOVER-V2.md` 的当前状态，保持「测试基线 + 未提交改动 + 剩余项」清晰。

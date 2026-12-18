@@ -148,7 +148,7 @@ HTTPS origin，不允许通配符/IP/路径）。
 
 ```powershell
 node tools\test_plugin_manifest.mjs     # manifest 校验（含 contracts/examples 与收紧项）
-node tools\test_plugin_host.mjs         # sandbox/postMessage/能力（真实 file:// + Puppeteer）
+node tools\test_plugin_host.mjs         # sandbox/postMessage/能力（Puppeteer；页面经测试钩子连临时 local store）
 node tools\test_plugin_manager.mjs      # 安装/启用/禁用/卸载/restore/autoResume/文件错误
 node tools\test_plugin_manager_ui.mjs   # 管理器卡片 UI
 node tools\test_plugin_source.mjs       # IndexedDB source store
@@ -161,7 +161,7 @@ node tools\test_plugin_entry.mjs        # 正式入口 E2E：harness + 真实 in
    （`LocalSqliteStore` + StoreCompat + `runtime-boot.js`）和四个插件脚本（含 `window.__isekai` 会话替身），走完整 UI：
    坏 manifest / 坏 JSON 不安装、权限取消不安装、安装→启用→禁用→重新启用→刷新自动恢复→
    卸载→刷新仍为空；并验证 session/history/storage/notify 与未声明 origin 被拒。
-   最后用遗留参数 `?store=v1` 打开同一 harness，确认其回落到 `local` 且插件持久化正常。
+   最后用遗留参数 `?store=v1` 打开同一 harness，确认其回落到 `local`（ADR-0109 旧值一律回落 local）且插件持久化正常。
 2. **真实入口**：把当前 `web/index.html` 复制到 `_tmp/p8-plugin-entry/real-entry/`，加
    `<base href>` 与插件 `<script>`（已存在则不重复插入），在真实 app 页面上安装并启用插件、
    开一世后验证 `session.get` 返回活跃会话、刷新后自动恢复、卸载，并确认主菜单/选世界仍在

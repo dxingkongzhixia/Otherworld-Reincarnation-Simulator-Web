@@ -1,25 +1,23 @@
-> **2026-12-18 最新口径（ADR-0109，取代下文的三模式描述）**：只保留两种模式——**本地一键启动**（`start-local.bat` / `start-local.sh` → 优先系统 Python，缺失时自动解压并调用 `vendor/python` 内置 Windows/Linux x64 运行库 → `tools/serve.py` → `LocalSqliteStore` 同源 RPC）与**服务器模式**（hosted `server/api_v1.py` + Caddy 根路径跳转 `?store=remote` → `RemoteSqliteStore` + 登录浮层；`deploy/run-hosted.sh` 无系统 Python 时同样使用内置 Linux 运行库）。`BrowserSqliteStore` / sql.js / IndexedDB `isekai-wasm-v5` / `FallbackStorePort` / `sqlite-core.js` / `schema-v6.js` / `?store=browser` 模式记忆均已删除；直接 `file://` 打开不再支持（立即显示 `#file-blocked` 静态指引，不加载 app/Store、不发请求；`?localBase=` 与 `?store=remote&remoteBase=` 仅内部测试钩子），旧浏览器存档直接放弃。本地断连显示 `#boot-error` 重试层，remote 未登录停在上层登录浮层且不写本地 guest 存档。Schema 仍为 v6（`db/schema-v6.sql`），v5 自动迁 v6（ADR-0108）。详见 `docs/decisions/ADR-0109-two-modes-and-embedded-python.md` 与 `vendor/python/README.md`。
+# 存档格式与数据存储（v6 · 两模式）
 
-> **2026-12-18 存储口径（ADR-0108 取代上一条的 v5 口径；优先于下文历史描述）**：v1 与 v4 仍全盘废弃；当前唯一 `db/schema-v6.sql`（`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}`，`lives`/`life_events`/`save_revisions` 保留；新增 `event_votes`/`event_stats`）。v5 库首次打开自动迁到 v6（`profile.eventVotes` 搬入关系表），v4 及更早直接拒绝 `MIGRATION_REQUIRED`。`file://` 默认 `browser` → `BrowserSqliteStore`（IndexedDB 名沿用 `isekai-wasm-v5`）；`http(s)` → `LocalSqliteStore`（`serve.py` 同源 RPC，默认库 `saves/isekai-v5.db`，内部 schema 自动为 v6）；`?store=remote` → hosted API；`?store=v1` / `?store=v4` / `?dualwrite=1` 与旧存储均已移除。事件投票（ADR-0108）：`browser`/`local` 按 profile，hosted 按 IP 哈希每设备一票，`event_stats` 跨账号聚合；hosted 仅对 `--trusted-proxy` 读取 `X-Forwarded-For`。详见 `docs/decisions/ADR-0106-remove-v1-and-v5-document-state.md`、`ADR-0107-discard-v4-and-browser-mode.md`、`ADR-0108-event-votes-relational-and-ip-limit.md`。
-
-# 存档格式与数据存储
-
+> 口径以 `AGENTS.md`、`ADR-0106`～`ADR-0109` 为准（2026-12-18）。
 > 这份文档回答两件事：
 > 1. **原版 APK 怎么存盘**（反汇编 + dump.cs 实证，不是猜的）
-> 2. **网页复刻版为什么用 SQLite、怎么用**，以及两边的字段怎么对应
+> 2. **网页复刻版现在怎么存**（v6 SQLite，local 一键启动 / hosted 服务器两模式）以及两边字段怎么对应
 
 ---
 
-## 当前 v6 存储口径（ADR-0108，优先于下文历史 SQLite 设计）
+## 0. 当前存储口径速览
 
-- 唯一 Schema 是 `db/schema-v6.sql`；`schema_version = 6`，快照 `formatVersion = 6`。
-- `save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}`；`profile.eventVotes` 已废弃并迁出，profile JSON 不再含投票。
-- `lives` / `life_events` 存人生流水；`profiles.revision` + `save_revisions` 存乐观锁/审计。
-- `event_votes(voter_key, world, event_id, value, updated_at)`：每 voter 每事件一行，`value ∈ {-1,1}`，取消即删行；`event_stats(world, event_id, like_delta, dislike_delta, updated_at)`：聚合增量。页面显示 = 静态 `like/dislike` + delta。
-- voter_key：`browser`/`local` 为 `profile:<profileId>`；hosted 为 `ip:<sha256('isekai-event-vote-v1:' + 规范化IP)>`（不存原始 IP），同一 IP 每事件一票，跨账号共享。hosted 写入在同事务内更新 `event_votes` 与 `event_stats`；投票不 bump profile revision。
-- v5 库首次打开自动迁移到 v6：把每个 profile 的 `eventVotes` 搬进 `event_votes` 并按当前库内所有 profile 汇总 `event_stats`，然后从 JSON 删除字段；v4 及更早拒绝 `MIGRATION_REQUIRED`。
-- 导出/导入：browser/local 整库 bundle 保留投票表；hosted export 只含当前账号存档与人生历史，不含全局投票/统计，hosted import 也不覆盖它们。备份/恢复脚本与健康巡检默认期望 schema 6。
-- 旧 `db/schema-v5.sql` 已移除；`tools/fixtures/schema-v5.sql` 仅用于迁移回归测试。下文 §2 之后关于 v3/v4 表名和旧字段映射的内容是历史记录，以本节为准。
+- 唯一 Schema：`db/schema-v6.sql`，`schema_version = 6`，快照 `formatVersion = 6`。
+- 只有两种模式（`web/runtime/store-default.js`）：
+  - **local（默认）**：`start-local.bat` / `start-local.sh` → `tools/serve.py`（默认 `127.0.0.1:8787`）→ 同源 `POST /api/v1/store/rpc` → `tools/store_server.py` → `saves/isekai-v5.db`（文件名沿用，内部 schema 自动 v6；`--db` 可换）。
+  - **remote**：`?store=remote` → `RemoteSqliteStore` → `server/api_v1.py`（hosted SQLite v6）。
+- `save_state.data_json` 一份 JSON 存 `{profile, activeRun, awardRain, pluginState}`；`profile.eventVotes` 已废弃并迁出。
+- 关系表：`lives` / `life_events` / `save_revisions` / `event_votes` / `event_stats`（hosted 另有 `accounts` 与 `auth_*` 认证表）。
+- v5 库首次打开自动迁到 v6（把 `profile.eventVotes` 搬进 `event_votes` 并汇总 `event_stats`）；v4 及更早直接拒绝 `MIGRATION_REQUIRED`。
+- 直接 `file://` 打开不再支持（只显示 `#file-blocked` 静态指引）；旧 v1 localStorage、v4/v5 IndexedDB、`BrowserSqliteStore`、`sql.js` 全部废弃，不读写/不迁移。
+- 导出/导入：local 整库 v6 bundle（保留投票表）；hosted export 只含当前账号的存档与人生历史，不含全局投票/统计；备份/恢复与健康巡检默认期望 schema 6。
 
 ---
 
@@ -60,35 +58,24 @@
 | 0x2C | `attribute` | int | 可用属性点 | `attribute` |
 | 0x30 | `resetUnmber` | int | 剩余重置次数（原文如此拼写） | `resetUnmber` |
 | 0x38 | `unUsedTime` | string | 未使用时间（`reset_points` 时写 ISO UTC） | `unUsedTime` |
-| 0x40 | `upDateTime` | string | 更新时间 | 未复刻 |
-| 0x48 | `getTalentsCount` | int | 已获得天赋数 | → `giftTalents` 的近似 |
-| 0x4C | `upDateTalentsCount` | int | 已更新天赋数 | 未复刻 |
-| 0x50 | `playEventNumber` | int | 玩过的事件总数 | 未复刻（SQLite 里可由 `life_events` 统计） |
-| 0x54 | `localAwardNumber` | int | 本地奖励次数 | 未复刻 |
+| 0x40 | `upDateTime` | string | 更新时间 | 不落库（已核对反汇编无读写点） |
+| 0x48 | `getTalentsCount` | int | 已获得天赋数 | 不落库（已核对反汇编无读写点） |
+| 0x4C | `upDateTalentsCount` | int | 已更新天赋数 | `giftTalents` |
+| 0x50 | `playEventNumber` | int | 玩过的事件总数 | 不入 profile（库中可由 `life_events` 统计） |
+| 0x54 | `localAwardNumber` | int | 本地奖励次数 | 未复刻（仅调试入口写入） |
 | 0x58 | `awardFrequency` | int | 奖励频率 | 未复刻 |
-| 0x60 | `resetDate` | string | 上次每日重置日期 | → `giftDay` 的同类 |
+| 0x60 | `resetDate` | string | 上次每日重置日期 | `giftDay`（本地时区 `YYYY-MM-DD`） |
 
 ### 2.1 新存档的默认值
 
 `PlayerDataStore.load()` 在文件不存在时：`new PlayerSaveData()` → 全 0 → 然后**只把 `resetUnmber` 置 1**
 （`str w8, [x19, #0x30]`，`w8 = 1`）→ 写 `resetDate` → `save()` → `migrate_legacy_rewards()`。
 
-所以严格来说新档是「全 0 + resetUnmber=1」，**灵元也是 0**。
+所以严格来说新档是「全 0 + resetUnmber=1」，**灵元也是 0**。网页版 `meta-core.js` 的 `blank()` 已按此对齐（四维全 0、`resetUnmber: 1`、`unExperience: 0`）。
 
 > ⚠ 网页版早期把灵元默认写成 3000，那是**编的**（在 `PlayerDataStore.load` /
 > `refresh_daily_reset` / `SoulBondController.OnEnable` 里都找不到 3000 这个常量）。
 > 现在已改成 0：新档要靠玩、靠礼包码（`test` +100、`白洛竹一米五` +1000000）赚灵元，和原版一致。
-
-> 网页版 `blank()` 里四项基础属性取了 `8 / 0 / 8 / 4`，那是**原版属性分配界面首屏显示值**，
-> 不是存档里的值（新档存的是 0）。这一处没有反汇编证据，属于按观测铺底，见 §10。
-
-### 2.3 `refresh_daily_reset` 每天恢复 1 次重置
-
-`PlayerDataStore.refresh_daily_reset` 在 `resetDate != today` 时：
-把 `resetDate` 写成今天 → 比较 `[save+0x30]`（`resetUnmber`）与常量 2 → 写回 1 或 0 → `save()`。
-
-`SoulStrengthenController.OnEnable` 每次进灵魂强化页都会调它。
-网页版 `Meta.refreshDaily()` 按「每天至少保证 1 次」实现（分支条件未完全还原，见 §10）。
 
 ### 2.2 `migrate_legacy_rewards`
 
@@ -99,11 +86,19 @@
 
 这也侧面证明了 `0x24` 就是「玩家资产池」。
 
+### 2.3 `refresh_daily_reset` 每天恢复 1 次重置
+
+`PlayerDataStore.refresh_daily_reset` 在 `resetDate != today` 时：
+把 `resetDate` 写成今天 → 比较 `[save+0x30]`（`resetUnmber`）与常量 2 → 写回 1 或 0 → `save()`。
+
+`SoulStrengthenController.OnEnable` 每次进灵魂强化页都会调它。
+网页版 `Meta.refreshDaily()` 按反汇编分支实现（ADR-0070）。
+
 ---
 
 ## 3. ⚠ 关键修正：灵元与未使用经验是同一个字段
 
-这是复刻过程中被推翻的一个假设。原网页版把它们当成 `currency` 和 `unExperience` 两个独立的值，**是错的**。
+这是复刻过程中被推翻的一个假设。早期网页版把它们当成 `currency` 和 `unExperience` 两个独立的值，**是错的**。
 
 三条独立证据（都在 `libil2cpp.so` 里）：
 
@@ -149,8 +144,7 @@ bl   PlayerDataStore$$save
 - 灵魂羁绊买礼物时消耗
 - 礼包码兑换、每世结算往里加
 
-网页版据此改成了单货币：`Meta.data` 里**没有** `currency`，
-`sendGift` 和 `upgradeOnce` 都动 `unExperience`，SQLite 里也**没有** `currency` 列。
+网页版据此是单货币：`Meta.data` 里**没有** `currency`，`sendGift` 和 `upgradeOnce` 都动 `unExperience`，v6 数据库里也**没有** `currency` 列或字段。
 
 ---
 
@@ -183,12 +177,11 @@ friendship_role {                       // 3698
 `exp_today(DateTime)` 按星期取 `exp[weekday_index(now)]`，
 `bonus_today(DateTime)` 判断今天是不是加成日。
 
-> 网页版的天赋解锁只做了 `ssrUnlocked()`（SR 等级 > 4），
-> 89–93 这五个天赋 id 还没接到天赋池里，见 `REVERSE.md §6`。
+> 网页版已接入 89–93：`Meta.bondTalents()` / `Meta.bondTalentIds()` 按 SR 5/15/20 → 89/90/91、SSR 5/15 → 92/93 解锁并并入本局 `session.talentIds`（它们只存在于 `talentIds` 集合，没有天赋表记录）。
 
 ---
 
-## 5. `isekai_save.json` → `save_data`
+## 5. `isekai_save.json` → `save_data`（网页版「进行中的一世」）
 
 ```
 save_data {              // 3707，[Serializable]
@@ -202,7 +195,7 @@ save_data {              // 3707，[Serializable]
   fam        : int   // 0x2C
   phy        : int   // 0x30
   lick       : int   // 0x34
-  agi       : int   // 0x38
+  agi        : int   // 0x38
   charm      : int   // 0x3C
   site       : int   // 0x40   地点
   profession : int   // 0x44   职业
@@ -217,167 +210,152 @@ save_data {              // 3707，[Serializable]
 > 一个调用点都没有，`PlayingController` 里也没有「继续游戏」分支。这套存档是作者写好但没接线的。
 > 字段语义仍以反汇编为准（`save_system.save` 的逐字段搬运见 `REVERSE.md §2.13`）。
 
-**网页版把它接上了**（第七轮）：每条事件后写一份「进行中的一世」，刷新/重开浏览器后主菜单出现
+**网页版把它接上了**：每条事件后写一份「进行中的一世」，刷新/重开后主菜单出现
 「继续上一世」，点进去用 `game_session.restore` 的语义回到当时那条事件。
 
-落盘位置有两种，和元进度一样自动探测：
-
-| 后端 | 位置 |
-|---|---|
-| `file://`（双击打开） | `localStorage['isekai.run.v1']` |
-| `http://`（`serve.py`） | SQLite 表 `run_save`（每槽一行） |
-
-存的字段 = **原版 `save_data` 的 14 个字段**（`version/event_id/year/ended/八维/site/profession`）
-+ **网页续玩额外要的上下文** `world / root_id / seed / talent_ids / consumed / events_played / history`。
-后一组原版没有（`restore` 之后消耗集合和天赋 id 都会丢，续玩会把出过的事件再出一遍），
-所以明确分开存在 `extras` 里，不污染原版字段语义。
-
-`restore` 的两个细节：`life_year = save.year + 1`（下一条事件按存档年龄 + 1 推进），
-`rng` 每次重新随机（`new Random(Guid.GetHashCode())`，原版不恢复种子）。
+- 存储位置：**v6 `save_state.data_json.activeRun`**（local 与 remote 相同；不再有 `run_save` 表或 `localStorage['isekai.run.v1']`）。
+- 字段：原版 `save_data` 的 14 个字段 + 网页续玩额外上下文 `world / root_id / seed / talent_ids / consumed / events_played / history`（`restore` 会丢消耗集合与天赋 id，所以单独放 `extras`，不污染原版字段语义）。
+- 落盘时机：`app/play.js` 的 `persistRun()` → `CheckpointCoordinator.markRun()`（run checkpoint 全后端 eager 0ms），`pagehide` / `visibilitychange` 兜底 flush；一世结束 `critical('end-life')` 先 flush 再 `clearRun` / `recordLife`。
+- `restore` 的两个细节：`life_year = save.year + 1`（下一条事件按存档年龄 + 1 推进），`rng` 每次重新随机（`new Random(Guid.GetHashCode())`，原版不恢复种子）。
 
 ---
 
-## 6. 网页版为什么用 SQLite，以及浏览器里为什么只能这样
+## 6. 网页版存储架构（现行）
 
-### 6.1 浏览器拿不到真 SQLite
+### 6.1 为什么是「本地 Python 服务 / 服务器 + SQLite」
 
-| 方案 | file:// 双击打开 | 能写回磁盘 | 结论 |
-|---|---|---|---|
-| sql.js / wa-sqlite（WASM） | ❌ 不能 fetch `.wasm` | ❌ 只能进 localStorage/IndexedDB | 不可行 |
-| SQLite WASM + OPFS | ❌ 需要 COOP/COEP 头，file:// 没有 | ✅（但要服务器） | 需要先有服务器 |
-| localStorage | ✅ | ✅（浏览器替你落盘） | 兜底方案 |
-| **本地进程 + HTTP** | 需要跑 `serve.py` | ✅ 真文件 | **采用** |
+历史上前端试过 localStorage 与浏览器内 SQLite WASM + IndexedDB（`sql.js`），但已经按 ADR-0106/0107/0109 全部删除：
 
-所以设计成**双后端**：
-
-- **双击 `web/index.html`（`file://`）** → localStorage，零依赖，功能齐全
-- **跑 `python tools/serve.py`（`http://`）** → 自动探测到服务，切 SQLite
-
-切换是自动的，代码里只有 `Store.init()` 一处判断，业务逻辑感觉不到差别。
+- 浏览器 IndexedDB / localStorage 无法可靠落真文件、无法跨设备，且维护两套 JS/Python SQLite 核心成本高；
+- 现在 local 用项目自带 `tools/serve.py`（可配内置 Python 运行库，玩家无需预装环境）；remote 用 hosted API + SQLite；
+- 直接 `file://` 只显示静态指引，不加载应用。
 
 ### 6.2 同步/异步的分界
 
-`Meta` 的所有业务逻辑都是**同步**的（历史原因，也更好写）。做法是：
-
-1. 启动时 `Meta.load()` 先读 localStorage —— 保证 `Meta.data` 永不为空
-2. `Store.init()` 探测后端，若是 SQLite 就 `GET /api/save` 拿快照
-3. `Store.hydrate(Meta.data)` 用库里的值覆盖内存
-4. 之后每次 `Meta.save()` → `Store.push()`：localStorage 立刻写，SQLite **防抖 400ms** 异步推
-
-也就是说：**localStorage 是缓存，SQLite 是账本。**
+- `Meta` 的业务逻辑是同步的；`Store` 通过 `StoreCompat` facade 暴露异步持久化。
+- local 没有浏览器缓存账本：打开时从 `LocalSqliteStore` `loadSnapshot()` 读整份 v6 快照并 `hydrate` 到 `Meta.data` / `state.runSave` / `awardRain` / `pluginState`。
+- 写入由 `app/checkpoint-coordinator.js` 统一调度：run checkpoint（`markRun`）在 local/remote 都 eager；普通 profile/plugin checkpoint 400ms debounce；`pagehide` / `visibilitychange` 兜底 flush；`critical` 用于一世结束顺序。
+- `StoreCompat` 是 `window.Store` 唯一实现（`web/compat/store-compat.js`）；`Meta.save()` 等旧式调用仍可用，内部转成 v6 checkpoint。
 
 ---
 
-## 7. SQLite 表结构
+## 7. v6 数据库结构（`db/schema-v6.sql`）
 
-`db/schema.sql`，库文件默认 `saves/isekai.db`（WAL 模式）。启动时幂等执行。
+库文件：local 默认 `saves/isekai-v5.db`（文件名沿用，schema v6）；hosted 默认 `hosted.db`（`server/api_v1.py --db`）。WAL 模式，`foreign_keys=ON`，启动时幂等执行 schema。
 
+| 表 | 说明 |
+|---|---|
+| `schema_meta` | `key/value`：`schema_version='6'`、`store_kind` 等 |
+| `schema_migrations` | 迁移记录（version/name/checksum/applied_at） |
+| `accounts` | hosted 账号（id/guest_id/display_name/password_hash/status/...）；本地库也建表但不使用 |
+| `profiles` | 档案身份（id/account_id/guest_id/kind/display_name/revision/时间戳） |
+| `save_state` | `profile_id` PK、`data_json`（`{profile, activeRun, awardRain, pluginState}` 一份 JSON）、`updated_at` |
+| `lives` | 每一世结局：id/profile_id/world/seed/root_id/years/events_played/reason/exp_gain/attrs_json/talents_json/award_rain_id/created_at |
+| `life_events` | 逐条事件流水：id/profile_id/life_id/seq/year/event_id/content/delta，`UNIQUE(life_id, seq)` |
+| `save_revisions` | revision 审计：profile_id/revision/reason/snapshot_hash/source/created_at，`UNIQUE(profile_id, revision)` |
+| `event_votes` | `(voter_key, world, event_id)` PK、`value CHECK(-1,1)`、`updated_at`；取消即删行 |
+| `event_stats` | `(world, event_id)` PK、`like_delta`、`dislike_delta`、`updated_at`（只存聚合增量） |
+
+hosted 额外认证表（`server/api_v1.py` 的 `AUTH_SCHEMA`）：`auth_sessions`、`request_replays`、`import_tokens`、`auth_audit`、`auth_rate`、`auth_login_fails`。
+
+### 7.1 `save_state.data_json` 字段
+
+```jsonc
+{
+  "profile": {            // 对应 Meta.data（blank()），不含 eventVotes
+    "level": 0, "unExperience": 0, "useProgressExp": 0, "attribute": 0, "resetUnmber": 1,
+    "powerAtt": 0, "wisdomAtt": 0, "physiqueAtt": 0, "familyAtt": 0,
+    "giftTalents": 0, "giftsToday": 0, "giftDay": "", "unUsedTime": "",
+    "usedCodes": [],
+    "roles": [
+      { "id": 0, "name": "白洛竹", "rank": "SR", "level": 0, "exp": 0,
+        "giftNumber": 5, "giftNumberMax": 10, "giftMax": 10 },
+      { "id": 1, "name": "白洛竹", "rank": "SSR", "...": "同上" }
+    ]
+  },
+  "activeRun": null,      // 或进行中一世 { ...save_data, extras:{...} }
+  "awardRain": null,      // 经验雨待收集球状态
+  "pluginState": {}       // 按 pluginId 隔离的插件启用/运行状态
+}
 ```
-slots ──1:1── player_state
-  │           （原版 PlayerSaveData）
-  ├──1:1── run_save        （原版 isekai_save.json；进行中的一世）
-  ├──1:N── bond_roles        （原版 friendship_role × 2）
-  ├──1:N── used_codes        （原版 usedCodes 数组）
-  └──1:N── lives ──1:N── life_events
-              （原版没有；网页版新增，用来复盘每一世）
-```
 
-| 表 | 对应原版 | 说明 |
-|---|---|---|
-| `schema_meta` | — | `schema_version`，当前 **2** |
-| `slots` | — | 存档槽，默认一个 `main`，预留多槽 |
-| `player_state` | `PlayerSaveData` | 12 个业务字段（见 §2，去掉了未复刻的网络/时间类） |
-| `run_save` | `save_data` | 进行中的一世：原版 14 字段 + 续玩上下文（`talent_ids` / `consumed` / `history_json`） |
-| `bond_roles` | `friendship_role` | 每槽 2 行（SR / SSR） |
-| `used_codes` | `usedCodes` | 主键 `(slot_id, code)`，只增不删，保留首次兑换时间 |
-| `lives` | — | 每一世的结局：世界、种子、年龄、事件数、属性快照、天赋 |
-| `life_events` | — | 逐条事件流水，`ORDER BY seq` |
-| `v_save_summary` | — | 视观：一行看完当前存档 |
+- 加普通存档字段（上面四个块内）**只改** `web/core/meta/meta-core.js` 的 `blank()` / `normalize()` 与 UI（必要时同步 `tools/store_server.py` 的 `blank_profile` / `normalize_state` 兜底），不改 SQL 列、不 `ALTER TABLE`。
+- 改 `lives` / `life_events` / `event_votes` / `event_stats` / 认证表等关系结构：改 `db/schema-v6.sql`，并同步 `tools/store_server.py`、`server/api_v1.py`、备份/恢复校验与迁移夹具（`tools/fixtures/schema-v5.sql` 仅作 v5→v6 迁移测试）。
 
-查看当前状态：
+### 7.2 原版字段与 v6 的对应
 
-```powershell
-python -c "import sqlite3;c=sqlite3.connect(r'saves/isekai.db');[print(r) for r in c.execute('select * from v_save_summary')]"
-```
-
-### 7.1 字段映射（三处一致）
-
-| 原版字段 | 偏移 | `Meta.data` | SQL 列 |
+| 原版字段 | 偏移 | v6 位置（`profile` 内） | 说明 |
 |---|---|---|---|
-| `unExperience` | 0x24 | `unExperience` | `un_experience` |
-| `useProgressExp` | 0x28 | `useProgressExp` | `use_progress_exp` |
-| `attribute` | 0x2C | `attribute` | `attribute` |
-| `resetUnmber` | 0x30 | `resetUnmber` | `reset_unmber` |
-| `powerAtt` | 0x10 | `powerAtt` | `power_att` |
-| `wisdomAtt` | 0x14 | `wisdomAtt` | `wisdom_att` |
-| `physiqueAtt` | 0x18 | `physiqueAtt` | `physique_att` |
-| `familyAtt` | 0x1C | `familyAtt` | `family_att` |
-| `level` | 0x20 | `level` | `level` |
-| `gift_number` | 0x1C | `roles[].giftNumber` | `bond_roles.gift_number`（v3/v4，默认 5） |
-| `gift_number_max` | 0x20 | `roles[].giftNumberMax`（兼容别名 `giftMax`） | `bond_roles.gift_max` |
-| `resetDate` | 0x60 | `giftDay` | `profile_state.gift_day`（本地时区 `YYYY-MM-DD`） |
-| `upDateTalentsCount` | 0x4C | `giftTalents` | `profile_state.gift_talents` |
-| `unUsedTime` | 0x38 | `unUsedTime`（`reset_points` 时写 ISO UTC，等价记录原版 `DateTime.Now.ToString()`） | `profile_state.un_used_time`（v3 `player_state.un_used_time`） |
-| `upDateTime` | 0x40 | 不落库（已核对的反汇编方法无读写点） | 不落库 |
-| `getTalentsCount` | 0x48 | 不落库（已核对的反汇编方法无读写点） | 不落库 |
+| `unExperience` | 0x24 | `unExperience` | 灵元＝未使用经验 |
+| `useProgressExp` | 0x28 | `useProgressExp` | |
+| `attribute` | 0x2C | `attribute` | |
+| `resetUnmber` | 0x30 | `resetUnmber` | 新档 1；每日重置回到 1 |
+| `powerAtt` / `wisdomAtt` / `physiqueAtt` / `familyAtt` | 0x10–0x1C | 同名字段 | 灵魂强化四点 |
+| `level` | 0x20 | `level` | |
+| `gift_number` | 0x1C | `roles[].giftNumber` | 每角色每日礼物已送数（默认 5/10 上限） |
+| `gift_number_max` | 0x20 | `roles[].giftNumberMax`（兼容别名 `giftMax`） | |
+| `resetDate` | 0x60 | `giftDay` | 本地时区 `YYYY-MM-DD` |
+| `upDateTalentsCount` | 0x4C | `giftTalents` | 礼包码/天赋计数沿用 v2 命名 |
+| `unUsedTime` | 0x38 | `unUsedTime` | `reset_points` 时写 ISO UTC |
+| `upDateTime` / `getTalentsCount` | 0x40 / 0x48 | 不落库 | 已核对反汇编方法无读写点 |
+| `player_state` / `profile_state` 等旧表 | — | 已废弃 | v1–v4 旧表/旧字段名不再存在 |
 
-> 旧字段 `giftsToday` / `profile_state.gifts_today` 仍保留在 schema 中做旧档兼容，新逻辑不再读写它。
-> `roles[].giftNumber` / `giftNumberMax` 在 v2/v3/v4 老库启动时由 `ALTER TABLE bond_roles ADD COLUMN gift_number INTEGER NOT NULL DEFAULT 5` 自动补齐（`serve.py` / `store_server.py` / `api_v1.py` / `BrowserSqliteStore`）。
-
-命名约定：JS 驼峰 / SQL 蛇形 / 两边靠 `tools/serve.py` 里的 `PLAYER_COLS` 和
-`web/store.js` 里的 `STATE_KEYS` 映射。**加字段必须同时改这两处 + `db/schema.sql`。**
+- 命名约定：JS 用驼峰（`Meta.data`），v6 文档内部同样用驼峰（Python 只做整块 JSON 存取与 normalize）；不再有 `PLAYER_COLS` / `STATE_KEYS` / `db/schema.sql` 字段映射。
+- `getTalentsCount` 与 `upDateTalentsCount` 的语义关系仍未动态确证（网页把 `giftTalents` 当作 `upDateTalentsCount` 使用，见 §10）。
 
 ---
 
-## 8. HTTP 接口
+## 8. 接口
 
-只有 `tools/serve.py` 提供，全部 JSON，都是同源。
+### 8.1 本地服务 `tools/serve.py`（local 唯一入口）
 
 | 方法 | 路径 | 作用 |
 |---|---|---|
-| GET | `/api/health` | 探测：`{ok, backend:'sqlite', db, schema}` |
-| GET | `/api/save` | 读整份存档 `{save: {player, roles, usedCodes, livesPlayed, updatedAt}}` |
-| PUT | `/api/save` | 整份覆盖写（单事务） |
-| DELETE | `/api/save` | 删槽位及级联数据 |
-| GET | `/api/lives` | 最近 30 世的结局 |
-| GET | `/api/life?life_id=N` | 某一世的逐条事件 |
-| POST | `/api/life` | 记一世（`world/seed/rootId/years/eventsPlayed/reason/expGain/attrs/talents/events[]`） |
-| GET | `/api/run` | 进行中的一世 `{run: {world, rootId, seed, save{14 字段}, extras{...}}}`，没有则 `run: null` |
-| PUT | `/api/run` | 覆盖写进行中的一世（每条事件后前端防抖 400ms 推一次） |
-| DELETE | `/api/run` | 清掉进行中的一世（一世结束时前端调用） |
-| POST | `/api/v1/store/rpc` | v4 local StorePort JSON-RPC（ADR-0061；`http(s)` 页面默认用它，落 `--v4-db`，默认 `saves/isekai-v4.db`） |
+| GET | 任意静态文件 | 托管 `web/`（`/api/*` 之外） |
+| GET | `/api/health` | `{ok, backend:'sqlite', store:'v6', db, schema:'6', revision}` |
+| POST | `/api/v1/store/rpc` | 同源 v6 StorePort JSON-RPC：`{method, params}` → `{ok, revision, data}` 或 `{ok:false, error:{code,message,retryable,details}}`；不开放 CORS `*` |
+| OPTIONS | `/api/v1/store/rpc` | 204（仅声明 POST/OPTIONS） |
 
-所有读接口支持 `?slot=名字`，默认 `main`。写接口也可以把 `slot` 放进 body。
+- 旧的 v1 `/api/save|run|life|lives` **已删除**（现在对 `/api/*` 未匹配路径统一返回 404 JSON）。
+- `serve.py` 默认 `--host 127.0.0.1 --port 8787 --db saves/isekai-v5.db`；端口被占用时输出明确错误并退出码 1（提示 `--port`，不自动换端口）；`--no-open` 不自动开浏览器。
+- 独立测试夹具 `tools/store_server.py` 提供同协议 `Store/dispatch`（`tools/lib/test-local-store.mjs` 用它起临时端口 + `?localBase=`）。
 
-写操作全部在一个 SQLite 事务里完成，写一半断电不会留下半套数据。
+本地 RPC `method`（对象 `params`，见 `tools/store_server.py` 的 `Store.dispatch`）：`status`、`snapshot`、`checkpoint`、`recordLife`、`collectAwardBall`、`clearRun`、`listLives`、`loadLife`、`loadPluginState`、`savePluginState`、`getEventStats`、`setEventVote`、`exportBundle`、`importBundle`、`capabilities`。`LocalSqliteStore` / `RemoteSqliteStore` 把它们包装成 StorePort 方法（`loadSnapshot` / `commitCheckpoint` / `recordLife` / `clearRun` / `listLives` / `loadLife` / `exportBundle` / `importBundle` / `getEventStats` / `setEventVote` 等），`StoreCompat` 再转成 `window.Store` 调用风格。
 
-`tools/serve.py` 自 ADR-0061 起同源挂载 `/api/v1/store/rpc`：复用 `tools/store_server.py` 的 `Store/dispatch`，
-惰性建 v4 库（只跑 `?store=v1` 不产生 v4 文件），`--db` 与 `--v4-db` 指向同一路径时启动即报错；该 RPC 不开放 CORS `*`。
-`file://` 页面要显式 local 时仍连独立的 `tools/store_server.py`（默认 `http://127.0.0.1:8794/api/v1/store/rpc`）。
+### 8.2 hosted API v1（`server/api_v1.py`）
+
+见 `server/README.md` 的完整列表：认证 `auth/bind|login|refresh|logout|session`，数据 `profile` / `checkpoint` / `run` / `lives` / `awards/collect` / `rewards/redeem` / `save/export|import` / `plugins/state`，事件投票 `GET /api/v1/event-stats`、`PUT /api/v1/event-votes`。所有写请求走 `RemoteSqliteStore`（自动带 Cookie + CSRF + JSON Content-Type）；不要绕开它自己 `fetch`。
+
+### 8.3 事件投票与统计（ADR-0108）
+
+- `event_votes` 每 voter 每事件一行，`value ∈ {-1, 1}`，取消即删；`event_stats` 存 `like_delta`/`dislike_delta`，页面显示 = 事件静态 `like/dislike` 基数 + delta。
+- `voter_key`：local 为 `profile:<profileId>`（本地库 `local:main`）；hosted 为 `ip:<sha256('isekai-event-vote-v1:' + 规范化IP)>`（不存原始 IP），同一 IP 每事件一票、跨账号共享。
+- hosted `--trusted-proxy IP/CIDR[,...]`：仅当 TCP 对端命中列表时才解析 `X-Forwarded-For`（从右向左跳过受信代理）用于投票 voter IP；鉴权/限流/allowlist 仍只看 TCP 对端。部署模板信任本机 Caddy `127.0.0.1/32,::1/128`。
+- 投票不 bump `profiles.revision`；hosted export 不含全局投票/统计，import 也不覆盖。
 
 ---
 
 ## 9. 迁移与兼容
 
-- `schema_meta.schema_version` 当前 **3**（v1 里有 `currency` 列，v2 删掉了；v3 加了 `run_save`）。
-  改结构时：加列用 `ALTER TABLE ... ADD COLUMN`，改语义就升版本号并在 `init_db` 后补迁移。
-- v3 只新增了 `run_save` 表（`CREATE TABLE IF NOT EXISTS`，旧库自动补上，不用迁移）。
-- **旧 `saves/isekai.db` 不能直接接着用**，因为 v1 的 `currency` 列在 v2 里没了。
-  真遇到了就删掉重建（目前都是测试数据，家里没有真实存档）。
-- localStorage 里的 `isekai.meta.v1` 若带 `currency` 字段，会被 `Object.assign(blank(), parsed)`
-  原样带进来但没人读，不影响；想干净就清一次 `localStorage`。
+- `schema_meta.schema_version` 当前 **6**。v5 库首次打开自动迁移：补齐 `event_votes` / `event_stats`，把每个 profile 的 `eventVotes` 搬进 `event_votes` 并按库内所有 profile 汇总 `event_stats`，然后从 profile JSON 删除 `eventVotes`。
+- v4 及更早数据库直接拒绝：`MIGRATION_REQUIRED`（需重建库）；v3/v4 旧迁移脚本与 v1 localStorage / v4 IndexedDB 迁移已删除。
+- 浏览器旧 IndexedDB `isekai-wasm-v5` / `isekai-wasm-v2` 按用户决定直接放弃，不读取/不迁移。
+- v5 DDL 只保留在 `tools/fixtures/schema-v5.sql` 供迁移测试；`db/schema-v5.sql` / `db/schema-v4.sql` / `db/schema.sql` 已移除。
+- 改结构时：加列用 `ALTER TABLE ... ADD COLUMN`；语义变更升 `schema_version` 并同步 `tools/store_server.py`、`server/api_v1.py`、`tools/backup_hosted.py` / `restore_hosted.py` / `hosted_healthcheck.py` 与 `contracts/` 样例。
 
 ---
 
-## 10. ??????M1 ????
+## 10. 待确认 / 已知边界（M1 后持续更新）
 
-| ? | ?? | ???? |
+| 问题 | 当前结论 | 状态 |
 |---|---|---|
-| ~~????????~~ | ? ????M1??`PlayerDataStore.load` ???? `resetUnmber=1`?`resetDate=today`???????? 0???? `8/0/8/4` ??? 0?? `REVERSE.md ?7.3` | ? |
-| ~~`resetUnmber` ?? = 1~~ | ? ????M1??`PlayerDataStore.load` ? 1?`refresh_daily_reset`?????? 1??? `<0?0`?`>=2?1` | ? |
-| `getTalentsCount` ? `upDateTalentsCount` ??? | ??? `GiftCodeController.send` ? `talents` ?? `upDateTalentsCount`?0x4C???? `giftTalents`?`getTalentsCount` ????????`giftTalents` ?? v2 schema ???? | ??? `getTalentsCount/upDateTalentsCount` ?????? M2 ???? |
-| ~~?? 89?93 ?????~~ | ? ????`apply_talents` ?? 5/15/20?SR?? 5/15?SSR??? `REVERSE.md ?5.3` | ? |
-| ~~?????`isekai_save.json`?~~ | ? ????????????????????? `restore` ???? | ? ?5 |
-| `describe_delta` ??? / ??? | ????????????????????????? ??+3???-1?? | ??????????????????? |
-| ~~????????~~ | ? ????M1??`PlayingController.finish_life/show_end` ?????`localAwardNumber` ?? `debug_trigger_rain` ? 20?29?`collect_award` ??????????????????? | ? |
-| `refresh_daily_reset` ?????/?? | `today()` ? `DateTime.Now.ToString(<???>)`????????????M1 ??????????? | ??? `PlayerData.json` ? `resetDate`/`giftDay` ?? |
+| 新档四维初值 | `PlayerDataStore.load` 全 0 + `resetUnmber=1` + `resetDate=today`；网页 `blank()` 已改为四维 0（`REVERSE.md §7.3`） | ✅ 已确认 |
+| `resetUnmber` 新档 = 1 | 已确认；`refresh_daily_reset` 日期变化时 `<0?0`、`>=2?1` 回写 1 | ✅ 已确认 |
+| `getTalentsCount` 与 `upDateTalentsCount` 关系 | 网页 `giftTalents` 对应 `upDateTalentsCount`（0x4C），`getTalentsCount`（0x48）经扫描无读写点、不落库 | ❓ 可选：真机存档交叉验证 |
+| 天赋 89–93 | `apply_talents` 阈值 SR 5/15/20、SSR 5/15 已接（`REVERSE.md §5.3`） | ✅ 已确认 |
+| 原版中途保存 `isekai_save.json` | 全库无调用者；网页按 `restore` 语义接出续玩（见 §5） | ✅ 已确认 |
+| `describe_delta` 前缀/分隔符 | 结构已还原，两个字面量拿不到；网页暂用 `属性 力量+3，魅力-1` | ❓ 需真机/模拟器确认 |
+| 经验来源 | M1 已确认 `finish_life` 不发经验、`localAwardNumber` 只有调试入口写；`debug_trigger_rain` 生成 20–29 颗、`collect_award` 入账 | ✅ 已确认 |
+| `refresh_daily_reset` 细节/时区 | 网页已按本地时区实现；`PlayerData.json` 的 `resetDate`/`giftDay` 实机格式可与真机存档对照 | ❓ 可选 |
+| `TalentData` 八维数值字段 | 当前 native 开局调用链未消费，网页按 id 处理 | ❓ 可选动态验证 |
+| 都市世界 | 原版自身「游玩页面待接入」，网页同样禁用 | 已知 |

@@ -2,19 +2,18 @@
 
 对 `source/异世界转生模拟器.apk`（33.97 MB）的完整逆向工程，以及在 `web/` 下复刻的可玩网页版。
 
-> **开源仓库资源边界**：APK、解包产物、原始素材、`web/assets`、Spine 运行资源、存档和截图不提交；事件/天赋/礼物等文字数据可以直接提交。  
-> 缺少图片/音频时页面会自动进入程序化“简易模式”，不会白屏。详见 [docs/OPEN-SOURCE-ASSETS.md](docs/OPEN-SOURCE-ASSETS.md)。
+> **开源仓库资源边界**：APK、解包产物、原始素材、`web/assets`、Spine 运行资源、存档和截图不提交；事件/天赋/礼物等文字数据可以直接提交。缺少图片/音频时页面会自动进入程序化「简易模式」，不会白屏。详见 [docs/OPEN-SOURCE-ASSETS.md](docs/OPEN-SOURCE-ASSETS.md)。
 
-**本地开始玩（一键启动）**：Windows 双击 `start-local.bat`，Linux/macOS 运行 `./start-local.sh`。启动器优先使用系统 Python 3.8+；系统没有 Python 时会自动解压并调用内置的 Windows/Linux x64 Python 运行库（`vendor/python/`，含 sqlite3 与 argon2-cffi），然后启动 `tools/serve.py` 并打开浏览器。直接双击 `web/index.html`（`file://`）不再支持：页面会立即显示静态指引（不加载应用、不发起请求），旧浏览器 IndexedDB 存档按 ADR-0109 不再读取。本地默认端口 `127.0.0.1:8787`，被占用时会明确报错并提示用 `--port` 改端口；系统 Python 需为 3.8+ 且带 sqlite3，macOS 没有系统 Python 时会提示先安装（内置运行库只覆盖 Windows/Linux x64）。
+**本地开始玩（一键启动，ADR-0109）**：Windows 双击 `start-local.bat`，Linux/macOS 运行 `./start-local.sh`。启动器优先使用系统 Python 3.8+（需可 `import sqlite3`）；没有时自动解压并调用内置的 Windows/Linux x64 Python 运行库（`vendor/python/`，含 sqlite3 与 argon2-cffi），然后启动 `tools/serve.py` 并打开浏览器。直接双击 `web/index.html`（`file://`）不再支持：页面会立即显示静态指引（不加载应用、不发起请求），旧浏览器 IndexedDB 存档按 ADR-0109 不再读取。本地默认 `http://127.0.0.1:8787/`，端口被占用时会明确报错并提示用 `--port` 改端口；macOS 没有系统 Python 时会提示先安装（内置运行库只覆盖 Windows/Linux x64）。
 
-**开源仓库 clone 后**：事件文字可直接提交；如果 `web/assets` 或 `web/data/spine.js` 缺失，页面会进入程序化“简易模式”（占位图、静音、简易事件），不会白屏。恢复完整资源：
+**开源仓库 clone 后**：事件文字可直接提交；如果 `web/assets` 或 `web/data/spine.js` 缺失，页面会进入程序化「简易模式」（占位图、静音、简易事件），不会白屏。恢复完整资源：
 
 ```powershell
-# 方式 A：从你的中转服务恢复
-$env:ISEKAI_ASSET_RELAY = "https://你的中转服务/isekai"
+# 方式 A：从项目长期 relay 恢复（202 个文件）
+$env:ISEKAI_ASSET_RELAY = "https://relay.strongholdprotocolcsym.top:51695"
 python tools/restore_assets.py --auto --relay-base $env:ISEKAI_ASSET_RELAY
 
-# 方式 B：本地有 APK，从 APK 重建
+# 方式 B：本地有 APK，从 APK 重建（恢复原版 168 个文件；ai-hq 超分变体仅 relay）
 python tools/restore_assets.py --from-apk
 
 # 校验资源（然后再运行 start-local.bat / start-local.sh）
@@ -38,18 +37,17 @@ python tools/restore_assets.py --verify
 | APK 解包 / 清单 / 数据提取 | ✅ |
 | IL2CPP 反汇编（无需 Ghidra） | ✅ 55832 个方法的地址表 |
 | 玩法规则还原 | ✅ 全部来自机器码，见 [docs/REVERSE.md](docs/REVERSE.md) |
-| 网页版主线（转生） | ✅ 双世界、事件树、分支、结算 |
-| 网页版元进度（强化 / 羁绊 / 礼包） | ✅ 公式与数据均来自 APK |
+| 网页版主线（转生） | ✅ 双世界、事件树、分支、结算、中途续玩 |
+| 网页版元进度（强化 / 羁绊 / 礼包 / 经验雨） | ✅ 公式与数据均来自 APK |
 | 羁绊天赋 89–93 | ✅ `apply_talents` 阈值已还原：SR 5/15/20、SSR 5/15 |
-| 属性变化文案 | ✅ `describe_delta` 结构还原（前缀/分隔符两个字面量待确认） |
-| 中途续玩 | ✅ 「继续上一世」；原版这套存档其实**从没被写过**，网页版按 `restore` 语义接上 |
-| 美术 | ✅ 218 张纹理已导出；15 张已接入界面 |
-| 音频 | ✅ 8 段已导出并接入：3 首 BGM + 5 类音效 + 静音开关 |
-| Spine 立绘 | ✅ 3.8.99 骨架（78 骨 / 5 段动画）用 pixi-spine 跑起来 |
-| 架构 | ✅ v6 两模式：本地一键启动（serve.py + 内置 Python）与服务器模式（hosted API + Cookie/CSRF/登录锁定）、事件投票跨用户统计、插件正式入口、reverse-kit/运维模板（详见 `docs/HANDOVER.md`） |
+| 属性变化文案 | ✅ 结构还原（前缀/分隔符两个字面量待确认） |
+| 美术 | ✅ 155 张原版 UI 贴图接入主题层 + 34 个 AI 超分游玩/结算变体（可回退原图）+ 程序化兜底主题；`resource-manifest.json` 共 202 条 |
+| 音频 | ✅ 8 段已导出并接入：3 首 BGM + 5 类音效 + 静音开关，触发点按反汇编对齐 |
+| Spine 立绘 | ✅ 3.8.99 骨架（78 骨 / 5 段动画）用 pixi-spine 跑起来，超采样 + 一次性动画回待机 |
+| 架构 | ✅ 两模式（local 一键启动 + hosted 服务器）、v6 单一 Schema、事件投票跨用户统计、Preact 渐进组件化、插件正式入口、reverse-kit/运维模板（详见 `docs/HANDOVER.md` 与 `docs/ARCHITECTURE.md`） |
 | 存档 | ✅ SQLite v6（local/hosted）；browser/IndexedDB、v1 localStorage 与 v4 存档已废弃，v5 自动迁移到 v6 |
 | 插件 | ✅ 页面右上角插件面板：导入 manifest+js、权限确认、启用/禁用/卸载、刷新恢复 |
-| 真实浏览器 E2E | ✅ 六套，全绿 |
+| 真实浏览器 E2E | ✅ `tools/check.mjs --all` 54 步本地全绿（2026-12-18 实测） |
 
 ## 目录
 
@@ -60,12 +58,17 @@ isekai-rebirth-simulator\
 ├─ reverse\      Il2CppDumper 产物（dump.cs / script.json / DummyDll）
 ├─ data\         从 Unity 抠出的原始 JSON
 ├─ assets\       导出的纹理 / 音频 / TextAsset
-├─ vendor\       项目私有 Pillow 10.4
 ├─ db\           SQLite 建表脚本（schema-v6.sql，当前唯一 Schema）
-├─ saves\        运行期存档库（isekai.db，可删）
-├─ tools\        全部脚本
-├─ web\          ★ 网页复刻版（含 vendor\ 里的 pixi 运行时）
-└─ docs\         文档系统
+├─ saves\        运行期存档库（isekai-v5.db，可删，不入库）
+├─ web\          ★ 网页复刻版（含 vendor\ 里的 pixi/preact/htm/simplebar）
+├─ server\       hosted API v1（api_v1.py / ai_service.py 预留）
+├─ deploy\       Caddy / systemd / 备份恢复 / 健康巡检 / 告警模板
+├─ contracts\    JSON Schema 契约与样例
+├─ vendor\       python\ 内置 Windows/Linux 运行库；pylibs\ 私有 Pillow 10.4
+├─ reverse-kit\  可复现逆向流水线与 evidence 门禁
+├─ tools\        全部脚本与测试
+├─ docs\         文档系统
+└─ start-local.bat / start-local.sh  本地一键启动
 ```
 
 ## 文档怎么读
@@ -75,70 +78,46 @@ isekai-rebirth-simulator\
 | 目的 | 文档 |
 |---|---|
 | 看项目全貌 / 功能清单与评价 | [PROJECT-OVERVIEW.md](docs/PROJECT-OVERVIEW.md) |
-| 改网页版 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| 改网页版 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) → [TESTING.md](docs/TESTING.md) |
+| 存档格式 / v6 数据模型 | [SAVE-FORMAT.md](docs/SAVE-FORMAT.md) |
+| 跑测试 / 门禁 | [TESTING.md](docs/TESTING.md) |
 | 重跑逆向 | [PIPELINE.md](docs/PIPELINE.md) |
 | 查游戏规则出处 | [REVERSE.md](docs/REVERSE.md) |
-| 搞懂存档格式 / 接 SQLite | [SAVE-FORMAT.md](docs/SAVE-FORMAT.md) |
-| 找素材 | [ASSETS.md](docs/ASSETS.md) |
-| 跑测试 | [TESTING.md](docs/TESTING.md) |
-| 接手规则 | [AGENTS.md](AGENTS.md) |
+| 美术优化 | [HANDOVER-ART.md](docs/HANDOVER-ART.md) → [UI-SPEC.md](docs/UI-SPEC.md) |
+| 素材 | [ASSETS.md](docs/ASSETS.md)、[OPEN-SOURCE-ASSETS.md](docs/OPEN-SOURCE-ASSETS.md) |
+| 交接 / 接手 | [HANDOVER.md](docs/HANDOVER.md) 顶部、[AGENTS.md](AGENTS.md) |
 
 ## 快速命令
 
 ```powershell
-node tools/simulate.mjs 60      # 引擎无头模拟
-node tools/e2e.mjs xiuxian      # 主流程 E2E
-node tools/e2e_meta.mjs         # 灵魂强化 / 羁绊
-node tools/e2e_gift.mjs         # 礼包码
-node tools/contract-check.mjs --all  # v2 契约门禁（依赖在 _tmp/contract-check）
-node tools/test_store_compat.mjs    # StorePort 兼容层（已接入入口）
-node tools/test_store_ports.mjs     # Local StorePort ?????? store_server?+ ??/????
-node tools/test_runtime.mjs         # Runtime/Coordinator（已接入入口）
-python tools/test_embedded_python.py # ?? Windows/Linux Python ????? + ??????/import
-node tools/test_local_entry.mjs     # local ????????/?? + ?????
-node tools/e2e_local.mjs            # local store server??? Chrome ????
-node tools/test_remote_entry.mjs    # remote hosted???/??/??/??????????? browser guest?
-node tools/test_hosted_votes.mjs    # hosted 跨用户投票统计 + 每 IP 一票
-python tools/test_backup_restore.py  # hosted SQLite 备份/恢复（schema v6）
-python tools/test_resource_guard.py  # 开源资源守卫/relay/APK dry-run
-node tools/test_resource_chain.mjs   # 浏览器 local→relay→server→placeholder
-node tools/test_resource_cache_protocols.mjs # http/https 缓存持久化
-python tools/test_reverse_kit.py     # reverse-kit 生成数据复现门禁
-python tools/test_pipeline_executor.py # reverse-kit stage executor
-python tools/test_reverse_evidence.py  # reverse-kit evidence
-python tools/test_claims.py           # reverse-kit claim registry
-python tools/test_method_evidence.py  # reverse-kit method VA/offset
-node tools/test_check.mjs           # 总门禁自测
-node tools/check.mjs                # 默认 fast 总门禁
-node tools/check.mjs --all          # 全量门禁（含浏览器/hosted）
-node tools/test_core_equivalence.mjs # engine+meta 冻结基线/digest
-node tools/test_app_flow.mjs        # run 序列化/恢复/人生流水
-node tools/test_app_boot.mjs        # 启动/存档探测
-node tools/test_api_v1.mjs          # hosted API v1（游客绑定）
-node tools/test_remote_store.mjs    # RemoteSqliteStore + hosted API
-node tools/test_hosted_browser.mjs  # 真实浏览器 + hosted API E2E
-node tools/test_export_import.mjs   # hosted 按用户 export/import
-python tools/test_hosted_policy.py  # hosted 策略纯逻辑单测（fast gate）
-node tools/test_plugin_manifest.mjs # 插件 manifest 校验
-node tools/test_plugin_host.mjs     # 插件 sandbox/postMessage
-node tools/test_plugin_manager.mjs  # 插件安装/启用/状态
-node tools/test_plugin_manager_ui.mjs # 插件管理 UI
-node tools/test_plugin_source.mjs   # 独立插件 source 存储
-node tools/test_plugin_entry.mjs    # 插件正式入口（真实 index.html）
-python tools/test_ai_policy.py      # AI 边界纯逻辑单测（fast gate）
-node tools/test_ai_service.mjs      # AI 客户端门面（fast gate）
-python tools/test_deploy_templates.py # 部署模板静态检查 + 健康巡检单测
+node tools/check.mjs --json          # fast 总门禁（31 步，2026-12-18 实测 31/31 PASS）
+node tools/check.mjs --all --json    # 全量门禁（54 步，含浏览器/hosted，2026-12-18 实测 54/54 PASS）
+node tools/simulate.mjs 60           # 引擎无头模拟（120 世）
+node tools/e2e.mjs xiuxian           # 主流程 E2E（真实 Chrome）
+node tools/e2e_meta.mjs              # 灵魂强化 / 灵魂羁绊
+node tools/e2e_gift.mjs              # 礼包码
+node tools/e2e_local.mjs             # local serve.py 走完一生
+node tools/test_screen_adaptation.mjs  # 屏幕适配 137 项断言
+node tools/test_core_equivalence.mjs   # engine/meta 冻结摘要
+python tools/test_embedded_python.py   # 内置 Windows/Linux 运行库校验 + 当前平台解压/import
+python tools/test_hosted_policy.py     # hosted 安全策略纯逻辑单测（fast）
+python tools/test_m4_ui.py             # UI 贴图/manifest/主题接线
+python tools/test_resource_guard.py    # 开源资源守卫/relay/APK dry-run
+python tools/test_deploy_templates.py  # 部署模板静态检查 + 健康巡检单测
+python tools/test_backup_restore.py    # hosted SQLite 备份/恢复（schema v6）
 ```
+
+完整步骤清单、各测试覆盖内容与依赖安装见 [docs/TESTING.md](docs/TESTING.md)。
 
 ## 本地服务
 
 ```powershell
-python tools/serve.py                 # http://127.0.0.1:8787
+start-local.bat                        # Windows 一键（优先系统 Python，否则内置运行库）
+python tools/serve.py                  # 直接启动：http://127.0.0.1:8787
 python tools/serve.py --port 9000 --no-open --db saves/test.db
 ```
 
-接口：`/api/health`（schema/backend 状态）与同源 v6 StorePort RPC
-`POST /api/v1/store/rpc`（默认库 `saves/isekai-v5.db`，`--db` 可换）；旧 v1 `/api/save|run|life|lives` 已删除。
+接口：`GET /api/health`（schema/backend 状态）与同源 v6 StorePort RPC `POST /api/v1/store/rpc`（默认库 `saves/isekai-v5.db`，`--db` 可换）；旧 v1 `/api/save|run|life|lives` 已删除。
 详见 [docs/SAVE-FORMAT.md](docs/SAVE-FORMAT.md) 与 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
 ## 玩法规则速查（全部反汇编所得）
@@ -152,15 +131,17 @@ python tools/serve.py --port 9000 --no-open --db saves/test.db
 - `exp_for_level(L) = 5L² + 3L + 100`
 - 羁绊升级：SR `13x³+9x²+100`、SSR `18x³+10x²+800`（`x = level+1`）
 - 属性变化文案：`属性 力量+3，魅力-2`（`game_session.describe_delta`）
+- 引擎 RNG 为 Unity Mono `System.Random(seed)` 等价实现（ADR-0098）
 
-## 已知未做
+## 已知未做 / 边界
 
-- **「经验雨」小游戏**：已完成反汇编与网页复刻，详见 [docs/REVERSE.md §6.1.1](docs/REVERSE.md)
 - `describe_delta` 的前缀 / 分隔符两个字面量
 - `TalentData` 八维数值字段：当前 native 开局调用链没有读取证据，网页按天赋 id 处理；仍可用真机动态验证
-- 都市世界：原版自身「游玩页面待接入」
+- 都市世界：原版自身「游玩页面待接入」，网页同样禁用
+- 真实 iOS/Android 真机安全区最终烟测（CDP 已覆盖 `env()` 管线）
+- hosted 多节点分布式限速/TLS-HSTS 真机演练、AI 真实 provider/路由（按决定搁置）
 
-完整清单见 [docs/REVERSE.md §6](docs/REVERSE.md)。
+完整清单见 [docs/REVERSE.md](docs/REVERSE.md)、[docs/HANDOVER.md](docs/HANDOVER.md) 与 [docs/PROJECT-OVERVIEW.md](docs/PROJECT-OVERVIEW.md)。
 
 ## 版权
 

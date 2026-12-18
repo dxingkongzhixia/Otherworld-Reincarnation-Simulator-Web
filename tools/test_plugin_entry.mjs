@@ -1,15 +1,16 @@
 /**
  * P8 plugin formal entry E2E (browser, file:// + real Chrome + puppeteer-core).
  *
- * Phase A — entry harness: loads the real storage stack (v5 storage stack +
- *   BrowserSqliteStore + StoreCompat + RuntimeContext/runtime-boot) and the four
- *   plugin scripts in the order Lead will add to index.html. Drives the panel UI:
+ * Phase A — entry harness: loads the real storage stack (v6 local stack:
+ *   LocalSqliteStore via temp store_server + ?localBase= + StoreCompat +
+ *   RuntimeContext/runtime-boot) and the four plugin scripts in the order
+ *   index.html loads them. Drives the panel UI:
  *   bad manifest / malformed JSON rejected, permission refusal, install → enable →
  *   disable → uninstall, live capabilities (session/history/storage/notify/net
- *   whitelist) and reload persistence (plugin_state in BrowserSqliteStore +
+ *   whitelist) and reload persistence (plugin_state in local v6 SQLite +
  *   plugin source in IndexedDB + auto-resume of an enabled plugin).
- *   A final stale `?store=v1` page resolves to the protocol default (browser) and
- *   confirms plugin_state persistence has no v1 fallback path.
+ *   A final stale `?store=v1` page resolves to the default `local` mode (ADR-0109)
+ *   and confirms plugin_state persistence has no legacy fallback path.
  *
  * Phase B — real entry: copies the ACTUAL web/index.html into _tmp, adds a
  *   <base href> so relative assets/scripts resolve to web/, and injects the same

@@ -147,26 +147,31 @@ python tools\build_web_audio.py assets\audio web\assets\audio
 
 ## 7. 跑起来
 
-两种打开方式，功能差别只在存档后端：
+当前只有两种模式（ADR-0109）：local 一键启动与 remote 服务器；直接双击 `web/index.html` 只显示 `#file-blocked` 静态指引。
 
 ```powershell
-# A. 直接双击，零依赖（存档走 localStorage）
-start web\index.html
-
-# B. 本地服务 + SQLite（存档进库、记录每一世流水、页脚显示 SQLite）
-python tools\serve.py                 # http://127.0.0.1:8787 ，自动开浏览器
+# A. local 一键启动（Windows 双击 start-local.bat；Linux/macOS ./start-local.sh）
+#    优先系统 Python 3.8+，否则自动解压 vendor/python 内置运行库 → tools/serve.py
+python tools\serve.py                 # 直接启动：http://127.0.0.1:8787 ，自动开浏览器
 python tools\serve.py --port 9000 --no-open --db saves/test.db
+
+# B. remote 服务器模式：server/api_v1.py + Caddy，页面访问 ?store=remote（见 deploy/README.md）
+python server\api_v1.py --db _tmp\api.db --port 8896
 ```
 
 ## 8. 验证
 
 ```powershell
-node tools\simulate.mjs 60          # 引擎无头跑 120 世
-node tools\e2e.mjs xiuxian          # 主流程
-node tools\e2e_meta.mjs             # 灵魂强化 / 羁绊
-node tools\e2e_gift.mjs             # 礼包码
-node tools\e2e_media.mjs            # 音频 + Spine + SQLite 持久化（会自己拉起 serve.py）
+node tools\check.mjs --json          # fast 门禁（31 步）
+node tools\check.mjs --all --json    # 全量门禁（54 步，含 Chrome/hosted）
+node tools\simulate.mjs 60           # 引擎无头跑 120 世
+node tools\e2e.mjs xiuxian           # 主流程（真实 Chrome）
+node tools\e2e_meta.mjs              # 灵魂强化 / 羁绊
+node tools\e2e_gift.mjs              # 礼包码
+node tools\e2e_local.mjs             # serve.py + local v6 走完一生
 ```
+
+完整步骤与依赖见 `docs/TESTING.md`。
 
 ## 9. 已知的坑
 
@@ -177,9 +182,11 @@ node tools\e2e_media.mjs            # 音频 + Spine + SQLite 持久化（会自
 | `ImportError: cannot import name 'cache'` | Python 3.8，加 `functools.cache = lru_cache(None)` |
 | `ImportError: cannot import name 'Transform' from PIL.Image` | Pillow 太旧，用 `vendor/pylibs` 里的 10.4 |
 | 网页白屏、控制台 `Identifier 'ATTRS' has already been declared` | 脚本没包 IIFE，顶层 `const` 冲突 |
-| 网页白屏、`Cross origin requests are only supported for http` | 用了 `type="module"`，`file://` 不支持 |
-| `pixi.Assets.load` 在 file:// 报 `Failed to fetch` | file:// 下 fetch 被 CORS 拦；`web/spine.js` 已改成内存喂数据，不要再改回 URL 加载 |
+| 直接打开 `web/index.html` 只看到静态指引 | 预期行为（ADR-0109）：请用 `start-local.bat` / `start-local.sh` 或测试钩子 `?localBase=` |
+| 页面白屏/跳转异常、`Cross origin requests are only supported for http` | 不要用 `type="module"`/ESM；项目脚本必须是经典脚本 |
+| `pixi.Assets.load` 在 `file://` 报 `Failed to fetch` | `file://` 测试钩子下 fetch 被 CORS 拦；`web/spine.js` 用内存喂骨架 + 手工 TextureAtlas + `<img>` 贴图，不要再改回 URL 加载 |
 | Spine 报 `Animation not found: 0` | spine 3.8 的 `skeletonData.animations` 是**数组**不是对象，要用 `a.name` |
-| 礼包码/存档写不进库 | 没跑 `tools/serve.py`，或页面是 `file://` 打开的（页脚会显示「浏览器本地」） |
-| `saves/isekai.db` 报 `no such column: currency` | 旧 v1 库，删掉重建（v2 取消了 currency 列，灵元就是 `un_experience`） |
+| 本地存档无法持久化 / 显示 `#boot-error` | 没启动 `tools/serve.py`（请用 `start-local`）；local 模式不静默回退 |
+| 旧存档库报 `MIGRATION_REQUIRED` / `schema_version` 不匹配 | v4 及更早库已按 ADR-0107/0109 放弃，需重建库；v5 库会自动迁 v6（默认库文件名仍为 `saves/isekai-v5.db`） |
+| `saves/isekai.db` 报 `no such column: currency` | v1 旧库已废弃（v2 起取消 currency，灵元就是 `unExperience`）；当前默认库是 `saves/isekai-v5.db` |
 | `audioop` 在 Python 3.13 被移除 | 只有 `build_web_audio.py` 用，届时改用 ffmpeg 或保留旧产物 |
