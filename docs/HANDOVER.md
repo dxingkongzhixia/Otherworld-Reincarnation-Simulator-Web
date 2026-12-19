@@ -12,6 +12,7 @@
 > - 用户截图显示 hosted 修仙游玩页（1920×1080 屏约 150% 缩放，浏览器内容视口约 1707×817）HUD、卷轴和「继续」按钮整体偏上，按钮下方约 169px 只剩蓝色背景。
 > - 根因：桌面 `#screen-play` 是普通块级流，`.log` 用固定减高公式（<1040 用 `stage-h - 388`，≥1040 用 `stage-h - 310`，还有 `max-height:640`）。≥1040 时 HUD 从 4 列两行切成 8 列单行，高度少约 110–140px，但公式仍按两行 HUD 预留，于是宽屏底部空出来；1366×768、1920×1080 同样可复现。
 > - 修复只在 `web/style.css` 的桌面媒体查询：`#screen-play.active` 改纵向 flex 并 `height/min-height: var(--stage-h)`；HUD 与 `.play-footer` `flex:0 0 auto`；`.log` `flex:1 1 0; height:auto; min-height:240px; max-height:none`；删除宽屏媒体里旧的 `height: calc(var(--stage-h) - 310px …)`。新增 ADR-0132。
+> - **已部署**：2026-12-19 23:34 +0800 用户提供 SSH 凭据后，已把 `index.html`、`style.css`、`adapters/store/remote-sqlite-store.js` 上传到 `103.205.254.40:/opt/isekai/web/`（静态文件，未重启 API/nginx）。旧文件备份在服务器 `/opt/isekai/web-backups/20261219-233407/`；凭据不写入仓库/文档。
 >
 > **1. 当前行为与代码规则（下会话必须知道）**
 > - 仅桌面（`min-width:760px` 且 `min-height:540px`）且 `html.ui-art-ready` 生效。桌面 `#screen-play` 底部 32px 内边距是保留的安全留白，不再是“大块空白”；不要恢复按断点猜 HUD 高度的固定减法，HUD 单行/双行、安全区或字号变化都由 flex 自动吸收到卷轴高度。
@@ -22,11 +23,13 @@
 > **2. 验证**
 > - `node tools/test_screen_adaptation.mjs` → **202/202 PASS**：新增 `desktop 1707×817（缩放后浏览器视口）`；新增桌面断言「游玩页撑满高度，继续按钮贴近底部安全区」（gap 8..56px）与「卷轴吃掉 HUD 与按钮间剩余高度」（卷轴 ≥50% 视口高、log 到按钮 6..24px）。修复前旧布局在这些视口 gap 约 169–267px，会被新断言拦住。
 > - 真实 Chrome 1707×817 截图（`_tmp/play-fixed-1707x817.png`，临时验证产物不入库）：HUD 底 68.8、卷轴 82.8..727（高 644.3）、按钮 739..785、screen 817、文档 scrollHeight 817；底部只剩设计的 32px。推进 24 次后日志仍能滚动且按钮固定可见。
+> - 线上 HTTPS 实测（2026-12-19 23:35 +0800）：下载的 `index.html?store=remote`、`style.css?v=20261219-9`、`remote-sqlite-store.js?v=20261219-9` 的 SHA-256 与本地部署文件逐一相等（`56b7b1ea…` / `967ea14c…` / `c199cb62…`）；线上 index 的 61 处 `?v=` 全为 `20261219-9`，CSS 含 `flex:1 1 0`、JS 含 `_recoverCsrf`；`/health` 返回 `{"ok":true,"backend":"hosted-sqlite","schema":"6"}`。
 > - 全量门禁 `node tools/check.mjs --all --json`：**ok=true，66 步，61 pass / 5 skip**；报告 `_tmp/check/check-2026-12-19_15-18-26-793/report.json`。5 个 skip 仍为缺 `source/*.apk` 的 reverse 步骤；ADR-0131 的 remote-store / hosted-browser 回归也包含在内并通过。
 > - `python tools/repo_guard.py --staged` → PASS（5 个实现提交文件）。
 >
 > **3. 未做 / 下一步**
-> - **仍未部署到线上临时 hosted 站**：本会话尝试无密钥 SSH 被拒，仍无 root 密码。线上 `https://relay.strongholdprotocolcsym.top:57251/` 仍是旧静态文件，用户刷新前看不到本轮布局修复和上一轮 CSRF 修复。部署静态文件到 `/opt/isekai/web/`：`index.html`、`style.css`、`adapters/store/remote-sqlite-store.js`（服务端没改，无需重启 API 或改 nginx）；上传后强刷应请求 `style.css?v=20261219-9` 和 `remote-sqlite-store.js?v=20261219-9`。请用户先确认 SSH 凭据后再操作。
+> - 线上临时 hosted 站已部署本轮布局修复与上一轮 CSRF 修复（见顶部）。用户浏览器需要普通刷新/强刷一次即可离开旧的缓存 HTML/脚本；之后应看到 `style.css?v=20261219-9` 与 `remote-sqlite-store.js?v=20261219-9`，游玩页按钮贴近底部，结算保存不再因旧 CSRF 报“结算保存未确认”（其它网络/会话过期错误仍按原逻辑如实提示并重试）。
+> - 下次再改这些静态文件：先备份 `/opt/isekai/web` 对应文件到 `/opt/isekai/web-backups/<时间戳>/`，上传并核对 SHA-256；只改 `web/` 不需要重启 `isekai-api.service`。SSH 凭据不写仓库，需要用户再次提供。
 > - 其余可选方向未变：字体/音频持久缓存、完整 PWA、临时站备份/CI-CD；没有强制下一里程碑，不要重开旧 EventPack。
 >
 > **4. 下会话开头**
@@ -56,7 +59,7 @@
 > - `python tools/repo_guard.py --staged` → PASS（6 个提交文件）。
 >
 > **3. 未做 / 下一步**
-> - **当时尚未部署到临时 hosted 站**（现在也仍未部署，见顶部最新交接）：本会话没有 SSH 凭据（按上一条交接需重新确认），线上仍是旧静态脚本。需要把 `web/index.html`、`web/style.css` 与 `web/adapters/store/remote-sqlite-store.js` 上传到 `/opt/isekai/web/...`（服务端没改，不需要重启 API）；上传后线上强制刷新拿到新 `?v=`，可再验一次多标签 A refresh → B checkpoint 成功。
+> - **当时尚未部署到临时 hosted 站**；后来已由顶部最新交接在 2026-12-19 23:34 一并部署 `index.html`、`style.css`、`remote-sqlite-store.js`，线上现在已包含本轮的 CSRF 自愈。
 > - 字体/音频持久离线缓存、完整 PWA 离线启动仍未做（与上条交接相同）；临时站仍无自动备份/CI-CD。
 > - 没有强制下一里程碑；不要重开旧 EventPack。若用户再报 hosted 403/存档未确认，先看控制台失败请求是 `CSRF_FAILED` 还是认证类，并确认线上 `remote-sqlite-store.js` 已是新版本（当前目标 `?v=20261219-9`）。
 >
