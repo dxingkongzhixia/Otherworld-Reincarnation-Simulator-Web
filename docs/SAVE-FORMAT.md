@@ -11,8 +11,8 @@
 
 - 唯一 Schema：`db/schema-v6.sql`，`schema_version = 6`，快照 `formatVersion = 6`。
 - 只有两种模式（`web/runtime/store-default.js`）：
-  - **local（默认）**：`start-local.bat` / `start-local.sh` → `tools/serve.py`（默认 `127.0.0.1:8787`）→ 同源 `POST /api/v1/store/rpc` → `tools/store_server.py` → `saves/isekai-v5.db`（文件名沿用，内部 schema 自动 v6；`--db` 可换）。
-  - **remote**：`?store=remote` → `RemoteSqliteStore` → `server/api_v1.py`（hosted SQLite v6）。
+  - **local（回环宿主默认）**：`start-local.bat` / `start-local.sh` → `tools/serve.py`（默认 `127.0.0.1:8787`）→ 同源 `POST /api/v1/store/rpc` → `tools/store_server.py` → `saves/isekai-v5.db`（文件名沿用，内部 schema 自动 v6；`--db` 可换）。经局域网 IP 访问本地启动器时显式加 `?store=local`。
+  - **remote**：`?store=remote`，或非回环 http(s) 裸入口自动判定（ADR-0126）→ `RemoteSqliteStore` → `server/api_v1.py`（hosted SQLite v6）；其他显式 `?store=` 值回落 local。
 - `save_state.data_json` 一份 JSON 存 `{profile, activeRun, awardRain, pluginState}`；`profile.eventVotes` 已废弃并迁出。
 - 关系表：`lives` / `life_events` / `save_revisions` / `event_votes` / `event_stats`（hosted 另有 `accounts` 与 `auth_*` 认证表）。
 - v5 库首次打开自动迁到 v6（把 `profile.eventVotes` 搬进 `event_votes` 并汇总 `event_stats`）；v4 及更早直接拒绝 `MIGRATION_REQUIRED`。

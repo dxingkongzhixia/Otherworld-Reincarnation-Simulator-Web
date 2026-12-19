@@ -12,7 +12,7 @@
 - `web/data/*.js` 是生成物，不能手改（改 `tools/build_web_*.py` 再重跑）。
 - 前端为经典脚本 + IIFE，无构建、无打包器、无 ESM；Preact/htm 等只用 `web/vendor/` 本地 UMD。
 - Domain Core（`web/core/engine/`、`web/core/meta/`）不依赖 DOM、fetch、localStorage 或 SQLite。
-- **只保留两种模式**（`web/runtime/store-default.js`）：`local`（`start-local.bat/.sh` → `serve.py` → `LocalSqliteStore` 同源 RPC，默认库 `saves/isekai-v5.db`，内部 schema v6）与 `remote`（`?store=remote` → `RemoteSqliteStore` → `server/api_v1.py`）。直接 `file://` 显示 `#file-blocked` 静态指引；`?localBase=` 与 `?store=remote&remoteBase=` 仅测试钩子。
+- **只保留两种模式**（`web/runtime/store-default.js`）：`local`（回环 http(s) 默认；`start-local.bat/.sh` → `serve.py` → `LocalSqliteStore` 同源 RPC，默认库 `saves/isekai-v5.db`，内部 schema v6）与 `remote`（`?store=remote` 或非回环 http(s) 裸入口自动判定，ADR-0126 → `RemoteSqliteStore` → `server/api_v1.py`）；`?store=local` 强制本地，其他显式旧值回落 local。直接 `file://` 显示 `#file-blocked` 静态指引；`?localBase=` 与 `?store=remote&remoteBase=` 仅测试钩子。
 - **不要重新引入** `BrowserSqliteStore` / `sql.js` / IndexedDB 存档 / `FallbackStorePort` / v1 localStorage / v4 存档 / `?store=browser|v1|v4` 模式记忆。
 - **Schema v6**（`db/schema-v6.sql`）：`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}`；`lives`/`life_events`/`save_revisions`/`event_votes`/`event_stats` 关系表；v5 库首开自动迁 v6，v4 及更早拒绝 `MIGRATION_REQUIRED`。普通存档字段只改 `core/meta/meta-core.js` 的 `blank()/normalize()` 与 UI；关系结构变更要同步 `schema-v6.sql`、`store_server.py`、`api_v1.py`、备份/恢复校验与迁移夹具。
 - 灵元 ＝ 未使用经验（`unExperience`），没有 `currency`。

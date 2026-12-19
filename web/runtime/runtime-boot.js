@@ -4,8 +4,9 @@
  * Two supported modes only (v6 schema; v5 databases auto-migrate in place):
  *   local   local one-click launcher (`serve.py`) -> LocalSqliteStore over the
  *           same-origin /api/v1/store/rpc. `?localBase=` remains a test hook.
- *   remote  hosted server mode (`?store=remote`) -> RemoteSqliteStore + login
- *           overlay; the hosted Caddy template redirects `/` to index.html?store=remote.
+ *   remote  hosted server mode (`?store=remote`, or a bare http(s) entry on a
+ *           non-loopback host) -> RemoteSqliteStore + login overlay; loopback
+ *           hosts remain local and the hosted Caddy template redirects `/`.
  *
  * The old offline `browser` mode, IndexedDB fallback and `FallbackStorePort`
  * are gone: a failed local RPC shows an explicit error/retry state, and an

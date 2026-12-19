@@ -3,6 +3,7 @@
 - 状态：已接受
 - 日期：2026-12-18
 - 关联：`web/runtime/store-default.js`、`web/runtime/runtime-boot.js`、`web/runtime/runtime-context.js`、`web/remote-auth.js`、`web/app.js`、`web/app/boot.js`、`web/compat/store-compat.js`、`web/index.html`、`web/style.css`、`tools/serve.py`、`tools/lib/test-local-store.mjs`、`tools/embedded-python.ps1`、`tools/embedded-python.sh`、`start-local.bat`、`start-local.sh`、`deploy/run-hosted.sh`、`deploy/isekai-api.service`、`deploy/Caddyfile.example`、`vendor/python/*`、`tools/check.mjs`、`docs/HANDOVER.md`、`ADR-0105`、`ADR-0106`、`ADR-0107`、`ADR-0108`
+- 后续修订（2026-12-19，ADR-0126）：模式仍只有 local/remote，但 hosted 不再必须带 `?store=remote`——非回环 http(s) 裸入口自动判 remote，回环宿主默认 local，显式 `?store=local` 可强制本地。
 
 ## 背景
 

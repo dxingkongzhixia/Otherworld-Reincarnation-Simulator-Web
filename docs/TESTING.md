@@ -58,7 +58,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 - `?store=remote&remoteBase=http://127.0.0.1:<port>/api/v1`：hosted 测试夹具（CORS 回环兼容保留）。
 - `?intro=0` 跳过启动流程、`?intro=1` 强制启动流程、`webdriver` 默认跳过。
 - `?fast=1` 跳过 0.4s 推进闸门、WorldCutTo、加速经验雨/对话隐藏等（不改变动画数值测试本身）。
-- 真实产品入口：`start-local.bat`/`start-local.sh` → `http://127.0.0.1:8787/`（local）；`?store=remote`（remote）。直接 `file://` 无测试钩子时显示 `#file-blocked` 静态指引。
+- 真实产品入口：`start-local.bat`/`start-local.sh` → `http://127.0.0.1:8787/`（loopback 默认 local）；hosted 非回环 http(s) 的 `/`、`/index.html` 或 `?store=remote`（remote）；`?store=local` 强制本地（如局域网 IP 访问本地启动器）。直接 `file://` 无测试钩子时显示 `#file-blocked` 静态指引。
 
 ## 2. 步骤总表（`tools/check.mjs` STEPS）
 
@@ -82,7 +82,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `m4-ui` | `python tools/test_m4_ui.py` | `docs/UI-SPEC.md` 与映射一致、157 张贴图/字体/204 条 manifest、Preact/htm vendor 与组件接线、WorldCutTo/Outline/audio 静态断言 |
 | `content-world` | `python tools/test_content_world.py` | 内容型世界门禁（ADR-0111/0113/0114）：世界包重建字节一致、overlay add/patch/remove、E2 attributes/resources/property/hud 与事件扩展列、E3 mechanics.script/minVersion 透传与非法矩阵、天赋/根/注册表元数据、非法内容拒绝 |
 | `save-transfer` | `node tools/test_save_transfer.mjs` | 存档包导出/导入参数、16 MiB 上限、preview |
-| `store-default` | `node tools/test_store_default.mjs` | 模式解析只剩 `local`（默认）/`remote`（`?store=remote`），旧值回落 local |
+| `store-default` | `node tools/test_store_default.mjs` | 模式解析（ADR-0126）：回环 http(s) 默认 local / 非回环 http(s) 默认 remote；`?store=remote` 选 remote，`?store=local` 强制 local，显式旧值回落 local |
 | `store-compat` | `node tools/test_store_compat.mjs` | `StoreCompat` facade：队列/合并写/冲突/事件投票参数转换/导入导出/插件状态/失败重试 |
 | `store-runtime` | `node tools/test_runtime.mjs` | Runtime + Coordinator + 临时 `store_server.py`：run eager、profile/plugin 400ms debounce、pagehide/visibilitychange、`critical` endLife |
 | `store-ports` | `node tools/test_store_ports.mjs` | `LocalSqliteStore`（临时 `store_server.py`）+ v6 事件投票 CRUD/幂等/取消、导出导入、v5→v6 迁移 |

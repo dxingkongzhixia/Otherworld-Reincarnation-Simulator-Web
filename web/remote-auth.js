@@ -1,5 +1,6 @@
 /**
- * Hosted store auth overlay for `?store=remote`.
+ * Hosted store auth overlay for remote mode (`?store=remote` or auto-selected
+ * on a non-loopback http(s) host by IsekaiStoreMode.resolve()).
  * ADR-0058: the session credential is an HttpOnly cookie the page cannot read,
  * so nothing here stores a token. What stays in localStorage is non-secret UI
  * state (which API host, which display name) used to prefill the form. After
@@ -8,7 +9,10 @@
 (() => {
   if (window.__ISEKAI_FILE_BLOCKED__) return;
   const params = new URLSearchParams(location.search);
-  if (params.get('store') !== 'remote') return;
+  const mode = window.IsekaiStoreMode
+    ? window.IsekaiStoreMode.resolve()
+    : (params.get('store') === 'remote' ? 'remote' : 'local');
+  if (mode !== 'remote') return;
   const panel = document.getElementById('remote-auth');
   const form = document.getElementById('remote-auth-form');
   const statusEl = document.getElementById('remote-auth-status');

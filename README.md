@@ -24,9 +24,9 @@ python tools/restore_assets.py --verify
 
 **存储模式（ADR-0109，仅两种）**：
 - **本地一键启动（local）**：`start-local.bat` / `start-local.sh` → `tools/serve.py`，自动打开浏览器；同源 `POST /api/v1/store/rpc`，落 `saves/isekai-v5.db`（文件名沿用，schema 自动为 v6；`--db` 可换），后端不可达时显示明确的重试错误层，不回退浏览器离线库。
-- **服务器模式（remote）**：`python server/api_v1.py` + Caddy（部署模板见 `deploy/`）；访问页面使用 `?store=remote`（Caddy 会把 `/` 重定向到 `/index.html?store=remote`），在页面里登录或绑定账号；会话凭证是服务端下发的 `HttpOnly` cookie，页面读不到 token，登录后主页有常驻的「云端 · 退出云端」状态条。部署/局域网使用时请加 `--allow-origin http://你的页面源`，默认 `*` 只用于本地测试（`file://` 的回显仅在 `Host` 为回环地址时成立）。
+- **服务器模式（remote）**：`python server/api_v1.py` + Caddy（部署模板见 `deploy/`）；访问页面用 `?store=remote`，或直接访问非回环主机上的 `/`、`/index.html`（自动判定 remote；Caddy 模板还会把 `/` 重定向到 `/index.html?store=remote`），在页面里登录或绑定账号；会话凭证是服务端下发的 `HttpOnly` cookie，页面读不到 token，登录后主页有常驻的「云端 · 退出云端」状态条。部署/局域网使用时请加 `--allow-origin http://你的页面源`，默认 `*` 只用于本地测试（`file://` 的回显仅在 `Host` 为回环地址时成立）。
 - **内置 Python**：`vendor/python/` 内置 Windows x64（Python 3.12.10 embeddable）与 Linux x64（python-build-standalone 3.12.16）运行库压缩包及 `argon2-cffi`，首启校验 SHA-256 后解压到 `.runtime/`（systemd 用 `/var/lib/isekai/runtime`）；详见 `vendor/python/README.md`。服务器启动器 `deploy/run-hosted.sh` 优先 `.venv`，否则自动使用内置 Linux 运行库。
-- `?store=local` 等同本地默认；`?store=browser` / `?store=v1` / `?store=v4` / `?dualwrite=1` 均回落 local；直接 `file://` 打开不再支持，旧浏览器 IndexedDB 存档不再读取。
+- 回环主机（`localhost` / `127.0.0.0/8` / `::1`）不写参数默认 local；非回环 http(s) 不写参数自动 remote（ADR-0126）；`?store=local` 强制本地（例如故意经局域网 IP 访问本地启动器时），`?store=browser` / `?store=v1` / `?store=v4` / 其他显式旧值均回落 local；直接 `file://` 打开不再支持，旧浏览器 IndexedDB 存档不再读取。
 - 当前唯一 Schema 是 **v6**（`db/schema-v6.sql`）：`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}`，`lives`/`life_events` 保留关系表，`event_votes`/`event_stats` 存事件投票与跨用户聚合增量。v1/v4 存储与 browser 模式已废弃（ADR-0106 / ADR-0107 / ADR-0109），v5 库首次打开自动迁移到 v6，v4 及更早直接拒绝。
 - 事件点赞/点踩：本地模式按当前档案保存在本地 SQLite；服务器模式跨用户聚合、按客户端 IP 哈希每设备每事件一票（`deploy/isekai-api.service` 配 `--trusted-proxy 127.0.0.1/32,::1/128` 以信任本机 Caddy 的 `X-Forwarded-For`），页面显示 = 事件静态基数 + 聚合增量。
 

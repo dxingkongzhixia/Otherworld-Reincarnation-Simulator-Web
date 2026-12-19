@@ -13,12 +13,12 @@
 
 | 模式 | 入口 | 存储 | 说明 |
 |---|---|---|---|
-| `local`（默认） | `start-local.bat` / `start-local.sh` → `tools/serve.py`（默认 `127.0.0.1:8787`） | `LocalSqliteStore` → 同源 `POST /api/v1/store/rpc`，落 `saves/isekai-v5.db`（文件名沿用，内部 schema v6） | 启动器优先系统 Python 3.8+ 且可 `import sqlite3`；否则解压 `vendor/python/` 内置 Windows/Linux x64 运行库 |
-| `remote` | hosted `server/api_v1.py` + Caddy；页面 `?store=remote`（模板 `/` 302 到 `/index.html?store=remote`） | `RemoteSqliteStore` → hosted API v1 | `HttpOnly` cookie 会话 + CSRF；未登录停在登录/绑定浮层，不写本地 guest 存档 |
+| `local`（回环宿主默认） | `start-local.bat` / `start-local.sh` → `tools/serve.py`（默认 `127.0.0.1:8787`） | `LocalSqliteStore` → 同源 `POST /api/v1/store/rpc`，落 `saves/isekai-v5.db`（文件名沿用，内部 schema v6） | 启动器优先系统 Python 3.8+ 且可 `import sqlite3`；否则解压 `vendor/python/` 内置 Windows/Linux x64 运行库 |
+| `remote` | hosted `server/api_v1.py` + Caddy；页面 `?store=remote`，或非回环 http(s) 裸入口自动判定（ADR-0126；模板 `/` 302 到 `/index.html?store=remote`） | `RemoteSqliteStore` → hosted API v1 | `HttpOnly` cookie 会话 + CSRF；未登录停在登录/绑定浮层，不写本地 guest 存档 |
 
 - 直接打开 `file://`（无测试钩子）→ `index.html` 内联脚本立即设置 `window.__ISEKAI_FILE_BLOCKED__` / `html[data-file-blocked]`，只显示 `#file-blocked` 静态指引；`runtime-boot.js`、`app.js`、`remote-auth.js`、`resource-loader.js`、`fallback.js` 检测标记后直接跳过，不初始化 Store、不发请求。
 - `?localBase=` 与 `?store=remote&remoteBase=` 是**仅测试钩子**（`file://` 下供 `tools/lib/test-local-store.mjs` 等夹具使用）。
-- `?store=browser` / `?store=v1` / `?store=v4` / `?dualwrite=1` 等旧参数一律回落到 `local`；不读写任何模式记忆。
+- 模式判定（ADR-0126）：显式 `?store=remote` 为 remote；其他显式 `?store=` 值（含 `?store=local` 与旧参数 `browser/v1/v4/dualwrite`）回落 `local`；不带 `store` 参数时，回环 http(s) 主机（`localhost` / `127.0.0.0/8` / `::1`）与非 http(s) 为 local，非回环 http(s) 自动 remote。故意经局域网 IP 访问本地启动器时用 `?store=local`。不读写任何模式记忆，也不靠运行时配置注入。
 
 ## 1. 目录与职责
 

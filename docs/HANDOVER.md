@@ -14,6 +14,7 @@
 
 > **当前状态（2026-12-19，M5 完成后）**
 > - 分支/提交：`main` 与 `origin/main` 对齐；M0 `168dc77`、M1 `f9e6812`、M2 `0fa30f8`、M3 `c14061a`、M4 `751d66c`，M4 交接 `314d7d2`；M5 实现/交接 `ccfa7eb` 已推送，本条状态记录随后单独提交。
+> - **2026-12-19 后续修订（ADR-0126）**：非回环 http(s) 的裸 `/`、`/index.html` 自动判定 `remote`（回环主机仍默认 `local`，`?store=local` 可强制本地）；hosted 密码最短长度改为 6 位（实现提交 `ecd8634`）。
 > - 门禁实测（M5 完成时）：fast 选中 41 步 **36 pass / 5 skip**，报告 `_tmp/check/check-2026-12-19_11-46-39-143/report.json`；full 选中 66 步 **61 pass / 5 skip**，报告 `_tmp/check/check-2026-12-19_11-43-49-205/report.json`。5 个 skip 仍是缺 `source/*.apk` 的 reverse 步骤。三个行为摘要 `EXPECTED_ENGINE_DIGEST = 61a4dd4c…` / `EXPECTED_XIUXIAN_DIGEST = 036b51e2…` / `EXPECTED_META_DIGEST = b2ff63d9…` 均未变。
 > - **M0 已交付**：`contracts/` v2 契约（`plugin-manifest`、`plugin-package`、`world-entry`、`world-runtime`、`wrp-message`、`plugin-run`、`save-snapshot` 的 core/plugin 分支），`contract-check` 业务校验，旧 8 个 `test_plugin_*.mjs` 已删除。
 > - **M1 已交付**：`web/core/engine/runtime.js`（`LocalCoreRuntime`、`StateView`、`FinishSummary`、setup 视图）、`web/app/play.js` 运行时化；SDK 同源内核 `web/extensions/sdk/isekai-engine-v1.js` 由 `tools/build_sdk_kernel.mjs` 从固定四文件（`engine-core.js` / `engine-entry.js` / `runtime-contract.js` / `runtime.js`）生成。改这四文件后必须重跑 `node tools/build_sdk_kernel.mjs` 并过 `test_sdk_kernel`。
