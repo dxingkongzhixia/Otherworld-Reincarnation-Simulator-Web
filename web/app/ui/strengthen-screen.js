@@ -93,42 +93,64 @@
     const awardVisible = !!props.awardVisible;
     return html`<${Preact.Fragment}>
       <div class="stars"></div>
-      <h2 class="title-bar">灵魂强化</h2>
-      <div class="panel meta-panel">
-        <div class="meta-row"><span>等级</span><b id="st-level">${String(props.level == null ? 0 : props.level)}</b></div>
-        <div class="meta-row"><span>未使用经验</span><b id="st-unexp">${String(props.unexp == null ? 0 : props.unexp)}</b></div>
-        <div class="meta-row"><span>本级进度</span><b id="st-progress">${String(props.progressText || '0 / 100')}</b></div>
-        <progress class="progress-bar" id="st-progress-bar" max=${props.progressMax == null ? 100 : props.progressMax} value=${props.progressValue == null ? 0 : props.progressValue} aria-label="本级经验进度"></progress>
-        <div class="meta-row"><span>可用属性点</span><b id="st-points">${String(props.points == null ? 0 : props.points)}</b></div>
-        <div class="meta-row"><span>重置次数</span><b id="st-reset">${String(props.reset == null ? 0 : props.reset)}</b></div>
-      </div>
-      <div class="award-panel" id="award-panel" hidden=${!awardVisible}>
-        <div class="award-head"><span>经验雨</span><span id="award-status">${String(props.awardStatus || '待收集')}</span></div>
-        <div class="award-stage" id="award-stage" aria-label="经验雨奖励球"></div>
-        <button class="btn primary" id="btn-award-start" type="button" hidden=${!!props.awardStartHidden}
-          onClick=${() => { if (props.onAwardStart) props.onAwardStart(); }}>${String(props.awardStartText || '开始收集')}</button>
-      </div>
-      <${UpgradeButton} onTick=${props.onUpgradeTick} />
-      <p class="reset-tip" id="st-reset-tip">${String(props.resetTip || '每天回复一点')}</p>
-      <div class="attr-list" id="st-attrs">
-        ${rows.map((row) => html`<div class=${'attr-row st-attr-row st-' + row.field} data-f=${row.field} key=${row.field}>
-          <span class="name">${row.label}</span><span></span><span class="val">${String(row.value)}</span>
-          <button data-f=${row.field} type="button" disabled=${!!row.disabled}
-            onClick=${() => { if (props.onAddPoint) props.onAddPoint(row.field); }}>
-            <span class="attr-plus"
-              ref=${(el) => {
-                if (!el) return;
-                if (row.floatAmp != null) el.style.setProperty('--st-float-amp', row.floatAmp + 'px');
-                if (row.floatDur != null) el.style.setProperty('--st-float-dur', row.floatDur + 's');
-              }}>＋</span>
-          </button>
-        </div>`)}
-      </div>
-      <div class="play-footer">
-        <button class="btn" id="btn-st-reset" type="button"
-          onClick=${() => { if (props.onReset) props.onReset(); }}>重置加点</button>
-        <button class="btn ghost" id="btn-st-back" type="button"
-          onClick=${() => { if (props.onBack) props.onBack(); }}>返回</button>
+      <div class="st-scene">
+        <header class="st-top">
+          <button class="btn ghost st-back" id="btn-st-back" type="button"
+            onClick=${() => { if (props.onBack) props.onBack(); }}>返回</button>
+          <div class="st-heading">
+            <h2 class="title-bar">灵魂强化</h2>
+            <div class="st-top-line" aria-hidden="true"></div>
+          </div>
+          <div class="st-currency">
+            <div class="meta-row st-unexp-row"><span>灵元</span><b id="st-unexp">${String(props.unexp == null ? 0 : props.unexp)}</b></div>
+            <div class="meta-row st-points-row"><span>可用属性点</span><b id="st-points">${String(props.points == null ? 0 : props.points)}</b></div>
+          </div>
+        </header>
+        <div class="st-arena">
+          <div class="st-figure" aria-hidden="true">
+            <img src="assets/l159/BodyIm.png" alt="" />
+          </div>
+          <div class="st-level-row meta-row">
+            <span>等级</span><b id="st-level">${String(props.level == null ? 0 : props.level)}</b>
+          </div>
+          <div class="attr-list" id="st-attrs">
+            ${rows.map((row) => html`<div class=${'attr-row st-attr-row st-' + row.field} data-f=${row.field} key=${row.field}>
+              <span class="name">${row.label}</span>
+              <span class="val">${String(row.value)}</span>
+              <button data-f=${row.field} type="button" disabled=${!!row.disabled}
+                aria-label=${'给' + row.label + '加一点'}
+                onClick=${() => { if (props.onAddPoint) props.onAddPoint(row.field); }}>
+                <span class="attr-plus"
+                  ref=${(el) => {
+                    if (!el) return;
+                    if (row.floatAmp != null) el.style.setProperty('--st-float-amp', row.floatAmp + 'px');
+                    if (row.floatDur != null) el.style.setProperty('--st-float-dur', row.floatDur + 's');
+                  }}>＋</span>
+              </button>
+            </div>`)}
+          </div>
+        </div>
+        <div class="st-side">
+          <div class="st-progress">
+            <div class="meta-row st-progress-row"><span>本级进度</span><b id="st-progress">${String(props.progressText || '0 / 100')}</b></div>
+            <progress class="progress-bar" id="st-progress-bar" max=${props.progressMax == null ? 100 : props.progressMax} value=${props.progressValue == null ? 0 : props.progressValue} aria-label="本级经验进度"></progress>
+            <div class="st-reset-line">
+              <div class="meta-row st-reset-row"><span>重置次数</span><b id="st-reset">${String(props.reset == null ? 0 : props.reset)}</b></div>
+              <p class="reset-tip" id="st-reset-tip">${String(props.resetTip || '每天回复一点')}</p>
+            </div>
+          </div>
+          <div class="st-actions play-footer">
+            <${UpgradeButton} onTick=${props.onUpgradeTick} />
+            <button class="btn" id="btn-st-reset" type="button"
+              onClick=${() => { if (props.onReset) props.onReset(); }}>重置属性点</button>
+          </div>
+          <div class="award-panel" id="award-panel" hidden=${!awardVisible}>
+            <div class="award-head"><span>机缘</span><span id="award-status">${String(props.awardStatus || '待收集')}</span></div>
+            <div class="award-stage" id="award-stage" aria-label="机缘奖励球"></div>
+            <button class="btn primary" id="btn-award-start" type="button" hidden=${!!props.awardStartHidden}
+              onClick=${() => { if (props.onAwardStart) props.onAwardStart(); }}>${String(props.awardStartText || '开始收集')}</button>
+          </div>
+        </div>
       </div>
       <div class="st-fly-layer" id="st-fly-layer" aria-hidden="true"></div>
     </${Preact.Fragment}>`;

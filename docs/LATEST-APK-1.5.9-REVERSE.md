@@ -160,3 +160,16 @@ Pop-Location
 2. **机缘气泡配置**：`RedEnvelopeRainSaveData` 由 `LoadingPageUI.RedBagHttpPostData` 从服务器响应解析，APK 内无默认数值；要离线复刻必须自定默认 `triggerNum/frequency/wAwardPro/gAwardPro` 并做 UI/广告替代方案。
 3. **最新事件内容移植**：`assets/HK/*.txt` 可作正式版内容源，但需要与原 0.1.0 数据做 id/字段/文本差异对比；本次只统计结构，未改网页内容数据。
 4. **网络功能**：礼包码、远端配置、广告桥、排行榜/登录等依赖运营服务器，未在本次逐接口逆向。
+
+## 8. 美术补充：从 `data.unity3d` 抽出 1.5.9 UI 贴图与场景
+
+2026-12-20 为「灵魂强化 / 灵魂羁绊贴合 APK 美术」补充了美术侧取证，仍只保存在 `_staging`，不进入仓库：
+
+- APK 的 `assets/bin/Data/data.unity3d` 是一个 UnityFS bundle，内含 `globalgamemanagers.assets`、`sharedassets1.assets`、`level0`、`level1` 与各 `.resS` 流；UI 贴图和图集不在 `assets/` 独立目录里。
+- `Texture2D` 直接 `read()` 会因为生成 typetree 与 2020.3.22 模板不一致而报 `Expected to read 168 bytes, but only read 140 bytes`；按实际序列化布局解析 `m_Name/m_ForcedFallbackFormat/m_Width/m_Height/m_TextureFormat/m_PlatformBlob/m_StreamData` 后，可从 bundle 内 `.resS` 取图，共导出 **259 张 Texture2D** 到 `_staging/isekai-official-1.5.9-reverse/textures159/`。
+- `sharedassets1.assets` 中有 **344 个 Sprite**；按 `m_RD.textureRect` 从对应图集裁切，导出到 `_staging/.../sprites159/`（含 `RoleContentBg`、`TalkBtn`、`GiftBtn`、`ProgressHeart`、`Level5/15/20` 等图集内小图）。
+- `level1` 同时包含 `Experience`（灵魂强化）与 `FriendShip`（灵魂羁绊/角色选择）两棵 UI 树；Canvas 参考分辨率 **720×1280**。关键节点：
+  - 强化：`Title/UpBg(TitleBgNoLine)`、`UnusedExperience`、`UsedAttribute/UsedAttBg`、`BodyAndAttribute` 下 `BodyIm/BodyUnder/Garde` 与 `PowerButton/WisdomButton/PhysiqueButton/FamilyButton`，底部 `ProgressBarAndText/ProgressBar(ProgressBarBg+ProgressBar)` 与 `UnderButton/UpgradeExpBtn(UndateExpUi_1)/ResetExperience(UndateExpUi_2)`。
+  - 羁绊：`Title/UpBg`、`RoleIm/BaiLuoZhu`（SkeletonGraphic）与 `RoleShadow`、`RoleContent/BaiLuozhu_SR|SSR` 信息区、`LevelHeart/ProgressLevel1..3`（Level5/15/20 心形）、`UnderGround` 角色圆徽 `BaiLuozhu_SRGrode/BaiLuozhu_SSRGrode/LockRole`、`TalkBtn/GiftBtn`（图集裁切）。
+- 1.5.9 仍使用 Spine/SkeletonGraphic 作为主立绘，`bailuozu` / `bailuozhu_dian` 为图集贴图；本次没有移植新骨架与动画，继续使用网页已有的 0.1.0 `SpineView` 骨架，仅替换舞台背景、角色选择、信息卡、心形、聊天/送礼按钮与礼物图标。
+- 网页侧把选用/裁出的 1.5.9 贴图放在本地 `web/assets/l159/`（不入库，不改旧 manifest 资源），实际接线与取舍见 `docs/decisions/ADR-0134-apk-1.5.9-strengthen-and-bond-art.md`。

@@ -8,8 +8,8 @@
 <meta name="isekai-asset-server" content="">
 <title>异世界转生模拟器 · 网页复刻版</title>
 <link rel="icon" href="assets/Game_logo.png">
-<link rel="stylesheet" href="vendor/simplebar/simplebar.min.css?v=20261219-10">
-<link rel="stylesheet" href="style.css?v=20261219-10">
+<link rel="stylesheet" href="vendor/simplebar/simplebar.min.css?v=20261220-1">
+<link rel="stylesheet" href="style.css?v=20261220-1">
 <script>
 /* ADR-0109: file:// is no longer a supported entry; show static guidance and let
    boot scripts skip app initialization/network work (no RPC/asset probes).
@@ -200,26 +200,42 @@
   <!-- 灵魂强化 -->
   <section class="screen" id="screen-strengthen">
     <div class="stars"></div>
-    <h2 class="title-bar">灵魂强化</h2>
-    <div class="panel meta-panel">
-      <div class="meta-row"><span>等级</span><b id="st-level">0</b></div>
-      <div class="meta-row"><span>未使用经验</span><b id="st-unexp">0</b></div>
-      <div class="meta-row"><span>本级进度</span><b id="st-progress">0 / 100</b></div>
-      <progress class="progress-bar" id="st-progress-bar" max="100" value="0" aria-label="本级经验进度"></progress>
-      <div class="meta-row"><span>可用属性点</span><b id="st-points">0</b></div>
-      <div class="meta-row"><span>重置次数</span><b id="st-reset">3</b></div>
-    </div>
-    <div class="award-panel" id="award-panel" hidden>
-      <div class="award-head"><span>经验雨</span><span id="award-status">待收集</span></div>
-      <div class="award-stage" id="award-stage" aria-label="经验雨奖励球"></div>
-      <button class="btn primary" id="btn-award-start">开始收集</button>
-    </div>
-    <button class="btn primary" id="btn-upgrade">吸收经验（升级）</button>
-    <p class="reset-tip" id="st-reset-tip">每天回复一点</p>
-    <div class="attr-list" id="st-attrs"></div>
-    <div class="play-footer">
-      <button class="btn" id="btn-st-reset">重置加点</button>
-      <button class="btn ghost" id="btn-st-back">返回</button>
+    <div class="st-scene">
+      <header class="st-top">
+        <button class="btn ghost st-back" id="btn-st-back" type="button">返回</button>
+        <div class="st-heading">
+          <h2 class="title-bar">灵魂强化</h2>
+          <div class="st-top-line" aria-hidden="true"></div>
+        </div>
+        <div class="st-currency">
+          <div class="meta-row st-unexp-row"><span>灵元</span><b id="st-unexp">0</b></div>
+          <div class="meta-row st-points-row"><span>可用属性点</span><b id="st-points">0</b></div>
+        </div>
+      </header>
+      <div class="st-arena">
+        <div class="st-figure" aria-hidden="true"><img src="assets/l159/BodyIm.png" alt=""></div>
+        <div class="st-level-row meta-row"><span>等级</span><b id="st-level">0</b></div>
+        <div class="attr-list" id="st-attrs"></div>
+      </div>
+      <div class="st-side">
+        <div class="st-progress">
+          <div class="meta-row st-progress-row"><span>本级进度</span><b id="st-progress">0 / 100</b></div>
+          <progress class="progress-bar" id="st-progress-bar" max="100" value="0" aria-label="本级经验进度"></progress>
+          <div class="st-reset-line">
+            <div class="meta-row st-reset-row"><span>重置次数</span><b id="st-reset">3</b></div>
+            <p class="reset-tip" id="st-reset-tip">每天回复一点</p>
+          </div>
+        </div>
+        <div class="st-actions play-footer">
+          <button class="btn primary" id="btn-upgrade" type="button">吸收经验（升级）</button>
+          <button class="btn" id="btn-st-reset" type="button">重置属性点</button>
+        </div>
+        <div class="award-panel" id="award-panel" hidden>
+          <div class="award-head"><span>机缘</span><span id="award-status">待收集</span></div>
+          <div class="award-stage" id="award-stage" aria-label="机缘奖励球"></div>
+          <button class="btn primary" id="btn-award-start">开始收集</button>
+        </div>
+      </div>
     </div>
     <!-- 经验飞行层（exp_ball 从「灵元」行飞到进度条；absorb 层由 strengthen-fx.js 动态创建） -->
     <div class="st-fly-layer" id="st-fly-layer" aria-hidden="true"></div>
@@ -228,38 +244,49 @@
   <!-- 灵魂羁绊 -->
   <section class="screen" id="screen-bond">
     <div class="stars"></div>
-    <h2 class="title-bar">灵魂羁绊</h2>
-    <div class="bond-tabs" role="tablist" aria-label="羁绊角色">
-      <button class="btn small bond-tab is-active" id="bd-tab-sr" data-role="0" role="tab" type="button" aria-selected="true">白洛竹 SR</button>
-      <button class="btn small bond-tab" id="bd-tab-ssr" data-role="1" role="tab" type="button" aria-selected="false">白洛竹 SSR</button>
-    </div>
-    <div class="panel meta-panel">
-      <div class="meta-row"><span>灵元 / 未使用经验</span><b id="bd-currency">0</b></div>
-      <div class="bond-stage" id="bd-stage">
-        <img class="bond-avatar" id="bd-avatar" src="assets/BaiLuozhu_SRP.png" alt="白洛竹">
-        <img class="bond-rank" id="bd-rank" src="assets/BaiLuozhuSR.png" alt="SR">
-        <button class="btn small ghost bond-anim" id="bd-anim" type="button">换动作</button>
+    <div class="bd-scene">
+      <header class="bd-top">
+        <button class="btn ghost bd-back" id="btn-bd-back" type="button" data-sfx="back">返回</button>
+        <div class="bd-heading">
+          <h2 class="title-bar">灵魂羁绊</h2>
+          <div class="bd-top-line" aria-hidden="true"></div>
+        </div>
+        <div class="bd-currency-row"><span>灵元</span><b id="bd-currency">0</b></div>
+      </header>
+      <div class="bond-tabs" role="tablist" aria-label="羁绊角色">
+        <button class="btn small bond-tab bond-tab-sr is-active" id="bd-tab-sr" data-role="0" role="tab" type="button" aria-label="白洛竹 SR" aria-selected="true">白洛竹 SR</button>
+        <button class="btn small bond-tab bond-tab-ssr" id="bd-tab-ssr" data-role="1" role="tab" type="button" aria-label="白洛竹 SSR" aria-selected="false">白洛竹 SSR</button>
       </div>
-      <div class="meta-row"><span>角色</span><b id="bd-name">白洛竹</b></div>
-      <div class="meta-row"><span>好感等级</span><b id="bd-level">0</b></div>
-      <div class="meta-row"><span>羁绊档位</span><b id="bd-tier">0</b></div>
-      <div class="meta-row"><span>下级进度</span><b id="bd-progress">0 / 0</b></div>
-      <div class="meta-row"><span>SSR 解锁</span><b id="bd-ssr">未解锁</b></div>
-      <div class="meta-row"><span>羁绊天赋</span><b id="bd-talents">无</b></div>
-      <div class="bond-hearts" id="bd-hearts" aria-label="好感里程碑"></div>
-      <div class="bond-heart-tips" id="bd-heart-tips" aria-live="polite"></div>
-    </div>
-    <p class="bond-lock" id="bd-lock"></p>
-    <p class="bond-bonus" id="bd-bonus"></p>
-    <div class="bond-talk-row">
-      <p class="bond-talk" id="bd-talk" hidden></p>
-      <div class="bond-talk-buttons">
-        <button class="btn small ghost" id="bd-talk-btn" type="button">聊天</button>
-        <button class="btn small ghost" id="bd-gift-open" type="button" aria-haspopup="dialog" aria-controls="bd-gift-panel">赠送礼物</button>
+      <div class="panel meta-panel">
+        <div class="bond-stage" id="bd-stage">
+          <img class="bond-avatar" id="bd-avatar" src="assets/l159/BaiLuozhu_SRP.png" alt="白洛竹">
+          <img class="bond-rank" id="bd-rank" src="assets/l159/BaiLuozhuSR.png" alt="SR">
+          <button class="btn small ghost bond-anim" id="bd-anim" type="button">换动作</button>
+        </div>
+        <div class="bond-info">
+          <div class="meta-row bd-name-row"><span>角色</span><b id="bd-name">白洛竹</b></div>
+          <div class="bd-stat-grid">
+            <div class="meta-row"><span>好感等级</span><b id="bd-level">0</b></div>
+            <div class="meta-row"><span>羁绊档位</span><b id="bd-tier">0</b></div>
+            <div class="meta-row"><span>下级进度</span><b id="bd-progress">0 / 0</b></div>
+            <div class="meta-row"><span>SSR 解锁</span><b id="bd-ssr">未解锁</b></div>
+            <div class="meta-row bd-talents-row"><span>羁绊天赋</span><b id="bd-talents">无</b></div>
+          </div>
+          <div class="bond-hearts" id="bd-hearts" aria-label="好感里程碑"></div>
+          <div class="bond-heart-tips" id="bd-heart-tips" aria-live="polite"></div>
+          <p class="bond-lock" id="bd-lock"></p>
+          <p class="bonus-line bond-bonus" id="bd-bonus"></p>
+          <div class="bond-talk-row">
+            <p class="bond-talk" id="bd-talk" hidden></p>
+            <div class="bond-talk-buttons">
+              <button class="btn small ghost" id="bd-talk-btn" type="button">聊天</button>
+              <button class="btn small ghost" id="bd-gift-open" type="button" aria-haspopup="dialog" aria-controls="bd-gift-panel">送礼物</button>
+            </div>
+          </div>
+          <p class="bond-status" id="bd-status" aria-live="polite"></p>
+        </div>
       </div>
     </div>
-    <p class="bond-status" id="bd-status" aria-live="polite"></p>
-    <button class="btn ghost" id="btn-bd-back" type="button" data-sfx="back">返回</button>
     <div class="bond-gift-panel" id="bd-gift-panel" role="dialog" aria-modal="true" aria-labelledby="bd-gift-title" hidden>
       <button class="bond-gift-backdrop" id="bd-gift-backdrop" type="button" tabindex="-1" data-sfx="none" aria-label="关闭礼物面板"></button>
       <div class="bond-gift-sheet">
@@ -343,69 +370,69 @@
   </div>
 </div>
 
-<script src="data/magic.js?v=20261219-10"></script>
-<script src="data/xiuxian.js?v=20261219-10"></script>
-<script src="data/talents.js?v=20261219-10"></script>
+<script src="data/magic.js?v=20261220-1"></script>
+<script src="data/xiuxian.js?v=20261220-1"></script>
+<script src="data/talents.js?v=20261220-1"></script>
 <!-- 内容包注册表：worlds.js 由 tools/build_web_data.py 生成（__WORLDS__ + 新世界 payload，内置世界沿用上面脚本） -->
-<script src="data/worlds.js?v=20261219-10"></script>
-<script src="data/meta-data.js?v=20261219-10"></script>
-<script src="data/spine.js?v=20261219-10"></script>
+<script src="data/worlds.js?v=20261220-1"></script>
+<script src="data/meta-data.js?v=20261220-1"></script>
+<script src="data/spine.js?v=20261220-1"></script>
 <!-- Preact 10.29.8（MIT）+ htm 3.1.1（Apache-2.0），本地 vendor UMD 经典脚本；无构建、无网络依赖，双击 file:// 可用 -->
-<script src="vendor/preact/preact.min.umd.js?v=20261219-10"></script>
-<script src="vendor/preact/hooks.umd.js?v=20261219-10"></script>
-<script src="vendor/htm/htm.umd.js?v=20261219-10"></script>
-<script src="resource-loader.js?v=20261219-10"></script>
-<script src="fallback.js?v=20261219-10"></script>
-<script src="core/content/registry.js?v=20261219-10"></script>
-<script src="core/engine/engine-core.js?v=20261219-10"></script>
-<script src="core/engine/engine-entry.js?v=20261219-10"></script>
-<script src="core/engine/mechanics-loader.js?v=20261219-10"></script>
-<script src="core/engine/runtime-contract.js?v=20261219-10"></script>
-<script src="core/engine/runtime.js?v=20261219-10"></script>
-<script src="audio.js?v=20261219-10"></script>
-<script src="runtime/store-default.js?v=20261219-10"></script>
-<script src="adapters/store/local-sqlite-store.js?v=20261219-10"></script>
-<script src="adapters/store/remote-sqlite-store.js?v=20261219-10"></script>
-<script src="spine.js?v=20261219-10"></script>
-<script src="compat/store-compat.js?v=20261219-10"></script>
-<script src="runtime/runtime-context.js?v=20261219-10"></script>
-<script src="runtime/runtime-boot.js?v=20261219-10"></script>
+<script src="vendor/preact/preact.min.umd.js?v=20261220-1"></script>
+<script src="vendor/preact/hooks.umd.js?v=20261220-1"></script>
+<script src="vendor/htm/htm.umd.js?v=20261220-1"></script>
+<script src="resource-loader.js?v=20261220-1"></script>
+<script src="fallback.js?v=20261220-1"></script>
+<script src="core/content/registry.js?v=20261220-1"></script>
+<script src="core/engine/engine-core.js?v=20261220-1"></script>
+<script src="core/engine/engine-entry.js?v=20261220-1"></script>
+<script src="core/engine/mechanics-loader.js?v=20261220-1"></script>
+<script src="core/engine/runtime-contract.js?v=20261220-1"></script>
+<script src="core/engine/runtime.js?v=20261220-1"></script>
+<script src="audio.js?v=20261220-1"></script>
+<script src="runtime/store-default.js?v=20261220-1"></script>
+<script src="adapters/store/local-sqlite-store.js?v=20261220-1"></script>
+<script src="adapters/store/remote-sqlite-store.js?v=20261220-1"></script>
+<script src="spine.js?v=20261220-1"></script>
+<script src="compat/store-compat.js?v=20261220-1"></script>
+<script src="runtime/runtime-context.js?v=20261220-1"></script>
+<script src="runtime/runtime-boot.js?v=20261220-1"></script>
 <!-- ADR-0125 M2 新扩展平台：契约 → ZIP/包校验 → PluginLibrary → WorldDirectory → 管理面板 -->
-<script src="extensions/contract.js?v=20261219-10"></script>
-<script src="extensions/zip.js?v=20261219-10"></script>
-<script src="extensions/package-loader.js?v=20261219-10"></script>
-<script src="extensions/library.js?v=20261219-10"></script>
-<script src="extensions/directory.js?v=20261219-10"></script>
+<script src="extensions/contract.js?v=20261220-1"></script>
+<script src="extensions/zip.js?v=20261220-1"></script>
+<script src="extensions/package-loader.js?v=20261220-1"></script>
+<script src="extensions/library.js?v=20261220-1"></script>
+<script src="extensions/directory.js?v=20261220-1"></script>
 <!-- ADR-0125 M3 沙箱世界运行时：WRP 校验 → SandboxWorldRuntime 主机 → WorldLaunchService → 管理面板 -->
-<script src="extensions/protocol.js?v=20261219-10"></script>
-<script src="extensions/world-runtime-host.js?v=20261219-10"></script>
+<script src="extensions/protocol.js?v=20261220-1"></script>
+<script src="extensions/world-runtime-host.js?v=20261220-1"></script>
 <!-- ADR-0125 M5 宿主 UI 槽位：SlotHost（opaque-origin iframe + WRP slot surface） -->
-<script src="extensions/slot-host.js?v=20261219-10"></script>
-<script src="extensions/launch-service.js?v=20261219-10"></script>
-<script src="extensions/panel.js?v=20261219-10"></script>
-<script src="core/meta/meta-core.js?v=20261219-10"></script>
-<script src="core/meta/meta-entry.js?v=20261219-10"></script>
-<script src="app/event-votes.js?v=20261219-10"></script>
-<script src="app/run-state.js?v=20261219-10"></script>
-<script src="app/boot.js?v=20261219-10"></script>
-<script src="app/checkpoint-coordinator.js?v=20261219-10"></script>
-<script src="app/ui/html.js?v=20261219-10"></script>
-<script src="app/ui/talent-screen.js?v=20261219-10"></script>
-<script src="app/ui/attrs-screen.js?v=20261219-10"></script>
-<script src="app/ui/strengthen-screen.js?v=20261219-10"></script>
-<script src="app/ui/bond-screen.js?v=20261219-10"></script>
-<script src="app/ui/play-screen.js?v=20261219-10"></script>
-<script src="app/ui/log-view.js?v=20261219-10"></script>
-<script src="app/ui/app-shell.js?v=20261219-10"></script>
-<script src="app/ui.js?v=20261219-10"></script>
-<script src="app/play.js?v=20261219-10"></script>
-<script src="app/strengthen-fx.js?v=20261219-10"></script>
-<script src="app/meta-ui.js?v=20261219-10"></script>
-<script src="vendor/simplebar/simplebar.min.js?v=20261219-10"></script>
-<script src="app/scrollbars.js?v=20261219-10"></script>
-<script src="app.js?v=20261219-10"></script>
-<script src="app/save-transfer.js?v=20261219-10"></script>
-<script src="app/store-conflict.js?v=20261219-10"></script>
-<script src="remote-auth.js?v=20261219-10"></script>
+<script src="extensions/slot-host.js?v=20261220-1"></script>
+<script src="extensions/launch-service.js?v=20261220-1"></script>
+<script src="extensions/panel.js?v=20261220-1"></script>
+<script src="core/meta/meta-core.js?v=20261220-1"></script>
+<script src="core/meta/meta-entry.js?v=20261220-1"></script>
+<script src="app/event-votes.js?v=20261220-1"></script>
+<script src="app/run-state.js?v=20261220-1"></script>
+<script src="app/boot.js?v=20261220-1"></script>
+<script src="app/checkpoint-coordinator.js?v=20261220-1"></script>
+<script src="app/ui/html.js?v=20261220-1"></script>
+<script src="app/ui/talent-screen.js?v=20261220-1"></script>
+<script src="app/ui/attrs-screen.js?v=20261220-1"></script>
+<script src="app/ui/strengthen-screen.js?v=20261220-1"></script>
+<script src="app/ui/bond-screen.js?v=20261220-1"></script>
+<script src="app/ui/play-screen.js?v=20261220-1"></script>
+<script src="app/ui/log-view.js?v=20261220-1"></script>
+<script src="app/ui/app-shell.js?v=20261220-1"></script>
+<script src="app/ui.js?v=20261220-1"></script>
+<script src="app/play.js?v=20261220-1"></script>
+<script src="app/strengthen-fx.js?v=20261220-1"></script>
+<script src="app/meta-ui.js?v=20261220-1"></script>
+<script src="vendor/simplebar/simplebar.min.js?v=20261220-1"></script>
+<script src="app/scrollbars.js?v=20261220-1"></script>
+<script src="app.js?v=20261220-1"></script>
+<script src="app/save-transfer.js?v=20261220-1"></script>
+<script src="app/store-conflict.js?v=20261220-1"></script>
+<script src="remote-auth.js?v=20261220-1"></script>
 </body>
 </html>

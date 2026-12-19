@@ -94,7 +94,7 @@
     function bondGiftSprite(giftId) {
       const idx = Number(giftId) - 1;
       if (!Number.isInteger(idx) || idx < 0 || idx >= BOND_GIFT_SPRITES.length) return '';
-      return 'assets/' + BOND_GIFT_SPRITES[idx] + '.png';
+      return 'assets/l159/' + BOND_GIFT_SPRITES[idx] + '.png';
     }
     function bondGiftIconVar(giftId) {
       const url = bondGiftSprite(giftId);
@@ -551,7 +551,7 @@
           heartTipTexts: BOND_HEART_LEVELS.map((lv, index) => bondHeartTipText(bondRole, index)),
           currency: d.unExperience,
           avatarAlt: role.name + '（' + role.rank + '）',
-          rankSrc: bondRole === 1 ? 'assets/BaiLuozhuSSR.png' : 'assets/BaiLuozhuSR.png',
+          rankSrc: bondRole === 1 ? 'assets/l159/BaiLuozhuSSR.png' : 'assets/l159/BaiLuozhuSR.png',
           rankAlt: role.rank,
           nameText: role.name + '（' + role.rank + '）',
           tierText: ['陌生', '熟悉', '亲密', '挚爱'][tier] + '（' + tier + '）',
@@ -586,7 +586,7 @@
       if (avatar) avatar.alt = role.name + '（' + role.rank + '）';
       const rank = $('#bd-rank');
       if (rank) {
-        rank.src = bondRole === 1 ? 'assets/BaiLuozhuSSR.png' : 'assets/BaiLuozhuSR.png';
+        rank.src = bondRole === 1 ? 'assets/l159/BaiLuozhuSSR.png' : 'assets/l159/BaiLuozhuSR.png';
         rank.alt = role.rank;
       }
 

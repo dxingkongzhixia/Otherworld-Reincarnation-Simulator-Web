@@ -5,6 +5,15 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
+> **最新交接（2026-12-20 凌晨：按 1.5.9 美术重做灵魂强化 / 灵魂羁绊，ADR-0134）**
+>
+> - 从 `_staging/isekai-official-1.5.9-reverse/unpacked/assets/bin/Data/data.unity3d` 解析出 259 张 Texture2D 与 344 个 Sprite（`textures159/`、`sprites159/`，只在暂存区）；`level1` 场景确认强化 `Experience` 页与羁绊 `FriendShip` 页的 720×1280 布局/节点。
+> - `web/app/ui/strengthen-screen.js` 重排为 1.5.9 星盘式强化：顶部 `JiyuanTips/ReturnUpBtn/UnderLine`，中央 `BodyIm/BodyUnder/Garde` + 四个圆徽属性按钮（`Power/Wisdom/Physique/Family`），右侧 `ProgressBarBg/ProgressBar` 与 `UndateExpUi_1` / 无广告 `UndateExpUi_3` 按钮；保留全部 `#st-*` id、`#st-attrs .attr-row`、长按与经验球飞行契约。
+> - `web/app/ui/bond-screen.js` 重排为 1.5.9 角色舞台：`FriendsShipGold` 标题、`BaiLuozhu_SRGrode/SSRGrode` 圆徽切换（锁定 `LockRole`）、`RoleShadow` 舞台、`BaiName`、`Level5/15/20` 心形、`TalkBtn/GiftSendBtn` 与 1.5.9 礼物图标；保留 Spine 原骨架、聊天/送礼/拖拽、7×2 底部礼物弹层和全部 `#bd-*` id。
+> - 机制未改：`Meta.upgradeOnce/addPoint/resetPoints/sendGift` 与经验公式保持原样；不接广告三倍/重置/机缘服务器参数。新贴图仅在本地 `web/assets/l159/`，未提交、未同步 relay；旧 manifest 资源未改写，`resource-manifest.json` 未新增条目。线上部署需要同时上传 `index.html/style.css/app/ui/{strengthen,bond}-screen.js` 及 `web/assets/l159/`，否则线上仍用旧图或兜底。
+> - `web/index.html` 61 处 `?v=` 已 bump 到 **`20261220-1`**，AGENTS.md 同步。已在本地验证：strengthen/bond UI、e2e_meta、restoration_m3、audio、m4_ui、screen_adaptation（202/202）全通过；全量门禁可在提交前再跑。
+> - 本次尚未云端部署；报告 `docs/LATEST-APK-1.5.9-REVERSE.md §8`、ADR-0134。
+
 > **最新交接（2026-12-19 近午夜：补全正式版结算灵元回馈，打通灵魂强化闭环，ADR-0133）**
 >
 > **现在在哪**

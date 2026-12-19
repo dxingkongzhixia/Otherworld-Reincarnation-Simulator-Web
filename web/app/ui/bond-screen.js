@@ -32,67 +32,82 @@
     const ssrText = '白洛竹 SSR' + (unlocked ? '' : ' 🔒');
     return html`<${Preact.Fragment}>
       <div class="stars"></div>
-      <h2 class="title-bar">灵魂羁绊</h2>
-      <div class="bond-tabs" role="tablist" aria-label="羁绊角色">
-        <button class=${'btn small bond-tab' + (bondRole === 0 ? ' is-active' : '')}
-          id="bd-tab-sr" data-role="0" role="tab" type="button"
-          aria-selected=${bondRole === 0 ? 'true' : 'false'}
-          onClick=${() => { if (onTab) onTab(0); }}>白洛竹 SR</button>
-        <button class=${'btn small bond-tab' + (bondRole === 1 ? ' is-active' : '') + (unlocked ? '' : ' is-locked')}
-          id="bd-tab-ssr" data-role="1" role="tab" type="button"
-          aria-selected=${bondRole === 1 ? 'true' : 'false'}
-          onClick=${() => { if (onTab) onTab(1); }}>${ssrText}</button>
+      <div class="bd-scene">
+        <header class="bd-top">
+          <button class="btn ghost bd-back" id="btn-bd-back" type="button" data-sfx="back"
+            onClick=${() => { if (props.onBack) props.onBack(); }}>返回</button>
+          <div class="bd-heading">
+            <h2 class="title-bar">灵魂羁绊</h2>
+            <div class="bd-top-line" aria-hidden="true"></div>
+          </div>
+          <div class="bd-currency-row">
+            <span>灵元</span><b id="bd-currency">${String(props.currency == null ? 0 : props.currency)}</b>
+          </div>
+        </header>
+        <div class="bond-tabs" role="tablist" aria-label="羁绊角色">
+          <button class=${'btn small bond-tab bond-tab-sr' + (bondRole === 0 ? ' is-active' : '')}
+            id="bd-tab-sr" data-role="0" role="tab" type="button"
+            aria-label="白洛竹 SR"
+            aria-selected=${bondRole === 0 ? 'true' : 'false'}
+            onClick=${() => { if (onTab) onTab(0); }}>白洛竹 SR</button>
+          <button class=${'btn small bond-tab bond-tab-ssr' + (bondRole === 1 ? ' is-active' : '') + (unlocked ? '' : ' is-locked')}
+            id="bd-tab-ssr" data-role="1" role="tab" type="button"
+            aria-label=${ssrText}
+            aria-selected=${bondRole === 1 ? 'true' : 'false'}
+            onClick=${() => { if (onTab) onTab(1); }}>${ssrText}</button>
+        </div>
+        <div class="panel meta-panel">
+          <div class=${'bond-stage' + (props.spineOn ? ' spine-on' : '')} id="bd-stage">
+            <img class="bond-avatar" id="bd-avatar" src="assets/l159/BaiLuozhu_SRP.png" alt=${props.avatarAlt || ''} />
+            <img class="bond-rank" id="bd-rank" src=${props.rankSrc || 'assets/l159/BaiLuozhuSR.png'} alt=${props.rankAlt || ''} />
+            <button class="btn small ghost bond-anim" id="bd-anim" type="button"
+              onClick=${() => { if (props.onAnim) props.onAnim(); }}>换动作</button>
+          </div>
+          <div class="bond-info">
+            <div class="meta-row bd-name-row"><span>角色</span><b id="bd-name">${String(props.nameText || '')}</b></div>
+            <div class="bd-stat-grid">
+              <div class="meta-row"><span>好感等级</span><b id="bd-level">${String(roleLevel)}</b></div>
+              <div class="meta-row"><span>羁绊档位</span><b id="bd-tier">${String(props.tierText || '0（0）')}</b></div>
+              <div class="meta-row"><span>下级进度</span><b id="bd-progress">${String(props.progressText || '0 / 0')}</b></div>
+              <div class="meta-row"><span>SSR 解锁</span><b id="bd-ssr">${String(props.ssrText || '')}</b></div>
+              <div class="meta-row bd-talents-row"><span>羁绊天赋</span><b id="bd-talents">${String(props.talentsText || '无')}</b></div>
+            </div>
+            <div class="bond-hearts" id="bd-hearts" aria-label="好感里程碑">
+              ${levels.map((lv, index) => html`<button
+                type="button"
+                class=${'bond-heart' + (roleLevel >= Number(lv) ? ' is-on' : '') + (heartTip === index ? ' is-tip-open' : '')}
+                data-level=${String(lv)}
+                data-index=${String(index)}
+                title=${tipTexts[index] || ''}
+                aria-label=${tipTexts[index] || ''}
+                aria-pressed=${heartTip === index ? 'true' : 'false'}
+                onClick=${() => { if (onHeartTip) onHeartTip(index); }}
+              >♥</button>`)}
+            </div>
+            <div class="bond-heart-tips" id="bd-heart-tips" aria-live="polite">
+              ${levels.map((lv, index) => html`<span
+                class=${'bond-heart-tip' + (roleLevel >= Number(lv) ? ' is-reached' : '')}
+                data-index=${String(index)}
+                hidden=${heartTip !== index}
+              >${tipTexts[index] || ''}</span>`)}
+            </div>
+            <p class="bond-lock" id="bd-lock">${String(props.lockText || '')}</p>
+            <p class="bonus-line bond-bonus" id="bd-bonus">${String(props.bonusText || '')}</p>
+            <div class="bond-talk-row">
+              <p class="bond-talk" id="bd-talk" hidden=${!props.talkVisible}
+                dangerouslySetInnerHTML=${{ __html: props.talkHtml || '' }}></p>
+              <div class="bond-talk-buttons">
+                <button class="btn small ghost" id="bd-talk-btn" type="button"
+                  onClick=${() => { if (props.onTalk) props.onTalk(); }}>聊天</button>
+                <button class="btn small ghost" id="bd-gift-open" type="button"
+                  aria-haspopup="dialog" aria-controls="bd-gift-panel"
+                  onClick=${() => { if (props.onGiftOpen) props.onGiftOpen(); }}>送礼物</button>
+              </div>
+            </div>
+            <p class="bond-status" id="bd-status" aria-live="polite">${String(props.statusText || '')}</p>
+          </div>
+        </div>
       </div>
-      <div class="panel meta-panel">
-        <div class="meta-row"><span>灵元 / 未使用经验</span><b id="bd-currency">${String(props.currency == null ? 0 : props.currency)}</b></div>
-        <div class=${'bond-stage' + (props.spineOn ? ' spine-on' : '')} id="bd-stage">
-          <img class="bond-avatar" id="bd-avatar" src="assets/BaiLuozhu_SRP.png" alt=${props.avatarAlt || ''} />
-          <img class="bond-rank" id="bd-rank" src=${props.rankSrc || 'assets/BaiLuozhuSR.png'} alt=${props.rankAlt || ''} />
-          <button class="btn small ghost bond-anim" id="bd-anim" type="button"
-            onClick=${() => { if (props.onAnim) props.onAnim(); }}>换动作</button>
-        </div>
-        <div class="meta-row"><span>角色</span><b id="bd-name">${String(props.nameText || '')}</b></div>
-        <div class="meta-row"><span>好感等级</span><b id="bd-level">${String(roleLevel)}</b></div>
-        <div class="meta-row"><span>羁绊档位</span><b id="bd-tier">${String(props.tierText || '0（0）')}</b></div>
-        <div class="meta-row"><span>下级进度</span><b id="bd-progress">${String(props.progressText || '0 / 0')}</b></div>
-        <div class="meta-row"><span>SSR 解锁</span><b id="bd-ssr">${String(props.ssrText || '')}</b></div>
-        <div class="meta-row"><span>羁绊天赋</span><b id="bd-talents">${String(props.talentsText || '无')}</b></div>
-        <div class="bond-hearts" id="bd-hearts" aria-label="好感里程碑">
-          ${levels.map((lv, index) => html`<button
-            type="button"
-            class=${'bond-heart' + (roleLevel >= Number(lv) ? ' is-on' : '') + (heartTip === index ? ' is-tip-open' : '')}
-            data-level=${String(lv)}
-            data-index=${String(index)}
-            title=${tipTexts[index] || ''}
-            aria-label=${tipTexts[index] || ''}
-            aria-pressed=${heartTip === index ? 'true' : 'false'}
-            onClick=${() => { if (onHeartTip) onHeartTip(index); }}
-          >♥</button>`)}
-        </div>
-        <div class="bond-heart-tips" id="bd-heart-tips" aria-live="polite">
-          ${levels.map((lv, index) => html`<span
-            class=${'bond-heart-tip' + (roleLevel >= Number(lv) ? ' is-reached' : '')}
-            data-index=${String(index)}
-            hidden=${heartTip !== index}
-          >${tipTexts[index] || ''}</span>`)}
-        </div>
-      </div>
-      <p class="bond-lock" id="bd-lock">${String(props.lockText || '')}</p>
-      <p class="bond-bonus" id="bd-bonus">${String(props.bonusText || '')}</p>
-      <div class="bond-talk-row">
-        <p class="bond-talk" id="bd-talk" hidden=${!props.talkVisible}
-          dangerouslySetInnerHTML=${{ __html: props.talkHtml || '' }}></p>
-        <div class="bond-talk-buttons">
-          <button class="btn small ghost" id="bd-talk-btn" type="button"
-            onClick=${() => { if (props.onTalk) props.onTalk(); }}>聊天</button>
-          <button class="btn small ghost" id="bd-gift-open" type="button"
-            aria-haspopup="dialog" aria-controls="bd-gift-panel"
-            onClick=${() => { if (props.onGiftOpen) props.onGiftOpen(); }}>赠送礼物</button>
-        </div>
-      </div>
-      <p class="bond-status" id="bd-status" aria-live="polite">${String(props.statusText || '')}</p>
-      <button class="btn ghost" id="btn-bd-back" type="button" data-sfx="back"
-        onClick=${() => { if (props.onBack) props.onBack(); }}>返回</button>
       <div class="bond-gift-panel" id="bd-gift-panel" role="dialog" aria-modal="true"
         aria-labelledby="bd-gift-title" hidden=${!props.giftPanelOpen}>
         <button class="bond-gift-backdrop" id="bd-gift-backdrop" type="button" tabindex="-1"
