@@ -258,6 +258,14 @@ IndexedDB 缓存：
 - 可通过 `?assetVersion=...` 或 meta `isekai-asset-version` 版本化；
 - 控制台可调用 `IsekaiResources.cache.clear()` 清空。
 
+Service Worker 持久缓存（ADR-0129，正常同源加载也会缓存）：
+
+- `web/sw.js` 由 `resource-loader.js` 在 http/https 下注册（默认 `assetVersion=v1`），只接管同源、GET、无 `Range` 的 `<scope>assets/**` 与 `<scope>data/spine.js`，HTML/应用 JS/CSS/API 不接管；
+- Cache Storage 名 `isekai-assets-<assetVersion>`，cache-first；首次访问在 SW 接管前加载的素材由 `warmLoadedAssets()` 补暖写入；
+- 修改素材内容后必须 bump `assetVersion`（`?assetVersion=`、meta `isekai-asset-version` 或 `window.__ISEKAI_ASSET_SOURCES__.version`），新版本 activate 时自动删除旧 `isekai-assets-*` cache；
+- 音频（wav 等 Range 请求）不进入此缓存；不是完整 PWA 离线启动（HTML/脚本仍需网络或普通 HTTP 缓存）；
+- 注册后尽力调用 `navigator.storage.persist()`；用户清理站点数据或浏览器驱逐存储时仍会清除。
+
 配置方式（任选其一）：
 
 ```html

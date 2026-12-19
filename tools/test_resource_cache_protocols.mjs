@@ -16,8 +16,9 @@ const CERT_DIR = path.join(PROJECT, '_tmp', 'resource-cache-cert');
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8',
+  '.png': 'image/png', '.webp': 'image/webp', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8',
 };
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function ensureCert() {
   fs.mkdirSync(CERT_DIR, { recursive: true });
@@ -143,6 +144,74 @@ async function runOrigin(browser, scheme) {
   await new Promise((r) => srv.server.close(r));
 }
 
+async function runPersistentAssetCacheCheck(browser) {
+  const audioRe = /\.(?:wav|mp3|ogg|m4a|aac|flac)$/i;
+  const hits = new Map();
+  const server = http.createServer((req, res) => {
+    const pathname = decodeURIComponent(new URL(req.url, 'http://local').pathname);
+    if (!pathname.startsWith('/web/')) { res.writeHead(404); res.end('missing'); return; }
+    const rel = pathname.slice('/web/'.length) || 'index.html';
+    const file = path.join(PROJECT, 'web', rel);
+    if (!file.startsWith(path.join(PROJECT, 'web')) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+      res.writeHead(404); res.end('missing'); return;
+    }
+    const body = fs.readFileSync(file);
+    res.writeHead(200, {
+      'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
+      'Content-Length': body.length,
+      'Cache-Control': 'no-store',
+    });
+    res.end(body);
+    if (pathname.startsWith('/web/assets/') && !audioRe.test(pathname)) hits.set(pathname, (hits.get(pathname) || 0) + 1);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  const base = `http://127.0.0.1:${port}`;
+  const version = 'sw-' + Date.now();
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  try {
+    await page.goto(base + '/web/index.html?fast=1&assetVersion=' + encodeURIComponent(version), {
+      waitUntil: 'domcontentloaded', timeout: 60000,
+    });
+    await page.waitForFunction(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller), { timeout: 30000 });
+    await page.waitForFunction(async (v) => {
+      const keys = await caches.keys();
+      const key = keys.find((k) => k === 'isekai-assets-' + v);
+      if (!key) return false;
+      const names = (await (await caches.open(key)).keys()).map((r) => new URL(r.url).pathname);
+      return names.includes('/web/assets/Game_logo.png') && names.includes('/web/assets/UpdateBg.png');
+    }, { timeout: 30000 }, version);
+    await sleep(2200);
+    const firstLoad = [...hits.values()].reduce((n, v) => n + v, 0);
+    assert.ok(firstLoad > 0, 'first load should request assets from origin');
+    hits.clear();
+
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
+    await sleep(800);
+    const leaked = [...hits.entries()].filter(([, v]) => v > 0);
+    assert.equal(leaked.length, 0, 'reload must be served from persistent asset cache; origin hits: ' + JSON.stringify(leaked.slice(0, 10)));
+    assert.ok(await page.evaluate(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller)), 'reload should stay controlled by SW');
+
+    await page.setOfflineMode(true);
+    const offline = await page.evaluate(async () => {
+      const res = await fetch('assets/Game_logo.png');
+      return { ok: res.ok, size: (await res.blob()).size };
+    });
+    assert.equal(offline.ok, true, 'cached asset must remain readable offline');
+    assert.ok(offline.size > 0);
+    await page.setOfflineMode(false);
+
+    const cacheKeys = await page.evaluate(() => caches.keys());
+    assert.ok(cacheKeys.includes('isekai-assets-' + version), 'cache should be versioned: ' + JSON.stringify(cacheKeys));
+    assert.equal(errors.length, 0, errors.join(' | '));
+  } finally {
+    await page.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
 const browser = await puppeteer.launch({
   executablePath: CHROME,
   headless: 'new',
@@ -151,6 +220,7 @@ const browser = await puppeteer.launch({
 try {
   await runOrigin(browser, 'http');
   await runOrigin(browser, 'https');
+  await runPersistentAssetCacheCheck(browser);
   console.log('RESOURCE CACHE PROTOCOLS TEST PASS');
 } finally {
   await browser.close();

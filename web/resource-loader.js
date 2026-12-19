@@ -370,6 +370,53 @@
     playArtJobs.set(key, job);
     return job;
   }
+
+  // 完整资源永久化：由同目录 sw.js 把所有 /assets/*（图片/字体/图集/JSON/webp）
+  // 与 /data/spine.js 的 GET 响应写入 Cache Storage。首次访问时部分资源可能早于
+  // SW 接管，这里在接管后把已加载的资源重新 fetch 一遍，补进当前版本缓存。
+  const warmedAssetUrls = new Set();
+  function warmLoadedAssets() {
+    if (typeof navigator === 'undefined' || !navigator.serviceWorker
+      || !navigator.serviceWorker.controller || typeof performance === 'undefined') return;
+    const assetPath = new URL('assets/', location.href).pathname;
+    const spinePath = new URL('data/spine.js', location.href).pathname;
+    const seen = new Set();
+    try {
+      performance.getEntriesByType('resource').forEach((entry) => {
+        let url;
+        try { url = new URL(entry.name, location.href); } catch (e) { return; }
+        if (url.origin !== location.origin) return;
+        if (!url.pathname.startsWith(assetPath) && url.pathname !== spinePath) return;
+        if (/\.(?:wav|mp3|ogg|m4a|aac|flac)$/i.test(url.pathname)) return;
+        seen.add(url.href);
+      });
+    } catch (e) { /* old browser */ }
+    seen.forEach((url) => {
+      if (warmedAssetUrls.has(url)) return;
+      warmedAssetUrls.add(url);
+      fetch(url, { credentials: 'same-origin' }).catch(() => {});
+    });
+  }
+
+  function initPersistentAssetCache() {
+    if (typeof navigator === 'undefined' || typeof location === 'undefined') return;
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+    if (!('serviceWorker' in navigator)) return;
+    const swUrl = new URL('sw.js', location.href);
+    swUrl.searchParams.set('assetVersion', assetVersion);
+    const warmSoon = () => {
+      setTimeout(warmLoadedAssets, 250);
+      setTimeout(warmLoadedAssets, 1800);
+    };
+    navigator.serviceWorker.register(swUrl.href).then(() => navigator.serviceWorker.ready).then(() => {
+      if (navigator.storage && typeof navigator.storage.persist === 'function') {
+        navigator.storage.persist().catch(() => {});
+      }
+      if (navigator.serviceWorker.controller) warmSoon();
+      else navigator.serviceWorker.addEventListener('controllerchange', warmSoon, { once: true });
+    }).catch(() => {});
+  }
+
   function probeUiFont() {
     if (!document.fonts || typeof document.fonts.load !== 'function') return Promise.resolve(false);
     return document.fonts.load('16px "Isekai PingFang"')
@@ -419,4 +466,5 @@
     installCssAssets();
     installUiArtFlag();
   }
+  initPersistentAssetCache();
 })();

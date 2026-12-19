@@ -105,6 +105,7 @@ try {
 
   await page.goto(PAGE, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__storageBackend === 'sqlite', { timeout: 15000 });
+  await page.waitForFunction(() => document.documentElement.classList.contains('ui-art-ready'), { timeout: 20000 });
 
   /* 1. 行卡 + 作者面板 + 行内选项 */
   const choiceEvent = await pickEvent(page, (row, F) =>
@@ -371,6 +372,7 @@ try {
   assert.equal(await page.$eval('#death-share-status', (el) => el.textContent), '已复制到剪贴板');
 
   await page.click('#btn-again');
+  await page.waitForFunction(() => document.querySelector('.screen.active')?.id === 'screen-home', { timeout: 5000 });
   assert.equal(await page.$eval('.screen.active', (el) => el.id), 'screen-home');
   assert.equal(await page.$('#death-anim'), null, 'rebirth should clear the death animation');
   assert.equal(errors.length, 0, errors.join(' | '));

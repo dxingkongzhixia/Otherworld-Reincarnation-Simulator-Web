@@ -202,7 +202,7 @@ StorePort（对象入参）
 
 ## 11. 资源加载与简易模式
 
-- `web/resource-loader.js`：探测关键贴图与字体 `Isekai PingFang`，全部成功后给 `<html>` 加 `ui-art-ready`；缺资源时从 relay / 同源 server 恢复，成功后写入 IndexedDB `isekai-resource-cache`（`assets` store，key 前缀 `assetVersion`）；仍失败进入程序化占位。
+- `web/resource-loader.js`：探测关键贴图与字体 `Isekai PingFang`，全部成功后给 `<html>` 加 `ui-art-ready`；缺资源时从 relay / 同源 server 恢复，成功后写入 IndexedDB `isekai-resource-cache`（`assets` store，key 前缀 `assetVersion`）；仍失败进入程序化占位。http/https 下同时注册 `web/sw.js`，把同源 `/assets/**` 与 `/data/spine.js` 按需写入版本化 Cache Storage `isekai-assets-<assetVersion>`（ADR-0129），首次加载的既有素材补暖；选世界后 `preloadWorldArt()` 预热游玩页贴图，进入游玩前最多等 8 秒（ADR-0128）。
 - `web/fallback.js`：缺图片/音频/Spine/文字数据时生成程序化占位与极简世界，保证不白屏；`fallback-banner` 提示简易模式。
 - 配置资源源：`<meta name="isekai-asset-relay" ...>` / `<meta name="isekai-asset-server" ...>` / URL 参数 `?relayBase=&serverAssets=` / `window.__ISEKAI_ASSET_SOURCES__`。
 

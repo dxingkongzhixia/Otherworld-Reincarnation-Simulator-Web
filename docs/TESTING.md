@@ -130,7 +130,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `e2e-gift` | `node tools/e2e_gift.mjs` | 礼包码兑换/重复/无效 |
 | `e2e-local` | `node tools/e2e_local.mjs` | `serve.py` 启动的 HTTP 页面无参数走完一生（local 同源 v6 RPC 持久化） |
 | `resource-chain` | `node tools/test_resource_chain.mjs` | 浏览器资源链：local → relay → server → placeholder |
-| `resource-cache-protocols` | `node tools/test_resource_cache_protocols.mjs` | http/https 资源缓存持久化协议 |
+| `resource-cache-protocols` | `node tools/test_resource_cache_protocols.mjs` | http/https IndexedDB 兜底缓存协议 + Service Worker 全量同源素材持久缓存（reload 走 SW、origin 0 命中、离线读取、版本 cache） |
 | `local-entry` | `node tools/test_local_entry.mjs` | `file://` 静态指引（不加载 app/Store、不发请求）；local 持久化/刷新；不可达 RPC 的 `#boot-error`；`serve.py` 端口占用报错/默认端口 |
 | `remote-entry` | `node tools/test_remote_entry.mjs` | `?store=remote` 未登录停在 remote closed + 登录浮层（零 401、无「先用本地」）；登录/绑定/导入/写入/刷新持久化 |
 | `hosted-browser` | `node tools/test_hosted_browser.mjs` | 真实 Chrome + hosted API Cookie 会话（HttpOnly 恢复会话、CSRF、冲突、Cookie 属性） |

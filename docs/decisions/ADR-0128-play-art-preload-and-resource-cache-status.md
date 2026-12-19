@@ -24,8 +24,8 @@
 ## 本地浏览器资源永久化：当前实现范围
 
 - **已实现（仅 fallback 下载）**：`web/resource-loader.js` 使用 IndexedDB：`isekai-resource-cache` / store `assets`，key 为 `assetVersion:path`，value 为 Blob。当本地相对路径加载失败、改从 relay/server 下载成功时写入；再次打开页面时优先 `cacheGet` 使用 Blob URL。`IsekaiResources.cache.clear()` 可清空。`tools/test_resource_cache_protocols.mjs` 已在 http 与 https 下验证“首次 relay、二次 reload 走 cache 且 relay 不再请求”，本次复测通过。
-- **未做（正常同源加载）**：本地 `web/assets/*` 或 hosted 同源 `/assets/*` 直接由浏览器 HTTP 缓存处理，**不会写入**上述 IndexedDB。也就是说，现有“永久缓存”是给资源链兜底下载用的，不是“把全部游戏素材存进浏览器 IndexedDB 离线永久化”。
-- 若要实现后者，需要额外决定容量上限、版本淘汰、首次访问的写入策略，以及 CSS 背景图如何统一走 Blob URL；不在本次修复范围，避免改变现有 43 MB+ 资源加载行为。
+- **后续补齐（ADR-0129，2026-12-19）**：正常同源加载的 `/assets/*` 与 `/data/spine.js` 现由 `web/sw.js`（Service Worker）做 Cache Storage 持久缓存；上述 IndexedDB 兜底缓存保留不变。HTML、应用 JS/CSS 与音频 Range 不进入该持久缓存。
+- 要实现“全部游戏素材永久化”时需明确容量上限、版本淘汰、首次访问写入策略；ADR-0129 采用逐次按需缓存 + `assetVersion` 失效，不预下载全部 43 MB 音频/未访问素材。
 
 ## 验证
 
