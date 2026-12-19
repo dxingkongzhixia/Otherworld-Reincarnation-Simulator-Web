@@ -5,16 +5,16 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
-> **2026-12-19 换会话交接（ADR-0125：M0、M1、M2、M3 已完成；下一步 M4）**
+> **2026-12-19 换会话交接（ADR-0125：M0、M1、M2、M3、M4 已完成；下一步 M5）**
 
 > **新会话怎么开始**
 > 1. 工作目录 `D:\dshWork\isekai-rebirth-simulator-web`；依次读 `D:\dshWork\AGENTS.md` → 项目 `AGENTS.md` → 本交接 → `docs/PLUGIN-WORLDS.md`（契约/限制/错误码/API/测试命令总入口）；需要决策背景时读 `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`。
 > 2. 先跑 `git status -sb; git log -3 --oneline`，确认工作区干净并找到本交接顶部记录的最新提交。
-> 3. 后续路线：M4 → M5；旧插件平台已整体退役，不恢复 EventPack、`web/plugins/*`、旧 manifest、旧 `plugin_state` 或任何双轨兼容。持久目标此前已暂停；需要自动续轮时在新会话重新建立 goal。
+> 3. 后续路线：M5；旧插件平台已整体退役，不恢复 EventPack、`web/plugins/*`、旧 manifest、旧 `plugin_state` 或任何双轨兼容。持久目标此前已暂停；需要自动续轮时在新会话重新建立 goal。
 
-> **当前状态（2026-12-19，M3 完成后）**
-> - 分支/提交：`main` 已推送 `origin/main`；M0 `168dc77`、M1 `f9e6812`、M2 实现 `0fa30f8`、M2 交接 `1ddf3c1`、M3 实现 `c14061a`；本条 M3 状态更新随后单独提交。
-> - 门禁实测（M3 完成时）：fast 选中 39 步 **34 pass / 5 skip**；full 选中 63 步 **58 pass / 5 skip**，报告 `_tmp/m3-full.json`。5 个 skip 仍是缺 `source/*.apk` 的 reverse 步骤。三个行为摘要 `EXPECTED_ENGINE_DIGEST = 61a4dd4c…` / `EXPECTED_XIUXIAN_DIGEST = 036b51e2…` / `EXPECTED_META_DIGEST = b2ff63d9…` 均未变。
+> **当前状态（2026-12-19，M4 完成后）**
+> - 分支/提交：`main` 已推送 `origin/main`；M0 `168dc77`、M1 `f9e6812`、M2 实现 `0fa30f8`、M2 交接 `1ddf3c1`、M3 实现 `c14061a`、M3 交接 `90821f0`；本条 M4状态更新随后单独提交。
+> - 门禁实测（M4 完成时）：fast 选中 40 步 **35 pass / 5 skip**；full 选中 65 步 **60 pass / 5 skip**，报告 `_tmp/check/check-2026-12-19_09-39-29-235/report.json`。5 个 skip仍是缺 `source/*.apk`的 reverse步骤。三个行为摘要 `EXPECTED_ENGINE_DIGEST = 61a4dd4c…` / `EXPECTED_XIUXIAN_DIGEST = 036b51e2…` / `EXPECTED_META_DIGEST = b2ff63d9…`均未变。
 > - **M0 已交付**：`contracts/` v2 契约（`plugin-manifest`、`plugin-package`、`world-entry`、`world-runtime`、`wrp-message`、`plugin-run`、`save-snapshot` 的 core/plugin 分支），`contract-check` 业务校验，旧 8 个 `test_plugin_*.mjs` 已删除。
 > - **M1 已交付**：`web/core/engine/runtime.js`（`LocalCoreRuntime`、`StateView`、`FinishSummary`、setup 视图）、`web/app/play.js` 运行时化；SDK 同源内核 `web/extensions/sdk/isekai-engine-v1.js` 由 `tools/build_sdk_kernel.mjs` 从固定四文件（`engine-core.js` / `engine-entry.js` / `runtime-contract.js` / `runtime.js`）生成。改这四文件后必须重跑 `node tools/build_sdk_kernel.mjs` 并过 `test_sdk_kernel`。
 > - **M2 已交付**：
@@ -36,24 +36,26 @@
 > - 契约修正：WRP envelope type pattern 允许 camelCase 段（否则冻结词汇中的 `host.metaSummary` / `host.talentPool` / `host.bondTalentIds` 被误拒），contract-check business 阶段现交叉核对完整 WRP 词表与非法形状。
 > - 已知边界：`ui:slots` 仍未渲染（M5）；心跳/崩溃连续检测与逐跳 redirect 白名单仍属 M5；declarative data world 尚未接入（M4）；签名/商店/跨设备库同步不在 M3。
 
-> **下一步：M4（不要直接跳 M5）**
-> 目标：Declarative World 与标准能力桥接。按 `docs/PLUGIN-WORLDS.md` §8：世界包 JSON → iframe SDK 通用事件运行时 → `StateView`；设计数据 schema、导入/启用校验、无 JS 示例、standard Scripted / declarative / custom 同目录共存，并补 fast/full E2E。M3 的沙箱/WRP/checkpoint 轨道可直接复用；不要让宿主解析执行世界 JSON 来伪装 payload，也不要恢复旧 EventPack 注入。
+> **M4 已交付（2026-12-19）**
+> - 新契约：`contracts/declarative-world.schema.json`与 valid样例；package-loader在 ZIP导入阶段执行世界语义校验，拒绝重复/未知事件 id、pid/jump/choice断链、无人生根、未声明 effects/gates key、属性资源冲突、HUD未知 key和超限文本。
+> - SDK：`sdk.flow.createEventFlow()` / `defineDeclarativeWorld()`把对象事件表转换成同源内核紧凑行，在 opaque-origin iframe内运行官方 World/Session并输出标准 StateView；宿主不 eval/import JSON，不写入 `WORLD_DATA`，插件世界仍不进入 simulate/核心 digest。
+> - UI流程：声明式 standard世界首次 start返回 setup；复用现有天赋→属性页，最终提交通过 `setup.submitAttrs`启动 Session。runtime/declarative/custom三种目录条目现在可共存并可续玩。
+> - 示例：`examples/plugins/tidal-harbor-declarative/`是纯 JSON“潮汐港”，没有 runtime JS；覆盖自定义属性/资源/HUD、选项、jump、reason结局和包内天赋池。
+> - 测试：fast新增 `declarative-world`（Node VM环回，7个 PASS块）；full新增 `declarative-world-browser`（真实 Chrome安装启用、标准 setup/play/checkpoint/reload resume/life record/clear run、沙箱无 author JS）。门禁实测 fast 40 selected **35 pass / 5 skip**；full 65 selected **60 pass / 5 skip**，三个核心行为摘要均未变。
+> - 已知边界：UI slot渲染、心跳崩溃、逐跳 redirect白名单和升级回滚安全矩阵仍属 M5；经验雨/投票/完整元进度不会默认注入声明式世界。
 
-> **M4 开工提醒（M3 留下的钩子/坑）**
-> - `directory.js` 的 data world 目前固定 `available:false` + “M4 接入”，`launch-service.js` 对缺 runtime 的条目同样拒绝；M4 要改成经过包校验后的 declarative runtime 启动，但保留所有缺失/禁用/版本/API/SDK 诊断。
-> - `isekai-world-sdk.js` 的 `sdk.flow` 当前只有 StateView/summary 辅助，没有 `createEventFlow`；不要复制宿主引擎逻辑，应复用同源 `IsekaiSDKKernel.engine/runtime`，且保持 iframe 内同步钩子。
-> - `examples/plugins/` 是两个 scripted 示例。新增 declarative fixture 时用 `tools/lib/plugin-fixture.mjs` 的 `makeZipFromFiles` / `makePluginZipFromDir`，确保 `.html` 只在 `ui/`、JSON 文件有合法 MIME；测试若直接读 examples，先过 `Loader.parsePackage` 而非手写假 descriptor。
-> - custom iframe mount 点必须留在 `#plugin-stage-frame`；standard hidden iframe 留在 `#isekai-plugin-runtime-sandbox`。新增 slot 渲染（M5）另建容器，不得复用这两个节点做全屏覆盖。
-> - 世界卡点击已改为 `#screen-world` 委托绑定；Preact rerender 后不要恢复 per-card listener 或 `dataset.worldBound` 叠加逻辑。
-> - 工程规则不变：经典脚本 + IIFE、无构建/ESM；不修改 `source/`、不提交游戏素材/`saves/`、不手改 `web/data/*.js`；提交前 `python tools/repo_guard.py --staged`；不要请求沙箱升级/审批。
+> **下一步：M5（不要直接跳过加固收口）**
+> 目标：按 `docs/PLUGIN-WORLDS.md` §8完成 `slot-host.js`、首批宿主锚点、heartbeat/crash handling、network per-hop allowlist、upgrade/rollback/security matrix、legacy plugin残留清理和文档归档。M4的 declarative轨道只负责标准世界数据；不得借 M5把插件代码接回宿主主世界或恢复 EventPack。
 
 > **常用命令（在项目根执行）**
 > ```powershell
-> node tools/check.mjs --json          # fast（当前 39 步：34 pass / 5 skip）
-> node tools/check.mjs --all --json    # 全量（当前 63 步：58 pass / 5 skip）
+> node tools/check.mjs --json          # fast（当前 40 步：35 pass / 5 skip）
+> node tools/check.mjs --all --json    # 全量（当前 65 步：60 pass / 5 skip）
 > node tools/test_plugin_package_library.mjs
 > node tools/test_plugin_world_runtime.mjs
 > node tools/test_plugin_world_browser.mjs
+> node tools/test_declarative_world.mjs
+> node tools/test_declarative_world_browser.mjs
 > node tools/test_extensions_browser.mjs
 > node tools/test_sdk_kernel.mjs
 > node tools/build_sdk_kernel.mjs --check

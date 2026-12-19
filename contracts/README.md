@@ -17,6 +17,7 @@
 | `world-runtime.schema.json` | E5 `RuntimeResult` / `StateView` / `RunContext` / `FinishSummary` / `RunSnapshot` / 命令 / 统一错误码 |
 | `wrp-message.schema.json` | WRP v2 宿主↔沙箱运行时消息（envelope、请求/应答约束、各消息 payload） |
 | `plugin-run.schema.json` | 插件世界 `activeRun.pluginRun`（opaque snapshot + summary + 版本） |
+| `declarative-world.schema.json` | ADR-0125 M4 Declarative World JSON-only世界包字段边界；root/事件引用、属性资源/HUD与可玩性由 package-loader做语义校验 |
 | `api-v1.schema.json` | API v1 统一成功/失败响应封套 |
 | `api-life-complete.schema.json` | `/lives/complete` 请求体（含 `awardRain`） |
 | `ai-capability.schema.json` | 预留 AI 能力描述（provider 清单、task、styleTag、限额；不含 Key），ADR-0060 |

@@ -47,7 +47,7 @@ python tools/restore_assets.py --verify
 | 架构 | ✅ 两模式（local 一键启动 + hosted 服务器）、v6 单一 Schema、事件投票跨用户统计、Preact 渐进组件化、插件正式入口、reverse-kit/运维模板（详见 `docs/HANDOVER.md` 与 `docs/ARCHITECTURE.md`） |
 | 存档 | ✅ SQLite v6（local/hosted）；browser/IndexedDB、v1 localStorage 与 v4 存档已废弃，v5 自动迁移到 v6 |
 | 插件 | ✅ 页面右上角插件面板：导入 manifest+js、权限确认、启用/禁用/卸载、刷新恢复 |
-| 真实浏览器 E2E | ✅ `tools/check.mjs --all` 63 步本地全绿（2026-12-18 实测） |
+| 真实浏览器 E2E | ✅ `tools/check.mjs --all` 65 步本地全绿（2026-12-19 M4实测） |
 
 ## 目录
 
@@ -88,9 +88,9 @@ isekai-rebirth-simulator\
 
 世界包 `mechanics` 可声明 `script`（仅 `mechanics/<name>.js`，对应 `web/mechanics/<name>.js`）与 `minVersion`；`IsekaiMechanicsLoader` 在选择世界/续玩前按白名单加载经典脚本并校验注册 id/版本，`tools/simulate.mjs` 对机制世界同样自动加载。机制脚本是随 `web/` 分发的一方可信代码；不可信插件仍在 sandbox iframe 内，E3 不开放插件注册机制（EventPack 注入留待 E4）。详见 [docs/ENGINE-SCRIPTS.md](docs/ENGINE-SCRIPTS.md)。
 
-## 插件世界与扩展平台（ADR-0125 · M0 契约基线已完成）
+## 插件世界与扩展平台（ADR-0125 · M0–M4已完成）
 
-新平台按 ADR-0125 实施：E5 引擎运行时化（`WorldRuntime` / `StateView`）+ 沙箱世界运行时（iframe/WRP v2）+ `PluginLibrary` / `WorldDirectory` / v2 插件包。**M0 已落地**契约与护栏：`contracts/` 下 `plugin-manifest` 已换为 v2，并新增 `world-entry` / `plugin-package` / `world-runtime` / `wrp-message` / `plugin-run`；**M1 已落地** `LocalCoreRuntime`/`StateView` 与 SDK 同源内核 bundle；**M2 已落地** ZIP 包校验 / `PluginLibrary` / `WorldDirectory` / 新管理面板并删除旧 `web/plugins/*`；**M3 已落地** `SandboxWorldRuntime` + WRP v2 主机、standard/custom 舞台（`#screen-plugin-world`）、`activeRun.pluginRun` checkpoint/续玩/结算/人生流水、宿主服务权限门与 SDK alpha（`examples/plugins/` 两个示例包）。实现进度、限制/错误码、旧插件退役清单与验证命令见 [docs/PLUGIN-WORLDS.md](docs/PLUGIN-WORLDS.md)；M4–M5（Declarative World、UI slots、加固收尾）尚未实现。旧插件平台（v1 manifest / EventPack / 旧 `plugin_state` / 旧源码库）整体退役、不兼容不迁移，旧 `test_plugin_*.mjs` 已删除并从门禁摘除。
+新平台按 ADR-0125 实施：E5 引擎运行时化（`WorldRuntime` / `StateView`）+ 沙箱世界运行时（iframe/WRP v2）+ `PluginLibrary` / `WorldDirectory` / v2 插件包。**M0–M4 已完成**：契约与护栏、`LocalCoreRuntime`/SDK内核 bundle、ZIP包库/目录/管理面板、SandboxWorldRuntime/standard/custom舞台/pluginRun checkpoint续玩结算，以及 **M4 Declarative World**：`declarative-world.schema.json`、无 JS ZIP导入语义校验、iframe内 `sdk.flow.createEventFlow()`官方事件运行时、标准天赋→属性→游玩→结算链路和“潮汐港”示例。实现进度、限制/错误码、旧插件退役清单与验证命令见 [docs/PLUGIN-WORLDS.md](docs/PLUGIN-WORLDS.md)；M5（UI slots、heartbeat/crash/network redirect hardening、upgrade/rollback security matrix与文档收尾）尚未实现。旧插件平台（v1 manifest / EventPack / 旧 `plugin_state` / 旧源码库）整体退役、不兼容不迁移，旧 `test_plugin_*.mjs`已删除并从门禁摘除。
 
 > 旧文档 [docs/PLUGIN-EVENTPACK.md](docs/PLUGIN-EVENTPACK.md) 仅作历史参考（已废弃）。
 
@@ -110,7 +110,7 @@ isekai-rebirth-simulator\
 | 改造引擎 / 注册机制钩子（E1） | [ENGINE-MECHANICS.md](docs/ENGINE-MECHANICS.md) |
 | 自定义属性 / 资源 / HUD（E2） | [ENGINE-ATTRIBUTES.md](docs/ENGINE-ATTRIBUTES.md) |
 | 机制脚本加载 / 版本与权限边界（E3） | [ENGINE-SCRIPTS.md](docs/ENGINE-SCRIPTS.md) |
-| 插件世界/扩展平台（ADR-0125 · M0–M3 已完成） | [PLUGIN-WORLDS.md](docs/PLUGIN-WORLDS.md) |
+| 插件世界/扩展平台（ADR-0125 · M0–M4 已完成） | [PLUGIN-WORLDS.md](docs/PLUGIN-WORLDS.md) |
 | 旧插件声明式事件包（E4，已废弃） | [PLUGIN-EVENTPACK.md](docs/PLUGIN-EVENTPACK.md) |
 | 事件设计器 / 可视化编辑事件 | [EVENT-DESIGNER.md](docs/EVENT-DESIGNER.md) |
 | 存档格式 / v6 数据模型 | [SAVE-FORMAT.md](docs/SAVE-FORMAT.md) |
@@ -124,8 +124,8 @@ isekai-rebirth-simulator\
 ## 快速命令
 
 ```powershell
-node tools/check.mjs --json          # fast 总门禁（选中 39 步：34 pass / 5 skip；2026-12-19 M0–M3 完成实测 ok=true）
-node tools/check.mjs --all --json    # 全量门禁（选中 63 步：58 pass / 5 skip，含浏览器/hosted；实测 ok=true）
+node tools/check.mjs --json          # fast 总门禁（选中 40 步：35 pass / 5 skip；2026-12-19 M0–M4完成实测 ok=true）
+node tools/check.mjs --all --json    # 全量门禁（选中 65 步：60 pass / 5 skip，含浏览器/hosted；实测 ok=true）
 node tools/simulate.mjs 60           # 引擎无头模拟（120 世）
 node tools/e2e.mjs xiuxian           # 主流程 E2E（真实 Chrome）
 node tools/e2e_meta.mjs              # 灵魂强化 / 灵魂羁绊
@@ -143,6 +143,8 @@ node tools/test_plugin_package_library.mjs  # ADR-0125 M2：ZIP/包/manifest + P
 node tools/test_extensions_browser.mjs      # ADR-0125 M2 浏览器 E2E：面板导入/权限确认/世界卡/刷新持久化/坏包/禁用卸载/续玩提示（full）
 node tools/test_plugin_world_runtime.mjs    # ADR-0125 M3：WRP 校验 + SandboxWorldRuntime↔SDK alpha VM 环回（standard/custom、限额/超时/权限门、fast）
 node tools/test_plugin_world_browser.mjs    # ADR-0125 M3 浏览器 E2E：examples/plugins 示例包启动游玩/checkpoint/刷新续玩/结算人生流水/禁用卸载（full）
+node tools/test_declarative_world.mjs       # ADR-0125 M4 fast：声明式 ZIP语义校验 + iframe SDK事件运行时 + snapshot restore
+node tools/test_declarative_world_browser.mjs # ADR-0125 M4 full：无 JS示例包真实 Chrome安装启用、标准 setup/play/resume/life record
 node tools/test_designer_core.mjs      # 事件设计器核心：转换/overlay/lint/布局/预览
 node tools/test_event_designer_browser.mjs  # 事件设计器真实浏览器 E2E
 node tools/test_content_world_browser.mjs  # 内容型新世界浏览器 E2E
