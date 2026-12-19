@@ -13,7 +13,7 @@
 > 3. 后续路线：M4 → M5；旧插件平台已整体退役，不恢复 EventPack、`web/plugins/*`、旧 manifest、旧 `plugin_state` 或任何双轨兼容。持久目标此前已暂停；需要自动续轮时在新会话重新建立 goal。
 
 > **当前状态（2026-12-19，M3 完成后）**
-> - 分支/提交：`main` 已推送 `origin/main`；M0 `168dc77`、M1 `f9e6812`、M2 实现 `0fa30f8`、M2 交接 `1ddf3c1`；M3 实现与文档同步见本次提交。
+> - 分支/提交：`main` 已推送 `origin/main`；M0 `168dc77`、M1 `f9e6812`、M2 实现 `0fa30f8`、M2 交接 `1ddf3c1`、M3 实现 `c14061a`；本条 M3 状态更新随后单独提交。
 > - 门禁实测（M3 完成时）：fast 选中 39 步 **34 pass / 5 skip**；full 选中 63 步 **58 pass / 5 skip**，报告 `_tmp/m3-full.json`。5 个 skip 仍是缺 `source/*.apk` 的 reverse 步骤。三个行为摘要 `EXPECTED_ENGINE_DIGEST = 61a4dd4c…` / `EXPECTED_XIUXIAN_DIGEST = 036b51e2…` / `EXPECTED_META_DIGEST = b2ff63d9…` 均未变。
 > - **M0 已交付**：`contracts/` v2 契约（`plugin-manifest`、`plugin-package`、`world-entry`、`world-runtime`、`wrp-message`、`plugin-run`、`save-snapshot` 的 core/plugin 分支），`contract-check` 业务校验，旧 8 个 `test_plugin_*.mjs` 已删除。
 > - **M1 已交付**：`web/core/engine/runtime.js`（`LocalCoreRuntime`、`StateView`、`FinishSummary`、setup 视图）、`web/app/play.js` 运行时化；SDK 同源内核 `web/extensions/sdk/isekai-engine-v1.js` 由 `tools/build_sdk_kernel.mjs` 从固定四文件（`engine-core.js` / `engine-entry.js` / `runtime-contract.js` / `runtime.js`）生成。改这四文件后必须重跑 `node tools/build_sdk_kernel.mjs` 并过 `test_sdk_kernel`。
