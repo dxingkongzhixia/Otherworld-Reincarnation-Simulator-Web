@@ -249,6 +249,61 @@ async function main() {
     });
     assert.equal(recovered.revision, 6);
 
+    // ADR-0131: the access cookie is still valid, but a sibling tab rotated the
+    // session CSRF token. GET stays 200 (it needs no CSRF), while a write with
+    // the stale in-memory token is refused before dispatch. The adapter must
+    // read the current token from /auth/session without rotating either cookie,
+    // replay the same write once, and surface the sibling tab's CSRF token.
+    await reloaded.refresh();
+    const siblingCsrf = reloaded.csrfToken;
+    assert.notEqual(siblingCsrf, remote.csrfToken, 'the sibling refresh must rotate the session CSRF');
+    assert.ok(first.jar.cookieHeader(BASE).includes('isekai_at='), 'the access cookie stays valid after sibling rotation');
+    const rtBeforeRecovery = first.jar.get(BASE + '/auth/refresh', 'isekai_rt').value;
+    const atBeforeRecovery = first.jar.get(BASE, 'isekai_at').value;
+    const beforeStaleWrite = await remote.loadSnapshot();
+    assert.equal(beforeStaleWrite.revision, 6, 'GET with the valid access cookie must keep working');
+    const healedWrite = await remote.commitCheckpoint({
+      expectedRevision: beforeStaleWrite.revision,
+      profile: Object.assign({}, beforeStaleWrite.profile, { unExperience: 61 }),
+      reason: 'stale-write-csrf-recovery',
+    });
+    assert.equal(healedWrite.revision, 7, 'the refused write is replayed exactly once');
+    assert.equal(remote.csrfToken, siblingCsrf, 'the adapter must pick up the sibling tab\'s current CSRF token');
+    assert.equal(first.jar.get(BASE + '/auth/refresh', 'isekai_rt').value, rtBeforeRecovery,
+      'write recovery must leave the refresh cookie alone');
+    assert.equal(first.jar.get(BASE, 'isekai_at').value, atBeforeRecovery,
+      'a valid access cookie must be reused to read /auth/session, not rotated by recovery');
+    const afterHealed = await remote.loadSnapshot();
+    assert.equal(afterHealed.revision, 7, 'the CSRF-rejected attempt must not have landed a second revision');
+    assert.equal(afterHealed.profile.unExperience, 61);
+
+    // Raw binary POSTs (import preview) share the CSRF gate; a second sibling
+    // rotation must heal that path too without losing the replayable body.
+    await reloaded.refresh();
+    const previewCsrf = reloaded.csrfToken;
+    assert.notEqual(previewCsrf, remote.csrfToken, 'the second sibling refresh must stale the raw-POST adapter');
+    const preview = await remote.previewImport(bundle);
+    assert.ok(preview && typeof preview.importToken === 'string' && preview.importToken.length >= 16,
+      'raw import preview must succeed after CSRF recovery');
+    assert.equal(remote.csrfToken, previewCsrf, 'raw-POST recovery must pick up the current CSRF token');
+    assert.equal((await remote.loadSnapshot()).revision, 7, 'import preview is read-only for the save revision');
+
+    // If the access cookie also lapses before the CSRF recovery can read the
+    // session, the same single-flight recovery falls back to the CSRF-less
+    // access-only refresh and then the write succeeds with the returned token.
+    await reloaded.refresh();
+    const fallbackCsrf = reloaded.csrfToken;
+    first.jar.jar.set(host, (first.jar.jar.get(host) || []).filter((entry) => entry.name !== 'isekai_at'));
+    await remote._recoverCsrf();
+    assert.equal(remote.csrfToken, fallbackCsrf, 'lapsed-access fallback must recover the current CSRF token');
+    const fallbackWrite = await remote.commitCheckpoint({
+      expectedRevision: 7,
+      profile: Object.assign({}, afterHealed.profile, { unExperience: 62 }),
+      reason: 'csrf-recovery-lapsed-access-fallback',
+    });
+    assert.equal(fallbackWrite.revision, 8);
+    assert.equal((await remote.loadSnapshot()).profile.unExperience, 62);
+
     assert.equal(remote.capabilities().remoteStore, true);
     console.log('REMOTE STORE TEST PASS');
   } finally {

@@ -8,8 +8,8 @@
 <meta name="isekai-asset-server" content="">
 <title>异世界转生模拟器 · 网页复刻版</title>
 <link rel="icon" href="assets/Game_logo.png">
-<link rel="stylesheet" href="vendor/simplebar/simplebar.min.css?v=20261219-7">
-<link rel="stylesheet" href="style.css?v=20261219-7">
+<link rel="stylesheet" href="vendor/simplebar/simplebar.min.css?v=20261219-8">
+<link rel="stylesheet" href="style.css?v=20261219-8">
 <script>
 /* ADR-0109: file:// is no longer a supported entry; show static guidance and let
    boot scripts skip app initialization/network work (no RPC/asset probes).
@@ -342,69 +342,69 @@
   </div>
 </div>
 
-<script src="data/magic.js?v=20261219-7"></script>
-<script src="data/xiuxian.js?v=20261219-7"></script>
-<script src="data/talents.js?v=20261219-7"></script>
+<script src="data/magic.js?v=20261219-8"></script>
+<script src="data/xiuxian.js?v=20261219-8"></script>
+<script src="data/talents.js?v=20261219-8"></script>
 <!-- 内容包注册表：worlds.js 由 tools/build_web_data.py 生成（__WORLDS__ + 新世界 payload，内置世界沿用上面脚本） -->
-<script src="data/worlds.js?v=20261219-7"></script>
-<script src="data/meta-data.js?v=20261219-7"></script>
-<script src="data/spine.js?v=20261219-7"></script>
+<script src="data/worlds.js?v=20261219-8"></script>
+<script src="data/meta-data.js?v=20261219-8"></script>
+<script src="data/spine.js?v=20261219-8"></script>
 <!-- Preact 10.29.8（MIT）+ htm 3.1.1（Apache-2.0），本地 vendor UMD 经典脚本；无构建、无网络依赖，双击 file:// 可用 -->
-<script src="vendor/preact/preact.min.umd.js?v=20261219-7"></script>
-<script src="vendor/preact/hooks.umd.js?v=20261219-7"></script>
-<script src="vendor/htm/htm.umd.js?v=20261219-7"></script>
-<script src="resource-loader.js?v=20261219-7"></script>
-<script src="fallback.js?v=20261219-7"></script>
-<script src="core/content/registry.js?v=20261219-7"></script>
-<script src="core/engine/engine-core.js?v=20261219-7"></script>
-<script src="core/engine/engine-entry.js?v=20261219-7"></script>
-<script src="core/engine/mechanics-loader.js?v=20261219-7"></script>
-<script src="core/engine/runtime-contract.js?v=20261219-7"></script>
-<script src="core/engine/runtime.js?v=20261219-7"></script>
-<script src="audio.js?v=20261219-7"></script>
-<script src="runtime/store-default.js?v=20261219-7"></script>
-<script src="adapters/store/local-sqlite-store.js?v=20261219-7"></script>
-<script src="adapters/store/remote-sqlite-store.js?v=20261219-7"></script>
-<script src="spine.js?v=20261219-7"></script>
-<script src="compat/store-compat.js?v=20261219-7"></script>
-<script src="runtime/runtime-context.js?v=20261219-7"></script>
-<script src="runtime/runtime-boot.js?v=20261219-7"></script>
+<script src="vendor/preact/preact.min.umd.js?v=20261219-8"></script>
+<script src="vendor/preact/hooks.umd.js?v=20261219-8"></script>
+<script src="vendor/htm/htm.umd.js?v=20261219-8"></script>
+<script src="resource-loader.js?v=20261219-8"></script>
+<script src="fallback.js?v=20261219-8"></script>
+<script src="core/content/registry.js?v=20261219-8"></script>
+<script src="core/engine/engine-core.js?v=20261219-8"></script>
+<script src="core/engine/engine-entry.js?v=20261219-8"></script>
+<script src="core/engine/mechanics-loader.js?v=20261219-8"></script>
+<script src="core/engine/runtime-contract.js?v=20261219-8"></script>
+<script src="core/engine/runtime.js?v=20261219-8"></script>
+<script src="audio.js?v=20261219-8"></script>
+<script src="runtime/store-default.js?v=20261219-8"></script>
+<script src="adapters/store/local-sqlite-store.js?v=20261219-8"></script>
+<script src="adapters/store/remote-sqlite-store.js?v=20261219-8"></script>
+<script src="spine.js?v=20261219-8"></script>
+<script src="compat/store-compat.js?v=20261219-8"></script>
+<script src="runtime/runtime-context.js?v=20261219-8"></script>
+<script src="runtime/runtime-boot.js?v=20261219-8"></script>
 <!-- ADR-0125 M2 新扩展平台：契约 → ZIP/包校验 → PluginLibrary → WorldDirectory → 管理面板 -->
-<script src="extensions/contract.js?v=20261219-7"></script>
-<script src="extensions/zip.js?v=20261219-7"></script>
-<script src="extensions/package-loader.js?v=20261219-7"></script>
-<script src="extensions/library.js?v=20261219-7"></script>
-<script src="extensions/directory.js?v=20261219-7"></script>
+<script src="extensions/contract.js?v=20261219-8"></script>
+<script src="extensions/zip.js?v=20261219-8"></script>
+<script src="extensions/package-loader.js?v=20261219-8"></script>
+<script src="extensions/library.js?v=20261219-8"></script>
+<script src="extensions/directory.js?v=20261219-8"></script>
 <!-- ADR-0125 M3 沙箱世界运行时：WRP 校验 → SandboxWorldRuntime 主机 → WorldLaunchService → 管理面板 -->
-<script src="extensions/protocol.js?v=20261219-7"></script>
-<script src="extensions/world-runtime-host.js?v=20261219-7"></script>
+<script src="extensions/protocol.js?v=20261219-8"></script>
+<script src="extensions/world-runtime-host.js?v=20261219-8"></script>
 <!-- ADR-0125 M5 宿主 UI 槽位：SlotHost（opaque-origin iframe + WRP slot surface） -->
-<script src="extensions/slot-host.js?v=20261219-7"></script>
-<script src="extensions/launch-service.js?v=20261219-7"></script>
-<script src="extensions/panel.js?v=20261219-7"></script>
-<script src="core/meta/meta-core.js?v=20261219-7"></script>
-<script src="core/meta/meta-entry.js?v=20261219-7"></script>
-<script src="app/event-votes.js?v=20261219-7"></script>
-<script src="app/run-state.js?v=20261219-7"></script>
-<script src="app/boot.js?v=20261219-7"></script>
-<script src="app/checkpoint-coordinator.js?v=20261219-7"></script>
-<script src="app/ui/html.js?v=20261219-7"></script>
-<script src="app/ui/talent-screen.js?v=20261219-7"></script>
-<script src="app/ui/attrs-screen.js?v=20261219-7"></script>
-<script src="app/ui/strengthen-screen.js?v=20261219-7"></script>
-<script src="app/ui/bond-screen.js?v=20261219-7"></script>
-<script src="app/ui/play-screen.js?v=20261219-7"></script>
-<script src="app/ui/log-view.js?v=20261219-7"></script>
-<script src="app/ui/app-shell.js?v=20261219-7"></script>
-<script src="app/ui.js?v=20261219-7"></script>
-<script src="app/play.js?v=20261219-7"></script>
-<script src="app/strengthen-fx.js?v=20261219-7"></script>
-<script src="app/meta-ui.js?v=20261219-7"></script>
-<script src="vendor/simplebar/simplebar.min.js?v=20261219-7"></script>
-<script src="app/scrollbars.js?v=20261219-7"></script>
-<script src="app.js?v=20261219-7"></script>
-<script src="app/save-transfer.js?v=20261219-7"></script>
-<script src="app/store-conflict.js?v=20261219-7"></script>
-<script src="remote-auth.js?v=20261219-7"></script>
+<script src="extensions/slot-host.js?v=20261219-8"></script>
+<script src="extensions/launch-service.js?v=20261219-8"></script>
+<script src="extensions/panel.js?v=20261219-8"></script>
+<script src="core/meta/meta-core.js?v=20261219-8"></script>
+<script src="core/meta/meta-entry.js?v=20261219-8"></script>
+<script src="app/event-votes.js?v=20261219-8"></script>
+<script src="app/run-state.js?v=20261219-8"></script>
+<script src="app/boot.js?v=20261219-8"></script>
+<script src="app/checkpoint-coordinator.js?v=20261219-8"></script>
+<script src="app/ui/html.js?v=20261219-8"></script>
+<script src="app/ui/talent-screen.js?v=20261219-8"></script>
+<script src="app/ui/attrs-screen.js?v=20261219-8"></script>
+<script src="app/ui/strengthen-screen.js?v=20261219-8"></script>
+<script src="app/ui/bond-screen.js?v=20261219-8"></script>
+<script src="app/ui/play-screen.js?v=20261219-8"></script>
+<script src="app/ui/log-view.js?v=20261219-8"></script>
+<script src="app/ui/app-shell.js?v=20261219-8"></script>
+<script src="app/ui.js?v=20261219-8"></script>
+<script src="app/play.js?v=20261219-8"></script>
+<script src="app/strengthen-fx.js?v=20261219-8"></script>
+<script src="app/meta-ui.js?v=20261219-8"></script>
+<script src="vendor/simplebar/simplebar.min.js?v=20261219-8"></script>
+<script src="app/scrollbars.js?v=20261219-8"></script>
+<script src="app.js?v=20261219-8"></script>
+<script src="app/save-transfer.js?v=20261219-8"></script>
+<script src="app/store-conflict.js?v=20261219-8"></script>
+<script src="remote-auth.js?v=20261219-8"></script>
 </body>
 </html>

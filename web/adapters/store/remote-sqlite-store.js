@@ -13,6 +13,13 @@
  * long-lived credentials; a refresh refused with CSRF_FAILED (a sibling tab
  * rotated the session) is retried once without the token, taking the server's
  * access-only bootstrap path and picking up the current CSRF token from it.
+ *
+ * ADR-0131: the same sibling-tab rotation can stale the CSRF token of an
+ * otherwise valid access cookie. A mutating request refused with CSRF_FAILED
+ * was stopped before any write, so the client reads the current token from
+ * GET /auth/session (no credential rotation) and replays that request with the
+ * same body. If the access cookie lapsed in the meantime it falls back to the
+ * CSRF-less access-only refresh.
  */
 (() => {
   function err(code, message, details) {
@@ -62,19 +69,29 @@
     return session;
   };
 
-  RemoteSqliteStore.prototype._headers = function _headers(method, contentType) {
+  RemoteSqliteStore.prototype._headers = function _headers(method, contentType, omitCsrf) {
     const headers = { 'Content-Type': contentType || 'application/json' };
     if (this.accessToken) headers.Authorization = 'Bearer ' + this.accessToken;
     // The server only demands this when the credential rode a cookie, but
     // sending it whenever we have one keeps both modes on one code path.
-    if (this.csrfToken && method !== 'GET' && method !== 'HEAD') {
+    if (!omitCsrf && this.csrfToken && method !== 'GET' && method !== 'HEAD') {
       headers['X-CSRF-Token'] = this.csrfToken;
     }
     return headers;
   };
 
-  RemoteSqliteStore.prototype._request = async function _request(method, path, body, allowRefresh) {
-    const headers = this._headers(method);
+  RemoteSqliteStore.prototype._clearSession = function _clearSession() {
+    this.accessToken = null;
+    this.refreshToken = null;
+    this.csrfToken = null;
+    this.authenticated = false;
+    this.status = 'closed';
+  };
+
+  RemoteSqliteStore.prototype._request = async function _request(method, path, body, allowRefresh, internal) {
+    const omitCsrf = Boolean(internal && internal.omitCsrf);
+    const csrfState = (internal && internal.csrfState) || { recoveries: 0 };
+    const headers = this._headers(method, undefined, omitCsrf);
     let res;
     try {
       res = await fetch(this.baseUrl + path, {
@@ -95,6 +112,22 @@
     if (!res.ok || !payload.ok) {
       const info = payload && payload.error ? payload.error : {};
       const code = info.code || 'SERVER_UNAVAILABLE';
+      const isMutation = method !== 'GET' && method !== 'HEAD';
+      // ADR-0131: another tab may have rotated the session CSRF token while our
+      // access cookie is still valid. PUT/POST/DELETE are refused before the
+      // store dispatch, so a token re-read + replay cannot duplicate a write;
+      // the request id also makes the replay idempotent server-side.
+      if (code === 'CSRF_FAILED' && this.cookieAuth && isMutation
+          && allowRefresh !== false && csrfState.recoveries < 2) {
+        csrfState.recoveries += 1;
+        try {
+          await this._recoverCsrf();
+        } catch (recoveryError) {
+          this._clearSession();
+          throw recoveryError;
+        }
+        return this._request(method, path, body, allowRefresh, { csrfState });
+      }
       const canRefresh = allowRefresh !== false
         && (code === 'AUTH_REQUIRED' || code === 'AUTH_EXPIRED')
         && (this.cookieAuth || this.refreshToken);
@@ -103,11 +136,7 @@
           await this.refresh();
           return this._request(method, path, body, false);
         } catch (refreshError) {
-          this.accessToken = null;
-          this.refreshToken = null;
-          this.csrfToken = null;
-          this.authenticated = false;
-          this.status = 'closed';
+          this._clearSession();
           throw refreshError;
         }
       }
@@ -117,7 +146,39 @@
     return payload;
   };
 
-  RemoteSqliteStore.prototype._requestRaw = async function _requestRaw(method, path, body, contentType) {
+  // ADR-0131: while the access cookie is valid, GET /auth/session returns the
+  // session's current CSRF token without rotating any credential, so sibling
+  // tabs and simultaneous requests are not disturbed. Only a lapsed access
+  // cookie falls back to the CSRF-less access-only refresh. Concurrent failed
+  // writes in this tab share one recovery.
+  RemoteSqliteStore.prototype._recoverCsrf = function _recoverCsrf() {
+    if (this._csrfRecovery) return this._csrfRecovery;
+    const run = (async () => {
+      try {
+        const payload = await this._request('GET', '/auth/session', undefined, false);
+        const data = payload && payload.data ? payload.data : {};
+        if (!data.csrfToken) throw err('CSRF_FAILED', 'session response did not carry a CSRF token');
+        this._setSession(data);
+        return data;
+      } catch (sessionError) {
+        if (!sessionError || (sessionError.code !== 'AUTH_REQUIRED' && sessionError.code !== 'AUTH_EXPIRED')) {
+          throw sessionError;
+        }
+      }
+      const body = { requestId: requestId(), clientVersion: this.clientVersion };
+      const payload = await this._request('POST', '/auth/refresh', body, false, { omitCsrf: true });
+      const data = payload && payload.data ? payload.data : {};
+      this._setSession(data);
+      return data;
+    })();
+    this._csrfRecovery = run;
+    const clear = () => { if (this._csrfRecovery === run) this._csrfRecovery = null; };
+    run.then(clear, clear);
+    return run;
+  };
+
+  RemoteSqliteStore.prototype._requestRaw = async function _requestRaw(method, path, body, contentType, internal) {
+    const csrfState = (internal && internal.csrfState) || { recoveries: 0 };
     const headers = this._headers(method, contentType || 'application/octet-stream');
     let res;
     try {
@@ -130,7 +191,21 @@
     if (!res.ok) {
       let info = {};
       try { info = (await res.json()).error || {}; } catch (e) { /* ignore */ }
-      throw err(info.code || 'SERVER_UNAVAILABLE', info.message || ('HTTP ' + res.status), info.details);
+      const code = info.code || 'SERVER_UNAVAILABLE';
+      const isMutation = method !== 'GET' && method !== 'HEAD';
+      // ADR-0131: import preview is a raw POST and goes through the same CSRF
+      // gate; recover a stale sibling-tab token before surfacing the failure.
+      if (code === 'CSRF_FAILED' && this.cookieAuth && isMutation && csrfState.recoveries < 2) {
+        csrfState.recoveries += 1;
+        try {
+          await this._recoverCsrf();
+        } catch (recoveryError) {
+          this._clearSession();
+          throw recoveryError;
+        }
+        return this._requestRaw(method, path, body, contentType, { csrfState });
+      }
+      throw err(code, info.message || ('HTTP ' + res.status), info.details);
     }
     return res;
   };

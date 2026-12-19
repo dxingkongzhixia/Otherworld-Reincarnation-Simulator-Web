@@ -10,6 +10,10 @@ import { CHROME, E2E_DEPS, API_LIBS } from './paths.mjs';
  *   - a CSRF-bearing refresh rotates the cookie session without returning tokens
  *     in the body; a CSRF-less bootstrap refresh (the reload path) only swaps the
  *     access cookie and keeps the CSRF token/session (ADR-0064);
+ *   - a sibling tab rotates the session while our access cookie is still valid:
+ *     the 403 CSRF_FAILED write re-reads the current token from /auth/session
+ *     without rotating cookies and is replayed once; two concurrent stale writes
+ *     in one tab share one recovery (ADR-0131);
  *   - logout kills the session, login() re-establishes it from credentials;
  *   - localStorage holds no accessToken/refreshToken (name- or shape-wise) and
  *     document.cookie cannot see isekai_at;
@@ -336,6 +340,122 @@ function bootstrapHarnessHtml(remoteCode, baseUrl) {
 </script></body></html>`;
 }
 
+// ADR-0131: two adapters in one browser share the HttpOnly cookie jar like two
+// tabs. A full refresh in one rotates the CSRF token; the other still has a
+// valid access cookie but a stale in-memory token. Its write must re-read the
+// token from /auth/session without rotating cookies and replay once. Later, two
+// stale writes in the same adapter must share that one recovery. Session reads
+// and refresh responses are held briefly so concurrent 403 handlers overlap
+// deterministically.
+function csrfHarnessHtml(remoteCode, baseUrl) {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ADR-0131 sibling CSRF probe</title></head>
+<body><pre id="out">running</pre>
+<script>${remoteCode}</script>
+<script>
+(() => {
+  const API = ${JSON.stringify(baseUrl)};
+  const out = document.getElementById('out');
+  const realFetch = window.fetch.bind(window);
+  const refreshStatuses = [];
+  const trace = [];
+  window.fetch = async function(input, init) {
+    const pending = realFetch(input, init);
+    const method = (init && init.method) || 'GET';
+    const path = String(input || '').replace(API, '');
+    const record = {
+      path,
+      method,
+      csrf: Boolean(init && init.headers && init.headers['X-CSRF-Token']),
+      status: null,
+    };
+    trace.push(record);
+    const response = await pending;
+    record.status = response.status;
+    const isRefresh = path === '/auth/refresh' && method === 'POST';
+    const isSessionRead = path === '/auth/session' && method === 'GET';
+    if (isRefresh) refreshStatuses.push(response.status);
+    if (isRefresh || isSessionRead) {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    return response;
+  };
+  function check(name, cond, detail) {
+    if (!cond) throw new Error(name + ' failed: ' + JSON.stringify(detail));
+  }
+  (async () => {
+    try {
+      const tabA = RemoteSqliteStore.create({ baseUrl: API });
+      const tabB = RemoteSqliteStore.create({ baseUrl: API });
+      await tabA.open();
+      await tabB.open();
+      const token0 = tabA.csrfToken;
+      check('both tabs start on the same session token', Boolean(token0) && tabB.csrfToken === token0, { a: tabA.csrfToken, b: tabB.csrfToken });
+
+      const snap0 = await tabB.loadSnapshot();
+      await tabA.refresh();
+      const token1 = tabA.csrfToken;
+      check('tab A refresh rotates the CSRF token', Boolean(token1) && token1 !== token0, { token0, token1 });
+      check('tab B still holds the stale token', tabB.csrfToken === token0, tabB.csrfToken);
+      check('tab A refresh was the only refresh so far', refreshStatuses.length === 1, refreshStatuses);
+      const sessionReadsBeforeB = trace.filter((r) => r.path === '/auth/session').length;
+
+      const written = await tabB.commitCheckpoint({
+        expectedRevision: snap0.revision,
+        profile: Object.assign({}, snap0.profile, { unExperience: snap0.profile.unExperience + 1 }),
+        reason: 'sibling-tab-csrf-probe',
+      });
+      check('stale write replayed once', written.revision === snap0.revision + 1, { before: snap0.revision, after: written.revision });
+      check('tab B recovered the rotated token', tabB.csrfToken === token1, { b: tabB.csrfToken, a: token1 });
+      check('recovery reads /auth/session without a rotating refresh',
+        refreshStatuses.length === 1 && trace.filter((r) => r.path === '/auth/session').length === sessionReadsBeforeB + 1,
+        trace);
+
+      const tabC = RemoteSqliteStore.create({ baseUrl: API });
+      await tabC.open();
+      check('fresh tab sees the rotated token', tabC.csrfToken === token1, { c: tabC.csrfToken, a: token1 });
+      await tabC.refresh();
+      const token2 = tabC.csrfToken;
+      check('tab C rotates the token again', Boolean(token2) && token2 !== token1, { token1, token2 });
+      check('tab A now holds a stale token again', tabA.csrfToken === token1, tabA.csrfToken);
+      const beforeConcurrent = refreshStatuses.length;
+      const sessionReadsBeforeConcurrent = trace.filter((r) => r.path === '/auth/session').length;
+
+      const votes = await Promise.all([
+        tabA.setEventVote({ world: 'xiuxian', eventId: '2000001', value: 1 }),
+        tabA.setEventVote({ world: 'xiuxian', eventId: '2000002', value: 1 }),
+      ]);
+      check('both concurrent stale writes succeed', votes.every((v) => v && v.myVote === 1), votes);
+      check('concurrent stale writes share one /auth/session recovery',
+        refreshStatuses.length === beforeConcurrent
+          && trace.filter((r) => r.path === '/auth/session').length === sessionReadsBeforeConcurrent + 1,
+        trace);
+      check('tab A recovered the newest token', tabA.csrfToken === token2, { a: tabA.csrfToken, c: token2 });
+
+      const finalSnap = await tabA.loadSnapshot();
+      check('replayed write landed exactly once', finalSnap.revision === written.revision, { written: written.revision, final: finalSnap.revision });
+      check('replayed write kept the sibling profile value',
+        finalSnap.profile.unExperience === snap0.profile.unExperience + 1, finalSnap.profile.unExperience);
+
+      window.__CSRF__ = {
+        ok: true,
+        revision: finalSnap.revision,
+        unExperience: finalSnap.profile.unExperience,
+        refreshStatuses,
+        trace,
+        recoveredToken: tabA.csrfToken === tabC.csrfToken,
+        votes: votes.map((v) => v.myVote),
+      };
+      out.textContent = JSON.stringify(window.__CSRF__, null, 2);
+    } catch (e) {
+      window.__CSRF__ = { ok: false, error: e && e.message ? e.message : String(e), refreshStatuses, trace };
+      out.textContent = JSON.stringify(window.__CSRF__, null, 2);
+    }
+  })();
+})();
+</script></body></html>`;
+}
+
 async function main() {
   fs.mkdirSync(TMP, { recursive: true });
   for (const suffix of ['', '-wal', '-shm']) {
@@ -473,8 +593,31 @@ async function main() {
     assert.deepEqual(noise.slice(mainNoise).sort((a, b) => a - b), [401],
       'the bootstrap probe must add exactly one 401 (the lapsed-access session probe): ' + JSON.stringify(noise.slice(mainNoise)));
 
+    // ADR-0131: after the bootstrap write (revision 5), two tabs share the same
+    // cookie jar. A sibling rotation makes B's in-memory CSRF stale while its
+    // access cookie still works; B's write must self-heal and land once. A
+    // second rotation plus two concurrent stale votes proves shared recovery.
+    const beforeCsrfProbe = noise.length;
+    const csrfHarness = path.join(TMP, `csrf-${run}.html`);
+    fs.writeFileSync(csrfHarness, csrfHarnessHtml(remoteCode, BASE), 'utf8');
+    await page.goto(pathToFileURL(csrfHarness).href, { waitUntil: 'load', timeout: 60000 });
+    await page.waitForFunction('window.__CSRF__ !== undefined', { timeout: 60000 });
+    const csrfProbe = await page.evaluate(() => window.__CSRF__);
+    assert.equal(csrfProbe.ok, true, JSON.stringify(csrfProbe));
+    assert.equal(csrfProbe.revision, 6, 'the recovered write lands once on top of the bootstrap revision');
+    assert.equal(csrfProbe.unExperience, 87, 'the recovered write persists the profile it sent');
+    assert.equal(csrfProbe.recoveredToken, true, 'the stale tab ends on the session-wide current CSRF token');
+    assert.deepEqual(csrfProbe.refreshStatuses, [200, 200],
+      'only the two deliberate rotating refreshes; CSRF recovery reads /auth/session instead');
+    const csrfSessionReads = csrfProbe.trace.filter((r) => r.path === '/auth/session');
+    assert.ok(csrfSessionReads.length >= 5 && csrfSessionReads.every((r) => r.status === 200),
+      'every /auth/session read during the probe must succeed: ' + JSON.stringify(csrfSessionReads));
+    assert.deepEqual(csrfProbe.votes, [1, 1], 'both concurrent stale votes were replayed after recovery');
+    assert.deepEqual(noise.slice(beforeCsrfProbe).sort((a, b) => a - b), [403, 403, 403],
+      'the probe adds one 403 for B\'s stale checkpoint write and one per concurrent stale vote: ' + JSON.stringify(noise.slice(beforeCsrfProbe)));
+
     assert.equal(errors.length, 0, errors.join(' | '));
-    console.log(JSON.stringify({ result, bootstrap, errors, noise, cookieFlags: { httpOnly: at.httpOnly, secure: at.secure, sameSite: at.sameSite, path: at.path }, fileProtocol: 'file://', allowFileAccessFlag: false }, null, 2));
+    console.log(JSON.stringify({ result, bootstrap, csrfProbe, errors, noise, cookieFlags: { httpOnly: at.httpOnly, secure: at.secure, sameSite: at.sameSite, path: at.path }, fileProtocol: 'file://', allowFileAccessFlag: false }, null, 2));
     console.log('HOSTED BROWSER E2E PASS');
   } finally {
     if (browser) await browser.close();
