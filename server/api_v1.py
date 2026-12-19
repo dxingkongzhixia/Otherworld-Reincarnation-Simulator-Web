@@ -865,8 +865,8 @@ class Api(object):
         if body.get('confirm') != 'bind-and-upload':
             raise StoreError('VALIDATION_FAILED', 'confirm must be bind-and-upload', 400)
         password = str(body.get('password') or '')
-        if len(password) < 12:
-            raise StoreError('VALIDATION_FAILED', 'password must be at least 12 characters', 400)
+        if len(password) < 6:
+            raise StoreError('VALIDATION_FAILED', 'password must be at least 6 characters', 400)
         guest_id = str(body.get('guestId') or '')
         display_name = str(body.get('displayName') or '').strip()
         if not guest_id or not display_name or len(display_name) > 32:

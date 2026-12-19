@@ -48,6 +48,7 @@ const LOCK_PORT = 8895;
 const LOCK_PEER_PORT = 8892;
 const LOCK_DB = path.join(TMP, 'lock.db');
 const ALLOWLIST_PORT = 8894;
+const PASSWORD_PORT = 8891;
 
 function pyEnv() {
   const env = Object.assign({}, process.env);
@@ -286,6 +287,45 @@ async function allowlistCliPhase() {
   ], { encoding: 'utf8', env: pyEnv() });
   assert.notEqual(bad.status, 0, 'a malformed --ip-allowlist must fail startup');
   assert.match(bad.stderr + bad.stdout, /ip-allowlist/);
+}
+
+async function passwordLengthPhase() {
+  const db = path.join(TMP, 'password-length.db');
+  for (const suffix of ['', '-wal', '-shm']) {
+    try { fs.unlinkSync(db + suffix); } catch (e) { /* ignore */ }
+  }
+  const base = `http://127.0.0.1:${PASSWORD_PORT}`;
+  const server = await spawnApi(db, PASSWORD_PORT, []);
+  const client = createCookieFetch({ origin: ALLOWED });
+  const suffix = Date.now();
+  try {
+    const short = await reqAt(client, base, 'POST', '/api/v1/auth/bind', {
+      requestId: 'req-password-short',
+      clientVersion: '0.2.0',
+      guestId: 'guest-pw5-' + suffix,
+      displayName: 'pw5-' + suffix,
+      password: '12345',
+      confirm: 'bind-and-upload',
+      uploadLocalSave: false,
+    });
+    assert.equal(short.status, 400, JSON.stringify(short.json));
+    assert.equal(short.json.error.code, 'VALIDATION_FAILED');
+
+    const minimal = await reqAt(client, base, 'POST', '/api/v1/auth/bind', {
+      requestId: 'req-password-minimal',
+      clientVersion: '0.2.0',
+      guestId: 'guest-pw6-' + suffix,
+      displayName: 'pw6-' + suffix,
+      password: '123456',
+      confirm: 'bind-and-upload',
+      uploadLocalSave: false,
+    });
+    assert.equal(minimal.status, 201, JSON.stringify(minimal.json));
+    assert.equal(minimal.json.ok, true);
+  } finally {
+    server.child.kill();
+    await sleep(200);
+  }
 }
 
 async function main() {
@@ -743,6 +783,7 @@ async function main() {
     // the rate budget of the flow above.
     await lockAndCleanupPhase();
     await allowlistCliPhase();
+    await passwordLengthPhase();
 
     console.log('API V1 TEST PASS');
   } finally {

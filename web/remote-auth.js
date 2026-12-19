@@ -136,8 +136,8 @@
     }
     const displayName = displayEl.value.trim();
     const password = passwordEl.value;
-    if (!displayName || password.length < 12) {
-      setBusy(false, '显示名必填，密码至少 12 位');
+    if (!displayName || password.length < 6) {
+      setBusy(false, '显示名必填，密码至少 6 位');
       return;
     }
     setBusy(true, '绑定中…');

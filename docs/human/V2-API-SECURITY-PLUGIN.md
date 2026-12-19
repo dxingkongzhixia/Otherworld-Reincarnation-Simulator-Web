@@ -80,7 +80,7 @@ Bearer 令牌和 cookie 二选一，服务端禁止同时接受两个不同身�
 {
   "requestId":"req_...", "clientVersion":"0.2.0",
   "guestId":"guest_...", "displayName":"玩家名字",
-  "password":"至少 12 个 Unicode 字符",
+  "password":"至少 6 个 Unicode 字符",
   "uploadLocalSave":true,
   "localSaveSha256":"hex-64",
   "confirm":"bind-and-upload"
