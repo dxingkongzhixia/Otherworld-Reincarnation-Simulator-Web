@@ -12,7 +12,8 @@
 > - `web/app/ui/bond-screen.js` 重排为 1.5.9 角色舞台：`FriendsShipGold` 标题、`BaiLuozhu_SRGrode/SSRGrode` 圆徽切换（锁定 `LockRole`）、`RoleShadow` 舞台、`BaiName`、`Level5/15/20` 心形、`TalkBtn/GiftSendBtn` 与 1.5.9 礼物图标；保留 Spine 原骨架、聊天/送礼/拖拽、7×2 底部礼物弹层和全部 `#bd-*` id。
 > - 机制未改：`Meta.upgradeOnce/addPoint/resetPoints/sendGift` 与经验公式保持原样；不接广告三倍/重置/机缘服务器参数。新贴图仅在本地 `web/assets/l159/`，未提交、未同步 relay；旧 manifest 资源未改写，`resource-manifest.json` 未新增条目。线上部署需要同时上传 `index.html/style.css/app/meta-ui.js/app/ui/{strengthen,bond}-screen.js` 及 `web/assets/l159/`；缺少 l159 素材时页面可打开但新美术会缺图。
 > - `web/index.html` 61 处 `?v=` 已 bump 到 **`20261220-1`**，AGENTS.md 同步。已在本地验证：strengthen/bond UI、e2e_meta、restoration_m3、audio、m4_ui、screen_adaptation（202/202）全通过；全量门禁可在提交前再跑。
-> - 本次尚未云端部署；报告 `docs/LATEST-APK-1.5.9-REVERSE.md §8`、ADR-0134。
+> - **线上已部署**（2026-12-20 00:30 +0800）：上传 `index.html`、`style.css`、`app/meta-ui.js`、`app/ui/strengthen-screen.js`、`app/ui/bond-screen.js` 与 `web/assets/l159/`（350 个 PNG）到 `/opt/isekai/web/`；备份在 `/opt/isekai/web-backups/20261220-003051`。HTTPS 逐文件 SHA-256 与本地一致（抽查 index/style/两个 UI JS/5 张贴图），线上 index 61 处 `?v=20261220-1`、CSS 含 ADR-0134、`/health` 返回 hosted-sqlite v6；未重启 API/nginx。全量门禁 `--all`：**66 步，61 pass / 5 skip，ok=true**。
+> - 本次报告 `docs/LATEST-APK-1.5.9-REVERSE.md §8`、ADR-0134；线上站点 `https://relay.strongholdprotocolcsym.top:57251/`。新素材仍未上 relay、未改 manifest（只在站点静态根与本地 `web/assets/l159/`）。
 
 > **最新交接（2026-12-19 近午夜：补全正式版结算灵元回馈，打通灵魂强化闭环，ADR-0133）**
 >
