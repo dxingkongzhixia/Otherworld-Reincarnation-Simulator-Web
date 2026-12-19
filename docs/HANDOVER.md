@@ -5,7 +5,36 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
-> **最新交接（2026-12-19 深夜：hosted 多标签旧 CSRF 写入 403 自愈，ADR-0131）**
+> **最新交接（2026-12-19 深夜：桌面游玩页纵向撑满视口，消除底部大块空白，ADR-0132）**
+>
+> **现在在哪**
+> - 工作目录 `D:\dshWork\isekai-rebirth-simulator-web`；实现提交 `635fc94` 已推送 `origin/main`，本交接随后单独提交并推送。
+> - 用户截图显示 hosted 修仙游玩页（1920×1080 屏约 150% 缩放，浏览器内容视口约 1707×817）HUD、卷轴和「继续」按钮整体偏上，按钮下方约 169px 只剩蓝色背景。
+> - 根因：桌面 `#screen-play` 是普通块级流，`.log` 用固定减高公式（<1040 用 `stage-h - 388`，≥1040 用 `stage-h - 310`，还有 `max-height:640`）。≥1040 时 HUD 从 4 列两行切成 8 列单行，高度少约 110–140px，但公式仍按两行 HUD 预留，于是宽屏底部空出来；1366×768、1920×1080 同样可复现。
+> - 修复只在 `web/style.css` 的桌面媒体查询：`#screen-play.active` 改纵向 flex 并 `height/min-height: var(--stage-h)`；HUD 与 `.play-footer` `flex:0 0 auto`；`.log` `flex:1 1 0; height:auto; min-height:240px; max-height:none`；删除宽屏媒体里旧的 `height: calc(var(--stage-h) - 310px …)`。新增 ADR-0132。
+>
+> **1. 当前行为与代码规则（下会话必须知道）**
+> - 仅桌面（`min-width:760px` 且 `min-height:540px`）且 `html.ui-art-ready` 生效。桌面 `#screen-play` 底部 32px 内边距是保留的安全留白，不再是“大块空白”；不要恢复按断点猜 HUD 高度的固定减法，HUD 单行/双行、安全区或字号变化都由 flex 自动吸收到卷轴高度。
+> - 竖屏/手机（<760px）的原有固定高度、块级布局、安全区规则未改。`.choices.in-row` 在事件行内部、桌面 `play.sidebar` 槽位 fixed，都不占额外 flex 高度；SimpleBar 仍接管日志内部滚动（实测 wrapper 高 640、内容 1313、可滚到 673）。
+> - 实测四个桌面视口按钮底距视口底均 32px，卷轴到按钮间距 12px：1366×768 卷轴高 595.3；1024×768 456.2；1707×817 644.3；1920×1080 907.3。
+> - 改了 `web/style.css`，`web/index.html` 全部 61 个本地 JS/CSS 的 `?v=` 已从 `20261219-8` bump 到 **`20261219-9`**（AGENTS.md 同步）。后续继续遵守 ADR-0130。
+>
+> **2. 验证**
+> - `node tools/test_screen_adaptation.mjs` → **202/202 PASS**：新增 `desktop 1707×817（缩放后浏览器视口）`；新增桌面断言「游玩页撑满高度，继续按钮贴近底部安全区」（gap 8..56px）与「卷轴吃掉 HUD 与按钮间剩余高度」（卷轴 ≥50% 视口高、log 到按钮 6..24px）。修复前旧布局在这些视口 gap 约 169–267px，会被新断言拦住。
+> - 真实 Chrome 1707×817 截图（`_tmp/play-fixed-1707x817.png`，临时验证产物不入库）：HUD 底 68.8、卷轴 82.8..727（高 644.3）、按钮 739..785、screen 817、文档 scrollHeight 817；底部只剩设计的 32px。推进 24 次后日志仍能滚动且按钮固定可见。
+> - 全量门禁 `node tools/check.mjs --all --json`：**ok=true，66 步，61 pass / 5 skip**；报告 `_tmp/check/check-2026-12-19_15-18-26-793/report.json`。5 个 skip 仍为缺 `source/*.apk` 的 reverse 步骤；ADR-0131 的 remote-store / hosted-browser 回归也包含在内并通过。
+> - `python tools/repo_guard.py --staged` → PASS（5 个实现提交文件）。
+>
+> **3. 未做 / 下一步**
+> - **仍未部署到线上临时 hosted 站**：本会话尝试无密钥 SSH 被拒，仍无 root 密码。线上 `https://relay.strongholdprotocolcsym.top:57251/` 仍是旧静态文件，用户刷新前看不到本轮布局修复和上一轮 CSRF 修复。部署静态文件到 `/opt/isekai/web/`：`index.html`、`style.css`、`adapters/store/remote-sqlite-store.js`（服务端没改，无需重启 API 或改 nginx）；上传后强刷应请求 `style.css?v=20261219-9` 和 `remote-sqlite-store.js?v=20261219-9`。请用户先确认 SSH 凭据后再操作。
+> - 其余可选方向未变：字体/音频持久缓存、完整 PWA、临时站备份/CI-CD；没有强制下一里程碑，不要重开旧 EventPack。
+>
+> **4. 下会话开头**
+> 1. 读 `D:\dshWork\AGENTS.md` → 项目 `AGENTS.md` → 本交接 → ADR-0132（如需查 CSRF 再看 ADR-0131）。
+> 2. 跑 `git status -sb; git log -5 --oneline`，确认工作区干净且包含 `635fc94` 及本交接提交。
+> 3. 回归：`node tools/test_screen_adaptation.mjs`、`node tools/test_remote_store.mjs`、`node tools/test_hosted_browser.mjs`；需要全量时 `node tools/check.mjs --all --json`。
+
+> **此前交接（2026-12-19 深夜：hosted 多标签旧 CSRF 写入 403 自愈，ADR-0131）**
 >
 > **现在在哪**
 > - 工作目录 `D:\dshWork\isekai-rebirth-simulator-web`；实现提交 `bbbb663` 已推送 `origin/main`，本交接随后单独提交并推送。
@@ -18,7 +47,7 @@
 > - 同一适配器并发多个 403 写共享 `_csrfRecovery` 单飞：一次令牌同步、各自重放。跨标签仍各自同步（cookie jar 共享，内存不共享）。
 > - 服务端仍严格拒绝缺失/错误 CSRF；`_guard_csrf` 在 `_write_replay` / `store.dispatch` 之前执行，被拒请求无副作用，重放安全。不要通过把 token 写 localStorage、放宽服务端校验、或改成 bearer 来“修”这个问题。
 > - 本地 `LocalSqliteStore`、bearer 模式、服务端 policy 均未改。`_requestRaw` 的 AUTH 过期自动续期仍沿既有行为（本轮只补 CSRF，不扩展到 raw 的 401 refresh）。
-> - 改了 `remote-sqlite-store.js`，`web/index.html` 全部 61 个本地 JS/CSS 的 `?v=` 已从 `20261219-7` 统一 bump 到 **`20261219-8`**；以后继续遵守 ADR-0130。
+> - 改了 `remote-sqlite-store.js`，当时 `web/index.html` 全部 61 个本地 JS/CSS 的 `?v=` 从 `20261219-7` 统一 bump 到 `20261219-8`（现由 ADR-0132 bump 到 `20261219-9`，见顶部）；以后继续遵守 ADR-0130。
 >
 > **2. 验证**
 > - `node tools/test_remote_store.mjs` → **PASS**：共享 jar 的兄弟标签页完整 refresh 后，另一适配器写请求自愈；断言 access/refresh cookie 都未被恢复动作重命、CSRF 取到新值、revision 6→7 只增一次、unExperience=61；第二轮 `previewImport(exportBundle)` 原始 POST 成功；再移除 access cookie，`_recoverCsrf()` 从 GET session 401 回落到无 CSRF refresh 成功，写入 revision 7→8、unExperience=62。
@@ -27,9 +56,9 @@
 > - `python tools/repo_guard.py --staged` → PASS（6 个提交文件）。
 >
 > **3. 未做 / 下一步**
-> - **尚未部署到临时 hosted 站**：本会话没有 SSH 凭据（按上一条交接需重新确认），线上仍是旧静态脚本。部署只需把 `web/index.html` 与 `web/adapters/store/remote-sqlite-store.js` 上传到 `/opt/isekai/web/...`（服务端没改，不需要重启 API）；上传后线上强制刷新即可拿到 `?v=20261219-8`，可再验一次多标签 A refresh → B checkpoint 成功。
+> - **当时尚未部署到临时 hosted 站**（现在也仍未部署，见顶部最新交接）：本会话没有 SSH 凭据（按上一条交接需重新确认），线上仍是旧静态脚本。需要把 `web/index.html`、`web/style.css` 与 `web/adapters/store/remote-sqlite-store.js` 上传到 `/opt/isekai/web/...`（服务端没改，不需要重启 API）；上传后线上强制刷新拿到新 `?v=`，可再验一次多标签 A refresh → B checkpoint 成功。
 > - 字体/音频持久离线缓存、完整 PWA 离线启动仍未做（与上条交接相同）；临时站仍无自动备份/CI-CD。
-> - 没有强制下一里程碑；不要重开旧 EventPack。若用户再报 hosted 403/存档未确认，先看控制台失败请求是 `CSRF_FAILED` 还是认证类，并确认线上 `remote-sqlite-store.js?v=20261219-8` 已生效。
+> - 没有强制下一里程碑；不要重开旧 EventPack。若用户再报 hosted 403/存档未确认，先看控制台失败请求是 `CSRF_FAILED` 还是认证类，并确认线上 `remote-sqlite-store.js` 已是新版本（当前目标 `?v=20261219-9`）。
 >
 > **4. 下会话开头**
 > 1. 读 `D:\dshWork\AGENTS.md` → 项目 `AGENTS.md` → 本交接 → ADR-0131。
@@ -57,7 +86,7 @@
 > - 天赋选择页的 CSS 独立于属性页预览：**不要用 `:is()` 或 `:where()` 合并 `#screen-talents` 与 `#screen-attrs .talents-preview` 的规则**。`:is()` 会抬高稀有度背景优先级盖掉 `Border_selsected`；`:where()` 会压低天赋页单行规则优先级，导致 `.talent-desc` 变块级两行（本轮已发生并修复）。`test_screen_adaptation` 已锁定“天赋选择页 `.talent-desc` 必须 inline、行高单行；属性页卡片为 2 列 `DIV`、Border_n 背景、不可交互；属性点未分完按钮 disabled”。
 > - 游玩美术（ADR-0128）：`IsekaiResources.preloadWorldArt(world)` 预热 `xiuxian`/`magic`；`play.js` 选世界与恢复时启动预热，`show('play')` 前 `await waitForWorldArt(worldKey)`（最多 8s）；清单同时包含 `assets/ai-hq/*` 与 `assets/*` 两层。`UI_ART_ASSETS` 已含 `Border_1..4.png` 和 `Border_selsected.png`，`ui-art-ready` 会等它们与其它公共 UI 贴图、字体；新增公共关键贴图时补进这个数组，否则首屏可能出现短暂无美术。
 > - 浏览器资源持久化（ADR-0129）：`web/sw.js` 只在同目录 http(s) scope 接管 `assets/**` 与 `data/spine.js` 的 GET（无 Range、非音频）；cache-first，Cache Storage 名 `isekai-assets-<assetVersion>`，默认 `v1`；activate 删除旧 `isekai-assets-*` 并 `clients.claim`。`resource-loader.js` 在 http/https 注册 SW、`navigator.storage.persist()` 尽力申请持久化、在接管后补暖 SW 接管前已加载的资源（250ms/1800ms）。音频、HTML、应用 JS/CSS、API **不进** SW 缓存；这是素材持久缓存，不是完整 PWA 离线启动。浏览器清站点数据/无痕关闭/配额驱逐仍会清缓存。换素材需 bump `assetVersion`（query/meta/`__ISEKAI_ASSET_SOURCES__.version`）；`isekai-assets-v1` 当前由首访/游玩素材共享。
-> - 应用脚本缓存（ADR-0130）：当时 `web/index.html` 所有 61 个本地 JS/CSS 引用统一带 `?v=20261219-7`（现已由 ADR-0131 bump 到 `20261219-8`，见顶部）；**以后改任何被 `index.html` 引用的 JS/CSS（含 `style.css`、`resource-loader.js`、`app/*`、vendor）都要把所有 `?v=` 同步 bump**，否则浏览器 HTTP 缓存可能继续执行旧脚本（与服务 Worker 无关）。`test_core_equivalence`/`test_m0_baseline` 的加载断言已允许 `?v=`。`web/sw.js` 只按 pathname 匹配 `data/spine.js`，带 query 仍会缓存。
+> - 应用脚本缓存（ADR-0130）：当时 `web/index.html` 所有 61 个本地 JS/CSS 引用统一带 `?v=20261219-7`（现已由 ADR-0131/0132 依次 bump 到 `20261219-9`，见顶部）；**以后改任何被 `index.html` 引用的 JS/CSS（含 `style.css`、`resource-loader.js`、`app/*`、vendor）都要把所有 `?v=` 同步 bump**，否则浏览器 HTTP 缓存可能继续执行旧脚本（与服务 Worker 无关）。`test_core_equivalence`/`test_m0_baseline` 的加载断言已允许 `?v=`。`web/sw.js` 只按 pathname 匹配 `data/spine.js`，带 query 仍会缓存。
 > - 测试稳定性：`test_restoration_play_ui.mjs` 已加 `ui-art-ready` 等待与点击 `#btn-again` 后等 `screen-home`（旧固定 sleep 曾造成全量门禁偶发失败）；`test_resource_cache_protocols.mjs` 新增 `runPersistentAssetCacheCheck`（首次 cache、reload 71/71 从 SW、离线 fetch、cache 版本），并在 finally `closeAllConnections` + 2s 上限避免测试挂死。
 >
 > **3. 验证（本轮最后一次全量统计）**
@@ -80,7 +109,7 @@
 
 > **历史交接：2026-12-19 M5 完成时（ADR-0125：M0–M5 全部完成）**
 >
-> 以下为 M5 完成时快照；最新状态与规则以本页顶部各条交接和 ADR-0126～0131 为准。
+> 以下为 M5 完成时快照；最新状态与规则以本页顶部各条交接和 ADR-0126～0132 为准。
 
 > **新会话怎么开始**
 > 1. 工作目录 `D:\dshWork\isekai-rebirth-simulator-web`；依次读 `D:\dshWork\AGENTS.md` → 项目 `AGENTS.md` → 本交接 → `docs/PLUGIN-WORLDS.md`（契约/限制/错误码/API/测试命令总入口）；需要决策背景时读 `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`。
