@@ -42,12 +42,12 @@
 - 加固：`--bind`、可选 `--ip-allowlist`（回环始终放行）、`--trusted-proxy`（仅投票 voter IP 读取 XFF）、过期 sessions/replays/import tokens 清理、`/health`、错误码体系。
 - 配套：hosted 浏览器 E2E、备份/恢复脚本、Caddy/systemd/备份 timer/健康巡检/告警模板与演练 runbook。
 
-## 5. 插件系统
+## 5. 插件与扩展平台（ADR-0125 M0–M5）
 
-- Manifest 契约：字段/权限/网络域名对齐 schema，未知字段拒绝，入口防穿越。
-- 沙箱：sandbox iframe、nonce 握手、postMessage capability API（runtime/session/history/ui/storage/net）。
-- 权限：安装前确认；网络经宿主代理（HTTPS origin 白名单 + 方法限制 + 大小/超时）；插件拿不到宿主 DOM/Cookie/Token/密码/SQL，也接触不到 AI 门面。
-- 管理与持久化：右上角插件面板；安装/启用/禁用/卸载/刷新自动恢复；源码与 manifest 存 IndexedDB `isekai-plugin-sources`（按账号/模式 scope 隔离并校验 manifest 一致），启用状态、已启用插件的 EventPack 与插件 storage 经 StorePort 进 `plugin_state`（ADR-0124）。
+- 契约：v2 manifest / `.isekai-plugin` ZIP / 世界目录 / WRP v2 / plugin-run；导入时校验 ZIP 路径、MIME、包与文件 SHA-256、世界语义引用（declarative）并按 scope 存入独立 IndexedDB `isekai-plugin-library-v2`。
+- 沙箱：第三方世界与槽位都在 `sandbox="allow-scripts"` opaque-origin iframe，宿主从不 eval/import 作者代码；WRP 逐条校验 source/origin/nonce/surface/schema/字节/速率/超时/checkpoint ack；契约/交付以 `docs/PLUGIN-WORLDS.md` 为准。
+- 权限：安装前确认；网络经宿主代理（HTTPS origin 白名单 + 方法限制 + 大小/超时 + 无 Cookie + 重定向拒绝）；插件拿不到宿主 DOM/Cookie/Token/密码/SQL，也接触不到 AI 门面。
+- 管理与生命周期：右上角「扩展」面板导入/启用/禁用/版本切换/卸载；声明式世界无作者 JS；M5 起 `ui/*.html` 小部件可受控挂入四个宿主锚点，世界与槽位均有心跳/崩溃降级，启用态版本切换不得绕过新增权限授权；旧 EventPack/旧插件库/旧入口已退役，不再读写 `plugin_state` 或 `isekai-plugin-sources`。
 
 ## 6. AI 预留（按决定搁置）
 
@@ -64,10 +64,10 @@
 
 ## 8. 质量门禁与测试（2026-12-18 实测）
 
-- fast gate：`node tools/check.mjs --json` **37 步，37/37 PASS**（本机含 `source/`）。
-- full gate：`node tools/check.mjs --all --json` **63 步，63/63 PASS**（含 Chrome 浏览器 E2E、hosted API/投票、插件、备份恢复、部署模板等）。
+- fast gate：`node tools/check.mjs --json` **选中 41 步：36 pass / 5 skip**（5 skip 为缺 `source/*.apk` 的 reverse 步骤）。
+- full gate：`node tools/check.mjs --all --json` **选中 66 步：61 pass / 5 skip**（含 Chrome 浏览器 E2E、hosted API/投票、插件、备份恢复、部署模板等）。
 - 契约门禁：`contract-check`（schema 语法/meta/`$ref`/valid-invalid 样例/业务规则/敏感字段）。
-- 浏览器回归：`e2e`、`screen-adaptation`（146 项断言）、`restoration-play-ui/intro-ui/audio-triggers/worldcut/strengthen/bond-ui`、`e2e-meta`、`e2e-gift`、`e2e-local`、`resource-chain`、`resource-cache-protocols`、`local-entry`、`remote-entry`、`hosted-browser`、`plugin-host/manager-ui/entry`。
+- 浏览器回归：`e2e`、`screen-adaptation`、`restoration-play-ui/intro-ui/audio-triggers/worldcut/strengthen/bond-ui`、`e2e-meta`、`e2e-gift`、`e2e-local`、`resource-chain`、`resource-cache-protocols`、`local-entry`、`remote-entry`、`hosted-browser`、`extensions-browser`、`plugin-world-browser`、`declarative-world-browser`。
 - 其他：`core-equivalence` 行为摘要、`embedded-python`、`backup-restore`、`resource-guard`、`deploy-templates`、`hosted-policy`、AI 策略/服务、reverse-kit 等。
 - CI：push/PR 跑 `fast-gate`（ubuntu）+ `embedded-python-windows`（windows）；`full-gate` 手动 `workflow_dispatch`。详见 `docs/TESTING.md` 与 `deploy/CI.md`。
 
@@ -96,7 +96,7 @@
 2. **上手门槛低、无构建**：一条 `start-local.bat/.sh` 即可玩，无 Node/npm/Python 预装要求（内置运行库），无打包器；缺资源自动简易模式。
 3. **架构收敛**：两种存储模式 + v6 单一 Schema + StorePort/StoreCompat 分层，v1/v4/browser 多套遗留已清理，复杂度显著下降。
 4. **安全边界认真**：HttpOnly cookie 会话、会话绑定 CSRF、Origin/Referer/Content-Type 三重闸、限速与退避锁定持久化、投票每 IP 一票与 XFF 信任边界、导出不含敏感信息、插件沙箱。
-5. **测试与门禁可复用**：fast 37 步 + full 63 步本地全绿；契约、策略单测、浏览器 E2E、备份恢复、部署模板、Windows 运行库 CI job 均有覆盖。
+5. **测试与门禁可复用**：fast 41 步 + full 66 步（5 个 reverse skip）本地全绿；契约、策略单测、浏览器 E2E、备份恢复、部署模板、Windows 运行库 CI job 均有覆盖。
 6. **AI 预留干净**：契约把「Key 只在服务端、客户端不能传 system prompt/存档/revision、AI 不进存档、拒绝不泄露枚举」写成门禁。
 7. **合规意识**：素材/APK/存档不入库，资源恢复走独立链，公开仓库只留代码、文字数据与运行库压缩包。
 

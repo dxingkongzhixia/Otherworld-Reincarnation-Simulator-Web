@@ -5,16 +5,16 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
-> **2026-12-19 换会话交接（ADR-0125：M0、M1、M2、M3、M4 已完成；下一步 M5）**
+> **2026-12-19 换会话交接（ADR-0125：M0–M5 全部完成）**
 
 > **新会话怎么开始**
 > 1. 工作目录 `D:\dshWork\isekai-rebirth-simulator-web`；依次读 `D:\dshWork\AGENTS.md` → 项目 `AGENTS.md` → 本交接 → `docs/PLUGIN-WORLDS.md`（契约/限制/错误码/API/测试命令总入口）；需要决策背景时读 `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`。
 > 2. 先跑 `git status -sb; git log -3 --oneline`，确认工作区干净并找到本交接顶部记录的最新提交。
-> 3. 后续路线：M5；旧插件平台已整体退役，不恢复 EventPack、`web/plugins/*`、旧 manifest、旧 `plugin_state` 或任何双轨兼容。持久目标此前已暂停；需要自动续轮时在新会话重新建立 goal。
+> 3. 后续路线：ADR-0125 的 M0–M5 已全部完成，没有未完成的强制里程碑；旧插件平台已整体退役，不恢复 EventPack、`web/plugins/*`、旧 manifest、旧 `plugin_state` 或任何双轨兼容。持久目标此前已暂停；需要自动续轮时在新会话重新建立 goal。
 
-> **当前状态（2026-12-19，M4 完成后）**
-> - 分支/提交：`main` 已推送 `origin/main`；M0 `168dc77`、M1 `f9e6812`、M2 实现 `0fa30f8`、M2 交接 `1ddf3c1`、M3 实现 `c14061a`、M3 交接 `90821f0`；本条 M4状态更新随后单独提交。
-> - 门禁实测（M4 完成时）：fast 选中 40 步 **35 pass / 5 skip**；full 选中 65 步 **60 pass / 5 skip**，报告 `_tmp/check/check-2026-12-19_09-39-29-235/report.json`。5 个 skip仍是缺 `source/*.apk`的 reverse步骤。三个行为摘要 `EXPECTED_ENGINE_DIGEST = 61a4dd4c…` / `EXPECTED_XIUXIAN_DIGEST = 036b51e2…` / `EXPECTED_META_DIGEST = b2ff63d9…`均未变。
+> **当前状态（2026-12-19，M5 完成后）**
+> - 分支/提交：`main` 与 `origin/main` 对齐；M0 `168dc77`、M1 `f9e6812`、M2 `0fa30f8`、M3 `c14061a`、M4 `751d66c`，M4 交接 `314d7d2`；本条 M5 实现/交接随后提交并推送。
+> - 门禁实测（M5 完成时）：fast 选中 41 步 **36 pass / 5 skip**，报告 `_tmp/check/check-2026-12-19_11-46-39-143/report.json`；full 选中 66 步 **61 pass / 5 skip**，报告 `_tmp/check/check-2026-12-19_11-43-49-205/report.json`。5 个 skip 仍是缺 `source/*.apk` 的 reverse 步骤。三个行为摘要 `EXPECTED_ENGINE_DIGEST = 61a4dd4c…` / `EXPECTED_XIUXIAN_DIGEST = 036b51e2…` / `EXPECTED_META_DIGEST = b2ff63d9…` 均未变。
 > - **M0 已交付**：`contracts/` v2 契约（`plugin-manifest`、`plugin-package`、`world-entry`、`world-runtime`、`wrp-message`、`plugin-run`、`save-snapshot` 的 core/plugin 分支），`contract-check` 业务校验，旧 8 个 `test_plugin_*.mjs` 已删除。
 > - **M1 已交付**：`web/core/engine/runtime.js`（`LocalCoreRuntime`、`StateView`、`FinishSummary`、setup 视图）、`web/app/play.js` 运行时化；SDK 同源内核 `web/extensions/sdk/isekai-engine-v1.js` 由 `tools/build_sdk_kernel.mjs` 从固定四文件（`engine-core.js` / `engine-entry.js` / `runtime-contract.js` / `runtime.js`）生成。改这四文件后必须重跑 `node tools/build_sdk_kernel.mjs` 并过 `test_sdk_kernel`。
 > - **M2 已交付**：
@@ -44,13 +44,24 @@
 > - 测试：fast新增 `declarative-world`（Node VM环回，7个 PASS块）；full新增 `declarative-world-browser`（真实 Chrome安装启用、标准 setup/play/checkpoint/reload resume/life record/clear run、沙箱无 author JS）。门禁实测 fast 40 selected **35 pass / 5 skip**；full 65 selected **60 pass / 5 skip**，三个核心行为摘要均未变。
 > - 已知边界：UI slot渲染、心跳崩溃、逐跳 redirect白名单和升级回滚安全矩阵仍属 M5；经验雨/投票/完整元进度不会默认注入声明式世界。
 
-> **下一步：M5（不要直接跳过加固收口）**
-> 目标：按 `docs/PLUGIN-WORLDS.md` §8完成 `slot-host.js`、首批宿主锚点、heartbeat/crash handling、network per-hop allowlist、upgrade/rollback/security matrix、legacy plugin残留清理和文档归档。M4的 declarative轨道只负责标准世界数据；不得借 M5把插件代码接回宿主主世界或恢复 EventPack。
+> **M5 已交付（2026-12-19）**
+> - 新模块：`web/extensions/slot-host.js`（`IsekaiSlotHost` / `SlotSurface`）与示例 `examples/plugins/lantern-inn-custom/ui/inn-corner.html`、`inn-sidebar.html`。宿主锚点：`home.panel`、`world.afterList`、`play.sidebar`、`death.afterSummary`；`web/index.html` 加载 `slot-host.js`，`app.js` 装配并在目录变化/屏幕切换时刷新可见性，`app-shell.js`/静态 HTML 保留锚点。
+> - 槽位：仅 enabled 且授予 `ui:slots` 的插件贡献挂载；每个 `ui/*.html` 独立 `sandbox="allow-scripts"`（opaque origin）iframe；宿主生成 srcdoc，CSP 禁 fetch/XHR/嵌套框，允许包内内联小部件脚本/样式但只在沙箱内；SDK 自动完成 `runtime.init/ready`、`runtime.ping/pong`、`window.IsekaiSlot` bridge；`slot.metrics` 高度按 inline 80..480 / card 120..720 / drawer 160..900 夹取；`host.storage.*` 按 pluginId 隔离，支持 notify/受控 network；拒绝 checkpoint/finish 等运行态消息；失败只把该槽位降级为占位。
+> - 心跳/崩溃：世界运行时与槽位均在 ready 后 2s 发 `runtime.ping`，连续 3 次无 `runtime.pong`/有效入站 → `RUNTIME_CRASHED`（隐藏页暂停计失）。槽位移除 iframe 并显示占位；世界运行时标记 `crashed`、立即拒绝在途请求、保留 iframe/已确认 run，play 显示宿主错误层与重试，不自动删 run。
+> - 网络：`redirect:'error'` 严格不跟随重定向；3xx 同样 `PLUGIN_NETWORK_DENIED`；`credentials:'omit'`、危险头剥离、精确 origin/method、请求/响应大小、超时等原策略保留并新增 fast 断言（不引入逐跳手动跟随）。
+> - 升级/回滚安全矩阵：`PluginLibrary.activate` 在启用态要求目标版本声明的权限已经授权，失败保持旧 activeVersion/enabled；`enable(pid,{version,permissions})` 一次性按目标版本校验授权；卸载当前版本后自动选择最高剩余版本时，若缺少所需权限则自动禁用而非带缺口运行。fast 测试覆盖安装不切换、未授权切换失败不改状态、重新授权、回滚、自动降级禁用、卸载非活动版本保留活动版本。
+> - 终局恢复：core 结束前保存终局 run（`serializeTerminal` + `extras.finished/reason`，旧 run/摘要不受影响）；`recordLife` 失败时保留死亡页与可重试终局 run，`再次转生` 重试成功后才离开；插件 standard 终局也走同一结束流程并清理内存 `runSave`。Declarative 终局快照恢复保持 ended 视图与自定义结局 reason。
+> - 安全/回归测试：新增 fast 门禁 `slot-host`（`tools/test_slot_host.mjs`）；`test_plugin_world_browser.mjs` 新增真实 Chrome `home.panel` 小部件渲染、锚点内几何、opaque-origin 隔离、宿主扩展面板遮挡、撤销 `ui:slots` 后小部件移除而世界/run 保留；`test_plugin_package_library.mjs` 新增升级/回滚矩阵；`test_declarative_world.mjs` 新增终局恢复。
+> - 退役/文档：`docs/PLUGIN-EVENTPACK.md` 归档到 `docs/archive/PLUGIN-EVENTPACK.md` 并标注退役；README/INDEX/ARCHITECTURE/AGENTS/TESTING/PROJECT-OVERVIEW 与各引擎文档更新为 M0–M5 现行口径；旧 `web/plugins/*` 无实现/入口/测试残留。
+> - 已知边界：`ui/*.html` 内联 JS 仍是作者代码（只允许在 opaque-origin iframe 运行）；签名/商店/跨设备插件库同步不在 M0–M5；网络代理是“拒绝一切重定向”的安全收紧，不是跟随重定向的白名单实现。
+
+> **下一步（M5 已完成后的可选方向）**
+> 无强制下一阶段。后续若要扩展生态，优先单独评审：插件签名/信任源、跨设备库同步、更多槽位或受控重定向跟随；不得重开旧 EventPack 或让第三方代码进入宿主主世界。
 
 > **常用命令（在项目根执行）**
 > ```powershell
-> node tools/check.mjs --json          # fast（当前 40 步：35 pass / 5 skip）
-> node tools/check.mjs --all --json    # 全量（当前 65 步：60 pass / 5 skip）
+> node tools/check.mjs --json          # fast（当前 41 步：36 pass / 5 skip）
+> node tools/check.mjs --all --json    # 全量（当前 66 步：61 pass / 5 skip）
 > node tools/test_plugin_package_library.mjs
 > node tools/test_plugin_world_runtime.mjs
 > node tools/test_plugin_world_browser.mjs

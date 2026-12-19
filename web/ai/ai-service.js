@@ -18,7 +18,7 @@
  *
  * Classic script + IIFE, like every other file under web/ (file:// forbids
  * modules). Plugins must not reach this object: plugin network access stays on
- * the manifest allowlist in web/plugins/plugin-host.js.
+ * the manifest allowlist in web/extensions/world-runtime-host.js (v1 plugins retired).
  */
 (() => {
   const ROUTES = {

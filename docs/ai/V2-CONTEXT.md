@@ -19,7 +19,7 @@
 - 在线服务采用客户端计算、服务器存档；写入带 revision（`expectedRevision` 冲突 `REVISION_CONFLICT`）、`requestId` 幂等。
 - hosted 会话凭证是 `HttpOnly` cookie，不存 localStorage；cookie 写请求必须带 `X-CSRF-Token` 并通过 Origin/Referer 与 Content-Type 闸；登录失败 `(账号, IP)` 指数退避锁定在 Argon2 之前且与密码错同形。
 - 事件投票：local 按 `profile:<profileId>`，hosted 按 `ip:<sha256>` 每设备每事件一票，`event_stats` 跨账号聚合增量；hosted 仅 `--trusted-proxy` 内读取 `X-Forwarded-For`（仅投票用）；投票不 bump revision；hosted export 不含全局投票。
-- 插件不能接触宿主 DOM/Cookie/Token/密码/SQL，也不能接触 AI 门面；插件源码存 IndexedDB `isekai-plugin-sources`（独立于游戏存档）。
+- 插件不能接触宿主 DOM/Cookie/Token/密码/SQL，也不能接触 AI 门面；现行 v2 扩展包/世界/槽位在 opaque-origin iframe，包库是 IndexedDB `isekai-plugin-library-v2`（独立于存档）。旧 `isekai-plugin-sources` / EventPack / `plugin_state` 插件记录已退役，不读不写不迁移（见 `docs/PLUGIN-WORLDS.md`）。
 - AI 当前只预留接口（`server/ai_service.py` + `web/ai/ai-service.js` + `contracts/ai-*.json`），默认关闭、不接路由、不联网。
 - StorePort 异步契约：`loadSnapshot`、`commitCheckpoint`、`recordLife`、`clearRun`、`listLives`、`exportBundle`、`importBundle`、`getEventStats`、`setEventVote` 等；`window.Store` 是 `StoreCompat` facade。
 - `recordLife` 事务保证 profile、life、life_events、activeRun 清理与 revision 递增原子完成。

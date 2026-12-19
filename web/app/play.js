@@ -99,6 +99,9 @@
     let lifeSeq = 0;
     let pluginNotifyTimer = 0;
     let pluginRetryAction = null;
+    let pendingFinishPromise = null;
+    let deferredTerminalRun = null;
+    let terminalFinishFailed = false;
 
     const launchService = LaunchFactory ? LaunchFactory.create({
       directory: () => window.IsekaiWorldDirectory,
@@ -413,7 +416,11 @@
         confirmGiveUp: (info) => hostConfirmGiveUp(info && info.message),
         onGiveUpClear: () => clearPluginRunForGiveUp(),
         onNotification: (text) => showHostNotice(text),
-        onError: () => { /* errors are also kept on runtime.errors; avoid noisy host console output */ },
+        onError: (error) => {
+          // Non-fatal protocol errors stay on runtime.errors. A heartbeat crash needs
+          // a visible host-owned error with a retry path; the saved run is preserved.
+          if (error && error.code === 'RUNTIME_CRASHED') showPluginError(error, box.retry);
+        },
       };
     }
 
@@ -437,6 +444,7 @@
         pluginVersion: entry.pluginVersion,
         name: entry.name || '',
       };
+      box.retry = () => (restoreRun ? resumeRunNow() : launchPluginWorld(target));
       state.runtime = null;
       state.world = null;
       state.worldPayload = null;
@@ -628,6 +636,7 @@
       state.lastDeathWin = !!(result.raw && result.raw.deathWin);
       return true;
     }
+
 
     function currentViewLog() {
       return (state.view && Array.isArray(state.view.log)) ? state.view.log : [];
@@ -1742,6 +1751,14 @@
         return;
       }
       applyRuntimeResult(runtime, result);
+      if (state.view && (state.view.finished || state.view.phase === 'ended')) {
+        // The first proceed chain already ended this life: settle through the death
+        // flow instead of parking on an empty play screen.
+        Promise.resolve(endLife({ animate: true })).catch((error) => {
+          if (window.console && console.warn) console.warn('[app] immediate end-of-life failed:', runtimeErrorText(error));
+        });
+        return;
+      }
       state.pendingTalents = state.chosenTalents.slice();
       state.ending = false;
       state.nextAdvanceAt = 0;
@@ -2022,12 +2039,22 @@
         state.ending = false;
         state.nextAdvanceAt = 0;
         removeDeathAnim();
-        clearLog();
-        renderHistory(0);
-        renderHud();
-        renderCurrent(false, nextLogSeq());
-        show('play');
-        scrollLogToBottom();
+        if (state.view && (state.view.finished || state.view.phase === 'ended')) {
+          // M5 deferred finish: this run was checkpointed already ended (recordLife
+          // had failed before a refresh/switch), because extras.finished restored an
+          // ended Session with its reason. Show the death screen instead of the play
+          // page and re-attempt recordLife so the life lands in the history.
+          state.lastDeathWin = !!runtime.session && runtime.session.current && runtime.session.current.type === 2;
+          renderDeathScreen(state.view, state.terminal, { animate: false });
+          Promise.resolve(endLife({ animate: false })).catch(() => {});
+        } else {
+          clearLog();
+          renderHistory(0);
+          renderHud();
+          renderCurrent(false, nextLogSeq());
+          show('play');
+          scrollLogToBottom();
+        }
         return true;
       }).catch((error) => {
         runtime.dispose();
@@ -2152,14 +2179,30 @@
     async function endLife(options) {
       const opts = options || {};
       const view = state.view;
-      if (!view || state.ending) return false;
+      if (!view) return false;
+      if (state.ending) {
+        if (isPluginRuntime(state.runtime)) {
+          if (pendingFinishPromise) { try { await pendingFinishPromise; } catch (e) { /* reported there */ } }
+          return !state.ending;
+        }
+        // A deferred core finish stays re-enterable while its earlier attempt settles
+        // (renderCurrent's timer must not permanently swallow the retry), but never in
+        // parallel: wait for the previous attempt to settle before restarting it.
+        if (pendingFinishPromise) { try { await pendingFinishPromise; } catch (e) { /* handled there */ } }
+        // A settled success keeps state.ending=true for the death screen but must
+        // never be committed a second time. Only a failed attempt is retryable.
+        if (!state.ending || !terminalFinishFailed) return true;
+        state.ending = false;
+      }
       state.ending = true;
+      terminalFinishFailed = false;
       const runtime = state.runtime;
       const plugin = isPluginRuntime(runtime);
       // 反汇编确认：PlayingController.finish_life/show_end 不发经验，
       // localAwardNumber 只有调试入口 debug_trigger_rain 会写入 20–29；
       // 因此一世结束不自动创建经验雨，lifeRecord 的 expGain 保持 0。
-      state.runSave = null;
+      // M5: the core path persists the ended run until recordLife commits
+      // (persistTerminalRun below); the plugin path lets recordLife clear it atomically.
       const terminal = state.terminal || null;
       const worldKey = state.worldKey;
       const rootId = state.rootId;
@@ -2198,16 +2241,102 @@
           }
           throw error;
         }
+        // recordLife atomically cleared activeRun in the store; drop the in-memory
+        // copy too so the home "continue" button does not point at a finished run.
+        state.runSave = null;
+        paintResume();
         renderDeathScreen(view, terminal, opts);
         return true;
       }
-      commitPromise.catch((error) => {
-        if (typeof console !== 'undefined' && console.warn) {
-          console.warn('[app] end-of-life checkpoint failed:', error && (error.code || error.message));
-        }
-      });
+      // ADR-0125 M5 deferred finish: keep the ended run persisted until recordLife
+      // succeeds, so a refresh/resume returns to the same death screen instead of
+      // silently losing this life's record. On failure the death screen stays up and
+      // re-clicking 再次转生 / resuming retries the write first.
+      // Show the death screen synchronously: the player must never see or click the
+      // ended play screen while the terminal checkpoint / recordLife write is pending.
       renderDeathScreen(view, terminal, opts);
+      const attempt = (async () => {
+        const persistTerminalRun = async () => {
+          try {
+            const snapshot = runtime && typeof runtime.serializeTerminal === 'function'
+              ? await runtime.serializeTerminal()
+              : (runtime && typeof runtime.serialize === 'function' ? await runtime.serialize() : null);
+            if (!snapshot) return;
+            const terminalRun = buildEngineTerminalRun(runtime, snapshot);
+            if (terminalRun && Store) {
+              if (checkpoint && typeof checkpoint.markRun === 'function') checkpoint.markRun(terminalRun, 'terminal-run');
+              else if (typeof Store.saveRun === 'function') await Store.saveRun(terminalRun);
+              if (Store.flush) await Store.flush();
+              // Keep the durable copy separate from live state so a recordLife failure
+              // still leaves resume able to find this ended run after a refresh.
+              deferredTerminalRun = terminalRun;
+            }
+          } catch (e) { /* persistence best-effort; commit below is the gate */ }
+        };
+        // Flush the terminal snapshot before recordLife clears activeRun; if that
+        // critical write fails, resume later returns to the same death screen.
+        await persistTerminalRun().catch(() => {});
+        let finishError = null;
+        commitPromise.catch(() => {});
+        try {
+          const ok = await commitPromise;
+          if (ok === false) finishError = new Error('life record was not written');
+        } catch (error) {
+          finishError = error;
+        }
+        const settledOk = !finishError;
+        if (finishError) {
+          state.ending = false;
+          terminalFinishFailed = true;
+          // Resume must be able to reopen this death screen after a refresh.
+          state.runSave = deferredTerminalRun || state.runSave;
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('[app] end-of-life commit failed (run kept for retry):', finishError && (finishError.code || finishError.message));
+          }
+          const status = $('#death-share-status');
+          if (status) status.textContent = '结算保存未确认，请稍后点击「再次转生」重试';
+          paintResume();
+        }
+        if (settledOk) {
+          // recordLife (critical) already cleared activeRun atomically on success; just
+          // drop the in-memory terminal run so resume/again leave a settled state.
+          state.runSave = null;
+          deferredTerminalRun = null;
+          terminalFinishFailed = false;
+          paintResume();
+        }
+      })();
+      pendingFinishPromise = attempt.then(() => { pendingFinishPromise = null; }, () => { pendingFinishPromise = null; });
       return true;
+    }
+
+    /** Retry the deferred finish after a failed commit (death screen 再次转生 path). */
+    async function retryPendingFinish() {
+      while (pendingFinishPromise) {
+        try { await pendingFinishPromise; } catch (e) { /* handled in attempt */ }
+      }
+      const view = state.view;
+      if (terminalFinishFailed && view && (view.finished || view.phase === 'ended')) {
+        await endLife({ animate: false, retry: true });
+      }
+      return !terminalFinishFailed;
+    }
+
+
+    /** Ended engine run shaped like activeRun (world/rootId/seed/save/extras). */
+    function buildEngineTerminalRun(runtime, snapshot) {
+      if (!snapshot || typeof snapshot !== 'object') return null;
+      const kind = runtime && runtime.kind === 'sandbox' ? 'plugin' : 'engine';
+      const base = {
+        kind,
+        world: String(snapshot.world || state.worldKey || ''),
+        rootId: Number(snapshot.rootId || state.rootId || 0) || 0,
+        seed: Number(snapshot.seed) || 0,
+        save: snapshot.save || {},
+        extras: Object.assign({}, snapshot.extras || {}),
+      };
+      if (base.extras.history) base.extras.history = base.extras.history.slice(-80);
+      return base;
     }
 
     function setDeathShareStatus(text) {
@@ -2261,12 +2390,29 @@
       }
       if (!applyRuntimeResult(runtime, result)) return;
       armAdvanceDelay();
-      renderCurrent(false, historyFrom);
       if (isPluginRuntime(runtime)) {
         const saved = await commitPluginResult(runtime, result);
         if (!saved) showHostNotice('操作已生效，但存档尚未确认');
         paintResume();
+        // Ended views must not repaint the play screen: endLife renders death instead.
+        if (state.view && (state.view.finished || state.view.phase === 'ended')) {
+          Promise.resolve(endLife({ animate: true })).catch((error) => {
+            showHostNotice('结算保存失败：' + runtimeErrorText(error));
+          });
+          return;
+        }
+        renderCurrent(false, historyFrom);
+        return;
       }
+      if (state.view && (state.view.finished || state.view.phase === 'ended')) {
+        // The engine already ended this life (type 1/2 or exhausted pool): settle now;
+        // renderCurrent would only double-trigger endLife through its timer.
+        Promise.resolve(endLife({ animate: true })).catch((error) => {
+          if (window.console && console.warn) console.warn('[app] end-of-life failed:', runtimeErrorText(error));
+        });
+        return;
+      }
+      renderCurrent(false, historyFrom);
     }
 
     async function handleGiveUpClick() {
@@ -2293,6 +2439,31 @@
     }
 
     function playAgain() {
+      const coreEnded = !!(state.view && !isPluginRuntime(state.runtime) &&
+        (state.view.finished || state.view.phase === 'ended'));
+      // M5 deferred finish: while the terminal commit is pending or previously failed,
+      // 再次转生 first retries recordLife; only a confirmed write leaves the death screen.
+      if (coreEnded && (pendingFinishPromise || terminalFinishFailed)) {
+        Promise.resolve(retryPendingFinish()).then((done) => {
+          if (!done) {
+            const status = $('#death-share-status');
+            if (status) status.textContent = '结算仍未保存，请检查存档服务后重试';
+          } else {
+            show('home');
+            paintResume();
+          }
+        });
+        return;
+      }
+      // Deferred run kept after a failed commit but the session moved on: clear the
+      // durable copy before leaving so resume does not reopen a stale death screen.
+      if (deferredTerminalRun) {
+        deferredTerminalRun = null;
+        state.runSave = null;
+        if (Store && Store.clearRun) {
+          Promise.resolve(checkpoint && checkpoint.critical ? checkpoint.critical('deferred-clear', () => Store.clearRun()) : Store.clearRun()).catch(() => {});
+        }
+      }
       removeDeathAnim();
       detachChoices();
       const oldRuntime = state.runtime;
@@ -2303,6 +2474,7 @@
       state.pluginSeed = 0;
       state.pluginLaunchInfo = null;
       state.ending = false;
+      terminalFinishFailed = false;
       state.nextAdvanceAt = 0;
       state.lastRow = null;
       state.session = null;

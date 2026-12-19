@@ -2,7 +2,7 @@
  * ADR-0125 M1 same-source engine kernel bundle for sandbox iframes.
  * Rebuild after changing any fixed source file: node tools/build_sdk_kernel.mjs
  */
-/* ---- web/core/engine/engine-core.js (sha256 751cc33b11f5b9d94672040d98e32462e7ae46b5822dba088f6955d91e4d558e) ---- */
+/* ---- web/core/engine/engine-core.js (sha256 af4b87c16464b5eda6ff0f955de3645741b4b013b66b4dfaba2d6760c1cfa224) ---- */
 /**
  * P5 extracted engine core: the single engine implementation.
  *
@@ -1211,6 +1211,8 @@ class Session {
   finish(reason) {
     this.finished = true;
     this.reason = reason || '';
+    // Declarative custom endings map the final event's text onto `reason`; keep it even
+    // if a later checkpoint re-enters finish() without an argument.
     this.notifyHook('onFinish', this.reason);
   }
 
@@ -1219,13 +1221,27 @@ class Session {
    * 引擎负责 save + extras 的完整约定，应用层不再自行拼装 extras。
    * 默认世界（无机制状态）输出结构与旧 AppRunState.buildRun 完全一致。
    */
-  toRunState(worldKey, rootId) {
+  toRunState(worldKey, rootId, opts) {
+    const options = opts || {};
+    const save = this.toSaveData();
     const extras = {
       talentIds: Array.from(this.talentIds),
       consumed: Array.from(this.consumed),
       eventsPlayed: this.eventsPlayed,
       history: this.history.slice(-80),
     };
+    // ADR-0125 M5 terminal checkpoint: only a caller that explicitly asks for a finished
+    // snapshot (LocalCoreRuntime.serializeTerminal / SDK declarative serialize after an
+    // ended event) gets extras.reason recorded. Normal in-progress saves never see it —
+    // the classic engine ends via proceed() without persisting — so old runs, behaviour
+    // and all baseline digests stay byte-for-byte identical.
+    if (options.finished) {
+      extras.finished = true;
+      extras.reason = String(this.reason || '');
+      // Host-facing snapshot keeps PlayerSaveData semantics truthful: an ended life is
+      // stored with ended=true even though Session.finish() itself stays unchanged.
+      save.ended = true;
+    }
     if (this.mechanicsState && Object.keys(this.mechanicsState).length) {
       extras.mechanicsState = JSON.parse(JSON.stringify(this.mechanicsState));
     }
@@ -1233,7 +1249,7 @@ class Session {
       world: worldKey,
       rootId,
       seed: this.seed,
-      save: this.toSaveData(),
+      save,
       extras,
     };
   }
@@ -1250,6 +1266,8 @@ class Session {
       history: extras.history || [],
       eventsPlayed: extras.eventsPlayed || 0,
     };
+    if (extras.finished === true) next.finished = true;
+    if (typeof extras.reason === 'string') next.reason = extras.reason;
     if (extras.mechanicsState && typeof extras.mechanicsState === 'object' && !Array.isArray(extras.mechanicsState)) {
       next.mechanicsState = extras.mechanicsState;
     }
@@ -1326,8 +1344,13 @@ class Session {
     }
     this.site = toInt(save.site, 0);
     this.profession = toInt(save.profession, 0);
-    this.finished = false;
-    this.reason = '';
+    // ADR-0125 M5 terminal checkpoint: only snapshots the host explicitly wrote as
+    // finished (serializeTerminal / declarative custom endings) restore into an ended
+    // Session with their reason text. Every historical save — including old activeRuns
+    // whose current event happens to be type 1/2 — restores exactly like before, so
+    // baseline digests and legacy behaviour stay untouched.
+    this.finished = extras.finished === true;
+    this.reason = this.finished && typeof extras.reason === 'string' ? extras.reason : '';
     this.lastDeltaText = '';
     this.consumed = new Set((extras.consumed || []).map(String));
     this.current = this.world.get(save.eventId);
@@ -1374,7 +1397,7 @@ window.IsekaiCore = {
   window.Isekai = window.IsekaiCore;
 })();
 
-/* ---- web/core/engine/runtime-contract.js (sha256 6a3d1f2d8482325edabb41d139dddee4f29fb9926ed2e8ec34a689c8f604da1f) ---- */
+/* ---- web/core/engine/runtime-contract.js (sha256 891499eeb201000fe9952eba818a027a4c2f9dd7f72e5e1321d2d6d05810ecf3) ---- */
 /**
  * ADR-0125 E5 world-runtime contract constants (classic script + IIFE, no build).
  *
@@ -1451,6 +1474,13 @@ window.IsekaiCore = {
     'host.metaSummary',
     'host.talentPool',
     'host.bondTalentIds',
+    // M5 slot surface: widget geometry reports as its own type so world run.update keeps
+    // the frozen view/snapshot/summary contract exactly.
+    'slot.metrics',
+    // M5 heartbeat: host pings a live surface; the SDK slot bootstrap answers pong on the
+    // same envelope checks as every other WRP message.
+    'runtime.ping',
+    'runtime.pong',
   ]);
 
   const contract = {
@@ -1485,7 +1515,7 @@ window.IsekaiCore = {
   if (typeof globalThis !== 'undefined') globalThis.IsekaiRuntimeContract = Object.freeze(contract);
 })();
 
-/* ---- web/core/engine/runtime.js (sha256 94635f7bea95d92bb7927bddbab8ef70963c780a7ea108833119316f7894e457) ---- */
+/* ---- web/core/engine/runtime.js (sha256 9d30dd0527738f795ac6ec803a86fa7296714b4ed1915f1994c46d9bbb078b8a) ---- */
 /**
  * ADR-0125 E5 (M1): WorldRuntime boundary + LocalCoreRuntime + StateView mapping.
  *
@@ -1826,17 +1856,27 @@ window.IsekaiCore = {
       this.session = session;
       this.rootId = rootId;
       this.seed = seed;
-      this._phase = session.finished ? 'ended' : 'playing';
+      // M5 deferred finish: a terminal checkpoint restores as an ended Session so the
+      // host re-shows the same death screen and retries recordLife. Classic activeRuns
+      // never carry extras.finished, so their phase mapping is unchanged.
+      const finishedNow = !!session.finished;
+      this._phase = finishedNow ? 'ended' : 'playing';
       this._setup = null;
       this._error = null;
-      return this._result();
+      const out = this._result();
+      if (finishedNow && !out.terminal) out.terminal = buildFinishSummary(session, this.world, this.worldKey);
+      return out;
     }
 
     async dispatch(command) {
       this._assertAlive();
       const cmd = command || {};
       if (!this.session) throw runtimeError('WORLD_UNAVAILABLE', 'no active session; call start/restore first', false);
-      if (this.session.finished) return this._result();
+      if (this.session.finished) {
+        const out = this._result();
+        if (!out.terminal) out.terminal = buildFinishSummary(this.session, this.world, this.worldKey);
+        return out;
+      }
       const type = cmd.type;
       if (type === 'choose') {
         if (cmd.yes !== true && cmd.yes !== false) throw runtimeError('RUNTIME_PROTOCOL_ERROR', 'choose requires boolean yes', false);
@@ -1878,6 +1918,17 @@ window.IsekaiCore = {
       this._assertAlive();
       if (!this.session) throw runtimeError('WORLD_UNAVAILABLE', 'no active session to serialize', false);
       return cloneJson(this.session.toRunState(this.worldKey, this.rootId));
+    }
+
+    /**
+     * Host-only terminal checkpoint (ADR-0125 M5 deferred finish): persists an ended
+     * run together with its reason so a later restore re-shows the same death screen
+     * instead of silently losing the life record. In-progress saves keep serialize().
+     */
+    async serializeTerminal() {
+      this._assertAlive();
+      if (!this.session) throw runtimeError('WORLD_UNAVAILABLE', 'no active session to serialize', false);
+      return cloneJson(this.session.toRunState(this.worldKey, this.rootId, { finished: true }));
     }
 
     async dispose() {

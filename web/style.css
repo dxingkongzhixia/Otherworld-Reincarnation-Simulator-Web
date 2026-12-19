@@ -4538,6 +4538,17 @@ html.ui-art-ready #app[data-world]:not([data-world="xiuxian"]):not([data-world="
 .plugin-stage-bar .btn { flex: 0 0 auto; padding: 5px 9px; font-size: 12px; }
 .plugin-stage-frame { position: relative; z-index: 1; flex: 1 1 auto; display: flex; min-height: 420px; height: calc(100vh - 100px); background: #0d0b18; }
 .plugin-stage-frame iframe { display: block; flex: 1 1 auto; width: 100%; height: 100%; border: 0; background: transparent; }
+
+/* ===== ADR-0125 M5：扩展 UI 槽位锚点（宿主持有几何；插件 iframe 只进自己的框） ===== */
+.isekai-slot-anchor { width: 100%; margin: 10px 0 0; }
+.isekai-slot-anchor:empty { display: none; }
+.isekai-slot-anchor iframe { display: block; width: 100%; border: 0; background: transparent; border-radius: 10px; }
+.isekai-slot-placeholder { color: #9a93b8; font-size: 12px; border: 1px dashed rgba(227, 184, 115, .35); border-radius: 10px; padding: 8px 10px; background: rgba(255, 255, 255, .03); }
+#screen-play .isekai-slot-sidebar { position: fixed; right: max(10px, env(safe-area-inset-right)); top: 84px; width: min(240px, 30vw); z-index: 5; pointer-events: auto; }
+#screen-play .isekai-slot-sidebar iframe { box-shadow: 0 6px 22px rgba(0, 0, 0, .35); }
+@media (max-width: 720px) {
+  #screen-play .isekai-slot-sidebar { position: static; width: 100%; margin-top: 8px; }
+}
 .plugin-stage-status { flex: 0 0 auto; margin: 0; padding: 6px 12px; min-height: 18px; font-size: 12px; color: #d8c69a; background: #161225; border-top: 1px solid rgba(227, 184, 115, .18); }
 .plugin-notify-region { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 85; max-width: min(460px, calc(100vw - 28px)); padding: 9px 14px; border-radius: 10px; background: rgba(29, 24, 48, .96); color: #ffe8bb; border: 1px solid rgba(227, 184, 115, .55); box-shadow: 0 8px 26px rgba(0, 0, 0, .45); font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
 .plugin-notify-region[hidden] { display: none; }

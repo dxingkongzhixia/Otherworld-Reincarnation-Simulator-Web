@@ -161,8 +161,10 @@
         state.coins += 3;
         addHistory('你擦净柜台、烧好热水，又迎了几位夜归的客人，赚到 3 枚金币。');
         await persist(ctx, checkpointSummary(ctx));
-        try { await ctx.host.storageSet('bestDay', { day: state.day, coins: state.coins }); } catch (e) { /* optional */ }
-        try { await ctx.host.notify(`纸灯客栈：第 ${state.day} 天，金币 ${state.coins}。`); } catch (e) { /* optional */ }
+      try { await ctx.host.storageSet('bestDay', { day: state.day, coins: state.coins }); } catch (e) { /* optional */ }
+      // Shared with the M5 UI slot widgets: a plain ui/*.html iframe can read this.
+      try { await ctx.host.storageSet('innCorner', { day: state.day, coins: state.coins, lamps: state.lamps, note: '客栈近况' }); } catch (e) { /* optional */ }
+      try { await ctx.host.notify(`纸灯客栈：第 ${state.day} 天，金币 ${state.coins}。`); } catch (e) { /* optional */ }
         setStatus('已保存（宿主已确认落盘）');
       } else if (kind === 'rest') {
         if (state.lamps < 1) { setStatus('没有可用的纸灯了，先去做工吧。'); return; }
@@ -179,6 +181,7 @@
         redraw();
         const sum = finishSummary(ctx);
         await ctx.run.update({ view: view(ctx), summary: checkpointSummary(ctx), snapshot: clone(state) });
+        try { await ctx.host.storageSet('innCorner', { day: state.day, coins: state.coins, lamps: state.lamps, note: '已打烊：' + state.reason }); } catch (e) { /* optional */ }
         await ctx.run.finish(sum);
         setStatus('旅程已写入人生流水。');
       }

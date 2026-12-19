@@ -338,17 +338,27 @@
       this.session = session;
       this.rootId = rootId;
       this.seed = seed;
-      this._phase = session.finished ? 'ended' : 'playing';
+      // M5 deferred finish: a terminal checkpoint restores as an ended Session so the
+      // host re-shows the same death screen and retries recordLife. Classic activeRuns
+      // never carry extras.finished, so their phase mapping is unchanged.
+      const finishedNow = !!session.finished;
+      this._phase = finishedNow ? 'ended' : 'playing';
       this._setup = null;
       this._error = null;
-      return this._result();
+      const out = this._result();
+      if (finishedNow && !out.terminal) out.terminal = buildFinishSummary(session, this.world, this.worldKey);
+      return out;
     }
 
     async dispatch(command) {
       this._assertAlive();
       const cmd = command || {};
       if (!this.session) throw runtimeError('WORLD_UNAVAILABLE', 'no active session; call start/restore first', false);
-      if (this.session.finished) return this._result();
+      if (this.session.finished) {
+        const out = this._result();
+        if (!out.terminal) out.terminal = buildFinishSummary(this.session, this.world, this.worldKey);
+        return out;
+      }
       const type = cmd.type;
       if (type === 'choose') {
         if (cmd.yes !== true && cmd.yes !== false) throw runtimeError('RUNTIME_PROTOCOL_ERROR', 'choose requires boolean yes', false);
@@ -390,6 +400,17 @@
       this._assertAlive();
       if (!this.session) throw runtimeError('WORLD_UNAVAILABLE', 'no active session to serialize', false);
       return cloneJson(this.session.toRunState(this.worldKey, this.rootId));
+    }
+
+    /**
+     * Host-only terminal checkpoint (ADR-0125 M5 deferred finish): persists an ended
+     * run together with its reason so a later restore re-shows the same death screen
+     * instead of silently losing the life record. In-progress saves keep serialize().
+     */
+    async serializeTerminal() {
+      this._assertAlive();
+      if (!this.session) throw runtimeError('WORLD_UNAVAILABLE', 'no active session to serialize', false);
+      return cloneJson(this.session.toRunState(this.worldKey, this.rootId, { finished: true }));
     }
 
     async dispose() {

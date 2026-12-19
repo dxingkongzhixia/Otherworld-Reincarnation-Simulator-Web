@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>客栈挂账</title>
+<style>
+  .inn-ledger h3 { margin: 0 0 6px; font-size: 14px; color: #ffe2a8; }
+  .inn-ledger p { margin: 0; font-size: 12px; line-height: 1.7; color: #ece3d0; }
+  .inn-ledger .muted { color: #9a93b8; }
+</style>
+</head>
+<body>
+<div class="inn-ledger">
+  <h3>纸灯客栈 · 挂账</h3>
+  <p id="ledger-note" class="muted">正在翻账本……</p>
+</div>
+<script>
+(function () {
+  var note = document.getElementById('ledger-note');
+  function render(data) {
+    if (!data || typeof data !== 'object') { note.textContent = '本店暂无挂账。'; return; }
+    note.textContent = '第 ' + data.day + ' 天结账：金币 ' + data.coins + '，纸灯 ' + data.lamps + '。' + (data.note ? '（' + data.note + '）' : '');
+  }
+  if (window.IsekaiSlot && window.IsekaiSlot.storageGet) {
+    window.IsekaiSlot.storageGet('innCorner').then(render, function () { render(null); });
+  } else {
+    note.textContent = '槽位运行时未就绪。';
+  }
+})();
+</script>
+</body>
+</html>

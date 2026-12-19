@@ -1,15 +1,15 @@
-# 测试与门禁（2026-12-19 口径 · ADR-0125 M0）
+# 测试与门禁（2026-12-19 口径 · ADR-0125 M0–M5 完成）
 
 > 当前架构：**local 一键启动 + remote 服务器两模式**、**v6 单一 Schema**（ADR-0108 / ADR-0109）。browser/IndexedDB、v1/v4 存档与旧测试（`test_browser_entry` / `e2e_browser` / `test_fallback_mode` / `e2e_v4` / `e2e_run` / `e2e_award` / `e2e_media` 等）已删除，不要按它们写新测试。
 >
-> 所有门禁入口是 `tools/check.mjs`；默认（fast）选中 39 步（34 pass / 5 skip），`--all` 选中 63 步（58 pass / 5 skip）。skip = 缺 `source/*.apk` 的 reverse 步骤。
-> 2026-12-19 本机实测（M0–M3 完成）：`node tools/check.mjs --all --json` → **ok=true，58 pass / 5 skip**；fast 子集 **34 pass / 5 skip**。
+> 所有门禁入口是 `tools/check.mjs`；默认（fast）选中 41 步（36 pass / 5 skip），`--all` 选中 66 步（61 pass / 5 skip）。skip = 缺 `source/*.apk` 的 reverse 步骤。
+> 2026-12-19 本机实测（M0–M5 完成）：`node tools/check.mjs --all --json` → **ok=true，61 pass / 5 skip**；fast 子集 **36 pass / 5 skip**。
 
 ## 1. 运行方式
 
 ```powershell
-node tools/check.mjs --json                 # fast gate（选中 39 步：34 pass / 5 skip）
-node tools/check.mjs --all --json           # 全量门禁（选中 63 步：58 pass / 5 skip，含 Chrome 浏览器 / hosted API）
+node tools/check.mjs --json                 # fast gate（选中 41 步：36 pass / 5 skip）
+node tools/check.mjs --all --json           # 全量门禁（选中 66 步：61 pass / 5 skip，含 Chrome 浏览器 / hosted API）
 node tools/check.mjs --only <step-id>       # 只跑某一项（可重复 --only）
 node tools/check.mjs --category browser     # 或 --contracts/--logic/--storage/--api/--plugins/--reverse/--browser/--ops
 node tools/check.mjs --all --dry-run        # 只列出会跑的步骤
@@ -62,7 +62,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 
 ## 2. 步骤总表（`tools/check.mjs` STEPS）
 
-### 2.1 fast gate（选中 39 步：34 pass / 5 skip）
+### 2.1 fast gate（选中 41 步：36 pass / 5 skip）
 
 | id | 命令 | 覆盖内容 |
 |---|---|---|
@@ -93,6 +93,8 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `sdk-kernel` | `node tools/test_sdk_kernel.mjs` | ADR-0125 M1：SDK 同源内核 bundle 未过期、manifest 哈希/字节一致、隔离 window VM 中实跑 `IsekaiSDKKernel`/`LocalCoreRuntime`（改动固定四文件后需 `node tools/build_sdk_kernel.mjs` 重新生成） |
 | `plugin-package-library` | `node tools/test_plugin_package_library.mjs` | ADR-0125 M2：ZIP 安全/压缩比/CRC/路径/符号链接/加密矩阵 + manifest v2 负例 + 包解析哈希/MIME + fake-indexeddb `PluginLibrary`（安装/幂等/冲突/版本/权限/storage 配额/scope 隔离/持久化）+ `WorldDirectory` 合并/随机/续玩诊断；M3 断言 runtime 条目可进入、data 条目报 M4 |
 | `plugin-world-runtime` | `node tools/test_plugin_world_runtime.mjs` | ADR-0125 M3：WRP v2 协议正反例 + Node VM 环回跑真实 SDK alpha/示例——opaque iframe 引导、握手/来源/nonce/schema、standard/custom flow、run.update/checkpoint ack/背压/超时、finish critical、exit/give-up 确认、host storage/net/notify/meta 权限门、消息大小/速率限制、伪造消息拒绝、pluginRun/life 纯函数 |
+| `declarative-world` | `node tools/test_declarative_world.mjs` | ADR-0125 M4：声明式 ZIP/世界语义校验、无作者 JS 的 SDK 事件运行时、setup/play/jump/terminal、中局与终局快照恢复（含自定义结局 reason） |
+| `slot-host` | `node tools/test_slot_host.mjs` | ADR-0125 M5：SlotHost srcdoc/CSP/贡献门控、真实 SDK 槽位握手/尺寸/隔离 storage/notify/网络门/拒绝 checkpoint/心跳降级、单槽失败隔离、锚点重解析与稳定刷新、世界运行时心跳崩溃快失败、共享网络代理 `redirect:'error'` |
 | `ai-policy` | `python tools/test_ai_policy.py` | AI 边界纯逻辑：origin 规则、能力描述、请求拒绝矩阵、凭证擦除、配额/replay、出站计划 |
 | `ai-service` | `node tools/test_ai_service.mjs` | `web/ai/ai-service.js` 客户端门面（假 fetch） |
 | `reverse-kit` | `python tools/test_reverse_kit.py` | reverse-kit 生成链复现门禁/wrapper（需 `source/*.apk`，本机有源） |
@@ -133,7 +135,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 | `remote-entry` | `node tools/test_remote_entry.mjs` | `?store=remote` 未登录停在 remote closed + 登录浮层（零 401、无「先用本地」）；登录/绑定/导入/写入/刷新持久化 |
 | `hosted-browser` | `node tools/test_hosted_browser.mjs` | 真实 Chrome + hosted API Cookie 会话（HttpOnly 恢复会话、CSRF、冲突、Cookie 属性） |
 | `extensions-browser` | `node tools/test_extensions_browser.mjs` | ADR-0125 M2 真实 Chrome：新扩展面板导入 v2 ZIP → 权限确认 → 默认禁用 → 启用后世界页出现 2 张“插件”世界卡（M3 起为可进入卡片）→ 刷新持久化 → 坏包拒绝 → 禁用/卸载移除世界 → 插件 `activeRun` 续玩按钮显示可继续或已禁用/未安装原因而非隐藏 |
-| `plugin-world-browser` | `node tools/test_plugin_world_browser.mjs` | ADR-0125 M3 真实 Chrome：导入 examples 标准/自绘两包 → standard 复用宿主游玩与结算每步 checkpoint、custom `#screen-plugin-world` 沙箱 DOM、刷新主页续玩恢复同一快照、finish 写人生流水清 run、退出 home/give-up 确认、禁用/卸载保留 run、重装恢复，以及 parent DOM/localStorage/IndexedDB 隔离与未授权能力拒绝断言 |
+| `plugin-world-browser` | `node tools/test_plugin_world_browser.mjs` | ADR-0125 M3/M5 真实 Chrome：导入 examples 标准/自绘两包 → standard 复用宿主游玩与结算每步 checkpoint、custom `#screen-plugin-world` 沙箱 DOM、刷新主页续玩恢复同一快照、finish 写人生流水清 run、退出 home/give-up 确认、禁用/卸载保留 run、重装恢复；**M5** 验证 `home.panel` 槽位真实渲染、宿主锚点内几何与面板遮挡、opaque-origin 隔离、撤销 `ui:slots` 仅移除小部件；parent DOM/localStorage/IndexedDB 与未授权能力拒绝 |
 
 ## 3. 按领域速查
 
@@ -141,7 +143,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 - **存储/存档**：`store-default`、`store-compat`、`store-runtime`、`store-ports`、`save-transfer`、`app-boot`、`app-flow`。
 - **本地入口/运维**：`embedded-python`、`local-entry`、`e2e-local`、`backup-restore`、`deploy-templates`、`resource-guard`。
 - **Hosted/安全/投票**：`hosted-policy`、`api-v1`、`remote-store`、`export-import`、`hosted-votes`、`remote-entry`、`hosted-browser`。
-- **插件世界/扩展平台（ADR-0125）**：M0–M3 已交付并接入 fast/full：`contracts` / `extension-contracts` / `m0-baseline` / `local-core-runtime` / `sdk-kernel` / `plugin-package-library` / `plugin-world-runtime`（fast），`extensions-browser` / `plugin-world-browser`（full）。旧 8 个 `test_plugin_*` 已退役并从门禁摘除；M4 declarative world 与 M5 UI slot/加固测试随各自阶段加入。
+- **插件世界/扩展平台（ADR-0125）**：M0–M5 已交付并接入 fast/full：`contract-check` / `extension-contracts` / `m0-baseline` / `local-core-runtime` / `sdk-kernel` / `plugin-package-library` / `plugin-world-runtime` / `declarative-world` / `slot-host`（fast），`extensions-browser` / `plugin-world-browser` / `declarative-world-browser`（full）。旧 8 个 `test_plugin_*` 已退役并从门禁摘除，旧入口/旧实现/旧存储读写已删除；URL 仍含 `plugin` 的是新平台测试名，不是旧平台兼容层。
 - **事件设计器/后台**：`event-designer`、`event-designer-browser`、`hosted-policy`（管理员 Key 校验）。
 - **前端/UI/美术/适配**：`m4-ui`、`screen-adaptation`、`e2e`、`restoration-play-ui/intro-ui/audio-triggers/worldcut/strengthen/bond-ui`、`e2e-meta`、`e2e-gift`、`resource-chain`、`resource-cache-protocols`。
 - **AI 预留**：`ai-policy`、`ai-service`（不接路由、不联网）。

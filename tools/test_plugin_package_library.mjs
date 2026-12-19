@@ -333,6 +333,58 @@ async function main() {
   assert.equal((await lib2.listWorlds()).length, 2);
   console.log('PASS PluginLibrary (install/idempotent/conflict/versions/permissions/storage/scopes/persistence)');
 
+  // ---- M5 upgrade / rollback / downgrade security matrix ----
+  {
+    const matrix = new Library({ scope: 'matrix-upgrade', indexedDB: factory });
+    await matrix.open();
+    const pid = 'author.matrix';
+    const v10 = baseManifest({ id: pid, name: '升级矩阵 v1.0', version: '1.0.0' });
+    await matrix.install(makeZip(ctx, packageFiles(v10)));
+    await matrix.grantPermissions(pid, v10.permissions);
+    await matrix.enable(pid);
+    const v12 = baseManifest({
+      id: pid, name: '升级矩阵 v1.2', version: '1.2.0',
+      permissions: v10.permissions.concat(['network']),
+      network: { domains: ['https://api.example.test'], methods: ['GET'] },
+    });
+    await matrix.install(makeZip(ctx, packageFiles(v12)));
+    let mp = await matrix.getPlugin(pid);
+    assert.equal(mp.enabled, true);
+    assert.equal(mp.activeVersion, '1.0.0', 'installing a newer version never switches the live version');
+    // Direct version switch with an ungranted new permission fails atomically.
+    await expectCode(() => matrix.activate(pid, '1.2.0'), 'PLUGIN_PERMISSION_DENIED', 'activation with ungranted permission');
+    mp = await matrix.getPlugin(pid);
+    assert.equal(mp.enabled, true);
+    assert.equal(mp.activeVersion, '1.0.0', 'failed activation keeps the previous active version and enabled state');
+    // The consenting enable(version, permissions) path records the new grant atomically enough
+    // for the switch, then rollback back to 1.0.0 remains allowed (grants are a superset).
+    await matrix.enable(pid, { version: '1.2.0', permissions: v12.permissions });
+    mp = await matrix.getPlugin(pid);
+    assert.equal(mp.activeVersion, '1.2.0');
+    assert.equal(mp.enabled, true);
+    await matrix.activate(pid, '1.0.0');
+    mp = await matrix.getPlugin(pid);
+    assert.equal(mp.activeVersion, '1.0.0', 'rollback to the previous version succeeds');
+    assert.equal(mp.enabled, true);
+    // A downgrade/auto-switch caused by uninstalling the active version must not run a
+    // version that declares permissions the user never granted.
+    const v13 = baseManifest({ id: pid, name: '升级矩阵 v1.3', version: '1.3.0', permissions: v10.permissions.concat(['read:session']) });
+    await matrix.install(makeZip(ctx, packageFiles(v13)));
+    await matrix.uninstall(pid, '1.0.0');
+    mp = await matrix.getPlugin(pid);
+    assert.equal(mp.activeVersion, '1.3.0', 'removing the active version auto-selects the highest remaining one');
+    assert.equal(mp.enabled, false, 'auto-switch to a version with ungranted permissions disables the plugin instead of running it');
+    // Re-consent through enable and remove a non-active version; the live version survives.
+    await matrix.enable(pid, { version: '1.3.0', permissions: v13.permissions });
+    await matrix.uninstall(pid, '1.2.0');
+    mp = await matrix.getPlugin(pid);
+    assert.equal(mp.enabled, true);
+    assert.equal(mp.activeVersion, '1.3.0');
+    assert.deepEqual(Array.from(mp.versions), ['1.3.0']);
+    await matrix.close();
+  }
+  console.log('PASS M5 upgrade/rollback matrix (no silent switch, ungranted activation rejected atomically, consent path, rollback, unsafe auto-downgrade disables)');
+
   // ---- WorldDirectory + resume/missing-plugin states ----
   const content = coreContent();
   const dir = DirectoryFactory.create({ content, library: lib2 });

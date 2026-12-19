@@ -53,7 +53,7 @@
 ## 4. 权限边界
 
 - **可信一方脚本**：`web/mechanics/*.js` 是随网页一起分发的源码，拥有页面全局权限；只能通过严格路径白名单被 `<script src>` 加载，不加载远程 URL，不 `eval` 世界内容 JSON 中的字符串，不接受 `data:`/query/hash/路径穿越。
-- **不可信插件隔离不变**：`web/plugins/` 的插件仍在 `sandbox="allow-scripts"` iframe 中运行，manifest 权限枚举未新增机制注册能力；插件不能访问 `Isekai.registerMechanics`、`window.IsekaiCore` 或宿主 Store。插件想影响玩法必须等 E4 的受控声明式通道（权限确认、校验、ID 保留段、冲突/卸载/存档兼容）。
+- **不可信插件隔离不变**：旧 `web/plugins/` 已整体退役；现行 `web/extensions/` 的第三方世界/槽位在 `sandbox="allow-scripts"` opaque-origin iframe 中运行，manifest 权限枚举未新增机制注册能力，插件不能访问 `Isekai.registerMechanics`、宿主 `window.IsekaiCore` 或宿主 Store。第三方玩法只走 v2 沙箱世界/声明式世界/UI Slot（见 `docs/PLUGIN-WORLDS.md`），不进入可信机制脚本链。
 - 内容作者应像审查代码一样审查 `web/mechanics/*.js`；世界包 JSON 只声明路径/配置，不携带可执行代码。
 
 ## 5. 测试

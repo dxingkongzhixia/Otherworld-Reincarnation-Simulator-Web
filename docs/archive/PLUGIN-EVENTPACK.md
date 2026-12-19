@@ -1,6 +1,6 @@
-# 插件声明式事件包（EventPack · E4）
+# 【已归档·已退役】插件声明式事件包（EventPack · E4）
 
-> **已废弃（ADR-0125，2026-12-19）**：旧插件平台（v1 manifest、EventPack、旧插件状态/源码存储、旧入口与旧测试）整体退役，**不做兼容、不迁移、不双轨**。本文件仅作遗留实现的历史参考；新平台见 [ADR-0125](decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md)。实施新平台时应删除本文件及其旧实现/测试。
+> **已废弃（ADR-0125，2026-12-19）**：旧插件平台（v1 manifest、EventPack、旧插件状态/源码存储、旧入口与旧测试）整体退役，**不做兼容、不迁移、不双轨**。实现、入口与测试均已移除；本文仅留作历史参考。现行平台见 [PLUGIN-WORLDS.md](../PLUGIN-WORLDS.md)，决策见 [ADR-0125](../decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md)。
 
 > ADR-0115（持久化/就绪门控见 ADR-0124）。E4 给不可信插件一个**受控、声明式**的事件注入通道：插件只能提交 JSON 事件包，由宿主严格校验后追加到已有世界；不能注入脚本/钩子，不能修改或删除基础事件，不能注册机制（机制脚本是 E3 的可信一方代码）。存档 v6 Schema 结构不变（事件包作为 `plugin_state` 的可选数据保存）。
 

@@ -33,10 +33,10 @@
     },
     {
       "id": "plugin-sandbox",
-      "statement": "插件运行在 sandbox iframe 中，脚本权限通过 allow-scripts 控制",
+      "statement": "现行 v2 扩展的世界与 UI 槽位运行在 opaque-origin sandbox iframe 中，脚本权限通过 allow-scripts 控制",
       "queries": ["sandbox", "allow-scripts"],
-      "expectedFiles": ["web/plugins/plugin-host.js"],
-      "searchFiles": ["web/plugins/plugin-host.js"],
+      "expectedFiles": ["web/extensions/world-runtime-host.js", "web/extensions/slot-host.js"],
+      "searchFiles": ["web/extensions/world-runtime-host.js", "web/extensions/slot-host.js"],
       "resultPolicy": "pass"
     },
     {

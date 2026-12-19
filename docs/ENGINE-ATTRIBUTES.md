@@ -1,7 +1,7 @@
 # 数据驱动属性 / 资源 / HUD（E2）
 
 > ADR-0113。E2 让世界包声明自己的属性、资源、属性分配页与 HUD 布局；不声明时默认沿用原版八维属性、四维属性页与 8 格 HUD，行为/字节/digest 不变。
-> E1 的机制钩子（`docs/ENGINE-MECHANICS.md`）可与 E2 组合使用；E3 机制脚本见 `docs/ENGINE-SCRIPTS.md`，E4 插件 EventPack 见 `docs/PLUGIN-EVENTPACK.md`。
+> E1 的机制钩子（`docs/ENGINE-MECHANICS.md`）可与 E2 组合使用；E3 机制脚本见 `docs/ENGINE-SCRIPTS.md`；第三方扩展见 `docs/PLUGIN-WORLDS.md`（旧 EventPack 已退役归档为 `docs/archive/PLUGIN-EVENTPACK.md`）。
 
 ## 1. 世界包字段
 

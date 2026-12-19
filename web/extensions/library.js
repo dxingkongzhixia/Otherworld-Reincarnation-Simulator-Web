@@ -408,16 +408,26 @@
       const version = opts.version || plugin.activeVersion || highestVersion(plugin.versions);
       const pkg = await this.getPackage(pluginId, version);
       if (!pkg) throw libError('PLUGIN_VERSION_INCOMPATIBLE', 'package version is missing: ' + String(version));
-      if (opts.permissions !== undefined) {
-        await this.grantPermissions(pluginId, opts.permissions);
-      }
-      const fresh = await this.getPlugin(pluginId);
       const declared = pkg.descriptor.manifest.permissions || [];
-      const granted = (fresh.grantedPermissions || []).slice();
+      let requestedGrants = null;
+      if (opts.permissions !== undefined) {
+        if (!Array.isArray(opts.permissions) || new Set(opts.permissions).size !== opts.permissions.length) {
+          throw libError('PLUGIN_PERMISSION_DENIED', 'permissions must be a unique array');
+        }
+        for (const p of opts.permissions) {
+          if (declared.indexOf(p) < 0) throw libError('PLUGIN_PERMISSION_DENIED', `permission was not declared by version ${version}: ${p}`);
+        }
+        requestedGrants = opts.permissions.slice();
+      }
+      // Validate against the TARGET version's manifest, not the currently active one:
+      // enabling/switching to v1.2 with its newly declared permission is a single
+      // consenting operation that never runs v1.2 with the old v1.0 grant set.
+      const granted = requestedGrants || (plugin.grantedPermissions || []).slice();
       for (const p of declared) {
         if (granted.indexOf(p) < 0) throw libError('PLUGIN_PERMISSION_DENIED', `permission has not been granted: ${p}`);
       }
       return this._updatePlugin(pluginId, (next) => {
+        if (requestedGrants) next.grantedPermissions = requestedGrants.slice();
         next.enabled = true;
         next.activeVersion = version;
         next.name = pkg.descriptor.manifest.name || next.name;
@@ -438,6 +448,18 @@
       if (!(plugin.versions || []).includes(version)) throw libError('PLUGIN_VERSION_INCOMPATIBLE', 'version is not installed: ' + String(version));
       const pkg = await this.getPackage(pluginId, version);
       if (!pkg) throw libError('PLUGIN_VERSION_INCOMPATIBLE', 'package version is missing');
+      // Switching an enabled plugin to a version with newly declared permissions must
+      // not silently inherit the old grants. Fail before the atomic update: the old
+      // activeVersion stays live and the user can re-consent via enable(version).
+      const declared = pkg.descriptor.manifest.permissions || [];
+      const granted = plugin.grantedPermissions || [];
+      if (plugin.enabled) {
+        for (const p of declared) {
+          if (granted.indexOf(p) < 0) {
+            throw libError('PLUGIN_PERMISSION_DENIED', `new version ${version} requires ungranted permission ${p}; grant permissions by enabling that version`);
+          }
+        }
+      }
       return this._updatePlugin(pluginId, (next) => {
         next.activeVersion = version;
         next.name = pkg.descriptor.manifest.name || next.name;
@@ -448,25 +470,41 @@
     async uninstall(pluginId, version) {
       const key = recordKey(this.scope, String(pluginId));
       const pkgKey = version ? recordKey(this.scope, String(pluginId), version) : null;
+      const current = await this.getPlugin(pluginId);
+      if (!current) return false;
+      if (version && !(current.versions || []).includes(version)) return false;
+      const remainingBefore = (current.versions || []).filter((v) => v !== version);
+      const nextActive = remainingBefore.includes(current.activeVersion)
+        ? current.activeVersion : (remainingBefore.length ? highestVersion(remainingBefore) : null);
+      let disableForPermissions = false;
+      if (current.enabled && nextActive) {
+        const nextPkg = await this.getPackage(pluginId, nextActive);
+        const declared = nextPkg ? (nextPkg.descriptor.manifest.permissions || []) : null;
+        const granted = current.grantedPermissions || [];
+        disableForPermissions = !declared || declared.some((p) => granted.indexOf(p) < 0);
+      }
       let changed = false;
       await this._withStore(['packages', 'plugins'], 'readwrite', (tx) => {
         const packages = tx.objectStore('packages');
         const plugins = tx.objectStore('plugins');
         const req = plugins.get(key);
         req.onsuccess = () => {
-          const current = req.result || null;
-          if (!current) return;
-          const removeVersions = version ? [version] : (current.versions || []).slice();
-          const remaining = (current.versions || []).filter((v) => removeVersions.indexOf(v) < 0);
+          const latest = req.result || null;
+          if (!latest) return;
+          const removeVersions = version ? [version] : (latest.versions || []).slice();
+          const remaining = (latest.versions || []).filter((v) => removeVersions.indexOf(v) < 0);
           // Verify requested version exists before changing anything.
-          if (version && !(current.versions || []).includes(version)) return;
+          if (version && !(latest.versions || []).includes(version)) return;
           for (const v of removeVersions) packages.delete(recordKey(this.scope, String(pluginId), v));
           changed = true;
           if (!remaining.length) {
             plugins.delete(key);
           } else {
-            const next = Object.assign({}, current, { versions: remaining });
+            const next = Object.assign({}, latest, { versions: remaining });
             if (remaining.indexOf(next.activeVersion) < 0) next.activeVersion = highestVersion(remaining);
+            // An auto-switched version may declare permissions the user never granted.
+            // Disable instead of running it with a mismatched grant set.
+            if (disableForPermissions) next.enabled = false;
             next.updatedAt = new Date().toISOString();
             plugins.put(next);
           }

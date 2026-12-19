@@ -1,6 +1,6 @@
 # 网页版架构（v6 · 两模式，2026-12-18）
 
-> **架构变更状态（2026-12-19，ADR-0125）**：**M0 已完成**——契约/限制/错误码/旧插件退役清单/行为护栏已固化，入口见 [PLUGIN-WORLDS.md](PLUGIN-WORLDS.md)（`contracts/` 下新增 world-entry/plugin-package/world-runtime/wrp-message/plugin-run，`plugin-manifest` 已换为 v2，`web/core/engine/runtime-contract.js` 与 `web/extensions/contract.js` 为常量源；`test_extension_contracts` / `test_m0_baseline` 入门禁；旧 `test_plugin_*.mjs` 已删除）。M1–M5（E5 `LocalCoreRuntime`/`StateView`、`PluginLibrary`/`WorldDirectory`、`SandboxWorldRuntime`、Declarative、UI slots）尚未实现。本文其余部分仍描述当前代码：`web/plugins/*` 暂时保留但整体退役，不兼容不迁移，待 M2/M5 删除；`web/index.html` 尾部旧插件标签同样待删。
+> **架构变更状态（2026-12-19，ADR-0125：M0–M5 全部完成）**：现行插件平台是 `web/extensions/*`（v2 契约/护栏、`LocalCoreRuntime`/`StateView`、`PluginLibrary`/`WorldDirectory`/管理面板、`SandboxWorldRuntime`/Declarative、`slot-host.js` UI slots、心跳/崩溃/网络/升级回滚加固），入口见 [PLUGIN-WORLDS.md](PLUGIN-WORLDS.md)。旧 `web/plugins/*`、旧 EventPack、旧 v1 manifest、`plugin_state` 插件记录、`isekai-plugin-sources` 源码库、旧入口/旧测试均已删除或不再读写，不兼容不迁移；历史文档归档在 [archive/PLUGIN-EVENTPACK.md](archive/PLUGIN-EVENTPACK.md)。
 
 > 口径以 `AGENTS.md`、`docs/decisions/ADR-0106`～`ADR-0109` 为准。本文描述**当前代码**；v1/v4 存储、browser/IndexedDB 离线模式与 `FallbackStorePort` 已删除，文中不再作为现行设计介绍。
 
@@ -16,7 +16,7 @@
 | `local`（默认） | `start-local.bat` / `start-local.sh` → `tools/serve.py`（默认 `127.0.0.1:8787`） | `LocalSqliteStore` → 同源 `POST /api/v1/store/rpc`，落 `saves/isekai-v5.db`（文件名沿用，内部 schema v6） | 启动器优先系统 Python 3.8+ 且可 `import sqlite3`；否则解压 `vendor/python/` 内置 Windows/Linux x64 运行库 |
 | `remote` | hosted `server/api_v1.py` + Caddy；页面 `?store=remote`（模板 `/` 302 到 `/index.html?store=remote`） | `RemoteSqliteStore` → hosted API v1 | `HttpOnly` cookie 会话 + CSRF；未登录停在登录/绑定浮层，不写本地 guest 存档 |
 
-- 直接打开 `file://`（无测试钩子）→ `index.html` 内联脚本立即设置 `window.__ISEKAI_FILE_BLOCKED__` / `html[data-file-blocked]`，只显示 `#file-blocked` 静态指引；`runtime-boot.js`、`app.js`、`remote-auth.js`、`plugin-entry.js`、`resource-loader.js`、`fallback.js` 检测标记后直接跳过，不初始化 Store、不发请求。
+- 直接打开 `file://`（无测试钩子）→ `index.html` 内联脚本立即设置 `window.__ISEKAI_FILE_BLOCKED__` / `html[data-file-blocked]`，只显示 `#file-blocked` 静态指引；`runtime-boot.js`、`app.js`、`remote-auth.js`、`resource-loader.js`、`fallback.js` 检测标记后直接跳过，不初始化 Store、不发请求。
 - `?localBase=` 与 `?store=remote&remoteBase=` 是**仅测试钩子**（`file://` 下供 `tools/lib/test-local-store.mjs` 等夹具使用）。
 - `?store=browser` / `?store=v1` / `?store=v4` / `?dualwrite=1` 等旧参数一律回落到 `local`；不读写任何模式记忆。
 
@@ -55,7 +55,8 @@ web/
 │  ├─ store-conflict.js revision 冲突提示（window.StoreConflict）
 │  └─ ui/              Preact 组件：html.js / app-shell.js / talent-screen.js / attrs-screen.js /
 │                      strengthen-screen.js / bond-screen.js / play-screen.js / log-view.js
-├─ plugins/            [旧插件平台 · 已退役，待 M2/M5 删除] event-pack / plugin-source-store / plugin-host / plugin-manager / plugin-entry
+├─ extensions/         v2 插件平台：contract / zip / package-loader / library（IndexedDB isekai-plugin-library-v2）/
+│                      directory / protocol / world-runtime-host / slot-host / launch-service / panel；sdk/ 为沙箱同源内核与 SDK
 ├─ ai/                 ai-service.js（预留客户端门面，index.html 不加载）
 ├─ vendor/             pixi 7.4.2 + pixi-spine 4.0.6（MIT）、Preact 10.29.8 + hooks（MIT）、
 │                      htm 3.1.1（Apache-2.0）、SimpleBar 6.3.3（MIT）
@@ -69,8 +70,8 @@ docs/CONTENT-WORLDS.md 内容型新世界接入说明
 docs/ENGINE-MECHANICS.md 引擎机制接口（E1：Mechanics 注册表 / 钩子 / 世界 payload.mechanics）
 docs/ENGINE-ATTRIBUTES.md 引擎数据驱动属性/资源/HUD（E2：attributes/resources/property/hud + 事件通用字段）
 docs/ENGINE-SCRIPTS.md 机制脚本加载（E3：mechanics.script/minVersion 白名单、IsekaiMechanicsLoader、可信脚本边界）
-docs/PLUGIN-WORLDS.md   插件世界/扩展平台（ADR-0125）M0 契约基线：WorldRuntime/StateView、manifest/package v2、WRP、plugin-run、限制/错误码、退役清单
-docs/PLUGIN-EVENTPACK.md [已废弃] 旧插件声明式事件包（E4，仅历史参考）
+docs/PLUGIN-WORLDS.md   插件世界/扩展平台（ADR-0125）现行契约：M0–M5 交付、限制/错误码、退役清单与验证命令
+docs/archive/PLUGIN-EVENTPACK.md [已归档·已退役] 旧插件声明式事件包（E4，仅历史参考）
 docs/EVENT-DESIGNER.md 事件设计器（独立 designer.html、节点图/检查器/校验/试玩/overlay、管理员 Key 门）
 web/mechanics/        机制脚本目录（mechanics/<name>.js，可信一方经典脚本，ADR-0114）
 
@@ -95,6 +96,8 @@ data/magic.js → xiuxian.js → talents.js → worlds.js（内容注册表 + �
 → spine.js
 → compat/store-compat.js
 → runtime/runtime-context.js → runtime/runtime-boot.js
+→ extensions/contract.js → zip.js → package-loader.js → library.js → directory.js
+→ extensions/protocol.js → world-runtime-host.js → slot-host.js → launch-service.js → panel.js
 → core/meta/meta-core.js → meta-entry.js
 → app/event-votes.js → app/run-state.js → app/boot.js → app/checkpoint-coordinator.js
 → app/ui/html.js → talent-screen.js → attrs-screen.js → strengthen-screen.js
@@ -102,11 +105,10 @@ data/magic.js → xiuxian.js → talents.js → worlds.js（内容注册表 + �
 → app/ui.js → app/play.js → app/strengthen-fx.js → app/meta-ui.js
 → vendor/simplebar/simplebar.min.js → app/scrollbars.js
 → app.js → app/save-transfer.js → app/store-conflict.js → remote-auth.js
-→ plugins/event-pack.js → plugin-source-store.js → plugin-host.js → plugin-manager.js → plugin-entry.js   [旧插件平台 · 待 M2/M5 移除此整行]
 ```
 
 - 所有文件都包在 `(() => { ... })()` 中，通过 `window.Xxx` 暴露接口；保持经典脚本，不引入 `import/export` 或打包器。
-- 全局：`__WORLD_MAGIC__` / `__WORLD_XIUXIAN__` / `__WORLD_<ID>__` / `__TALENTS__` / `__WORLDS__` / `__META_DATA__` / `__SPINE__`、`window.Isekai`、`window.IsekaiContent`、`window.Meta`、`window.GameAudio`、`window.SpineView`、`window.IsekaiResources`、`window.IsekaiStoreMode`、`window.StoreCompat`、`window.IsekaiRuntime`、`window.IsekaiRuntimeContract`、`window.Store`（StoreCompat facade）、`window.App*`、`window.IsekaiUI`（Preact 组件桥）、`window.Plugin*`（旧遗留，待删）。
+- 全局：`__WORLD_MAGIC__` / `__WORLD_XIUXIAN__` / `__WORLD_<ID>__` / `__TALENTS__` / `__WORLDS__` / `__META_DATA__` / `__SPINE__`、`window.Isekai`、`window.IsekaiContent`、`window.Meta`、`window.GameAudio`、`window.SpineView`、`window.IsekaiResources`、`window.IsekaiStoreMode`、`window.StoreCompat`、`window.IsekaiRuntime`、`window.IsekaiRuntimeContract`、`window.IsekaiWorldRuntime`、`window.Store`（StoreCompat facade）、`window.App*`、`window.IsekaiUI`（Preact 组件桥）、`window.IsekaiPluginLibrary` / `IsekaiWorldDirectory` / `IsekaiSlotHost` 等扩展平台全局。旧 `window.Plugin*` 已删除。
 - `meta-core.js` 必须在 `store-compat.js` / `runtime-boot.js` 之后；`data/spine.js` 必须在 `spine.js` 之前；UI 组件脚本必须在 `app/ui/html.js` 之后、`app/play.js`/`meta-ui.js` 之前。
 
 ## 3. 数据格式（`core/engine/engine-core.js` 的 `F` 常量）
@@ -136,7 +138,7 @@ talent_id, istalent_id, deltalent, branchyears, str..charm, lessstr..lesscharm, 
 - 天赋有两套表示：`session.talentIds`（`Set<int>`，等价原版 `PlayerMod.talentId`，`canUse` 判它）与 `session.talents`（天赋表中确有记录的项，显示用）；羁绊天赋 89–93 只进前者。
 - **运行态与机制状态（ADR-0122）**：`Session.toRunState(worldKey, rootId)` / `restoreRunState(run)` 负责 `activeRun` 整包（`AppRunState.buildRun/restoreSession` 仅委托）；`session.mechanicsState` 必须可 JSON 序列化，非空时随 `activeRun.extras.mechanicsState` 持久化，`start()` 重置、`restore()` 恢复/旧 run 回落 `{}`。
 - 引擎只读、不写存储、不碰 DOM；`tools/simulate.mjs` 直接加载它跑无头模拟。
-- 事件列 schema 在 `engine-core.js`、`tools/build_web_data.py`、`web/plugins/event-pack.js`、`web/designer-core.js` 四处保持一致，由 `tools/schema_consistency.mjs`（`test_core_equivalence` 内）自动比对。
+- 事件列 schema 在 `engine-core.js`、`tools/build_web_data.py`、`web/designer-core.js` 三处保持一致，由 `tools/schema_consistency.mjs`（`test_core_equivalence` 内）自动比对（旧 `web/plugins/event-pack.js` 已删除）。
 
 ## 5. 元进度（`core/meta/meta-core.js`）
 
@@ -160,7 +162,7 @@ talent_id, istalent_id, deltalent, branchyears, str..charm, lessstr..lesscharm, 
 | 想加 | 改哪 |
 |---|---|
 | 内容型新世界 | 新增 `content/worlds/<id>.json` + `content/events/`（overlay 或原始事件数组）+ 可选 `content/talents/`，重跑 `python tools/build_web_data.py data web/data`；无需改 JS/引擎/`index.html`（详见 `docs/CONTENT-WORLDS.md`）。可选 `mechanics: {id, config?}` 可引用已注册机制（E1，ADR-0112） |
-| 机制型新世界（E1+E2+E3+E4） | 世界包声明 `mechanics`（`{id, config?, script?, minVersion?}` + 可选 `attributes/resources/property/hud`），机制脚本放 `web/mechanics/<name>.js` 并由 `IsekaiMechanicsLoader` 在构造 `World` 前按白名单加载/校验；脚本内调用 `Isekai.registerMechanics(id, {version?, attrs?, config?, hooks})` 注册条件/效果/结局/生命周期钩子；自定义属性/资源/HUD 数据驱动（E2）；不可信插件只能走 E4 声明式 EventPack（`docs/PLUGIN-EVENTPACK.md`、`docs/ENGINE-SCRIPTS.md`） |
+| 机制型新世界（E1+E2+E3）与第三方扩展 | 世界包声明 `mechanics`（`{id, config?, script?, minVersion?}` + 可选 `attributes/resources/property/hud`），机制脚本放 `web/mechanics/<name>.js` 并由 `IsekaiMechanicsLoader` 在构造 `World` 前按白名单加载/校验；脚本内调用 `Isekai.registerMechanics(id, {version?, attrs?, config?, hooks})` 注册条件/效果/结局/生命周期钩子；自定义属性/资源/HUD 数据驱动（E2）。第三方玩法/界面只走 `web/extensions/` 的 v2 沙箱世界与 `slot-host.js`（见 `docs/PLUGIN-WORLDS.md`），不进入 `WORLD_DATA`/可信机制脚本；旧 EventPack 已退役 |
 | 新界面 | `index.html` 加 `<section class="screen" id="screen-xxx">`；`app/ui.js` 的 `show()`；对应屏幕逻辑放 `app/{play,meta-ui}.js` 或新组件（`app/ui/*.js` 并加入 `index.html` 加载顺序、`html.js` 之后） |
 | 新普通存档字段（`profile` 内） | `core/meta/meta-core.js` 的 `blank()` / `normalize()` 与 UI；v6 整体写进 `save_state.data_json`，不改 SQL 列、不改 Python 字段映射、不需要 `ALTER TABLE` |
 | 新关系表/索引（`lives`/`life_events`/`event_votes`/`event_stats`/hosted 认证） | `db/schema-v6.sql`，并同步 `tools/store_server.py`、`server/api_v1.py`、备份/恢复校验与迁移夹具 |
@@ -204,14 +206,15 @@ StorePort（对象入参）
 - `web/fallback.js`：缺图片/音频/Spine/文字数据时生成程序化占位与极简世界，保证不白屏；`fallback-banner` 提示简易模式。
 - 配置资源源：`<meta name="isekai-asset-relay" ...>` / `<meta name="isekai-asset-server" ...>` / URL 参数 `?relayBase=&serverAssets=` / `window.__ISEKAI_ASSET_SOURCES__`。
 
-## 12. 插件（旧 `web/plugins/` 已退役；新平台见 `docs/PLUGIN-WORLDS.md`）
+## 12. 扩展平台（`web/extensions/`；ADR-0125 M0–M5）
 
-> **ADR-0125 M0（2026-12-19）**：旧插件平台（v1 manifest/EventPack/旧 `plugin_state` 记录与源码库/旧 `web/plugins/*`）整体退役，不兼容、不迁移、不双轨；旧 `test_plugin_*.mjs` 已删除并从门禁摘除。下面内容只是**尚未移除的遗留代码说明**（M2/M5 会整体删除并与 `web/extensions/` 新安装库/目录/包替换）；新契约以 `docs/PLUGIN-WORLDS.md` 与 `contracts/plugin-manifest.schema.json`（v2）为准。
-
-- 正式入口 `plugin-entry.js` 在 `web/index.html` 末尾加载：右上角「插件」面板，支持导入 manifest + js、权限确认、启用/禁用/卸载、刷新恢复。
-- 插件运行在 sandbox iframe（`plugin-host.js` 的 nonce 握手 + postMessage capability API：runtime/session/history/ui/storage/net/eventpack）；源码与 manifest 存 IndexedDB `isekai-plugin-sources`（按账号/模式 scope 隔离，与游戏存档无关）；启用状态、已启用插件的 EventPack 与插件 storage 经 StorePort 进 `plugin_state`；刷新时持久化 EventPack 先于插件代码重新注册，`play.js` 建 World 前等待 `PluginEntry.packsReady`（ADR-0124）。
-- 边界：插件拿不到宿主 DOM/Cookie/Token/密码/SQL，也接触不到 `web/ai/`；未声明 HTTPS origin 的网络请求被拒。
-- E4 插件事件包：`plugins/event-pack.js`（`PluginEventPack`）校验 `isekai-eventpack` v1（add-only、ID 保留段 900000000–999999999、pid 引用/冲突/E2 key），`content:events` 权限下经 `eventpack.set/clear` 注册；`IsekaiContent.rawPayload(id)` 保持原始，`IsekaiContent.payload(id)` 在有生效插件包时返回合并浅拷贝；禁用/卸载/host.stop 清除。详见 `docs/PLUGIN-EVENTPACK.md`。
+- 旧 `web/plugins/*`、旧 EventPack、v1 manifest、旧 `plugin_state` 插件记录、`isekai-plugin-sources` 源码库、旧入口/旧测试均已退役，不兼容、不迁移、不双轨；历史说明只在 [archive/PLUGIN-EVENTPACK.md](archive/PLUGIN-EVENTPACK.md)。现行契约/交付见 [PLUGIN-WORLDS.md](PLUGIN-WORLDS.md)。
+- `panel.js` 是唯一扩展管理入口：导入 v2 ZIP、权限确认、启用/禁用、版本切换、卸载；独立 IndexedDB 库 `isekai-plugin-library-v2`，与游戏存档解耦。
+- 已启用插件世界经 `WorldDirectory` 进入世界页，`IsekaiWorldLaunchService` 按 `kind/runtimeKind/flow/uiMode` 构造 `LocalCoreRuntime` 或 `SandboxWorldRuntime`：runtime 世界在 opaque-origin iframe 跑作者 JS，declarative 世界只传校验后的 JSON 给同源 SDK 事件运行时；插件世界不进入 `WORLD_DATA`、`simulate.mjs` 或核心行为 digest。
+- `protocol.js` 逐条校验 WRP v2；宿主/沙箱双方校验 source、opaque origin、nonce、surface、schema、字节/速率/超时/checkpoint ack。M5 起双方都有 `runtime.ping/pong` 心跳（2s × 3 次缺失 → `RUNTIME_CRASHED`，槽位降级占位；世界运行时保留 iframe 与已确认 run，只显示错误/重试）。
+- `slot-host.js` 把 `ui/*.html` 作为独立 opaque-origin iframe 挂到四个宿主锚点（`home.panel` / `world.afterList` / `play.sidebar` / `death.afterSummary`）。宿主持有几何、层级与 CSP；小部件只经 SDK bridge/WRP 访问按插件隔离的 storage、通知与声明网络能力，无法读宿主 DOM/Cookie/Token/Store，也不能覆盖宿主扩展面板/确认框。失败只影响该槽位。
+- 网络代理仅 HTTPS、精确声明 origin/method、请求 ≤256 KiB、响应 ≤1 MiB、10s 超时、`credentials:'omit'`；严格 `redirect:'error'` 不跟随任何重定向，3xx 同样失败（`PLUGIN_NETWORK_DENIED`）。
+- 版本安全：安装新版本不自动切换；启用态切换版本必须拥有目标版本声明的全部权限，失败保持旧版本与原启用态；可回滚到已授权旧版本；卸载导致自动切换且目标版本缺权限时自动禁用。
 
 ## 12.1 事件设计器（`web/designer.html`，ADR-0116）
 

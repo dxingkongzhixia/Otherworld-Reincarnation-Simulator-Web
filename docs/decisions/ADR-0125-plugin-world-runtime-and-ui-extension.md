@@ -1,9 +1,10 @@
 # ADR-0125：插件世界包与自定义玩法/界面 —— 引擎运行时化 + 沙箱世界运行时
 
-- 状态：**已接受（2026-12-19）；M0 已实施（契约/限制/错误码/退役清单/行为护栏，见 `docs/PLUGIN-WORLDS.md`）；M1–M5 待实施**
+- 状态：**已接受并全部实施（2026-12-19）；M0–M5 已完成**，交付/限制/验证以 `docs/PLUGIN-WORLDS.md` 为准
 - 日期：2026-12-19
 - 修订：2026-12-19 —— 引擎可以为插件体系做结构性改造（§3.1、§5.0）；同日定稿并确认**旧插件平台全部废弃、不做兼容/迁移**（§1、§5.1、§7）
 - M0 落地记录（2026-12-19）：新增 `world-entry`/`plugin-package`/`world-runtime`/`wrp-message`/`plugin-run` 契约并替换 v1 `plugin-manifest` 为 v2；`save-snapshot.activeRun` 放行 core/content 与 plugin 分支；新增 `web/core/engine/runtime-contract.js`、`web/extensions/contract.js`、`tools/test_extension_contracts.mjs`、`tools/test_m0_baseline.mjs`；旧 `test_plugin_*.mjs` 删除并摘除门禁。真实代码（E5/库/沙箱）从 M1 开始，契约与退役清单以 `docs/PLUGIN-WORLDS.md` 为准。
+- M1–M5 落地记录（2026-12-19）：LocalCoreRuntime/StateView 与 SDK 同源内核；PluginLibrary/WorldDirectory/管理面板；SandboxWorldRuntime/WRP/pluginRun/SDK；Declarative World“潮汐港”；M5 的 `slot-host.js` + 四个宿主锚点、世界/槽位心跳 `RUNTIME_CRASHED`、网络重定向拒绝、升级/回滚权限矩阵与终局恢复。旧插件实现/入口/测试已删除，旧 EventPack 文档归档到 `docs/archive/PLUGIN-EVENTPACK.md`。
 - 关联：`web/core/content/registry.js`、`web/app.js`、`web/app/play.js`、`web/app/ui/app-shell.js`、`web/plugins/*`、`web/core/engine/engine-core.js`、`contracts/*`、`docs/PLUGIN-EVENTPACK.md`、`docs/CONTENT-WORLDS.md`、`docs/ENGINE-MECHANICS.md`、`docs/ARCHITECTURE.md`、`docs/HANDOVER.md`、ADR-0063、ADR-0111、ADR-0112–0115、ADR-0123、ADR-0124
 - **取代/废除**：旧插件平台（ADR-0063 插件正式入口、ADR-0115 EventPack、ADR-0123/0124 的插件状态与持久化路径）整体退役；相关旧文件/旧测试/旧存储在新平台落地时直接删除或替换，不保留兼容层。
 

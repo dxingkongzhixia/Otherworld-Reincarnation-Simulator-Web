@@ -185,6 +185,11 @@
       this.lastUpdate = null;
       this.lastCheckpoint = null;
       this.finished = false;
+      this.crashed = false;
+      this._visible = true;
+      this._heartbeatTimer = null;
+      this._alive = false;
+      this._misses = 0;
       this._nextId = 0;
       this._pending = new Map();
       this._tokens = this.limits.rateBurst;
@@ -324,6 +329,7 @@
 
     _assertAlive() {
       if (this.disposed) throw makeError('RUNTIME_DISPOSED', 'plugin world runtime has been disposed', false);
+      if (this.crashed) throw makeError('RUNTIME_CRASHED', 'plugin world runtime stopped responding to heartbeats', true);
     }
 
     _recordError(code, message, type) {
@@ -394,6 +400,9 @@
         }
         return;
       }
+      // Any valid inbound message proves the iframe event loop is still alive.
+      // Heartbeat liveness then only needs an explicit runtime.pong for ping.
+      this._markAlive();
       try {
         const out = this._route(data);
         if (out && typeof out.catch === 'function') out.catch((error) => this._recordError(error && error.code || 'RUNTIME_PROTOCOL_ERROR', error && error.message || 'handler failed', data.type));
@@ -417,8 +426,10 @@
         this.ready = true;
         if (this._handshakeTimer) { clearTimeout(this._handshakeTimer); this._handshakeTimer = null; }
         if (this._handshakeResolve) this._handshakeResolve(this.readyInfo);
+        this._startHeartbeat();
         return;
       }
+      if (t === 'runtime.pong') return;
       if (t === 'runtime.result') {
         const pending = this._pending.get(data.replyTo);
         if (!pending) { this._recordError('RUNTIME_PROTOCOL_ERROR', 'unexpected runtime.result replyTo=' + data.replyTo); return; }
@@ -850,14 +861,72 @@
     }
 
     async sendVisibility(visible) {
+      this._visible = !!visible;
       if (this.disposed || !this.ready) return;
       this._post(Protocol.makeEnvelope({ type: 'host.visibility', surfaceId: this.surfaceId, nonce: this.nonce, payload: { visible: !!visible } }));
+    }
+
+    /* ---------------- heartbeat / crash detection (M5) ---------------- */
+
+    _markAlive() { this._alive = true; }
+
+    _startHeartbeat() {
+      if (this._heartbeatTimer || this.disposed) return;
+      const interval = Math.max(200, Number(this.limits.heartbeatIntervalMs) || 2000);
+      const maxMisses = Math.max(1, Number(this.limits.heartbeatMisses) || 3);
+      this._misses = 0;
+      this._alive = true;
+      this._heartbeatTimer = setInterval(() => {
+        if (this.disposed || this.crashed) return;
+        // Hidden tabs throttle timers by design; hidden worlds are not crashed.
+        if (!this._visible || (this.doc && this.doc.hidden)) { this._alive = true; return; }
+        if (this._alive) {
+          this._misses = 0;
+          this._alive = false;
+        } else {
+          this._misses += 1;
+          if (this._misses >= maxMisses) {
+            this._handleHeartbeatCrash();
+            return;
+          }
+        }
+        try {
+          this._post({
+            v: 2, channel: 'isekai-wrp', type: 'runtime.ping',
+            surfaceId: this.surfaceId, nonce: this.nonce, payload: {},
+          });
+        } catch (e) {
+          this._handleHeartbeatCrash();
+        }
+      }, interval);
+      if (this._heartbeatTimer && typeof this._heartbeatTimer.unref === 'function') this._heartbeatTimer.unref();
+    }
+
+    _stopHeartbeat() {
+      if (this._heartbeatTimer) { clearInterval(this._heartbeatTimer); this._heartbeatTimer = null; }
+    }
+
+    _handleHeartbeatCrash() {
+      if (this.disposed || this.crashed) return;
+      this.crashed = true;
+      this._stopHeartbeat();
+      const error = makeError('RUNTIME_CRASHED', 'plugin world stopped responding to heartbeats', true);
+      this._recordError(error.code, error.message, 'runtime.ping');
+      // Wake every pending caller with the real cause instead of waiting for its
+      // request timeout. The host page, iframe and last confirmed run stay intact so
+      // the user can retry; nothing here deletes activeRun.
+      for (const [, pending] of this._pending) {
+        clearTimeout(pending.timer);
+        pending.reject(makeError('RUNTIME_CRASHED', error.message, true));
+      }
+      this._pending.clear();
     }
 
     async dispose() {
       if (this.disposed) return;
       this.disposed = true;
       this.ready = false;
+      this._stopHeartbeat();
       if (this._handshakeTimer) { clearTimeout(this._handshakeTimer); this._handshakeTimer = null; }
       const rejectAll = makeError('RUNTIME_DISPOSED', 'plugin world runtime was disposed', false);
       for (const [id, pending] of this._pending) {

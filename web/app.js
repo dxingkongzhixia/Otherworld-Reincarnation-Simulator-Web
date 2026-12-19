@@ -65,6 +65,7 @@ const play = window.AppPlay.create({
   Store,
   AppRunState,
   checkpoint,
+  onScreenChange: () => { const host = window.__isekaiSlotHost; if (host && typeof host.refreshVisibility === 'function') { try { host.refreshVisibility(); } catch (e) { /* slots must not break navigation */ } } },
 });
 const metaUi = window.AppMetaUI.create({
   ui,
@@ -86,35 +87,76 @@ else ui.show('home');
 
 /* ADR-0125 M2：新扩展平台（PluginLibrary + WorldDirectory + 管理面板）在首屏后异步装配。
    目录就绪/安装/启用/禁用/卸载后重绘世界页、重绑世界卡并刷新续玩入口。 */
-function onExtensionDirectoryChange() {
-  try {
-    if (window.IsekaiUI && typeof window.IsekaiUI.rerenderWorldScreen === 'function') {
-      window.IsekaiUI.rerenderWorldScreen();
-    }
-  } catch (error) { /* DOM re-render must not break extensions */ }
-  if (play && typeof play.rebindWorldCards === 'function') play.rebindWorldCards();
-  if (play && typeof play.paintResume === 'function') play.paintResume();
-}
+  function onExtensionDirectoryChange() {
+    try {
+      if (window.IsekaiUI && typeof window.IsekaiUI.rerenderWorldScreen === 'function') {
+        window.IsekaiUI.rerenderWorldScreen();
+      }
+    } catch (error) { /* DOM re-render must not break extensions */ }
+    if (play && typeof play.rebindWorldCards === 'function') play.rebindWorldCards();
+    if (play && typeof play.paintResume === 'function') play.paintResume();
+    refreshSlotHost();
+  }
 
-function initExtensions() {
-  const panel = window.IsekaiExtensionPanel;
-  if (!panel || typeof panel.init !== 'function') return Promise.resolve(null);
-  return Promise.resolve()
-    .then(() => panel.init({
-      content: window.IsekaiContent,
-      onDirectoryChange: onExtensionDirectoryChange,
-    }))
-    .then(() => {
-      window.__isekaiExtensions = panel;
-      onExtensionDirectoryChange();
-      return panel;
-    })
-    .catch((error) => {
-      if (window.console && console.warn) console.warn('[app] extension panel init failed:', error && (error.code || error.message));
-      return null;
-    });
-}
-window.__isekaiExtensionsReady = initExtensions();
+  /* ADR-0125 M5：宿主 UI 槽位（home.panel / world.afterList / play.sidebar / death.afterSummary）。
+     SlotHost 失败只降级对应槽位；这里任何异常都不得影响扩展面板与游戏流程。 */
+  let slotHost = null;
+  function refreshSlotHost() {
+    const factory = window.IsekaiSlotHost;
+    const panel = window.IsekaiExtensionPanel;
+    if (!factory || !panel || !panel.library) return;
+    try {
+      if (!slotHost) {
+        slotHost = factory.create({
+          library: panel.library,
+          directory: () => panel.directory || window.IsekaiWorldDirectory,
+          getBaseUrl: () => (document.baseURI || location.href),
+          hostServices: {
+            storage: {
+              get: (key, pluginId) => panel.library.storageGet(pluginId, key),
+              set: (key, value, pluginId) => panel.library.storageSet(pluginId, key, value),
+            },
+            notify: (text) => {
+              const el = document.getElementById('isekai-plugin-notify-region');
+              if (el) {
+                el.textContent = String(text == null ? '' : text).slice(0, 500);
+                el.hidden = false;
+                clearTimeout(refreshSlotHost._timer);
+                refreshSlotHost._timer = setTimeout(() => { el.hidden = true; }, 4000);
+              }
+            },
+          },
+        });
+        window.__isekaiSlotHost = slotHost;
+        document.addEventListener('visibilitychange', () => { if (slotHost && typeof slotHost.refreshVisibility === 'function') slotHost.refreshVisibility(); });
+      }
+      Promise.resolve(slotHost.refresh()).catch((error) => {
+        if (window.console && console.warn) console.warn('[app] slot host refresh failed:', error && (error.code || error.message));
+      });
+    } catch (error) {
+      if (window.console && console.warn) console.warn('[app] slot host init failed:', error && (error.code || error.message));
+    }
+  }
+
+  function initExtensions() {
+    const panel = window.IsekaiExtensionPanel;
+    if (!panel || typeof panel.init !== 'function') return Promise.resolve(null);
+    return Promise.resolve()
+      .then(() => panel.init({
+        content: window.IsekaiContent,
+        onDirectoryChange: onExtensionDirectoryChange,
+      }))
+      .then(() => {
+        window.__isekaiExtensions = panel;
+        onExtensionDirectoryChange();
+        return panel;
+      })
+      .catch((error) => {
+        if (window.console && console.warn) console.warn('[app] extension panel init failed:', error && (error.code || error.message));
+        return null;
+      });
+  }
+  window.__isekaiExtensionsReady = initExtensions();
 
 /* e2e 测试钩子：只读/驱动用，不参与业务逻辑（tools/e2e_run.mjs 依赖） */
 window.__isekai = {

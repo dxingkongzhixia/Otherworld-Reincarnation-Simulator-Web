@@ -5,7 +5,7 @@
   "name": "纸灯客栈扩展",
   "description": "ADR-0125 M3 示例：flow=custom / uiMode=custom，在沙箱 iframe 内自绘界面并用 run.checkpoint / run.finish 推进。",
   "version": "1.0.0",
-  "permissions": ["content:worlds", "world:runtime", "write:ui", "storage"],
+  "permissions": ["content:worlds", "world:runtime", "write:ui", "storage", "ui:slots"],
   "storage": { "quotaBytes": 8192 },
   "worlds": [
     {
@@ -17,6 +17,22 @@
       "uiMode": "custom",
       "randomSelectable": true,
       "order": 20
+    }
+  ],
+  "ui": [
+    {
+      "id": "inn-corner",
+      "slot": "home.panel",
+      "entry": "ui/inn-corner.html",
+      "mode": "card",
+      "title": "纸灯客栈近况"
+    },
+    {
+      "id": "inn-sidebar",
+      "slot": "play.sidebar",
+      "entry": "ui/inn-sidebar.html",
+      "mode": "card",
+      "title": "客栈挂账"
     }
   ]
 }

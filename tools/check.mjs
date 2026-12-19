@@ -50,6 +50,7 @@ const STEPS = [
   { id: 'plugin-package-library', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_plugin_package_library.mjs'], requires: [SQL_DEPS] },
   { id: 'plugin-world-runtime', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_plugin_world_runtime.mjs'] },
   { id: 'declarative-world', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_declarative_world.mjs'], requires: [SQL_DEPS] },
+  { id: 'slot-host', category: 'plugin', fast: true, cmd: 'node', args: ['tools/test_slot_host.mjs'] },
   { id: 'ai-policy', category: 'ai', fast: true, cmd: 'python', args: ['tools/test_ai_policy.py'] },
   { id: 'ai-service', category: 'ai', fast: true, cmd: 'node', args: ['tools/test_ai_service.mjs'] },
   { id: 'reverse-kit', category: 'reverse', fast: true, requiresSource: true, cmd: 'python', args: ['tools/test_reverse_kit.py'] },

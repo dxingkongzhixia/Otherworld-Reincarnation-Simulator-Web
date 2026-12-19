@@ -126,6 +126,8 @@
           <div class="history-title">过往人生</div>
           <div id="life-history-list"></div>
         </div>
+        <!-- ADR-0125 M5：扩展 UI 槽位锚点（宿主持有几何与层级，插件只能填独立沙箱 iframe） -->
+        <div class="isekai-slot-anchor isekai-slot-home" data-isekai-slot="home.panel"></div>
       </div>
     </div>
   </section>
@@ -145,12 +147,13 @@
         <button class="world-card w-city disabled" disabled type="button" aria-label="都市世界：敬请期待">
           <span class="world-card-label"><b>都市世界</b><small>原版「游玩页面待接入」</small></span>
         </button>
-        <button class="world-card w-random" id="btn-world-random" type="button" aria-label="随机进入">
-          <span class="world-card-label"><b>随机世界</b><small>随机进入魔幻 / 修仙</small></span>
-        </button>
-      </div>
-    </div>
-  </section>
+            <button class="world-card w-random" id="btn-world-random" type="button" aria-label="随机进入">
+              <span class="world-card-label"><b>随机世界</b><small>随机进入魔幻 / 修仙</small></span>
+            </button>
+          </div>
+          <div class="isekai-slot-anchor isekai-slot-afterlist" data-isekai-slot="world.afterList"></div>
+        </div>
+      </section>
 
   <!-- 属性分配 -->
   <section class="screen" id="screen-attrs">
@@ -184,14 +187,15 @@
 
   <!-- 游玩 -->
   <section class="screen" id="screen-play">
-    <header class="hud" id="hud"></header>
-    <div class="log" id="log" data-scrollbar-enhance="life-log" aria-label="人生经历"></div>
-    <div class="choices" id="choices"></div>
-    <div class="play-footer">
-      <button class="btn" id="btn-proceed">继续</button>
-      <button class="btn small ghost" id="btn-giveup">重开</button>
-    </div>
-  </section>
+      <header class="hud" id="hud"></header>
+      <div class="log" id="log" data-scrollbar-enhance="life-log" aria-label="人生经历"></div>
+      <div class="choices" id="choices"></div>
+      <div class="play-footer">
+        <button class="btn" id="btn-proceed">继续</button>
+        <button class="btn small ghost" id="btn-giveup">重开</button>
+      </div>
+      <aside class="isekai-slot-anchor isekai-slot-sidebar" data-isekai-slot="play.sidebar" aria-label="扩展侧栏"></aside>
+    </section>
 
   <!-- 灵魂强化 -->
   <section class="screen" id="screen-strengthen">
@@ -295,6 +299,7 @@
       <button class="btn" id="btn-share" type="button">分享这一世</button>
       <button class="btn primary" id="btn-again" type="button">再次转生</button>
     </div>
+    <div class="isekai-slot-anchor isekai-slot-death" data-isekai-slot="death.afterSummary"></div>
   </section>
 
   <!-- 插件世界自绘舞台（ADR-0125 M3：uiMode:"custom" 的沙箱 iframe 只在这里显示；宿主外壳永远在其上方） -->
@@ -373,6 +378,8 @@
 <!-- ADR-0125 M3 沙箱世界运行时：WRP 校验 → SandboxWorldRuntime 主机 → WorldLaunchService → 管理面板 -->
 <script src="extensions/protocol.js"></script>
 <script src="extensions/world-runtime-host.js"></script>
+<!-- ADR-0125 M5 宿主 UI 槽位：SlotHost（opaque-origin iframe + WRP slot surface） -->
+<script src="extensions/slot-host.js"></script>
 <script src="extensions/launch-service.js"></script>
 <script src="extensions/panel.js"></script>
 <script src="core/meta/meta-core.js"></script>

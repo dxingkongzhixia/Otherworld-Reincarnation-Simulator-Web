@@ -207,6 +207,36 @@ async function main() {
   await restored.runtime.dispose();
   console.log('PASS declarative run snapshot restores in a fresh iframe after refresh');
 
+  // M5 terminal snapshot: a run checkpointed after its custom ending event must come
+  // back as an ended view (same reason text) instead of silently replaying the life.
+  const terminalLoop = makeLoopback(worldData);
+  await terminalLoop.runtime.start({ seed: 42 });
+  await terminalLoop.runtime.dispatch({ type: 'setup', step: 'attrs', action: 'submitAttrs', payload: { rootId: 1, attrBonuses: {}, talentIds: [1001] } });
+  let last = null;
+  for (let i = 0; i < 8 && !(last && last.view.phase === 'ended'); i++) {
+    const choiceList = last && Array.isArray(last.view.controls.choices) ? last.view.controls.choices : [];
+    if (choiceList.length) last = await terminalLoop.runtime.dispatch({ type: 'choose', yes: choiceList[0].yes !== false });
+    else last = await terminalLoop.runtime.dispatch({ type: 'proceed' });
+  }
+  assert.ok(last && last.view.phase === 'ended', 'declarative life reaches a custom ending');
+  const terminalReason = last.terminal.reason;
+  const terminalSnapshot = normalize(last.snapshot || await terminalLoop.runtime.serialize());
+  assert.equal(terminalSnapshot.extras.finished, true, 'terminal snapshot keeps finished marker');
+  assert.ok(terminalSnapshot.extras.reason, 'terminal snapshot carries the ending reason');
+  await terminalLoop.runtime.dispose();
+  const terminalRestored = makeLoopback(worldData);
+  const trr = await terminalRestored.runtime.restore({
+    kind: 'plugin', world: WORLD_ID, rootId: 1, seed: 42, save: {},
+    extras: { talentIds: [1001], consumed: [], eventsPlayed: last.view.eventsPlayed, history: [] },
+    pluginRun: { pluginId: 'example.tidal-harbor', pluginVersion: '1.0.0', apiVersion: 2, snapshotVersion: 1, snapshot: terminalSnapshot, summary: { year: last.view.year, eventsPlayed: last.view.eventsPlayed, reason: terminalReason } },
+  });
+  assert.equal(trr.view.phase, 'ended', 'terminal declarative snapshot restores as ended');
+  assert.equal(trr.view.finished, true);
+  assert.equal(trr.view.reason, terminalReason, 'custom ending reason survives refresh restore');
+  assert.ok(trr.terminal && trr.terminal.reason === terminalReason, 'terminal summary rebuilds from restored session');
+  await terminalRestored.runtime.dispose();
+  console.log('PASS declarative terminal snapshot restores ended view + custom ending reason (M5)');
+
   console.log('PASS M4 declarative world fast tests');
 }
 

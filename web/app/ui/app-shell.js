@@ -111,6 +111,7 @@
             <div class="history-title">过往人生</div>
             <div id="life-history-list"></div>
           </div>
+          <div class="isekai-slot-anchor isekai-slot-home" data-isekai-slot="home.panel"></div>
         </div>
       </div>`;
   }
@@ -124,6 +125,8 @@
     const builtinLayout = hasDirectory
       ? D.isBuiltinLayout()
       : (!C || !worlds.length || !C.isBuiltinLayout || C.isBuiltinLayout());
+    // ADR-0125 M5：槽位锚点由宿主声明，SlotHost 挂载后命令式填充，组件重渲染不得清空。
+    const slotAfterList = html`<div class="isekai-slot-anchor isekai-slot-afterlist" data-isekai-slot="world.afterList"></div>`;
     if (builtinLayout) {
       // 基线（magic/xiuxian/city，无额外内容世界）保持原版 2×2 定位卡片结构
       return html`<div class="stars"></div>
@@ -143,6 +146,7 @@
               <span class="world-card-label"><b>随机世界</b><small>随机进入魔幻 / 修仙</small></span>
             </button>
           </div>
+          ${slotAfterList}
         </div>`;
     }
     // 动态内容/插件世界布局：WorldDirectory 条目 + 可选随机卡
@@ -182,6 +186,7 @@
         <div class="world-list world-list--dynamic" role="group" aria-label="选择你要转生的世界">
           ${cards}
         </div>
+        ${slotAfterList}
       </div>`;
   }
 

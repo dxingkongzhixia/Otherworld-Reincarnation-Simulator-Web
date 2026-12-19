@@ -16,11 +16,11 @@
 | **服务器部署 / 运维** | [deploy/README.md](../deploy/README.md)、[server/README.md](../server/README.md)、[CI.md](../deploy/CI.md) |
 | **美术/UI 优化** | [HANDOVER-ART.md](HANDOVER-ART.md) → [UI-SPEC.md](UI-SPEC.md) |
 | **新增内容型新世界 / 事件 overlay** | [CONTENT-WORLDS.md](CONTENT-WORLDS.md)（world pack / overlay / 注册表 / 步骤） |
-| **改造引擎 / 机制钩子（E1）** | [ENGINE-MECHANICS.md](ENGINE-MECHANICS.md)（Mechanics 注册表 / 世界 `mechanics` / 钩子契约 / E2-E4 路线） |
+| **改造引擎 / 机制钩子（E1）** | [ENGINE-MECHANICS.md](ENGINE-MECHANICS.md)（Mechanics 注册表 / 世界 `mechanics` / 钩子契约 / E2–E3 与扩展平台去向） |
 | **自定义属性 / 资源 / HUD（E2）** | [ENGINE-ATTRIBUTES.md](ENGINE-ATTRIBUTES.md)（世界包 attributes/resources/property/hud、事件通用字段、存档与页面适配） |
 | **机制脚本加载 / 版本与权限边界（E3）** | [ENGINE-SCRIPTS.md](ENGINE-SCRIPTS.md)（mechanics.script 白名单、加载器 API/错误码、应用/模拟器集成、可信脚本边界） |
-| **插件世界包 / 自定义玩法与界面（ADR-0125）** | [PLUGIN-WORLDS.md](PLUGIN-WORLDS.md)（**M0–M3 已完成**：契约/护栏 + LocalCoreRuntime/StateView + play.js 接入 + SDK 同源内核 + ZIP 包校验/PluginLibrary/WorldDirectory/新管理面板/旧插件删除 + SandboxWorldRuntime/WRP/plugin-run 启动、续玩、结算与 SDK alpha/examples；**下一步 M4**：Declarative World 与标准能力桥接，M5 UI slot/加固待实施）→ [ADR-0125](decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md) |
-| 旧插件声明式事件包（E4，**已废弃**） | [PLUGIN-EVENTPACK.md](PLUGIN-EVENTPACK.md)（仅历史参考；旧插件平台整体退役，不兼容/不迁移） |
+| **插件世界包 / 自定义玩法与界面（ADR-0125）** | [PLUGIN-WORLDS.md](PLUGIN-WORLDS.md)（**M0–M5 全部完成**：契约/护栏、LocalCoreRuntime/StateView、ZIP 包库/目录/面板、SandboxWorldRuntime/WRP/pluginRun 续玩结算、Declarative World“潮汐港”，以及 **M5 UI slots**、心跳/崩溃降级、网络重定向拒绝、升级/回滚权限矩阵和归档收尾）→ [ADR-0125](decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md) |
+| 旧插件声明式事件包（E4，**已归档退役**） | [archive/PLUGIN-EVENTPACK.md](archive/PLUGIN-EVENTPACK.md)（仅历史参考；旧插件平台整体退役，实现/入口/测试已移除） |
 | **事件设计器** | [EVENT-DESIGNER.md](EVENT-DESIGNER.md)（独立 designer.html、按岁分组/渐进披露、节点图/检查器/校验/试玩/草稿、AI 检索与 AI 添加、overlay 导出导入、本地入口与服务器管理员 Key 门） |
 | **玩法复原矩阵 / 残留项** | [RESTORATION-MATRIX.md](RESTORATION-MATRIX.md) |
 | **查某个游戏规则/公式的出处** | [REVERSE.md](REVERSE.md)（逐方法反汇编伪代码与公式） |
@@ -36,7 +36,7 @@
 |---|---|---|
 | `../README.md` | 项目门面：是什么、怎么跑、快速命令 | 人工 |
 | `../AGENTS.md` | **项目规则**：目录职责、改动禁令、测试命令、已知偏差 | 人工 |
-| `HANDOVER.md` | **交接单**：最新交接在顶部（2026-12-18 ADR-0109）；下方旧会话记录为历史 | 人工（每轮结束更新顶部） |
+| `HANDOVER.md` | **交接单**：最新交接在顶部（2026-12-19 ADR-0125 M5 完成）；下方旧会话记录为历史 | 人工（每轮结束更新顶部） |
 | `HANDOVER-V2.md` | v2 架构重构史（顶部有最新口径；§4 起为阶段记录） | 人工 |
 | `ENGINE-REMEDIATION-2026-12-18.md` | 引擎整改报告（ADR-0122）：性能热点、schema 一致性门禁、Rec 解析视图、运行态收口与验证结果 | 人工 |
 | `HANDOVER-ART.md` | 美术优化交接：分层、资源工具链、各屏可优化项、红线与门禁 | 人工 |
@@ -48,11 +48,11 @@
 | `ENGINE-MECHANICS.md` | 引擎 E1：Mechanics 注册表、属性定义、钩子契约、世界包 `mechanics` 透传与测试 | 人工 |
 | `ENGINE-ATTRIBUTES.md` | 引擎 E2：数据驱动自定义属性/资源/属性页/HUD、事件通用 effects/gates、扩展存档与旧存档兼容 | 人工 |
 | `ENGINE-SCRIPTS.md` | 引擎 E3：世界包 mechanics.script/ minVersion、IsekaiMechanicsLoader 白名单加载与校验、模拟器加载、可信脚本权限边界 | 人工 |
-| `PLUGIN-WORLDS.md` | **ADR-0125 进展/契约**：M0 契约基线、M1 运行时化、M2 包库/目录/面板、**M3 沙箱世界运行时/WRP/plugin-run/SDK alpha/examples** 的交付、限制、验证与下一步 M4 | 人工 |
-| `PLUGIN-EVENTPACK.md` | **已废弃**：旧插件 E4 EventPack（仅历史参考，不迁移） |
-| `decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md` | **已接受；M0–M3 已实施（契约、运行时化、包库/目录、沙箱世界与续玩）**：插件世界包/自定义玩法与界面方案（E5 + 沙箱世界运行时 + 新插件库）；实现进度见 `PLUGIN-WORLDS.md` |
+| `PLUGIN-WORLDS.md` | **ADR-0125 现行契约**：M0 契约、M1 运行时化、M2 包库/目录/面板、M3 沙箱世界/WRP/pluginRun/SDK、M4 Declarative、**M5 UI Slot/心跳/重定向/升级回滚矩阵** 的交付、限制与验证命令 | 人工 |
+| `archive/PLUGIN-EVENTPACK.md` | **已归档退役**：旧插件 E4 EventPack（仅历史参考，不迁移） |
+| `decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md` | **已接受；M0–M5 已实施**：插件世界包/自定义玩法与界面方案（E5 + 沙箱世界运行时 + 新插件库）；实现进度以 `PLUGIN-WORLDS.md` 为准 |
 | `EVENT-DESIGNER.md` | 事件设计器：designer.html 使用、节点图/检查器/校验/试玩、草稿与 overlay 导出导入、服务器管理员 Key（ISEKAI_DESIGNER_KEY） | 人工 |
-| `TESTING.md` | **现行测试矩阵**：fast 39 步（34 pass / 5 skip）/ full 63 步（58 pass / 5 skip；ADR-0125 M0–M3 移除 8 个旧插件专项、新增契约/基线/运行时一致性/SDK 内核/M2 包库、M3 WRP/VM 环回与真实浏览器插件世界 E2E）逐项说明、测试钩子、依赖、CI、常见问题 | 人工 |
+| `TESTING.md` | **现行测试矩阵**：fast 41 步（36 pass / 5 skip）/ full 66 步（61 pass / 5 skip；M5 新增 `slot-host` 并扩展插件世界浏览器 E2E）逐项说明、测试钩子、依赖、CI、常见问题 | 人工 |
 | `OPEN-SOURCE-ASSETS.md` | 开源仓库资源边界、repo_guard、relay 恢复、资源加载链 | 人工 |
 | `RESTORATION-MATRIX.md` | 玩法/界面/资源复原矩阵与里程碑（2026-12-15 基线；顶部有后续 ADR 状态更新） | 人工 |
 | `UI-SPEC.md` | 原版 `level0` UI 规格：1080×1920 页面坐标/尺寸/贴图/文案、模板与 M4 贴图实现映射 | `tools/ui_spec.py` 生成（ADR-0077） |

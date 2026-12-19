@@ -581,6 +581,53 @@
           }
         }
       ]
+    },
+    "slotMetrics": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload"],
+          "not": { "anyOf": [{ "required": ["id"] }, { "required": ["replyTo"] }] },
+          "properties": {
+            "type": { "const": "slot.metrics" },
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["height"],
+              "properties": {
+                "height": { "type": "integer", "minimum": 1, "maximum": 4096 },
+                "width": { "type": "integer", "minimum": 1, "maximum": 8192 }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "runtimePing": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload"],
+          "not": { "anyOf": [{ "required": ["id"] }, { "required": ["replyTo"] }] },
+          "properties": {
+            "type": { "const": "runtime.ping" },
+            "payload": { "$ref": "#/definitions/emptyPayload" }
+          }
+        }
+      ]
+    },
+    "runtimePong": {
+      "allOf": [
+        { "$ref": "#/definitions/envelope" },
+        {
+          "required": ["type", "payload"],
+          "not": { "anyOf": [{ "required": ["id"] }, { "required": ["replyTo"] }] },
+          "properties": {
+            "type": { "const": "runtime.pong" },
+            "payload": { "$ref": "#/definitions/emptyPayload" }
+          }
+        }
+      ]
     }
   },
   "oneOf": [
@@ -605,6 +652,9 @@
     { "$ref": "#/definitions/hostNotify" },
     { "$ref": "#/definitions/hostMetaSummary" },
     { "$ref": "#/definitions/hostTalentPool" },
-    { "$ref": "#/definitions/hostBondTalentIds" }
+    { "$ref": "#/definitions/hostBondTalentIds" },
+    { "$ref": "#/definitions/slotMetrics" },
+    { "$ref": "#/definitions/runtimePing" },
+    { "$ref": "#/definitions/runtimePong" }
   ]
 }

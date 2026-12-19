@@ -158,6 +158,178 @@
 
   /* ---------------- WRP v2 sandbox client ---------------- */
 
+  /* ---------------- slot surface (M5 UI slots) ---------------- */
+
+  const SLOT_STORAGE_KEY_RE = /^[A-Za-z0-9._-]{1,64}$/;
+  const SLOT_TEXT_LIMITS = { title: 80, body: 2000, button: 64 };
+
+  function safeSlotText(value, max) {
+    return slice(value == null ? '' : value, max);
+  }
+
+  /**
+   * Host-generated bootstrap for package ui/*.html slot documents. It posts a strict
+   * runtime.pong notification back to the host on every heartbeat ping (same surface,
+   * nonce and channel), so a wedged widget can be detected and downgraded. The small
+   * window.IsekaiSlot bridge gives plain HTML widgets resize()/storage access without
+   * any author script entering the host main world.
+   */
+  function slotBootstrapSource() {
+    return [
+      '(function () {',
+      '  var boot = window.__ISEKAI_SLOT_BOOT__ || {};',
+      '  if (!boot.surfaceId || !boot.nonce) return;',
+      '  var root = document.documentElement;',
+      '  function measure() {',
+      '    var b = document.body;',
+      '    if (!b) return 0;',
+      '    return Math.max(b.scrollHeight, b.offsetHeight, root ? root.scrollHeight : 0);',
+      '  }',
+      '  function post(type, payload, extra) {',
+      '    try {',
+      '      var msg = { v: 2, channel: "isekai-wrp", type: type, surfaceId: boot.surfaceId, nonce: boot.nonce, payload: payload || {} };',
+      '      if (extra && extra.id) msg.id = extra.id;',
+      '      if (extra && extra.replyTo) msg.replyTo = extra.replyTo;',
+      '      parent.postMessage(msg, "*");',
+      '    } catch (e) { /* detached frame */ }',
+      '  }',
+      '  function reportSize() {',
+      '    var h = measure();',
+      '    if (h > 0) post("slot.metrics", { height: Math.min(h + 24, 4096) });',
+      '  }',
+      '  var seq = 0;',
+      '  var pending = new Map();',
+      '  function request(type, payload, timeoutMs) {',
+      '    return new Promise(function (resolve, reject) {',
+      '      var id = "s" + (++seq);',
+      '      var timer = setTimeout(function () { pending.delete(id); reject(new Error("slot host request timed out")); }, timeoutMs || 15000);',
+      '      pending.set(id, { resolve: resolve, reject: reject, timer: timer });',
+      '      post(type, payload, { id: id });',
+      '    });',
+      '  }',
+      '  window.addEventListener("message", function (event) {',
+      '    if (event.source !== parent) return;',
+      '    var d = event.data;',
+      '    if (!d || d.v !== 2 || d.channel !== "isekai-wrp" || d.surfaceId !== boot.surfaceId || d.nonce !== boot.nonce) return;',
+      '    if (d.type === "runtime.ping") { post("runtime.pong", {}); return; }',
+      '    if (d.type === "host.result") {',
+      '      var p = pending.get(d.replyTo);',
+      '      if (!p) return;',
+      '      pending.delete(d.replyTo);',
+      '      clearTimeout(p.timer);',
+      '      var pl = d.payload || {};',
+      '      if (pl.ok) p.resolve(pl.result); else p.reject(Object.assign(new Error((pl.error && pl.error.message) || "slot host request failed"), { code: pl.error && pl.error.code }));',
+      '      return;',
+      '    }',
+      '    if (d.type === "runtime.dispose") {',
+      '      pending.forEach(function (p) { clearTimeout(p.timer); p.reject(new Error("slot disposed")); });',
+      '      pending.clear();',
+      '      return;',
+      '    }',
+      '  });',
+      '  window.IsekaiSlot = Object.freeze({',
+      '    surfaceId: boot.surfaceId,',
+      '    resize: reportSize,',
+      '    storageGet: function (key) { return request("host.storage.get", { key: String(key) }).then(function (r) { return r && r.value; }); },',
+      '    storageSet: function (key, value) { return request("host.storage.set", { key: String(key), value: value }); }',
+      '  });',
+      '  function observe() {',
+      '    reportSize();',
+      '    try {',
+      '      if (window.ResizeObserver) new ResizeObserver(reportSize).observe(document.body);',
+      '      if (window.MutationObserver) new MutationObserver(reportSize).observe(document.body, { subtree: true, childList: true, characterData: true });',
+      '    } catch (e) { /* size reporting is best effort */ }',
+      '  }',
+      '  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", observe);',
+      '  else observe();',
+      '})();',
+    ].join('\n');
+  }
+
+  function mountSlot(sdk) {
+    if (typeof document === 'undefined') return null;
+    const boot = window.__ISEKAI_SLOT_BOOT__;
+    if (!isPlainObject(boot) || !boot.surfaceId || !boot.nonce) return null;
+    let seq = 0;
+    const pending = new Map();
+    const post = (type, payload, extra) => {
+      const msg = { v: 2, channel: 'isekai-wrp', type, surfaceId: boot.surfaceId, nonce: boot.nonce, payload: payload || {} };
+      if (extra && extra.id) msg.id = extra.id;
+      if (extra && extra.replyTo) msg.replyTo = extra.replyTo;
+      try { window.parent.postMessage(msg, '*'); } catch (e) { /* detached */ }
+    };
+    const request = (type, payload, timeoutMs) => new Promise((resolve, reject) => {
+      const id = 'r' + (++seq);
+      const timer = setTimeout(() => { pending.delete(id); reject(sdkError('RUNTIME_TIMEOUT', `${type} timed out`, true)); }, timeoutMs || LIMITS.requestTimeoutMs || 15000);
+      pending.set(id, { resolve, reject, timer });
+      post(type, payload, { id });
+    });
+    window.addEventListener('message', (event) => {
+      if (event.source !== window.parent) return;
+      const d = event.data;
+      if (!d || d.v !== 2 || d.channel !== 'isekai-wrp' || d.surfaceId !== boot.surfaceId || d.nonce !== boot.nonce) return;
+      if (d.type === 'runtime.init') {
+        // Plain ui/*.html widgets should not have to implement WRP handshake plumbing.
+        // The host-provided SDK client acknowledges init, then the widget only renders.
+        if (d.id && boot.worldId) post('runtime.ready', {
+          worldId: boot.worldId, runtimeVersion: 'slot-1.0.0', saveSchemaVersion: 1,
+          capabilities: { custom: true, checkpoint: false, storage: false, network: false },
+        }, { replyTo: d.id });
+        return;
+      }
+      if (d.type === 'runtime.ping') { post('runtime.pong', {}); return; }
+      if (d.type === 'host.result') {
+        const p = pending.get(d.replyTo);
+        if (!p) return;
+        pending.delete(d.replyTo);
+        clearTimeout(p.timer);
+        const pl = d.payload || {};
+        if (pl.ok) p.resolve(pl.result);
+        else p.reject(sdkError((pl.error && pl.error.code) || 'RUNTIME_PROTOCOL_ERROR', (pl.error && pl.error.message) || 'slot host request failed', !!(pl.error && pl.error.retryable)));
+        return;
+      }
+      if (d.type === 'runtime.dispose') {
+        for (const [, p] of pending) { clearTimeout(p.timer); try { p.reject(sdkError('RUNTIME_DISPOSED', 'slot was disposed', false)); } catch (e) { /* ignore */ } }
+        pending.clear();
+      }
+    });
+    const ctx = {
+      info: cloneJson(boot),
+      surfaceId: boot.surfaceId,
+      nonce: boot.nonce,
+      resize: () => {
+        const b = document.body;
+        const h = b ? Math.max(b.scrollHeight, b.offsetHeight, document.documentElement.scrollHeight || 0) : 0;
+        if (h > 0) post('slot.metrics', { height: Math.min(h + 24, 4096) });
+        return h;
+      },
+      storageGet: async (key) => {
+        if (!SLOT_STORAGE_KEY_RE.test(String(key))) throw sdkError('PLUGIN_STORAGE_INVALID', 'invalid slot storage key', false);
+        const r = await request('host.storage.get', { key: String(key) });
+        return r ? r.value : null;
+      },
+      storageSet: async (key, value) => {
+        if (!SLOT_STORAGE_KEY_RE.test(String(key))) throw sdkError('PLUGIN_STORAGE_INVALID', 'invalid slot storage key', false);
+        return request('host.storage.set', { key: String(key), value: value === undefined ? null : value });
+      },
+      notify: (text) => request('host.notify', { text: safeSlotText(text, SLOT_TEXT_LIMITS.body) }),
+      close: () => { post('run.exit', { reason: 'home' }); return true; },
+    };
+    // Plain package HTML widgets use this small host-owned bridge (the same shape as
+    // slotBootstrapSource) for geometry updates, scoped storage and host notifications.
+    try {
+      window.IsekaiSlot = Object.freeze({
+        surfaceId: ctx.surfaceId,
+        resize: ctx.resize,
+        storageGet: ctx.storageGet,
+        storageSet: ctx.storageSet,
+        notify: ctx.notify,
+        close: ctx.close,
+      });
+    } catch (e) { /* frozen window in a hostile widget: SDK ctx still works */ }
+    return ctx;
+  }
+
   class WorldRuntimeClient {
     constructor(config) {
       this.config = config || {};
@@ -200,6 +372,7 @@
       if (this.disposed) return;
       if (d.type === 'runtime.init') { this._onInit(d); return; }
       if (!this.initialized) return;
+      if (d.type === 'runtime.ping') { this._post('runtime.pong', {}); return; }
       if (d.type === 'host.result') { this._onHostResult(d); return; }
       if (d.type === 'host.resize') {
         const p = d.payload || {};
@@ -632,6 +805,27 @@
       for (const key of Object.keys(attrBonuses)) if (session && Object.prototype.hasOwnProperty.call(session.attrs, key)) session.attrs[key] = Math.trunc(Number(session.attrs[key]) || 0) + Math.trunc(Number(attrBonuses[key]) || 0);
       for (const id of selectedTalentIds) if (session && typeof session.addTalentId === 'function') session.addTalentId(id);
     }
+    /**
+     * Declarative talent records: package talents resolve by id; host/bond ids keep the
+     * chosen display name. The compact kernel's addTalentId only matches skills.talents,
+     * so this map restores real names in FinishSummary after refresh as well.
+     */
+    function declarativeTalentRecords() {
+      const pool = Array.isArray(payload.talents) ? payload.talents : [];
+      const byId = new Map(pool.filter((t) => t && Number.isFinite(Number(t.id))).map((t) => [Number(t.id), t]));
+      const out = [];
+      const seen = new Set();
+      for (const id of selectedTalentIds) {
+        const n = Number(id);
+        if (!Number.isFinite(n) || n < 1 || seen.has(n)) continue;
+        seen.add(n);
+        const hit = byId.get(n);
+        if (hit) { out.push(Object.assign({}, hit)); continue; }
+        const chosen = chosenTalents.find((t) => Number(t.id) === n);
+        if (chosen) out.push({ id: n, name: chosen.name });
+      }
+      return out;
+    }
     function view(ctx, phase) {
       const currentReason = session && session.current && eventReasons.get(String(session.current.id));
       if (session && session.finished && currentReason) session.reason = currentReason;
@@ -649,7 +843,15 @@
     }
     function serialize() {
       if (!session) return { version: 1, stage: 'setup', seed, rootId, setupStep, setupTalents: setupTalents.slice(), chosenTalents: chosenTalents.slice(), propertyRows: propertyRows.map((r) => Object.assign({}, r)), attrBonuses: Object.assign({}, attrBonuses) };
-      const run = session.toRunState(config.worldId || '', rootId);
+      // Declarative custom endings live in the package's event rows; ask the kernel for a
+      // terminal snapshot only when this Session has actually ended, so mid-run saves and
+      // the compact-row restore path stay byte-for-byte unchanged.
+      const run = session.toRunState(config.worldId || '', rootId,
+        session.finished ? { finished: true } : undefined);
+      // The compact kernel restore only rebuilds `reason` from extras; declarative
+      // worlds carry per-event custom ending texts, so map the final event's text.
+      const currentReason = session.finished && session.current ? eventReasons.get(String(session.current.id)) : null;
+      if (currentReason && run.extras) run.extras.reason = currentReason;
       return Object.assign({ version: 1, stage: 'run', seed, rootId }, run);
     }
     function restoreSnapshot(snapshot, ctx) {
@@ -667,7 +869,10 @@
         return;
       }
       ensureWorld();
-      session = new EngineCore.Session(world, { talents: chosenTalents.map((t) => Object.assign({}, t)) }, seed || 1);
+      // Declarative sessions keep the selected talent records so the terminal summary and
+      // resumed death screen still show names (the compact kernel's restore re-adds ids
+      // against skills.talents only).
+      session = new EngineCore.Session(world, { talents: declarativeTalentRecords() }, seed || 1);
       const restored = session.restoreRunState(Object.assign({}, snapshot, { kind: 'plugin', world: config.worldId || '' }));
       if (!restored) throw sdkError('RUN_RESTORE_FAILED', 'declarative world could not restore this snapshot', false);
       ctx.restored = true;
@@ -689,7 +894,9 @@
           return { view: setupView(ctx), snapshot: serialize() };
         }
         if (!chosenTalents.length) refreshTalents(ctx);
-        session = new EngineCore.Session(world, { talents: chosenTalents.slice() }, seed || 1);
+        // Declarative sessions keep the package's talent records so custom-ending runs
+        // report real names in FinishSummary both live and after a refresh restore.
+        session = new EngineCore.Session(world, { talents: declarativeTalentRecords() }, seed || 1);
         applySetup();
         session.start(rootId);
         return result(ctx);
@@ -775,6 +982,9 @@
     defineWorld,
     defineDeclarativeWorld,
     __boot: boot,
+    __slotBootstrapSource: slotBootstrapSource,
+    /** M5 UI-slot surface helper (host srcdoc loads this SDK then runs it). */
+    mountSlot: () => mountSlot(sdk),
     engine: kernel && kernel.engine || window.Isekai || null,
     runtime: kernel && kernel.runtime || window.IsekaiWorldRuntime || null,
     kernel: kernel || null,

@@ -2,7 +2,7 @@
 
 > ADR-0112。E1 是**内核接口化**：把默认规则收口为不可替换的 `base` 机制，并提供经典脚本可调用的机制注册表 / 世界级钩子。
 > 默认世界（`magic` / `xiuxian` / 内容型世界）不声明 `mechanics` 时仍走 `base`，行为与原实现逐字节等价（`EXPECTED_ENGINE_DIGEST` 不变）。
-> E2 已支持自定义属性/资源/HUD（见 `docs/ENGINE-ATTRIBUTES.md`）；E3 机制脚本加载见 `docs/ENGINE-SCRIPTS.md`；E4 插件声明式 EventPack 见 `docs/PLUGIN-EVENTPACK.md`。不可信插件仍不能注册机制；机制钩子需由经典脚本在构造 `World` 前注册。
+> E2 已支持自定义属性/资源/HUD（见 `docs/ENGINE-ATTRIBUTES.md`）；E3 机制脚本加载见 `docs/ENGINE-SCRIPTS.md`；第三方世界/界面走 `docs/PLUGIN-WORLDS.md` 的 v2 扩展平台。不可信插件仍不能注册机制；机制钩子需由经典脚本在构造 `World` 前注册；旧 EventPack 已退役归档。
 
 ## 1. 注册表 API（`window.IsekaiCore` / `window.Mechanics` 等价）
 
@@ -85,4 +85,4 @@ const unregister = Isekai.registerMechanics('my_world_rules', {
 - 无 `mechanics` 的世界：`new World(payload).mechanics.id === 'base'`，`base.hooks` 为空，所有路径与 E1 前相同；`tools/test_core_equivalence.mjs` 的 40 个种子 `EXPECTED_ENGINE_DIGEST` 未变化。
 - `tools/test_engine_mechanics.mjs`（fast gate step `engine-mechanics`）覆盖注册校验、`base` 不可替换、各钩子语义（含 `base()` 委托/覆盖）、属性重排/改名、内联机制、世界配置合并、`onRestore`、未知机制报错。
 - `tools/test_content_world.py` 覆盖世界包 `mechanics` 字段校验及 payload/registry 透传，并继续验证内置三世界重建字节一致。
-- 后续路线：E2 数据驱动自定义属性/资源/HUD 已完成（`docs/ENGINE-ATTRIBUTES.md`，ADR-0113）；E3 机制脚本加载与版本/权限边界已完成（`docs/ENGINE-SCRIPTS.md`，ADR-0114）；E4 插件 EventPack 注入已完成（`docs/PLUGIN-EVENTPACK.md`，ADR-0115）。
+- 后续路线：E2 数据驱动自定义属性/资源/HUD 已完成（`docs/ENGINE-ATTRIBUTES.md`，ADR-0113）；E3 机制脚本加载与版本/权限边界已完成（`docs/ENGINE-SCRIPTS.md`，ADR-0114）；旧 E4 EventPack 已由 ADR-0125 退役，由现行 [PLUGIN-WORLDS.md](PLUGIN-WORLDS.md) 的 v2 沙箱世界与 UI Slot 取代。

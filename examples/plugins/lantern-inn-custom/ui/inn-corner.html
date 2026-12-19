@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>纸灯客栈近况</title>
+<style>
+  .inn-corner h3 { margin: 0 0 6px; font-size: 14px; color: #ffe2a8; }
+  .inn-corner p { margin: 0; font-size: 12px; line-height: 1.7; color: #ece3d0; }
+  .inn-corner .muted { color: #9a93b8; }
+  .inn-corner button { margin-top: 8px; padding: 5px 10px; border-radius: 999px; cursor: pointer; font-size: 12px;
+    border: 1px solid rgba(227,184,115,.45); background: rgba(58,49,88,.9); color: #f7efdf; }
+</style>
+</head>
+<body>
+<div class="inn-corner">
+  <h3>纸灯客栈 · 近况</h3>
+  <p id="inn-note" class="muted">正在读取客栈账本……</p>
+  <button id="inn-greet" type="button">向柜台打招呼</button>
+</div>
+<script>
+(function () {
+  var note = document.getElementById('inn-note');
+  var greet = document.getElementById('inn-greet');
+  function render(data) {
+    if (!data || typeof data !== 'object') { note.textContent = '客栈还没有记账（先去住一晚吧）。'; return; }
+    note.textContent = '第 ' + data.day + ' 天 · 金币 ' + data.coins + ' · 纸灯 ' + data.lamps + '（' + (data.note || '经营中') + '）';
+  }
+  if (window.IsekaiSlot && window.IsekaiSlot.storageGet) {
+    window.IsekaiSlot.storageGet('innCorner').then(render, function () { render(null); });
+    greet.addEventListener('click', function () {
+      window.IsekaiSlot.notify('柜台方向你点了点头。').then(function () {
+        note.textContent = (note.textContent || '') + ' · 已问候';
+      }, function () {});
+    });
+  } else {
+    note.textContent = '槽位运行时未就绪。';
+    greet.disabled = true;
+  }
+})();
+</script>
+</body>
+</html>

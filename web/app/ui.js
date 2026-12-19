@@ -25,7 +25,8 @@
   }
 
   function create(options) {
-    const state = (options && options.state) || {};
+    const opts = options || {};
+    const state = opts.state || {};
     let audioUnlocked = false;
 
     /* ---------------- 音频 ---------------- */
@@ -172,6 +173,10 @@
       }
       window.scrollTo(0, 0);
       if (SFX) SFX.bgm(bgmFor(id));
+      // ADR-0125 M5：屏幕切换后通知扩展槽位（宿主锚点属于不同 screen）。
+      if (typeof opts.onScreenChange === 'function') {
+        try { opts.onScreenChange(id); } catch (e) { /* slot observer must not break navigation */ }
+      }
     }
 
     /** 主菜单「进入转生」与通用返回按钮（data-back） */

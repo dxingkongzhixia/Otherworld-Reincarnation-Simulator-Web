@@ -308,6 +308,68 @@ async function main() {
     /* ================= 2. custom example ================= */
     await importAndEnable(lanternPath, 'example.lantern');
     await page.waitForFunction(() => window.IsekaiWorldDirectory.pluginEntries().length === 2, { timeout: 10000 });
+    // ---- M5 UI slot: home.panel renders the package's ui/*.html widget ----
+    await page.waitForFunction(() => document.querySelector('#screen-home.active'), { timeout: 10000 });
+    const homeSlot = await waitUntil(async () => {
+      const handle = await page.$('#screen-home.active [data-isekai-slot="home.panel"] iframe[data-plugin-id="example.lantern"]');
+      if (!handle) return false;
+      const candidate = await handle.contentFrame();
+      if (!candidate) return false;
+      try {
+        const text = await candidate.$eval('#inn-note', (el) => el.textContent);
+        return /客栈还没有记账/.test(text) ? candidate : false;
+      } catch (e) { return false; }
+    }, 'home slot rendered package HTML');
+    await page.evaluate(() => {
+      const anchor = document.querySelector('#screen-home.active [data-isekai-slot="home.panel"]');
+      if (anchor && anchor.scrollIntoView) anchor.scrollIntoView({ block: 'center' });
+    });
+    const slotBox = await page.evaluate(() => {
+      const anchor = document.querySelector('#screen-home.active [data-isekai-slot="home.panel"]');
+      const iframe = anchor.querySelector('iframe[data-plugin-id="example.lantern"]');
+      const a = anchor.getBoundingClientRect(), f = iframe.getBoundingClientRect();
+      const toggle = document.querySelector('#isekai-extension-toggle');
+      return {
+        sandbox: iframe.getAttribute('sandbox'),
+        top: f.top, bottom: f.bottom, left: f.left, right: f.right,
+        aw: a.width, ah: a.height, fw: f.width, fh: f.height,
+        vw: window.innerWidth, vh: window.innerHeight,
+        insideAnchor: f.left >= a.left - 1 && f.right <= a.right + 1 && f.top >= a.top - 1 && f.bottom <= a.bottom + 1,
+        toggleZ: toggle ? Number(getComputedStyle(toggle).zIndex) || 0 : 0,
+      };
+    });
+    assert.equal(slotBox.sandbox, 'allow-scripts', 'slot iframe uses the same opaque-origin sandbox');
+    assert.equal(slotBox.insideAnchor, true, 'slot iframe is constrained to its host anchor');
+    assert.ok(slotBox.fw > 200 && slotBox.fh >= 120, 'slot iframe has visible host-owned geometry');
+    assert.ok(slotBox.top >= 0 && slotBox.bottom <= slotBox.vh + 1, 'scrolled home.panel widget stays within the viewport');
+    assert.ok(slotBox.toggleZ > 5, 'extension chrome sits above slot widget layers');
+    // The slot runtime is a real opaque-origin iframe; parent DOM/localStorage/Store stay unreachable.
+    const slotIso = await homeSlot.evaluate(() => {
+      const probe = (fn) => { try { return 'value:' + String(fn()); } catch (e) { return 'blocked:' + e.name; } };
+      return {
+        origin: String(window.origin),
+        parentDocument: probe(() => window.parent.document.body.innerHTML),
+        parentStore: probe(() => window.parent.Store),
+        parentLocalStorage: probe(() => window.parent.localStorage),
+        ownLocalStorage: probe(() => { window.localStorage.setItem('slotProbe', '1'); return 'OPEN'; }),
+      };
+    });
+    assert.equal(slotIso.origin, 'null');
+    assert.match(slotIso.parentDocument, /blocked|undefined/);
+    assert.match(slotIso.parentStore, /blocked|undefined/);
+    assert.match(slotIso.parentLocalStorage, /blocked|undefined/);
+    assert.notEqual(slotIso.ownLocalStorage, 'value:OPEN');
+    await page.click('#isekai-extension-toggle');
+    await page.waitForFunction(() => !document.querySelector('#isekai-extension-panel').hidden, { timeout: 5000 });
+    const panelOverSlot = await page.evaluate(() => {
+      const panel = document.querySelector('#isekai-extension-panel');
+      const r = panel.getBoundingClientRect();
+      const hit = document.elementFromPoint(Math.min(innerWidth - 2, r.left + 20), Math.min(innerHeight - 2, r.top + 20));
+      return { panelZ: Number(getComputedStyle(panel).zIndex) || 0, hitInsidePanel: !!(hit && panel.contains(hit)) };
+    });
+    assert.ok(panelOverSlot.panelZ > 5 && panelOverSlot.hitInsidePanel, 'host extension panel covers the slot, never the reverse');
+    await closePanelIfOpen();
+    console.log('PASS M5 slot: home.panel widget renders sandboxed package HTML inside the host anchor; opaque origin + host chrome isolation');
     await enterWorldScreen();
     await page.waitForSelector(`#screen-world .world-card[data-world="${lanternId}"]`, { timeout: 10000 });
     await page.click(`#screen-world .world-card[data-world="${lanternId}"]`);
@@ -545,6 +607,24 @@ async function main() {
     await waitFrameText(frame, '#inn-stats', /第 2 天 · 金币 11 · 纸灯 1/, 'restored after reinstall');
     console.log('PASS uninstall/reinstall: 未安装 resume state shown, run preserved, reinstall + enable restores the same snapshot');
 
+    // M5: revoking ui:slots removes only the widgets; the plugin world remains enabled/playable.
+    await page.evaluate(async () => {
+      const lib = window.__isekaiExtensions.library;
+      const plugin = await lib.getPlugin('example.lantern');
+      await lib.grantPermissions('example.lantern', (plugin.grantedPermissions || []).filter((p) => p !== 'ui:slots'));
+    });
+    await waitUntil(async () => page.evaluate(() =>
+      !document.querySelector('iframe[data-plugin-id="example.lantern"][data-isekai-slot]')), 'slot widgets removed after ui:slots revoke');
+    const afterRevoke = await page.evaluate(() => ({
+      slots: document.querySelectorAll('iframe[data-plugin-id="example.lantern"][data-isekai-slot]').length,
+      enabled: window.IsekaiWorldDirectory.pluginEntries().some((e) => e.pluginId === 'example.lantern' && e.available),
+      run: !!(window.Store && window.Store.snapshot && window.Store.snapshot.activeRun),
+    }));
+    assert.equal(afterRevoke.slots, 0, 'no slot iframe mounts without granted ui:slots');
+    assert.equal(afterRevoke.enabled, true, 'revoking ui:slots does not disable the plugin world');
+    assert.equal(afterRevoke.run, true, 'revoking ui:slots does not delete the active run');
+    console.log('PASS M5 slot permission: revoking ui:slots removes widgets while the plugin world and activeRun stay intact');
+
     assert.deepEqual(errors, [], 'unexpected page errors: ' + errors.join(' | '));
     console.log('PASS M3 plugin world browser E2E');
     if (warnings.length) console.log('WARNINGS (non-fatal): ' + warnings.slice(0, 5).join(' | '));
@@ -566,6 +646,10 @@ async function main() {
           iframes: Array.from(document.querySelectorAll('iframe')).map((f) => ({ id: f.id, sandbox: f.getAttribute('sandbox'), world: f.getAttribute('data-world-id'), parent: f.parentNode && f.parentNode.id })),
           dir: window.IsekaiWorldDirectory ? window.IsekaiWorldDirectory.pluginEntries().map((e) => ({ id: e.id, available: e.available, flow: e.flow, uiMode: e.uiMode, reason: e.unavailableReason })) : null,
           notice: (document.getElementById('isekai-plugin-notify-region') || {}).textContent || '',
+          slotHost: !!window.__isekaiSlotHost,
+          slotSurfaces: window.__isekaiSlotHost ? window.__isekaiSlotHost.surfaces().map((s) => ({ sid: s.surfaceId, state: s.state, errors: s.errors.slice(-3) })) : null,
+          slotAnchors: window.__isekaiSlotHost ? Array.from(window.__isekaiSlotHost.anchors.keys()) : null,
+          slotResolved: window.__isekaiSlotHost ? !!window.__isekaiSlotHost.resolveAnchor('home.panel') : null,
         };
       });
       console.log('DEBUG STATE:', JSON.stringify(dbg));

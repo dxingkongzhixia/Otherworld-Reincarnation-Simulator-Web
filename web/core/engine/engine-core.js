@@ -1206,6 +1206,8 @@ class Session {
   finish(reason) {
     this.finished = true;
     this.reason = reason || '';
+    // Declarative custom endings map the final event's text onto `reason`; keep it even
+    // if a later checkpoint re-enters finish() without an argument.
     this.notifyHook('onFinish', this.reason);
   }
 
@@ -1214,13 +1216,27 @@ class Session {
    * 引擎负责 save + extras 的完整约定，应用层不再自行拼装 extras。
    * 默认世界（无机制状态）输出结构与旧 AppRunState.buildRun 完全一致。
    */
-  toRunState(worldKey, rootId) {
+  toRunState(worldKey, rootId, opts) {
+    const options = opts || {};
+    const save = this.toSaveData();
     const extras = {
       talentIds: Array.from(this.talentIds),
       consumed: Array.from(this.consumed),
       eventsPlayed: this.eventsPlayed,
       history: this.history.slice(-80),
     };
+    // ADR-0125 M5 terminal checkpoint: only a caller that explicitly asks for a finished
+    // snapshot (LocalCoreRuntime.serializeTerminal / SDK declarative serialize after an
+    // ended event) gets extras.reason recorded. Normal in-progress saves never see it —
+    // the classic engine ends via proceed() without persisting — so old runs, behaviour
+    // and all baseline digests stay byte-for-byte identical.
+    if (options.finished) {
+      extras.finished = true;
+      extras.reason = String(this.reason || '');
+      // Host-facing snapshot keeps PlayerSaveData semantics truthful: an ended life is
+      // stored with ended=true even though Session.finish() itself stays unchanged.
+      save.ended = true;
+    }
     if (this.mechanicsState && Object.keys(this.mechanicsState).length) {
       extras.mechanicsState = JSON.parse(JSON.stringify(this.mechanicsState));
     }
@@ -1228,7 +1244,7 @@ class Session {
       world: worldKey,
       rootId,
       seed: this.seed,
-      save: this.toSaveData(),
+      save,
       extras,
     };
   }
@@ -1245,6 +1261,8 @@ class Session {
       history: extras.history || [],
       eventsPlayed: extras.eventsPlayed || 0,
     };
+    if (extras.finished === true) next.finished = true;
+    if (typeof extras.reason === 'string') next.reason = extras.reason;
     if (extras.mechanicsState && typeof extras.mechanicsState === 'object' && !Array.isArray(extras.mechanicsState)) {
       next.mechanicsState = extras.mechanicsState;
     }
@@ -1321,8 +1339,13 @@ class Session {
     }
     this.site = toInt(save.site, 0);
     this.profession = toInt(save.profession, 0);
-    this.finished = false;
-    this.reason = '';
+    // ADR-0125 M5 terminal checkpoint: only snapshots the host explicitly wrote as
+    // finished (serializeTerminal / declarative custom endings) restore into an ended
+    // Session with their reason text. Every historical save — including old activeRuns
+    // whose current event happens to be type 1/2 — restores exactly like before, so
+    // baseline digests and legacy behaviour stay untouched.
+    this.finished = extras.finished === true;
+    this.reason = this.finished && typeof extras.reason === 'string' ? extras.reason : '';
     this.lastDeltaText = '';
     this.consumed = new Set((extras.consumed || []).map(String));
     this.current = this.world.get(save.eventId);

@@ -74,6 +74,13 @@
     'host.metaSummary',
     'host.talentPool',
     'host.bondTalentIds',
+    // M5 slot surface: widget geometry reports as its own type so world run.update keeps
+    // the frozen view/snapshot/summary contract exactly.
+    'slot.metrics',
+    // M5 heartbeat: host pings a live surface; the SDK slot bootstrap answers pong on the
+    // same envelope checks as every other WRP message.
+    'runtime.ping',
+    'runtime.pong',
   ]);
 
   const contract = {

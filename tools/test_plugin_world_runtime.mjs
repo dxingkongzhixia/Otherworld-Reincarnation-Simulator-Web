@@ -95,7 +95,7 @@ function findById(root, id) {
 function loadHost() {
   const hostWindow = createMessageTarget();
   const ctx = {
-    window: hostWindow, console, setTimeout, clearTimeout,
+    window: hostWindow, console, setTimeout, clearTimeout, setInterval, clearInterval,
     URL, URLSearchParams, TextEncoder, TextDecoder,
     crypto: globalThis.crypto, AbortController, fetch: (...args) => fetch(...args),
   };
@@ -355,7 +355,7 @@ function makeLoopback(options) {
   assert.match(loop.record.notifications[0], /钟楼/);
   assert.equal(loop.record.storage.lastFinish.year, 19);
   assert.deepEqual(loop.sandboxLogs, []);
-  assert.equal(loop.runtime.errors.length, 0);
+  assert.equal(loop.runtime.errors.length, 0, JSON.stringify(loop.runtime.errors));
   await loop.runtime.dispose();
   // restore from the mid-run snapshot in a fresh runtime
   const restored = makeLoopback({

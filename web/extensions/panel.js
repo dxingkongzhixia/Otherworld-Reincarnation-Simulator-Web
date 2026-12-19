@@ -166,6 +166,20 @@
         ? summary.package.worlds.map((w) => `${w.entry.name}（${w.worldId} · ${w.entry.runtime ? 'runtime' : 'data'} · ${w.entry.flow || 'standard'}/${w.entry.uiMode || 'host'}）`).join('；')
         : '';
       if (worldsText) card.appendChild(el('div', { className: 'isekai-plugin-worlds' }, '世界：' + worldsText));
+      // ADR-0125 M5：显示该包贡献的宿主 UI 槽位（含 SDK 兼容判定）。
+      const uiList = manifest && Array.isArray(manifest.ui) ? manifest.ui : [];
+      if (uiList.length) {
+        const Ext = window.IsekaiExtensionContract;
+        const sdkVer = (Ext && Ext.defaultSdkVersion) || '2.0.0';
+        const parts = uiList.map((item) => {
+          let blocked = false;
+          try {
+            if (item.minSdkVersion && Ext && typeof Ext.compareSemver === 'function' && Ext.compareSemver(item.minSdkVersion, sdkVer) > 0) blocked = true;
+          } catch (e) { blocked = true; }
+          return `${item.title || item.id}→${item.slot}${blocked ? '（需 SDK ≥' + item.minSdkVersion + '，暂不挂载）' : ''}`;
+        });
+        card.appendChild(el('div', { className: 'isekai-plugin-worlds' }, '界面槽位：' + parts.join('；')));
+      }
       const actions = el('div', { className: 'isekai-plugin-actions' });
       if (!plugin.enabled) {
         const enable = el('button', { type: 'button', className: 'isekai-ext-btn primary', dataset: { action: 'enable' } }, '启用');

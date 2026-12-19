@@ -86,13 +86,13 @@ isekai-rebirth-simulator\
 
 ## 机制脚本加载与权限边界（E3 · ADR-0114）
 
-世界包 `mechanics` 可声明 `script`（仅 `mechanics/<name>.js`，对应 `web/mechanics/<name>.js`）与 `minVersion`；`IsekaiMechanicsLoader` 在选择世界/续玩前按白名单加载经典脚本并校验注册 id/版本，`tools/simulate.mjs` 对机制世界同样自动加载。机制脚本是随 `web/` 分发的一方可信代码；不可信插件仍在 sandbox iframe 内，E3 不开放插件注册机制（EventPack 注入留待 E4）。详见 [docs/ENGINE-SCRIPTS.md](docs/ENGINE-SCRIPTS.md)。
+世界包 `mechanics` 可声明 `script`（仅 `mechanics/<name>.js`，对应 `web/mechanics/<name>.js`）与 `minVersion`；`IsekaiMechanicsLoader` 在选择世界/续玩前按白名单加载经典脚本并校验注册 id/版本，`tools/simulate.mjs` 对机制世界同样自动加载。机制脚本是随 `web/` 分发的一方可信代码；不可信插件仍在 sandbox iframe 内，E3 不开放插件注册机制；旧 EventPack 已随旧插件平台退役。详见 [docs/ENGINE-SCRIPTS.md](docs/ENGINE-SCRIPTS.md)。
 
-## 插件世界与扩展平台（ADR-0125 · M0–M4已完成）
+## 插件世界与扩展平台（ADR-0125 · M0–M5已完成）
 
-新平台按 ADR-0125 实施：E5 引擎运行时化（`WorldRuntime` / `StateView`）+ 沙箱世界运行时（iframe/WRP v2）+ `PluginLibrary` / `WorldDirectory` / v2 插件包。**M0–M4 已完成**：契约与护栏、`LocalCoreRuntime`/SDK内核 bundle、ZIP包库/目录/管理面板、SandboxWorldRuntime/standard/custom舞台/pluginRun checkpoint续玩结算，以及 **M4 Declarative World**：`declarative-world.schema.json`、无 JS ZIP导入语义校验、iframe内 `sdk.flow.createEventFlow()`官方事件运行时、标准天赋→属性→游玩→结算链路和“潮汐港”示例。实现进度、限制/错误码、旧插件退役清单与验证命令见 [docs/PLUGIN-WORLDS.md](docs/PLUGIN-WORLDS.md)；M5（UI slots、heartbeat/crash/network redirect hardening、upgrade/rollback security matrix与文档收尾）尚未实现。旧插件平台（v1 manifest / EventPack / 旧 `plugin_state` / 旧源码库）整体退役、不兼容不迁移，旧 `test_plugin_*.mjs`已删除并从门禁摘除。
+新平台按 ADR-0125 实施：E5 引擎运行时化（`WorldRuntime` / `StateView`）+ 沙箱世界运行时（iframe/WRP v2）+ `PluginLibrary` / `WorldDirectory` / v2 插件包。**M0–M5 已完成**：契约与护栏、`LocalCoreRuntime`/SDK内核 bundle、ZIP包库/目录/管理面板、SandboxWorldRuntime/standard/custom舞台/pluginRun checkpoint续玩结算、**M4 Declarative World**（`declarative-world.schema.json`、无 JS ZIP导入语义校验、iframe内 `sdk.flow.createEventFlow()`官方事件运行时、标准天赋→属性→游玩→结算链路和“潮汐港”示例），以及 **M5 UI Slot 与加固**（`slot-host.js` + `home.panel`/`world.afterList`/`play.sidebar`/`death.afterSummary` 锚点、独立 opaque-origin 小部件、心跳/崩溃降级、网络重定向拒绝、升级/回滚权限矩阵、终局 checkpoint 可重试恢复）。实现进度、限制/错误码、旧插件退役清单与验证命令见 [docs/PLUGIN-WORLDS.md](docs/PLUGIN-WORLDS.md)。旧插件平台整体退役、不兼容不迁移，实现/入口/测试已移除。
 
-> 旧文档 [docs/PLUGIN-EVENTPACK.md](docs/PLUGIN-EVENTPACK.md) 仅作历史参考（已废弃）。
+> 旧文档 [docs/archive/PLUGIN-EVENTPACK.md](docs/archive/PLUGIN-EVENTPACK.md) 仅作历史参考（已归档并标注退役）。
 
 ## 事件设计器（Event Studio · ADR-0116）
 
@@ -110,8 +110,8 @@ isekai-rebirth-simulator\
 | 改造引擎 / 注册机制钩子（E1） | [ENGINE-MECHANICS.md](docs/ENGINE-MECHANICS.md) |
 | 自定义属性 / 资源 / HUD（E2） | [ENGINE-ATTRIBUTES.md](docs/ENGINE-ATTRIBUTES.md) |
 | 机制脚本加载 / 版本与权限边界（E3） | [ENGINE-SCRIPTS.md](docs/ENGINE-SCRIPTS.md) |
-| 插件世界/扩展平台（ADR-0125 · M0–M4 已完成） | [PLUGIN-WORLDS.md](docs/PLUGIN-WORLDS.md) |
-| 旧插件声明式事件包（E4，已废弃） | [PLUGIN-EVENTPACK.md](docs/PLUGIN-EVENTPACK.md) |
+| 插件世界/扩展平台（ADR-0125 · M0–M5 已完成） | [PLUGIN-WORLDS.md](docs/PLUGIN-WORLDS.md) |
+| 旧插件声明式事件包（E4，已归档退役） | [archive/PLUGIN-EVENTPACK.md](docs/archive/PLUGIN-EVENTPACK.md) |
 | 事件设计器 / 可视化编辑事件 | [EVENT-DESIGNER.md](docs/EVENT-DESIGNER.md) |
 | 存档格式 / v6 数据模型 | [SAVE-FORMAT.md](docs/SAVE-FORMAT.md) |
 | 跑测试 / 门禁 | [TESTING.md](docs/TESTING.md) |
@@ -124,8 +124,8 @@ isekai-rebirth-simulator\
 ## 快速命令
 
 ```powershell
-node tools/check.mjs --json          # fast 总门禁（选中 40 步：35 pass / 5 skip；2026-12-19 M0–M4完成实测 ok=true）
-node tools/check.mjs --all --json    # 全量门禁（选中 65 步：60 pass / 5 skip，含浏览器/hosted；实测 ok=true）
+node tools/check.mjs --json          # fast 总门禁（选中 41 步：36 pass / 5 skip；2026-12-19 M0–M5 完成实测 ok=true）
+node tools/check.mjs --all --json    # 全量门禁（选中 66 步：61 pass / 5 skip，含浏览器/hosted；实测 ok=true）
 node tools/simulate.mjs 60           # 引擎无头模拟（120 世）
 node tools/e2e.mjs xiuxian           # 主流程 E2E（真实 Chrome）
 node tools/e2e_meta.mjs              # 灵魂强化 / 灵魂羁绊

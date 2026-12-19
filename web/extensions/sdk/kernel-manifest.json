@@ -5,13 +5,13 @@
   "sdkVersion": "2.0.0",
   "apiVersion": 2,
   "entry": "isekai-engine-v1.js",
-  "bundleSha256": "79db2131d4f0981270bbbfa75abe256df2af50713151d3a8c760fb8627ea25a9",
-  "bundleBytes": 77209,
+  "bundleSha256": "bc2a36d8798ce57b0df8d814df20d0e9f129886ea70abfc839ae2fb0febf0998",
+  "bundleBytes": 80252,
   "sources": [
     {
       "path": "web/core/engine/engine-core.js",
-      "sha256": "751cc33b11f5b9d94672040d98e32462e7ae46b5822dba088f6955d91e4d558e",
-      "bytes": 54699
+      "sha256": "af4b87c16464b5eda6ff0f955de3645741b4b013b66b4dfaba2d6760c1cfa224",
+      "bytes": 56271
     },
     {
       "path": "web/core/engine/engine-entry.js",
@@ -20,13 +20,13 @@
     },
     {
       "path": "web/core/engine/runtime-contract.js",
-      "sha256": "6a3d1f2d8482325edabb41d139dddee4f29fb9926ed2e8ec34a689c8f604da1f",
-      "bytes": 3291
+      "sha256": "891499eeb201000fe9952eba818a027a4c2f9dd7f72e5e1321d2d6d05810ecf3",
+      "bytes": 3646
     },
     {
       "path": "web/core/engine/runtime.js",
-      "sha256": "94635f7bea95d92bb7927bddbab8ef70963c780a7ea108833119316f7894e457",
-      "bytes": 17801
+      "sha256": "9d30dd0527738f795ac6ec803a86fa7296714b4ed1915f1994c46d9bbb078b8a",
+      "bytes": 18917
     }
   ]
 }

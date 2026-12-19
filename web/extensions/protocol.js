@@ -544,6 +544,17 @@
       if (!has(msg, 'id')) return t + ' requires id';
       return checkKeys(p, [], [], t + '.payload');
     }
+    if (t === 'runtime.pong') {
+      if (has(msg, 'id') || has(msg, 'replyTo')) return 'runtime.pong is a liveness notification and must not carry id/replyTo';
+      return checkKeys(p, [], [], 'runtime.pong.payload');
+    }
+    if (t === 'slot.metrics') {
+      if (has(msg, 'id') || has(msg, 'replyTo')) return 'slot.metrics is a geometry notification and must not carry id/replyTo';
+      let e = checkKeys(p, ['height', 'width'], ['height'], 'slot.metrics.payload'); if (e) return e;
+      e = checkInt(p.height, 'slot.metrics.payload.height', 1, 4096); if (e) return e;
+      if (has(p, 'width')) { e = checkInt(p.width, 'slot.metrics.payload.width', 1, 8192); if (e) return e; }
+      return null;
+    }
     return 'message type is not valid from the runtime: ' + t;
   }
 
@@ -594,6 +605,10 @@
       if (has(msg, 'id')) return 'host.visibility must not carry id';
       e = checkKeys(p, ['visible'], ['visible'], 'host.visibility.payload'); if (e) return e;
       return checkBool(p.visible, 'host.visibility.payload.visible');
+    }
+    if (t === 'runtime.ping') {
+      if (has(msg, 'id') || has(msg, 'replyTo')) return 'runtime.ping is a liveness notification and must not carry id/replyTo';
+      return checkKeys(p, [], [], 'runtime.ping.payload');
     }
     return 'message type is not valid from the host: ' + t;
   }

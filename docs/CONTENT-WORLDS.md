@@ -150,4 +150,4 @@ overlay 应用顺序：`remove`（必须存在于当前事件）→ `add`（id �
 - 机制接口（E1，ADR-0112）：世界包可选 `mechanics` 引用 + 经典脚本 `Isekai.registerMechanics` 钩子层已就绪（见 `docs/ENGINE-MECHANICS.md`）。
 - 机制脚本加载（E3，ADR-0114）：世界包 `mechanics.script` + `minVersion`，文件放在 `web/mechanics/<name>.js`，加载器在 `new World` 前按白名单加载并校验；`tools/simulate.mjs` 同步加载（见 `docs/ENGINE-SCRIPTS.md`）。
 - 数据驱动属性/资源/HUD（E2，ADR-0113）：世界包可选 `attributes/resources/property/hud` + 事件通用 `effects/resourceEffects/gates/resourceGates`，属性页与 HUD 自动按声明渲染（见 `docs/ENGINE-ATTRIBUTES.md`）。
-- 引擎与插件扩展：E3 机制脚本加载与权限边界见 `docs/ENGINE-SCRIPTS.md`（ADR-0114），E4 插件声明式 EventPack 见 `docs/PLUGIN-EVENTPACK.md`（ADR-0115）；世界专属原版级皮肤仍属后续。
+- 引擎与插件扩展：E3 机制脚本加载与权限边界见 `docs/ENGINE-SCRIPTS.md`（ADR-0114）；第三方玩法/界面走 `docs/PLUGIN-WORLDS.md` 的 v2 沙箱世界与 UI Slot（旧 EventPack 已随 ADR-0125 退役，历史见 `docs/archive/PLUGIN-EVENTPACK.md`）；世界专属原版级皮肤仍属后续。
