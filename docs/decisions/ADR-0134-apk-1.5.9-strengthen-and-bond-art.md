@@ -32,7 +32,7 @@
 
 - 按 1.5.9 报告核对后，**不改** `Meta.upgradeOnce`、`Meta.addPoint`、`Meta.resetPoints`、`Meta.sendGift` 与核心经验公式；`while` 在实际余额下与 1.5.9 的「每次最多升一级」等价，保持 dig​est 不变。
 - 不新增广告三倍、广告重置、机缘服务器参数；这些仍只在 ADR-0133 的差异清单中记录。强化页使用 `UndateExpUi_3`（无广告角标）而不是 `_2`。
-- **资源仍不入库**：本 ADR 只提交 HTML/JS/CSS/文档/版本号；1.5.9 新贴图放在本地 `web/assets/l159/`（独立命名空间），不改写 `resource-manifest.json` 已登记的 0.1.0 资源文件（旧文件已恢复为 manifest 摘要，`restore_assets.py --verify` 通过）。部署时必须把 `web/assets/l159/` 一并复制到静态根，否则线上仍只会使用旧资源；仓库 clone/CI 缺新图时会退回 `html:not(.ui-art-ready)` 与旧版主题，仍可玩。
+- **资源仍不入库**：本 ADR 只提交 HTML/JS/CSS/文档/版本号；1.5.9 新贴图放在本地 `web/assets/l159/`（独立命名空间），不改写 `resource-manifest.json` 已登记的 0.1.0 资源文件（旧文件已恢复为 manifest 摘要，`restore_assets.py --verify` 通过）。部署时必须把 `web/assets/l159/` 一并复制到静态根，否则线上/干净 clone 虽能打开页面，但新的图片按钮、徽章和心形会缺图；先同步 `l159` 素材再刷新，不能依赖旧 manifest 的 0.1.0 图替代。
 
 ## 验证
 
@@ -48,5 +48,5 @@
 ## 已知限制
 
 - 1.5.9 的 `bailuozu` / `bailuozhu_dian` 新 Spine 图集与骨架没有移植；当前仍使用原 0.1.0 骨架/动画。立绘舞台背景与角色选择、信息卡、礼物图标已换 1.5.9。
-- 新素材未上传 relay，资源恢复链仍只认识旧 manifest；在没有新素材的干净 clone 里页面会退回无图主题。线上部署同样需要额外同步素材。
+- 新素材未上传 relay，资源恢复链仍只认识旧 manifest；仓库 clone/CI 缺 `web/assets/l159/` 时不能完整显示本次美术，线上部署同样需要额外同步素材。后续若要进 CI/relay，须先把 `web/assets/l159/` 上传并按 ADR-0080 的约定重建 manifest。
 - 旧 `ui_textures.py` 的 157 张映射保持原样未扩展；本次新增文件以 `docs/LATEST-APK-1.5.9-REVERSE.md §8` 的说明和本地 `web/assets/l159/` 为准。
