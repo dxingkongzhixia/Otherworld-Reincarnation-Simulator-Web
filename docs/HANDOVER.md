@@ -5,7 +5,38 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
-> **最新交接（2026-12-19 晚，M5 后：临时部署 + UI/资源/浏览器缓存修复，ADR-0126～0130）**
+> **最新交接（2026-12-19 深夜：hosted 多标签旧 CSRF 写入 403 自愈，ADR-0131）**
+>
+> **现在在哪**
+> - 工作目录 `D:\dshWork\isekai-rebirth-simulator-web`；实现提交 `bbbb663` 已推送 `origin/main`，本交接随后单独提交并推送。
+> - 本轮接着上一条交接的“观察项”做了：同一 hosted 会话出现 `GET /event-stats` 200 后 `PUT /checkpoint` 403。根因是多标签共享 HttpOnly cookie jar，但各自内存里的 CSRF token 不同步：标签 A 带 CSRF 做完整 refresh 后 cookie 中的 access/refresh/CSRF 全轮换，标签 B 的 access cookie 仍有效（所以 GET 仍 200），可内存里的 `csrfToken` 还是旧值，写请求被服务端 `_guard_csrf` 以 403 `CSRF_FAILED` 拒绝。
+> - 修复只改 hosted 客户端 `web/adapters/store/remote-sqlite-store.js`，服务端 CSRF 语义不变；新增 `docs/decisions/ADR-0131-csrf-write-self-heal.md`。
+>
+> **1. 当前行为与代码规则（下会话必须知道）**
+> - cookie 模式的写请求（非 GET/HEAD，包括 JSON 的 `_request` 和原始二进制的 `_requestRaw` / import preview）收到 `CSRF_FAILED` 时调用 `_recoverCsrf()` 并重放原请求：同一 body、同一 `requestId`，每个请求最多自愈 2 次。
+> - `_recoverCsrf()` **首选 `GET /auth/session`**（access cookie 仍有效时直接返回当前 `csrfToken`，不旋转任何 cookie；这避免自举 refresh 换 access cookie 导致并发在途请求额外 401/403）。只有 GET 报 `AUTH_REQUIRED` / `AUTH_EXPIRED` 时才回落到无 CSRF 的 `POST /auth/refresh`（access-only 自举，不轮换 refresh/CSRF）。不要改回“先无 CSRF refresh”作为首选，否则并发写会多出一次 refresh 403；虽然也能自愈，但噪声和竞态窗口更大。
+> - 同一适配器并发多个 403 写共享 `_csrfRecovery` 单飞：一次令牌同步、各自重放。跨标签仍各自同步（cookie jar 共享，内存不共享）。
+> - 服务端仍严格拒绝缺失/错误 CSRF；`_guard_csrf` 在 `_write_replay` / `store.dispatch` 之前执行，被拒请求无副作用，重放安全。不要通过把 token 写 localStorage、放宽服务端校验、或改成 bearer 来“修”这个问题。
+> - 本地 `LocalSqliteStore`、bearer 模式、服务端 policy 均未改。`_requestRaw` 的 AUTH 过期自动续期仍沿既有行为（本轮只补 CSRF，不扩展到 raw 的 401 refresh）。
+> - 改了 `remote-sqlite-store.js`，`web/index.html` 全部 61 个本地 JS/CSS 的 `?v=` 已从 `20261219-7` 统一 bump 到 **`20261219-8`**；以后继续遵守 ADR-0130。
+>
+> **2. 验证**
+> - `node tools/test_remote_store.mjs` → **PASS**：共享 jar 的兄弟标签页完整 refresh 后，另一适配器写请求自愈；断言 access/refresh cookie 都未被恢复动作重命、CSRF 取到新值、revision 6→7 只增一次、unExperience=61；第二轮 `previewImport(exportBundle)` 原始 POST 成功；再移除 access cookie，`_recoverCsrf()` 从 GET session 401 回落到无 CSRF refresh 成功，写入 revision 7→8、unExperience=62。
+> - `node tools/test_hosted_browser.mjs` → **PASS**（真实 Chrome + `file://` + hosted API）：B 的过期 CSRF checkpoint 自愈成功（revision 5→6、unExperience 87，仅一次 `/auth/session` 读取）；第二轮旋转后 A 的并发两个旧 token 投票共享一次 `/auth/session` 读取并都成功。`refreshStatuses=[200,200]` 仅为两次刻意旋转；新增预期控制台 403 噪声 3 条（一次 checkpoint、两次并发投票），无其他错误。
+> - 全量门禁 `node tools/check.mjs --all --json`：**ok=true，66 步，61 pass / 5 skip**；报告 `_tmp/check/check-2026-12-19_14-55-24-262/report.json`。5 个 skip 仍为缺 `source/*.apk` 的 reverse 步骤。fast 与三个 digest（`61a4dd4c…` / `036b51e2…` / `b2ff63d9…`）未受此客户端修复影响。
+> - `python tools/repo_guard.py --staged` → PASS（6 个提交文件）。
+>
+> **3. 未做 / 下一步**
+> - **尚未部署到临时 hosted 站**：本会话没有 SSH 凭据（按上一条交接需重新确认），线上仍是旧静态脚本。部署只需把 `web/index.html` 与 `web/adapters/store/remote-sqlite-store.js` 上传到 `/opt/isekai/web/...`（服务端没改，不需要重启 API）；上传后线上强制刷新即可拿到 `?v=20261219-8`，可再验一次多标签 A refresh → B checkpoint 成功。
+> - 字体/音频持久离线缓存、完整 PWA 离线启动仍未做（与上条交接相同）；临时站仍无自动备份/CI-CD。
+> - 没有强制下一里程碑；不要重开旧 EventPack。若用户再报 hosted 403/存档未确认，先看控制台失败请求是 `CSRF_FAILED` 还是认证类，并确认线上 `remote-sqlite-store.js?v=20261219-8` 已生效。
+>
+> **4. 下会话开头**
+> 1. 读 `D:\dshWork\AGENTS.md` → 项目 `AGENTS.md` → 本交接 → ADR-0131。
+> 2. 跑 `git status -sb; git log -5 --oneline`，确认工作区干净且包含 `bbbb663` 及本交接提交。
+> 3. 回归：`node tools/test_remote_store.mjs`、`node tools/test_hosted_browser.mjs`、需要全量时 `node tools/check.mjs --all --json`。
+
+> **此前交接（2026-12-19 晚，M5 后：临时部署 + UI/资源/浏览器缓存修复，ADR-0126～0130）**
 >
 > **现在在哪**
 > - 工作目录 `D:\dshWork\isekai-rebirth-simulator-web`；`main...origin/main` 对齐，工作区干净；最新提交 `af43915`。
@@ -26,7 +57,7 @@
 > - 天赋选择页的 CSS 独立于属性页预览：**不要用 `:is()` 或 `:where()` 合并 `#screen-talents` 与 `#screen-attrs .talents-preview` 的规则**。`:is()` 会抬高稀有度背景优先级盖掉 `Border_selsected`；`:where()` 会压低天赋页单行规则优先级，导致 `.talent-desc` 变块级两行（本轮已发生并修复）。`test_screen_adaptation` 已锁定“天赋选择页 `.talent-desc` 必须 inline、行高单行；属性页卡片为 2 列 `DIV`、Border_n 背景、不可交互；属性点未分完按钮 disabled”。
 > - 游玩美术（ADR-0128）：`IsekaiResources.preloadWorldArt(world)` 预热 `xiuxian`/`magic`；`play.js` 选世界与恢复时启动预热，`show('play')` 前 `await waitForWorldArt(worldKey)`（最多 8s）；清单同时包含 `assets/ai-hq/*` 与 `assets/*` 两层。`UI_ART_ASSETS` 已含 `Border_1..4.png` 和 `Border_selsected.png`，`ui-art-ready` 会等它们与其它公共 UI 贴图、字体；新增公共关键贴图时补进这个数组，否则首屏可能出现短暂无美术。
 > - 浏览器资源持久化（ADR-0129）：`web/sw.js` 只在同目录 http(s) scope 接管 `assets/**` 与 `data/spine.js` 的 GET（无 Range、非音频）；cache-first，Cache Storage 名 `isekai-assets-<assetVersion>`，默认 `v1`；activate 删除旧 `isekai-assets-*` 并 `clients.claim`。`resource-loader.js` 在 http/https 注册 SW、`navigator.storage.persist()` 尽力申请持久化、在接管后补暖 SW 接管前已加载的资源（250ms/1800ms）。音频、HTML、应用 JS/CSS、API **不进** SW 缓存；这是素材持久缓存，不是完整 PWA 离线启动。浏览器清站点数据/无痕关闭/配额驱逐仍会清缓存。换素材需 bump `assetVersion`（query/meta/`__ISEKAI_ASSET_SOURCES__.version`）；`isekai-assets-v1` 当前由首访/游玩素材共享。
-> - 应用脚本缓存（ADR-0130）：`web/index.html` 所有 61 个本地 JS/CSS 引用统一带 `?v=20261219-7`；**以后改任何被 `index.html` 引用的 JS/CSS（含 `style.css`、`resource-loader.js`、`app/*`、vendor）都要把所有 `?v=` 同步 bump**，否则浏览器 HTTP 缓存可能继续执行旧脚本（与服务 Worker 无关）。`test_core_equivalence`/`test_m0_baseline` 的加载断言已允许 `?v=`。`web/sw.js` 只按 pathname 匹配 `data/spine.js`，带 query 仍会缓存。
+> - 应用脚本缓存（ADR-0130）：当时 `web/index.html` 所有 61 个本地 JS/CSS 引用统一带 `?v=20261219-7`（现已由 ADR-0131 bump 到 `20261219-8`，见顶部）；**以后改任何被 `index.html` 引用的 JS/CSS（含 `style.css`、`resource-loader.js`、`app/*`、vendor）都要把所有 `?v=` 同步 bump**，否则浏览器 HTTP 缓存可能继续执行旧脚本（与服务 Worker 无关）。`test_core_equivalence`/`test_m0_baseline` 的加载断言已允许 `?v=`。`web/sw.js` 只按 pathname 匹配 `data/spine.js`，带 query 仍会缓存。
 > - 测试稳定性：`test_restoration_play_ui.mjs` 已加 `ui-art-ready` 等待与点击 `#btn-again` 后等 `screen-home`（旧固定 sleep 曾造成全量门禁偶发失败）；`test_resource_cache_protocols.mjs` 新增 `runPersistentAssetCacheCheck`（首次 cache、reload 71/71 从 SW、离线 fetch、cache 版本），并在 finally `closeAllConnections` + 2s 上限避免测试挂死。
 >
 > **3. 验证（本轮最后一次全量统计）**
@@ -49,7 +80,7 @@
 
 > **历史交接：2026-12-19 M5 完成时（ADR-0125：M0–M5 全部完成）**
 >
-> 以下为 M5 完成时快照；最新状态与规则以本页顶部“最新交接”和 ADR-0126～0130 为准。
+> 以下为 M5 完成时快照；最新状态与规则以本页顶部各条交接和 ADR-0126～0131 为准。
 
 > **新会话怎么开始**
 > 1. 工作目录 `D:\dshWork\isekai-rebirth-simulator-web`；依次读 `D:\dshWork\AGENTS.md` → 项目 `AGENTS.md` → 本交接 → `docs/PLUGIN-WORLDS.md`（契约/限制/错误码/API/测试命令总入口）；需要决策背景时读 `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`。
