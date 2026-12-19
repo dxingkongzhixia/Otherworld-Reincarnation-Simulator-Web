@@ -105,6 +105,8 @@ try {
   await sleep(100);
   await page.click('#btn-attrs-ok');
   await sleep(300);
+  const startBalance = await page.evaluate(() => window.Meta.data.unExperience);
+  assert.equal(startBalance, 100, 'entering the first life tops up a zero balance to 100 (PropertyController.enter_life)');
 
   const deadline = Date.now() + 90000;
   let clicks = 0;
@@ -128,6 +130,73 @@ try {
     await sleep(30);
   }
   if ((await active()) !== 'screen-death') throw new Error('did not reach death screen');
+
+  // 正式版 1.0+ 的结算灵元：按本局经历事件数回馈，随 recordLife 原子入账并显示在死亡页。
+  await page.waitForFunction(() => {
+    const el = document.getElementById('death-reward');
+    return el && /已入账/.test(el.textContent || '');
+  }, { timeout: 15000 });
+  const settled = await page.evaluate(async () => {
+    const snap = await window.__localStore.loadSnapshot();
+    const lives = await window.__localStore.listLives();
+    const summary = document.getElementById('death-summary').innerText;
+    const m = summary.match(/经历事件\s*(\d+)\s*条/);
+    return {
+      rewardText: (document.getElementById('death-reward').textContent || '').trim(),
+      events: Number(m && m[1]) || 0,
+      profileUnExperience: snap.profile.unExperience,
+      memoryUnExperience: window.Meta.data.unExperience,
+      lifeExpGain: lives[0] && lives[0].expGain,
+      lifeEventsPlayed: lives[0] && lives[0].eventsPlayed,
+      activeRun: snap.activeRun,
+    };
+  });
+  assert.ok(settled.events >= 8, 'test life should have enough events to reach soul level 2');
+  assert.equal(settled.rewardText, `获得灵元 +${settled.events}（已入账）`);
+  assert.equal(settled.profileUnExperience, startBalance + settled.events,
+    'settlement reward is persisted into profile.unExperience together with recordLife');
+  assert.equal(settled.memoryUnExperience, startBalance + settled.events);
+  assert.equal(settled.lifeExpGain, settled.events, 'life history expGain records the same reward');
+  assert.equal(settled.lifeEventsPlayed, settled.events);
+  assert.equal(settled.activeRun, null);
+
+  // The reward must make soul strengthening progress: hold/click absorbs 1 per call at Lv1;
+  // reaching Lv2 grants one permanent attribute point and it can be allocated and saved.
+  const soul = await page.evaluate(async () => {
+    const before = {
+      level: window.Meta.data.level,
+      unExperience: window.Meta.data.unExperience,
+      useProgressExp: window.Meta.data.useProgressExp,
+      attribute: window.Meta.data.attribute,
+      powerAtt: window.Meta.data.powerAtt,
+    };
+    let ups = 0;
+    for (let i = 0; i < 500 && window.Meta.data.attribute < 1; i++) ups += window.Meta.upgradeOnce();
+    const earned = window.Meta.data.attribute;
+    const allocated = window.Meta.addPoint('powerAtt');
+    await window.Store.flush();
+    const snap = await window.__localStore.loadSnapshot();
+    return {
+      before, ups, earned, allocated,
+      after: {
+        level: window.Meta.data.level, attribute: window.Meta.data.attribute,
+        powerAtt: window.Meta.data.powerAtt, unExperience: window.Meta.data.unExperience,
+      },
+      saved: {
+        level: snap.profile.level, attribute: snap.profile.attribute,
+        powerAtt: snap.profile.powerAtt, unExperience: snap.profile.unExperience,
+      },
+    };
+  });
+  assert.ok(soul.ups >= 1 && soul.earned === 1, 'settlement reward must allow at least one soul level-up');
+  assert.equal(soul.allocated, true);
+  assert.equal(soul.after.level, 2);
+  assert.equal(soul.after.powerAtt, soul.before.powerAtt + 1);
+  assert.equal(soul.after.attribute, 0);
+  assert.equal(soul.saved.level, soul.after.level);
+  assert.equal(soul.saved.powerAtt, soul.after.powerAtt);
+  assert.equal(soul.saved.attribute, 0);
+  assert.equal(soul.saved.unExperience, soul.after.unExperience);
 
   // 原版一世结束不发经验雨；这里显式创建一条待收集记录来覆盖 v4 持久化。
   await page.evaluate(() => {
@@ -170,7 +239,7 @@ try {
   assert.equal(result.v1RunStatus, 404, 'removed v1 /api/run endpoint must be 404');
   assert.equal(errors.length, 0, errors.join(' | '));
 
-  console.log(`events=${clicks} choices=${choices} lives=${result.lives}`);
+  console.log(`events=${clicks} choices=${choices} lives=${result.lives} reward=${settled.events} soulLevel=${soul.after.level} powerAtt=${soul.after.powerAtt}`);
   console.log('LOCAL E2E PASS');
 } finally {
   if (browser) await browser.close();

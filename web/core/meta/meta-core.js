@@ -253,6 +253,22 @@
     /* ---------- 灵魂强化 ---------- */
     levelExp() { return expForLevel(this.data.level); },
 
+    /**
+     * 一局结算灵元（元灵点数）。
+     *
+     * 提供的 0.1.0 APK 是早期构建：PlayingController.finish_life/show_end 不写
+     * PlayerSaveData，正常流程也没有 localAwardNumber 的写入点。正式版 1.0+
+     * 的结算界面则明确显示「获得灵元」；玩家的复现记录与官方说明一致——
+     * 结算数额随一局经历/点击的事件数增长（刷 10 次事件就比没刷多），
+     * 且实测截图中 86 条事件对应 86 点。网页版据此按“每经历一条事件
+     * 回馈 1 点灵元”结算；这是依据正式版表现做的补全，不是 0.1.0 二进制里
+     * 直接读到的公式。
+     */
+    lifeReward(eventsPlayed) {
+      const n = Math.trunc(Number(eventsPlayed) || 0);
+      return n > 0 ? n : 0;
+    },
+
     /** upgrade_once 的等价实现，返回实际升级次数 */
     upgradeOnce() {
       const d = this.data;

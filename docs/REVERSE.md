@@ -1729,3 +1729,56 @@ python tools\rev_m3_evidence.py --research D:\dshWork\isekai-rebirth-simulator -
 - `tools/test_screen_adaptation.mjs` 用 CDP `Emulation.setSafeAreaInsetsOverride` 注入 safe-area
   （393×852 top47/bottom34、844×390 left/right21），断言 `--safe-top` 等 computed 值来自真实
   `env(safe-area-inset-*)`，测试 **137/137 PASS**。真实 iOS/Android 系统 UI 显隐仍待真机烟测。
+
+---
+
+## 26. 2026-12-19 正式版 1.5.9 对照：结算灵元、灵魂强化与机缘（ADR-0133）
+
+> 起因：实机发现一局结束无灵元、灵魂强化停在 68 灵元 / 32/108。提供的 0.1.0 APK
+> 是早期构建，不能单独解释正式版；另在公开镜像取官方 1.5.9
+> （`com.DefaultCompany.RebirthWorld`，versionName 1.5.9，MD5 `1bb2e28aa6e31525e05600b88bb86431`，
+> 98,841,914 字节）做只读对照。该 APK、dump 与临时脚本只在 `_tmp`，不入库。
+
+### 26.1 0.1.0（提供的 APK）
+
+- `PlayingController.finish_life`（`0xA86B54`）只防重入、取当前事件 type 后尾调
+  `DeathAnimator.play` 或 `show_end`；`show_end`（`0xA887EC`）只 `AudioManager.back` +
+  显示 end_view + SetAsLastSibling。不写 `PlayerSaveData`。
+- 全代码扫描 `PlayerDataStore.load/save`（`0xA7C438/0xA7C6A0`）的 BL/B 调用点共 26 处：
+  PlayingController 不在其中。`localAwardNumber(+0x54)` 唯一写入是调试
+  `SoulStrengthenController.debug_trigger_rain`（`0xA97BC8`，20–29 颗）。
+- 结论：0.1.0 正常流程确实没有结算灵元和自动经验雨。
+
+### 26.2 正式版 1.5.9（符号重建后）
+
+- **结算奖励弹窗** `ModlUI`：`LeftBtnListener`（`0x1291C6C`）解析显示值 `_contentValue(0x40)`
+  到 `_newValue(0x48)`，读取 `GameMgr.playerSaveData.unExperience(+0x24)`，加奖励写回并
+  `LocalDataMgr.SavePlayerData`（`0x12B8114`）；`RightBtnListener`（`0x12913BC`）先播激励广告，
+  成功后同样把奖励值加到 `unExperience` 并保存。奖励弹窗由 `PlayingUI` 在游戏流程中打开。
+- **强化** `ExperienceUI.UpgradeBtn`（`0x1282918`）：`upgradeProgressExp(this+0x60)` 在
+  `OnEnable` 用 `Utility.GetAllExperience(level)`（`0x124CCEC`）算出；由指令序列可还原
+  `GetAllExperience = (5L+3)L+100`。点击消耗 `floor(levelExp/100)`（`<100` 取 1），吸收到
+  `useProgressExp`；够本级后 `UpdateProgressExp`（`0x1282D9C`）只升 1 级、`attribute+1`、
+  重算下一级经验，写回余数并保存。每次点击最多 1 级（旧网页 while 在正常余额下等价）。
+- **机缘气泡** `ExperienceUI`：`RefreshAward`（`0x1281B70`）读 `localAwardNumber`，按 1–4 秒
+  间隔生成；`FireAwardBtn`（`0x12836F0`）在 `PlayingUI.RanderList` 满足
+  `playEventNumber > awardData.triggerNum && awardFrequency < awardData.frequency` 时重置计数、
+  `localAwardNumber=Random.Range(20,30)`、设置 `jiyuanTips`。气泡基础值：白球约
+  `5*level + floor(wAwardPro*levelExp/100)`，金球约 `levelExp*gAwardPro/(level+gAwardPro)`，
+  再在 `base ± floor(levelExp/100)` 随机；金球点击先弹广告（`AwardAdvCallBack` 才入账）。
+  参数来自服务器下发的 `RedEnvelopeRainSaveData{triggerNum(+0x10),wAwardPro(+0x14),
+  gAwardPro(+0x18),frequency(+0x1C)}`（`LoadingPageUI.RedBagHttpPostData` 解析）；
+  `AwardUpExp` 把奖励分段加到 `PlayerSaveData.unExperience(+0x24)`。
+- 网上资料印证：官方游戏简介称每局结束回馈元灵点数、每级给 1 点永久属性点；v1.0.0 结算截图
+  「获得灵元：86点 / 单倍领取 / 三倍领取」；2021–2022 玩家实测结算数随「过程中点击/经历事件
+  次数」增长；TapTap 1.3.4 起有「机缘」气泡（约每周 14 次、最高约当前等级升 20 级所需灵元）。
+
+### 26.3 网页落点
+
+- `Meta.lifeReward(eventsPlayed)`：核心世界每条经历事件回馈 1 点灵元（依据正式版说明、截图
+  86 条=86 点与玩家实测的补全规则，不是 0.1.0 二进制直接公式）。
+- `play.js` 在核心 `recordLife` 时把 `expGain=reward` 与 `profile.unExperience=base+reward`
+  同次提交；成功后更新内存、失败不扣也不重复发；插件世界 `expGain=0`。
+- 死亡页 `#death-reward`：保存中显示待入账，成功后显示「获得灵元 +N（已入账）」。
+- 未接：广告单倍/三倍（无广告 SDK）、机缘气泡与服务器 `awardData` 配置（后续可选，无广告单机
+  规则需另立 ADR）。经验雨旧逻辑与 `awardRain` 契约不变。

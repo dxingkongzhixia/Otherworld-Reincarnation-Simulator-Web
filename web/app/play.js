@@ -2142,6 +2142,24 @@
       state.deathAnim = null;
     }
 
+    function deathRewardText(amount, status) {
+      const n = Math.max(0, Math.trunc(Number(amount) || 0));
+      if (!n) return '';
+      return status === 'credited'
+        ? `获得灵元 +${n}（已入账）`
+        : `本局灵元 +${n}（结算保存后入账）`;
+    }
+
+    function setDeathRewardStatus(amount, status) {
+      const text = deathRewardText(amount, status);
+      if (deathView) {
+        deathView.update({ rewardText: text });
+        return;
+      }
+      const el = $('#death-reward');
+      if (el) el.textContent = text;
+    }
+
     /**
      * PlayingController.finish_life -> DeathAnimator.play(age, win, callback)。
      * 反汇编：win = 当前事件 type == 2；lose 2.8s / win 4.2s（0x377510 两档），
@@ -2185,6 +2203,10 @@
       const year = Number(view.year) || 0;
       const eventsPlayed = Number(view.eventsPlayed) || 0;
       const seed = terminal && terminal.seed !== undefined ? terminal.seed : '';
+      // 正式版结算的灵元回馈（按本局经历事件数）；插件世界保留 expGain=0，不套核心奖励。
+      const reward = !isPluginRuntime(state.runtime) && Meta && Meta.data && typeof Meta.lifeReward === 'function'
+        ? Meta.lifeReward(eventsPlayed) : 0;
+      const rewardText = deathRewardText(reward, 'pending');
       const summaryText = (terminal && terminal.summaryText) || [
         lastContent,
         `享年 ${year} 岁（${reason}）`,
@@ -2204,6 +2226,7 @@
           talents,
           eventsPlayed,
           seed,
+          rewardText,
           shareStatus: '',
         });
       } else {
@@ -2213,6 +2236,8 @@
           <p>${escapeHtml(attrText)}</p>
           <p>天赋：<b>${escapeHtml(talents)}</b></p>
           <p>经历事件 <b>${eventsPlayed}</b> 条 · 种子 ${escapeHtml(String(seed))}</p>`;
+        const rewardEl = $('#death-reward');
+        if (rewardEl) rewardEl.textContent = rewardText;
         const shareStatus = $('#death-share-status');
         if (shareStatus) shareStatus.textContent = '';
       }
@@ -2245,14 +2270,17 @@
       terminalFinishFailed = false;
       const runtime = state.runtime;
       const plugin = isPluginRuntime(runtime);
-      // 反汇编确认：PlayingController.finish_life/show_end 不发经验，
-      // localAwardNumber 只有调试入口 debug_trigger_rain 会写入 20–29；
-      // 因此一世结束不自动创建经验雨，lifeRecord 的 expGain 保持 0。
+      // 提供的 0.1.0 APK 中 PlayingController.finish_life/show_end 不发经验雨，
+      // localAwardNumber 也只有调试入口写入，所以一世结束仍不自动创建经验雨。
+      // 正式版 1.0+ 结算会回馈灵元（随经历事件数增长）；这里按 Meta.lifeReward
+      // 把本局灵元随 recordLife 一并入账，插件世界维持 expGain=0。
       // M5: the core path persists the ended run until recordLife commits
       // (persistTerminalRun below); the plugin path lets recordLife clear it atomically.
       const terminal = state.terminal || null;
       const worldKey = state.worldKey;
       const rootId = state.rootId;
+      const reward = plugin ? 0 : Meta.lifeReward(view && view.eventsPlayed);
+      let rewardCredit = null;
       const finish = async () => {
         if (!Store) return true;
         const record = AppRunState && AppRunState.lifeRecordFromView
@@ -2264,10 +2292,27 @@
           await Store.recordLife(record);
           return true;
         }
+        // 灵元与人生流水在同一次 recordLife 里提交：失败时内存余额不变，
+        // 重试仍从同一个旧余额 + 同一份确定性奖励计算，不会重复发。
+        if (record && reward > 0 && Meta && Meta.data) {
+          const base = Math.max(0, Math.trunc(Number(Meta.data.unExperience) || 0));
+          const balance = base + reward;
+          record.profile = Object.assign({}, Meta.data, { unExperience: balance });
+          record.expGain = reward;
+          rewardCredit = { reward, balance };
+        }
         if (Store.clearRun) {
           try { await Store.clearRun(); } catch (e) { /* 清 run 失败也要继续记人生流水 */ }
         }
-        if (record) await Store.recordLife(record);
+        if (record) {
+          const saved = await Store.recordLife(record);
+          if (rewardCredit && Meta && Meta.data) {
+            const savedProfile = saved && saved.snapshot && saved.snapshot.profile;
+            Meta.data.unExperience = savedProfile && Number.isFinite(Number(savedProfile.unExperience))
+              ? Math.max(0, Math.trunc(Number(savedProfile.unExperience)))
+              : rewardCredit.balance;
+          }
+        }
         return true;
       };
       let commitPromise;
@@ -2350,6 +2395,7 @@
           state.runSave = null;
           deferredTerminalRun = null;
           terminalFinishFailed = false;
+          if (rewardCredit) setDeathRewardStatus(rewardCredit.reward, 'credited');
           paintResume();
         }
       })();

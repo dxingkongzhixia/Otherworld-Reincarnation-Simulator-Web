@@ -54,7 +54,7 @@
    - `web/data/magic.js` / `xiuxian.js` / `talents.js` / `worlds.js` ← `tools/build_web_data.py`（读 `content/worlds/*.json` + overlay）
    - `web/data/meta-data.js` ← `tools/build_web_meta.py`
    - `web/data/spine.js` ← `tools/build_web_spine.py`
-4. **网页版保持经典脚本 + IIFE（无构建、无 ESM）**：本地入口已从 `file://` 双击改为 `start-local` 一键启动（ADR-0109），但仍不使用打包器/ES module，直接由 `serve.py` / Caddy 静态托管；`web/*.js` 新增文件继续用经典脚本 + IIFE。`web/index.html` 中本地 JS/CSS 引用统一带 `?v=YYYYMMDD-N`（当前 `20261219-9`）；改动这些脚本/样式后必须同步 bump 全部 `?v=`，否则浏览器 HTTP 缓存可能继续执行旧代码（SW 不缓存应用 JS/CSS）
+4. **网页版保持经典脚本 + IIFE（无构建、无 ESM）**：本地入口已从 `file://` 双击改为 `start-local` 一键启动（ADR-0109），但仍不使用打包器/ES module，直接由 `serve.py` / Caddy 静态托管；`web/*.js` 新增文件继续用经典脚本 + IIFE。`web/index.html` 中本地 JS/CSS 引用统一带 `?v=YYYYMMDD-N`（当前 `20261219-10`）；改动这些脚本/样式后必须同步 bump 全部 `?v=`，否则浏览器 HTTP 缓存可能继续执行旧代码（SW 不缓存应用 JS/CSS）
    - hosted 的写请求要过三道服务端闸：Origin/Referer 在允许集内（`ORIGIN_DENIED`）、凭证有效、
      且凭证是 cookie 时带匹配的 `X-CSRF-Token`（`CSRF_FAILED`）；`Content-Type` 必须是
      `application/json`（`CONTENT_TYPE_DENIED`，`/save/import/preview` 的存档二进制体除外）。
@@ -168,7 +168,7 @@ npm init -y; npm install puppeteer-core
 | 项 | 现状 |
 |---|---|
 | 存档载体 | 原版三个文件（`PlayerData.dat`/`friendship_save.json`/`isekai_save.json`，都是 JSON）；网页版只有两种模式：本地 `LocalSqliteStore`（`serve.py` 同源 RPC，SQLite 文件）与服务器 `RemoteSqliteStore`（hosted SQLite）；`save_state.data_json` + 关系型 `lives`/`life_events`/`event_votes`/`event_stats`；browser/IndexedDB、v1 localStorage 与 v4 已废弃 |
-| 经验来源 | 原版 `finish_life`/`show_end` 不直接发经验，`localAwardNumber` 只有调试入口写（`debug_trigger_rain` 20–29 颗）；网页版一世结束不自动发经验（`expGain=0`），经验雨由灵魂强化页/调试入口触发，逐球收集入账（ADR-0071/0073/0101） |
+| 经验/灵元来源 | 提供的 0.1.0 APK：`finish_life`/`show_end` 不直接发经验雨，`localAwardNumber` 只有调试入口写（`debug_trigger_rain` 20–29 颗）；正式版 1.0+ 每局结算回馈灵元，1.5.9 还有广告三倍与机缘气泡（ADR-0133 §26）。网页版核心世界按 `Meta.lifeReward(eventsPlayed)=eventsPlayed` 随 `recordLife` 入账 `unExperience`，并把同一数值写入 `life.expGain`，死亡页显示；经验雨仍不自动创建，逐球收集/调试能力保留（ADR-0071/0073/0101）。插件世界不套用核心奖励（`expGain=0`）。 |
 | 天赋数值字段 | 原版 `TalentData` 虽有八维字段，但当前 native 开局调用链只注册天赋 id，未发现消费；网页端现按 id 处理，不再直接加属性 |
 | 天赋 89–93 | ✅ 已接：`apply_talents` 阈值 5/15/20（SR）与 5/15（SSR），开局并进本局天赋 id 列表 |
 | 属性变化文案 | 结构与反汇编一致（`属性 力量+3，魅力-1`），前缀/分隔符两个字面量未静态解析 |

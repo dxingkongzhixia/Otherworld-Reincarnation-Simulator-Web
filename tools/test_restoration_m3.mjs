@@ -166,6 +166,30 @@ Meta.upgradeOnce();
 assert.equal(Meta.data.unExperience, 8, 'level 5 level_exp=240 -> gain 2');
 assert.equal(Meta.data.useProgressExp, 2);
 
+// 5b. 正式版结算灵元：按本局经历事件数回馈；余额可用于强化/升一级得属性点并永久分配。
+assert.equal(Meta.lifeReward(0), 0);
+assert.equal(Meta.lifeReward(-5), 0);
+assert.equal(Meta.lifeReward(86), 86, '86 条经历 -> 86 点灵元（正式版结算界面实测示例）');
+assert.equal(Meta.lifeReward('108'), 108);
+const rewardMeta = context();
+rewardMeta.load();
+rewardMeta.data.level = 1;
+rewardMeta.data.unExperience = 68;
+rewardMeta.data.useProgressExp = 32;
+rewardMeta.data.attribute = 0;
+const reward86 = rewardMeta.lifeReward(86);
+rewardMeta.data.unExperience += reward86;
+let rewardUps = 0;
+for (let i = 0; i < 200 && rewardMeta.data.attribute < 1; i++) rewardUps += rewardMeta.upgradeOnce();
+assert.equal(rewardMeta.data.level, 2, '68 + 86 = 154: 32/108 + 76 clicks reaches level 2');
+assert.equal(rewardMeta.data.unExperience, 78, '76 clicks at level 1 cost 1 each: 154 - 76 = 78 left');
+assert.equal(rewardMeta.data.useProgressExp, 0);
+assert.equal(rewardMeta.data.attribute, 1);
+assert.equal(rewardUps, 1);
+assert.equal(rewardMeta.addPoint('powerAtt'), true, 'level-up attribute point can be allocated permanently');
+assert.equal(rewardMeta.data.powerAtt, 1);
+assert.equal(rewardMeta.data.attribute, 0);
+
 /* ------------------------------------------------------------------ *
  * 6. M3 吸收 / 飞行 / 浮动 / AwardPulse 原版动效数值（ADR-0076）
  * 证据：docs/REVERSE.md §14；常量逐位来自反汇编/rodata/scene。

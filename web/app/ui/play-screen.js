@@ -74,6 +74,7 @@
         <p>天赋：<b>${String(props.talents || '无')}</b></p>
         <p>经历事件 <b>${String(props.eventsPlayed == null ? 0 : props.eventsPlayed)}</b> 条 · 种子 ${String(props.seed == null ? 0 : props.seed)}</p>
       </div>
+      <p class="death-reward" id="death-reward" role="status">${String(props.rewardText || '')}</p>
       <p class="death-share-status" id="death-share-status" role="status">${String(props.shareStatus || '')}</p>
       <div class="death-actions">
         <button class="btn" id="btn-share" type="button"
@@ -89,7 +90,8 @@
     const callbacks = handlers || {};
     const bound = { onShare: callbacks.onShare, onAgain: callbacks.onAgain };
     let stateProps = Object.assign({
-      lastContent: '', year: 0, reason: '终', attrText: '', talents: '无', eventsPlayed: 0, seed: 0, shareStatus: '',
+      lastContent: '', year: 0, reason: '终', attrText: '', talents: '无', eventsPlayed: 0, seed: 0,
+      rewardText: '', shareStatus: '',
     }, initialProps || {});
     function paint() {
       Preact.render(html`<${DeathScreen} ...${stateProps} ...${bound} />`, root);
