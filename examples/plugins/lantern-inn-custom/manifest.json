@@ -1,0 +1,22 @@
+{
+  "format": "isekai-plugin",
+  "apiVersion": 2,
+  "id": "example.lantern",
+  "name": "纸灯客栈扩展",
+  "description": "ADR-0125 M3 示例：flow=custom / uiMode=custom，在沙箱 iframe 内自绘界面并用 run.checkpoint / run.finish 推进。",
+  "version": "1.0.0",
+  "permissions": ["content:worlds", "world:runtime", "write:ui", "storage"],
+  "storage": { "quotaBytes": 8192 },
+  "worlds": [
+    {
+      "id": "lantern",
+      "name": "纸灯客栈",
+      "description": "经营一间只点纸灯的小客栈（自绘界面示例）",
+      "runtime": "runtime/lantern.js",
+      "flow": "custom",
+      "uiMode": "custom",
+      "randomSelectable": true,
+      "order": 20
+    }
+  ]
+}

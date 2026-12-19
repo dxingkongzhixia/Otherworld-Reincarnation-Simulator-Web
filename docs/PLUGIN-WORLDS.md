@@ -1,6 +1,6 @@
 # 插件世界与扩展平台（ADR-0125）—— M0 契约基线
 
-> 状态：**M0、M1、M2 已完成（2026-12-19）**。M0 固化契约/护栏；M1 交付 E5 `LocalCoreRuntime`/`StateView`（含 setup 视图）+ `play.js` 流程/呈现接入 + SDK 同源内核 bundle；**M2 交付**独立 `PluginLibrary`（IndexedDB/scope/ZIP 包校验/版本/权限/配额/storage）、`WorldDirectory`（core/content + 插件世界/动态世界卡/续玩缺失插件提示）与新扩展管理面板，并删除旧 `web/plugins/*` 与旧入口标签。**M3–M5 尚未实现**（下一步 M3：`SandboxWorldRuntime`/WRP/plugin-run 续玩结算/SDK alpha）。
+> 状态：**M0、M1、M2、M3 已完成（2026-12-19）**。M0 固化契约/护栏；M1 交付 E5 `LocalCoreRuntime`/`StateView`（含 setup 视图）+ `play.js` 流程/呈现接入 + SDK 同源内核 bundle；**M2 交付**独立 `PluginLibrary`（IndexedDB/scope/ZIP 包校验/版本/权限/配额/storage）、`WorldDirectory`（core/content + 插件世界/动态世界卡/续玩缺失插件提示）与新扩展管理面板，并删除旧 `web/plugins/*` 与旧入口标签；**M3 交付** `SandboxWorldRuntime` + WRP v2 主机（opaque-origin iframe、握手/限额/限频/超时/checkpoint ack/宿主服务权限门）、standard/custom 舞台（`#screen-plugin-world`）、`activeRun.pluginRun` 启动/续玩/结算/人生流水、SDK alpha（`web/extensions/sdk/isekai-world-sdk.js`）与 `examples/plugins/` 两个示例包。**M4–M5 尚未实现**（下一步 M4：Declarative World / `sdk.flow.createEventFlow`；M5：UI slots、心跳/崩溃加固与文档收尾）。
 > 本文是 ADR-0125 的落地契约/交接入口：引擎边界、manifest/package v2、WRP、plugin-run、默认限制、
 > 旧插件退役清单与验收护栏都在这里对齐。决策背景见
 > [ADR-0125](decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md)。
@@ -10,8 +10,8 @@
 - **core/content 世界**：宿主引擎 `World/Session` 直接执行的官方/内容世界。永远由 `LocalCoreRuntime` 承载，行为、RNG、`EXPECTED_ENGINE_DIGEST` 与旧核心存档不变。
 - **插件世界（plugin world）**：由 v2 插件包声明的世界，运行时在 `sandbox="allow-scripts"` 的不透明源 iframe 中。规范世界 id 只记 `px-...`，不伪装成宿主 payload。
 - **三种交付形态共用同一轨道**：
-  - Scripted World：作者提供 `runtime`（JS），自定义逻辑和/或界面。
-  - Declarative World：只提供 `data`（`worlds/*.json`），由官方 SDK 通用事件运行时执行，宿主标准 UI 渲染。
+- Scripted World：作者提供 `runtime`（JS），自定义逻辑和/或界面；M3 已支持 standard/custom。
+- Declarative World：只提供 `data`（`worlds/*.json`），由官方 SDK 通用事件运行时执行，宿主标准 UI 渲染；当前目录可见但不可启动，M4 接入。
   - UI Slot：插件向宿主既有页面贡献独立 iframe 小部件（M5 实现）。
 - **flow**：`standard`（宿主驱动命令、渲染 `StateView`）或 `custom`（运行时在自绘舞台主动推进）。
 - **uiMode**：`host`（宿主标准组件）或 `custom`（`#screen-plugin-world` 内的 iframe 舞台）。世界条目可声明四种组合，首版重点验收 `standard+host` 与 `custom+custom`。
@@ -41,12 +41,22 @@
 | `tools/test_m0_baseline.mjs` | 核心世界事件流 digest、旧核心 run 恢复、标准 UI DOM/文案护栏 |
 | `tools/test_local_core_runtime.mjs` | **M1 一致性**：与旧 `Session` 同步驱动 magic/xiuxian，逐步比对 `StateView`/`serialize()`/终局摘要，并验证中局 restore、giveUp、错误码与 schema 合法性 |
 | `tools/test_sdk_kernel.mjs` | **M1 SDK 内核**：bundle 不过期、manifest sha/字节数一致、隔离 window VM 中实跑 `IsekaiSDKKernel`/`LocalCoreRuntime` |
-| `tools/test_plugin_package_library.mjs` | **M2**：ZIP/包/MIME/限制/压缩炸弹/路径穿越矩阵 + fake-indexeddb 下库持久化/scope/版本/权限/配额/storage + WorldDirectory 合并与续玩诊断 |
-| `tools/test_extensions_browser.mjs` | **M2 浏览器 E2E**：真实面板文件导入/权限确认/默认禁用/启用后世界页出现“插件”卡/刷新持久化/坏包拒绝/禁用/卸载/插件 run 的续玩提示 |
+| `tools/test_plugin_package_library.mjs` | **M2**：ZIP/包/MIME/限制/压缩炸弹/路径穿越矩阵 + fake-indexeddb 下库持久化/scope/版本/权限/配额/storage + WorldDirectory 合并与续玩诊断；**M3** 同步断言 runtime 条目可进入、data 条目报 M4 |
+| `tools/test_extensions_browser.mjs` | **M2 浏览器 E2E**：真实面板文件导入/权限确认/默认禁用/启用后世界页出现“插件”卡/刷新持久化/坏包拒绝/禁用/卸载/插件 run 的续玩提示；**M3** 断言改为 runtime 插件卡可进入、已启用插件 run 不再显示 M3 占位 |
+| `web/extensions/protocol.js` | **M3**：WRP v2 纯校验器（信封/schema/命令/摘要/snapshot JSON 性/字节上限），宿主与测试共用；`window.IsekaiWRPProtocol` |
+| `web/extensions/world-runtime-host.js` | **M3**：`SandboxWorldRuntime`（`sandbox="allow-scripts"` opaque-origin iframe + srcdoc 引导页加载同源内核/SDK/包内 runtime；握手/请求-响应/source/nonce/schema/限长/限频/超时/checkpoint 背压+落盘 ack/run.finish critical/run.exit 确认/`runtime.dispose`；host.storage/net/notify/metaSummary/talentPool/bondTalentIds 权限门）；`window.IsekaiSandboxWorldRuntime(Factory)` |
+| `web/extensions/launch-service.js` | **M3**：`IsekaiWorldLaunchService` —— 按目录条目 `kind` 构造 `LocalCoreRuntime` 或 `SandboxWorldRuntime`（读取不可变包文件、权限交集、脱敏 host services、baseUrl/mount） |
+| `web/extensions/sdk/isekai-world-sdk.js` | **M3**：官方 SDK alpha `window.IsekaiWorldSDK`（沙箱内）：`defineWorld` standard/custom、WRP 客户端、`ctx.run.update/checkpoint/finish/exit`、`ctx.host.*`、`sdk.engine/runtime`（同源内核副本）、`sdk.flow/ui` 辅助；Declarative `sdk.flow.createEventFlow` 属 M4 |
+| `web/app/play.js` + `web/index.html` + `web/style.css` | **M3**：插件世界启动/续玩/游玩/结算控制器（standard 复用宿主页面；custom 进入 `#screen-plugin-world` 自绘舞台；返回/放弃/通知/错误重试均为宿主外壳） |
+| `examples/plugins/clockwork-standard/` / `examples/plugins/lantern-inn-custom/` | **M3**：可打包示例（standard+host 状态机复用宿主 UI / custom+custom 自绘 DOM 与主动 checkpoint）；`examples/plugins/README.md` 说明打包方式 |
+| `tools/test_plugin_world_runtime.mjs` | **M3 fast**：协议正反例 + VM 环回跑真实 SDK/示例（握手、两种 flow、checkpoint ack/背压、finish/exit、权限矩阵、限额/限频/超时、伪造消息、pluginRun/life 纯函数） |
+| `tools/test_plugin_world_browser.mjs` | **M3 full**：真实 Chrome 导入 examples 包 → standard/custom 游玩 → 每步保存 → 刷新续玩恢复同一快照 → 结算写人生流水清 run → 禁用/卸载保留 run 并可重装恢复 → 沙箱隔离断言 |
 | `contracts/examples/*` | 新契约 valid/invalid 样例（contract-check 逐条校验） |
 
 `node tools/contract-check.mjs --all` 是 JSON Schema 规范校验；`test_extension_contracts.mjs` 额外锁定字节上限、
-规范 id 算法、禁止旧协议消息，以及“旧 `test_plugin_*.mjs` 已退役”。
+规范 id 算法、禁止旧协议消息，以及“旧 `test_plugin_*.mjs` 已退役”。M3 起 envelope type pattern
+（含 camelCase 段以支持 `host.metaSummary` / `host.talentPool` / `host.bondTalentIds`）与冻结的 WRP
+词汇表由 contract-check 业务阶段交叉核对。
 
 ## 3. 引擎契约（E5：WorldRuntime / StateView）
 
@@ -127,7 +137,7 @@ M1 实现 `LocalCoreRuntime`，内部继续同步调用现有 `World/Session`，
 - 官方 SDK **只以宿主同源静态经典脚本**形式分发，目录 `web/extensions/sdk/`（`minSdkVersion` 语义化版本校验；当前 `sdkVersion = "2.0.0"`）。**M1 已生成内核复用包**：`tools/build_sdk_kernel.mjs` 把固定四文件（`engine-core.js`/`engine-entry.js`/`runtime-contract.js`/`runtime.js`）拼成 `isekai-engine-v1.js`，并写 `kernel-manifest.json`（`kernelVersion:1`、`format:"isekai-sdk-kernel"`、逐文件/整包 SHA-256、`bundleBytes`）。运行 `node tools/build_sdk_kernel.mjs --check` 或 `tools/test_sdk_kernel.mjs` 校验未过期；改任何固定源文件后必须重跑生成器。bundle 暴露 `window.IsekaiSDKKernel = { format, manifestVersion, kernelVersion, sdkVersion, apiVersion, engine, runtime, contract }`（冻结）。
 - 兼容规则：`apiVersion` 是插件/WRP 协议主版本（当前 2）；`sdkVersion` 是官方 SDK 语义化版本（当前 2.0.0）；`kernelVersion` 只在内核复用接口/适配层发生不兼容变化时递增；引擎规则/算法修复不改变接口时保持内核版本，但 bundle hash 会更新。宿主对声明了 `minApiVersion`/`minSdkVersion` 的世界做兼容校验，不满足时目录标记不可用且不启动。
 - 插件世界 iframe 由宿主编排的 `srcdoc` 引导页创建，`sandbox="allow-scripts"`（**不透明源**，不加 `allow-same-origin`、`allow-popups`、`allow-forms`、`allow-top-navigation`）；引导页通过绝对同源 URL 的 `<script src>` 加载官方 SDK，再加载宿主注入的包内 runtime 代码。宿主主世界绝不 `<script>`/`import`/`eval` 插件内容；`world.json` 等数据只作为 JSON 交给 iframe 内 SDK 解析，宿主不 `eval`。
-- SDK 是官方内核的沙箱副本入口（`IsekaiWorldSDK`：`defineWorld` / `sdk.engine` / `sdk.flow` / `sdk.ui` 及 WRP 适配），其同步钩子/机制注册只存在于 iframe 内；**宿主实例永远不交给插件**。
+- SDK 是官方内核的沙箱副本入口（`IsekaiWorldSDK`：`defineWorld` / `sdk.engine` / `sdk.flow` / `sdk.ui` 及 WRP 适配），其同步钩子/机制注册只存在于 iframe 内；**宿主实例永远不交给插件**。M3 alpha 已交付：引导页按顺序加载同源内核 bundle、`isekai-world-sdk.js` 与包内 runtime，再调用 `__boot(config)` 开始握手；standard 的 `onCommand(command, ctx)` 返回 `{view, snapshot?, terminal?, summary?}`，custom 的 `mount(root, ctx)` 自绘 DOM 并用 `ctx.run.update/checkpoint/finish/exit` 主动推进；`ctx.host.*` 只在权限放行时可用。Declarative World 共用的 `sdk.flow.createEventFlow(world.json)` 属 M4。
 - `apiVersion`（插件/协议）与 `sdkVersion`（官方 SDK）分开版本化：宿主记录包/世界要求的 `minApiVersion`/`minSdkVersion`，不满足时目录标记不可用且不启动。
 
 ## 4. 扩展契约（v2）
@@ -162,9 +172,10 @@ M1 实现 `LocalCoreRuntime`，内部继续同步调用现有 `World/Session`，
 
 ### 4.4 WorldDirectory 与启动路径（M2）
 
-- **M2 已落地** `web/extensions/directory.js`：`window.IsekaiWorldDirectoryFactory.create({content, library})` 生成实例，app 把就绪实例挂到 `window.IsekaiWorldDirectory`；合并 `IsekaiContent` 的 core 条目与 `PluginLibrary` 的**已启用**插件世界。条目带 `kind`、`runtimeKind`、`flow`、`uiMode`、显示名/描述/排序/`randomSelectable`/`playable`/`available`/`unavailableReason`/`badge`。仅 core/content 时保持原版 2×2 世界布局；出现插件世界后切换动态网格，插件卡带“插件”徽标；**M2 阶段插件卡可见但禁用**（`WORLD_UNAVAILABLE`，提示 M3 接入），防止提前进入未实现的运行时。
+- **M2 已落地** `web/extensions/directory.js`：`window.IsekaiWorldDirectoryFactory.create({content, library})` 生成实例，app 把就绪实例挂到 `window.IsekaiWorldDirectory`；合并 `IsekaiContent` 的 core 条目与 `PluginLibrary` 的**已启用**插件世界。条目带 `kind`、`runtimeKind`、`flow`、`uiMode`、显示名/描述/排序/`randomSelectable`/`playable`/`available`/`unavailableReason`/`badge`。仅 core/content 时保持原版 2×2 世界布局；出现插件世界后切换动态网格，插件卡带“插件”徽标。**M3 起 runtime 插件世界可启动/续玩**：声明了 `runtime/*.js` 且已启用的条目 `playable/available=true`（可按需加入随机候选），点击卡片经 `WorldLaunchService` 构造 `SandboxWorldRuntime` 进入 standard/custom 舞台；只声明 `data` 的 Declarative World 仍标记不可用并提示「M4 接入」，不提前伪装 payload。
 - `WorldScreen`（`app-shell.js`）从目录渲染世界卡；app 订阅目录变化后重绘世界页、重绑世界卡并刷新续玩入口；`bindWorldCards` 幂等防重复监听。
-- `WorldDirectory.describeRun(run)` 给出续玩诊断：core 未知/不可用不显示；插件 run 的 `pluginRun.pluginId/pluginVersion/apiVersion` 会分别报 `PLUGIN_NOT_INSTALLED`（未安装）/`PLUGIN_DISABLED`（已禁用）/`PLUGIN_VERSION_INCOMPATIBLE`（缺少该版本）/`PLUGIN_API_INCOMPATIBLE`/`SDK_VERSION_INCOMPATIBLE`/`PLUGIN_WORLD_NOT_FOUND`；已启用但运行时尚未接入报 `WORLD_UNAVAILABLE`（M3 接入）。`paintResume` 对插件 run 显示“插件世界不可用 + 原因”而非隐藏；点击会打开扩展面板。
+- `WorldDirectory.describeRun(run)` 给出续玩诊断：core 未知/不可用不显示；插件 run 的 `pluginRun.pluginId/pluginVersion/apiVersion` 会分别报 `PLUGIN_NOT_INSTALLED`（未安装）/`PLUGIN_DISABLED`（已禁用）/`PLUGIN_VERSION_INCOMPATIBLE`（缺少该版本）/`PLUGIN_API_INCOMPATIBLE`/`SDK_VERSION_INCOMPATIBLE`/`PLUGIN_WORLD_NOT_FOUND`；M3 起 runtime 世界按包内容判定为可用并可续玩，声明式 data 世界仍报 `WORLD_UNAVAILABLE`（提示 M4）。`paintResume` 对插件 run 显示“继续上一世 + 摘要”或“插件世界不可用 + 原因”而非隐藏；不可用时点击打开扩展面板。
+- **M3 已落地**：`web/extensions/launch-service.js`（`IsekaiWorldLaunchService`）按目录条目 `kind` 分流——core/content 走 `LocalCoreRuntime` + 现有标准流程；plugin runtime 世界读取不可变包文件后构造 `SandboxWorldRuntime`，standard 复用宿主游玩/结算页面渲染 `StateView`，custom 进入 `#screen-plugin-world` 自绘舞台。`web/app/play.js` 的 `selectWorldNow` / `resumeRun` / `paintResume` 与 M2 禁用态替换为真实启动/续玩；世界卡点击使用 `#screen-world` 委托监听（Preact 重渲染不丢绑定）。
 - `IsekaiContent.payloadMap()` / `WORLD_DATA` **只保留 core/content**；插件世界不伪装宿主 payload，不进入 `tools/simulate.mjs`/官方行为 digest。
 - 首页/世界页/续玩按钮从 `WorldDirectory` 读取，目录变化可重绘（安装/启用/禁用/升级后通知）。`WorldLaunchService` 按条目 `kind` 构造 `LocalCoreRuntime` 或 `SandboxWorldRuntime` 与对应控制器；core 不再有 EventPack 注入/`packsReady` 等待。
 
@@ -176,20 +187,22 @@ M1 实现 `LocalCoreRuntime`，内部继续同步调用现有 `World/Session`，
 |---|---|---|
 | host→runtime | `runtime.init` | 必带 `id`；`payload`: apiVersion 2、sdkVersion、worldId、pluginId、pluginVersion、flow、uiMode、permissions、locale、themeTokens、storageQuotaBytes?、network? |
 | runtime→host | `runtime.ready` | 必须 `replyTo` init 的 `id`；`payload`: worldId、runtimeVersion、saveSchemaVersion、capabilities |
-| host→runtime | `runtime.start` / `runtime.restore` / `runtime.dispatch` / `runtime.serialize` | 必带 `id` 等 `runtime.result`；start `{seed, context?}`；restore `{snapshot, summary, pluginVersion, snapshotVersion?}`；dispatch `{command}`；serialize `{}` |
+| host→runtime | `runtime.start` / `runtime.restore` / `runtime.dispatch` / `runtime.serialize` | 必带 `id` 等 `runtime.result`；start `{seed, context?}`（context 只在已授权时携带脱敏字段）；restore `{snapshot, summary, pluginVersion, snapshotVersion?}`；dispatch `{command}`；serialize `{}` |
 | runtime→host | `runtime.result` | 必须 `replyTo`；`payload ok:true` 的 `result` 至少含 `view` 或 `snapshot`（serialize 仅 snapshot）；失败 `ok:false + error` |
 | host→runtime | `host.resize` / `host.visibility` / `runtime.dispose` | 通知（禁止 `id`）；dispose 可带 reason |
 | runtime→host | `run.update` | 通知（禁止 `id`），至少 `view/summary/snapshot` 之一（custom 主动推进） |
 | runtime→host | `run.checkpoint` | 必带 `id` 等 `host.result` ack；payload `{snapshot, summary?}`，宿主确认落盘后才 ack |
 | runtime→host | `run.finish` | 必带 `id`；payload `{summary: FinishSummary}`，宿主走 critical 记账后 ack |
-| runtime→host | `run.exit` | 必带 `id`；`{reason:"home"|"give-up"|"error", message?}`；仅 home/error 可直接回主页并保留 run，`give-up` 须宿主确认后才清 run |
+| runtime→host | `run.exit` | 必带 `id`；`{reason:"home"|"give-up"|"error", message?}`；home/error 可直接回主页并保留最近已确认快照，`give-up` 须宿主确认且成功清 run 才 ack |
 | runtime→host | `host.storage.get` / `host.storage.set` | 必带 `id`，需已授予 `storage`；`host.result` 返回 `{version?, value?}` / ack |
 | runtime→host | `host.net.request` | 必带 `id`，需已授予 `network`；仅声明 origin 的 HTTPS、GET/POST |
 | runtime→host | `host.notify` | 必带 `id`，`{text ≤500}`；写宿主通知区（不直接碰宿主 DOM） |
 | runtime→host | `host.metaSummary` / `host.talentPool` / `host.bondTalentIds` | 必带 `id`，仅当 manifest/世界声明并被授权；未授权返回 `CAPABILITY_NOT_GRANTED`/`PLUGIN_PERMISSION_DENIED` |
 | host→runtime | `host.result` | 必须 `replyTo`；`payload ok:true {result?}` 或 `ok:false {error: RuntimeError}` |
 
-**不存在**旧 `eventpack.set/clear`、`ui.register`、`packsReady` 等消息/字段；示例与 schema 中的旧协议会被 `test_extension_contracts` 拒绝。
+**不存在**旧 `eventpack.set/clear`、`ui.register`、`packsReady` 等消息/字段；示例与 schema 中的旧协议会被 `test_extension_contracts` 拒绝。M3 起 envelope type pattern 接受 camelCase 段（`host.metaSummary` / `host.talentPool` / `host.bondTalentIds`），由 contract-check 业务阶段与冻结词汇表交叉核对；宿主侧同口径校验见 `web/extensions/protocol.js`。
+
+M3 主机实现补充：`SandboxWorldRuntime` 对每条入站消息先做 `event.source === iframe.contentWindow` + opaque-origin（`origin === "null"`）+ nonce/surface/channel/version 检查，再过 schema/字节上限/速率令牌桶；请求超时分别按握手 10s / 单请求 15s / checkpoint ack 15s；`run.checkpoint` 同一时刻只允许一笔在途且只有宿主落盘成功才回 ack；`run.finish` 走 critical 记账后才 ack；`run.exit` 的 `give-up` 必须由宿主确认并成功清 run 才 ack，home/error 保留最近已确认快照；失败/崩溃/超时会显示宿主错误层并提供重试，不删除 run。
 
 ### 4.6 默认限制与超时（M0 冻结）
 
@@ -203,10 +216,10 @@ M1 实现 `LocalCoreRuntime`，内部继续同步调用现有 `World/Session`，
 | 消息速率 | 60 条/秒，突发 120 | 超限 `RUNTIME_RATE_LIMITED`（丢弃并记录） |
 | 心跳/崩溃（M5 加固） | 2 s 间隔，连续 3 次缺失视为异常 | 只显示错误/重试，不杀宿主、不删 run |
 | RunSnapshot | 512 KiB（524288 bytes）/次 | 单 run 只保留最新确认快照；超限 `RUN_SNAPSHOT_TOO_LARGE` |
-| 包体 | 压缩包 ≤ 8 MiB；解压总量 ≤ 16 MiB；单文件 ≤ 4 MiB；≤ 256 个文件；总压缩比 ≤ 100:1 | `PLUGIN_PACKAGE_*` 错误 |
+| 包体 | 压缩包 ≤ 8 MiB；解压总量 ≤ 16 MiB；单文件 ≤ 4 MiB；≤ 256 个文件；总压缩比 ≤ 100:1 | `PLUGIN_PACKAGE_*` / manifest 错误（M2） |
 | manifest | 世界 ≤ 32；UI contribution ≤ 32；名称 ≤128；描述 ≤500；storage quota ≤10 MiB（默认 1 MiB） | 见 schema |
 | storage 全局库 | 按 manifest `storage.quotaBytes`（0..10 MiB） | 配额错误显式上报，不假装成功 |
-| 网络代理 | 请求体 ≤256 KiB；响应 ≤1 MiB；超时 10 s；仅显式 HTTPS origin GET/POST | 不带宿主 Cookie，重定向不跟随到未授权 origin（M5 补 redirect:'error'/逐跳校验） |
+| 网络代理 | 请求体 ≤256 KiB；响应 ≤1 MiB；超时 10 s；仅显式 HTTPS origin GET/POST | M3 已落地：不带宿主 Cookie（`credentials:'omit'`）、`redirect:'error'`、危险头剥离、精确声明 origin/method、流式大小闸；逐跳重定向白名单加固留 M5 |
 
 ### 4.7 `activeRun` v2 与人生流水
 
@@ -234,7 +247,8 @@ M1 实现 `LocalCoreRuntime`，内部继续同步调用现有 `World/Session`，
 ```
 
 - `pluginRun.snapshot` 必须 JSON 可序列化、宿主只做 `JSON.parse(JSON.stringify())` 与字节上限校验，不解析执行；`summary` 是不可信展示数据（文本转义、长度限制）。`snapshotVersion` 传给 `restore`，插件自行迁移；无法迁移保留 run 并提示 `RUN_SNAPSHOT_VERSION_UNSUPPORTED`/`RUN_RESTORE_FAILED`。
-- 续玩条件：插件已启用、版本与包存在、API/SDK 兼容、`world.restore` 成功；失败保留 run，不自动清。禁用/卸载后世界卡消失，但续玩按钮显示“需要插件 X（未安装/已禁用/需 vN）”的不可用状态与处理入口，不隐藏/删除 run。
+- 续玩条件：插件已启用、版本与包存在、API/SDK 兼容、`world.restore` 成功；失败保留 run，不自动清。禁用/卸载后世界卡消失，但续玩按钮显示“需要插件 X（未安装/已禁用/需 vN）”的不可用状态与处理入口，不隐藏/删除 run。M3 起 `play.js` 对 runtime 插件条目走真实启动/恢复；声明式 data 世界仍按目录诊断保持不可用（M4）。
+- M3 生命周期：启动时 `runtime.start({seed, context?})`，每步 standard 结果先尝试随包 snapshot，否则 `runtime.serialize()`，经 `CheckpointCoordinator.markRun` + flush 确认后才算保存；custom 模式由 `run.checkpoint` 驱动同一写链。结束视图不再 checkpoint，`run.finish` / terminal 走 critical：flush → `Store.recordLife` 原子清 activeRun。切换世界/返回主页/刷新（pagehide）都会 dispose 当前沙箱运行时并移除 iframe；插件 run 不污染 core `WORLD_DATA`/行为 digest。
 - `run.checkpoint` 复用 `CheckpointCoordinator.markRun` / `StoreCompat` 串行写链；只有宿主确认落盘才 ack。`run.finish` 走 `critical`：先 flush 已排队 checkpoint，再 `recordLife` 原子清 `activeRun`（沿用 `Store.recordLife` 语义）。人生流水 `world` 用规范 id；`years` 取受校验非负整数；`events` 截断/限长；任意展示文本当纯文本；不改 SQLite 表结构。
 - 存档导入/导出沿用现有 bundle/snapshot 契约：新字段在 `save-snapshot.schema.json` 放行，包本体不随存档导出；缺插件时显示缺失状态。
 
@@ -278,19 +292,21 @@ node tools/test_sdk_kernel.mjs               # M1：SDK 同源内核 bundle 未�
 node tools/build_sdk_kernel.mjs [--check]    # 改内核固定四文件后重新生成/检查 SDK bundle
 node tools/test_plugin_package_library.mjs   # M2：ZIP/包/manifest/限制 + PluginLibrary/scope/权限/配额/版本 + WorldDirectory
 node tools/test_extensions_browser.mjs       # M2 浏览器：面板导入/权限确认/启用后世界卡/刷新持久化/坏包/禁用卸载/续玩提示
+node tools/test_plugin_world_runtime.mjs     # M3：WRP 校验 + SandboxWorldRuntime↔SDK alpha VM 环回（standard/custom、限额/超时/权限门）
+node tools/test_plugin_world_browser.mjs     # M3 浏览器：examples 包启动游玩/checkpoint/刷新续玩/结算人生流水/禁用卸载重装
 node tools/check.mjs --json                  # fast 门禁（旧插件步骤已移除）
 node tools/check.mjs --all --json            # 全量（含浏览器/hosted）
 ```
 
-M0 落地后的本机实测：**fast 30 pass / 5 skip（ok=true）**；**full 52 pass / 5 skip（ok=true）**。M1 运行时层落地后：**fast 31 pass / 5 skip（选中 36 步）**；**full 53 pass / 5 skip（选中 58 步）**。M1 完成后：**fast 32 pass / 5 skip（选中 37 步）**；**full 54 pass / 5 skip（选中 59 步）**。**M2 完成后：fast 33 pass / 5 skip（选中 38 步，ok=true，新增 `plugin-package-library`）；full 56 pass / 5 skip（选中 61 步，ok=true，新增 `extensions-browser`）**（skip 为缺 `source/*.apk` 的 reverse 步骤；报告 `_tmp/m2b-full.json`）。
+M0 落地后的本机实测：**fast 30 pass / 5 skip（ok=true）**；**full 52 pass / 5 skip（ok=true）**。M1 运行时层落地后：**fast 31 pass / 5 skip（选中 36 步）**；**full 53 pass / 5 skip（选中 58 步）**。M1 完成后：**fast 32 pass / 5 skip（选中 37 步）**；**full 54 pass / 5 skip（选中 59 步）**。**M2 完成后：fast 33 pass / 5 skip（选中 38 步，ok=true，新增 `plugin-package-library`）；full 56 pass / 5 skip（选中 61 步，ok=true，新增 `extensions-browser`）**。**M3 完成后：fast 34 pass / 5 skip（选中 39 步，ok=true，新增 `plugin-world-runtime`）；full 58 pass / 5 skip（选中 63 步，ok=true，新增 `plugin-world-browser`）**（skip 为缺 `source/*.apk` 的 reverse 步骤；报告 `_tmp/m3-full.json`）。
 `test_core_equivalence.mjs` 中 `EXPECTED_ENGINE_DIGEST = 61a4dd4c…`、`EXPECTED_XIUXIAN_DIGEST = 036b51e2…`、`EXPECTED_META_DIGEST = b2ff63d9…` 保持不变；`test_m0_baseline` 额外锁定 magic/xiuxian 固定种子事件流 digest（`f5c372b5…` / `4497d33e…`）。
 
 ## 8. 下一步（M1→M5）
 
 - **M1（已完成）**：`LocalCoreRuntime`/`StateView`/`FinishSummary`/`buildSetupStateView` 已落地；`play.js` 已用运行时命令与 `StateView`（开局注入 `attrBonuses`/`talentIds`、续玩、choose/proceed/giveUp、`snapshotSync` checkpoint、`lifeRecordFromView` 结算），不再直接 `new World/Session`、不读 `state.session.*`、移除 `packsReady` 等待；天赋/属性 setup 也构建并消费 `StateView.setup`；SDK 同源内核 bundle 已生成并通过隔离 VM 测试。`test_m0_baseline`、`test_core_equivalence`、核心/内容世界 E2E 与 full 门禁全绿。`state.world` 仍作为世界元数据宿主句柄（作者/点赞、属性配置、默认根），M2 目录化时收敛。
 - **M2（已完成）**：`web/extensions/zip.js` / `package-loader.js` / `library.js` / `directory.js` / `panel.js` 已落地；ZIP 安全校验 + manifest v2 全量校验 + 包/文件 SHA-256；`PluginLibrary` 独立 IndexedDB `isekai-plugin-library-v2`、scope 隔离、默认禁用、权限确认、版本切换/回滚、storage 配额、包冲突拒绝；`WorldDirectory` 合并 core/content + 已启用插件世界并驱动动态世界卡/随机候选/续玩诊断；`paintResume` 对缺失/禁用插件 run 显示不可用原因（不隐藏）；旧 `web/plugins/*` 与 index 旧标签已删除；`core/content registry` 不再注入 EventPack；`test_plugin_package_library` 与 `test_extensions_browser` 通过，full 门禁全绿。M2 按契约让插件世界卡暂禁用（`WORLD_UNAVAILABLE`，提示 M3），不提前启动 iframe。
-- **M3（下一步）**：`SandboxWorldRuntime` + WRP 实测（`sandbox="allow-scripts"`、nonce/来源/schema/限长/限频/超时/`runtime.dispose`）、standard/custom 舞台（`#screen-plugin-world` iframe）、`activeRun.pluginRun` checkpoint/续玩/结算/人生流水接入、host 服务（storage/net/notify/metaSummary/talentPool/bondTalentIds）权限门、图/示例 + SDK alpha；世界卡的 M3 禁用态替换为可进入。
-- **M4**：Declarative World（`world.json` → iframe SDK 通用事件运行时 → `StateView`）、标准宿主流程/可选能力桥接。
+- **M3（已完成）**：`SandboxWorldRuntime` + WRP 实测（`sandbox="allow-scripts"`、nonce/来源/schema/限长/限频/超时/`runtime.dispose`）、standard/custom 舞台（`#screen-plugin-world` iframe）、`activeRun.pluginRun` checkpoint/续玩/结算/人生流水接入、host 服务（storage/net/notify/metaSummary/talentPool/bondTalentIds）权限门、SDK alpha + `examples/plugins/` 两个示例；世界卡的 M2 禁用态已替换为可进入。交付细节见 §2 表与顶部状态说明。
+- **M4（下一步）**：Declarative World（`world.json` → iframe SDK 通用事件运行时 → `StateView`）、标准宿主流程/可选能力桥接。
 - **M5**：UI slots、心跳/崩溃/网络重定向加固、升级回滚/安全矩阵、彻底清除旧插件体系并完成文档收尾。
 
 每阶段先过 M0 护栏再合并；核心/内容世界扣除旧插件专项后的门禁不得回归。

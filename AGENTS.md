@@ -3,7 +3,7 @@
 > 本项目是「异世界转生模拟器」APK 的逆向工程 + 网页复刻。
 > **任何新会话 / 接手的人，先读这份，再读 `docs/HANDOVER.md`（现状 + 下一步），最后按需查 `docs/INDEX.md`。**
 
-> **2026-12-19 插件平台路线（ADR-0125：M0、M1、M2 已完成；下一步 M3）**：旧插件平台（`web/plugins/*`、EventPack、v1 manifest、旧 `plugin_state`/源码库与旧测试）**已整体删除/退役**——全部放弃、不兼容、不迁移、不双轨。M0 落地契约/限制/错误码/退役清单/行为护栏；M1 落地 `LocalCoreRuntime`/`StateView`、`play.js`/setup 接入与 SDK 同源内核 bundle（`web/extensions/sdk/`，改动固定四内核源文件后必须重跑 `node tools/build_sdk_kernel.mjs`）；**M2 落地** `web/extensions/zip.js`/`package-loader.js`/`library.js`（IndexedDB `isekai-plugin-library-v2`、scope、ZIP/包哈希、版本/权限/配额）/`directory.js`/`panel.js`，并删除旧 `web/plugins/*` 与 index 旧标签。**先读 `docs/PLUGIN-WORLDS.md`**（再读 `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`）。下一步 M3：`SandboxWorldRuntime`/WRP/plugin-run 续玩结算/SDK alpha。
+> **2026-12-19 插件平台路线（ADR-0125：M0、M1、M2、M3 已完成；下一步 M4）**：旧插件平台（`web/plugins/*`、EventPack、v1 manifest、旧 `plugin_state`/源码库与旧测试）**已整体删除/退役**——全部放弃、不兼容、不迁移、不双轨。M0 落地契约/限制/错误码/退役清单/行为护栏；M1 落地 `LocalCoreRuntime`/`StateView`、`play.js`/setup 接入与 SDK 同源内核 bundle（`web/extensions/sdk/`，改动固定四内核源文件后必须重跑 `node tools/build_sdk_kernel.mjs`）；M2 落地 `web/extensions/zip.js`/`package-loader.js`/`library.js`（IndexedDB `isekai-plugin-library-v2`、scope、ZIP/包哈希、版本/权限/配额）/`directory.js`/`panel.js`，并删除旧 `web/plugins/*` 与 index 旧标签；**M3 落地** `web/extensions/protocol.js`（WRP v2 校验）、`world-runtime-host.js`（`SandboxWorldRuntime`：opaque-origin iframe + 握手/限额/限频/超时/checkpoint ack/权限门 host services）、`launch-service.js`（`WorldLaunchService` 按目录条目 kind 分流）、`sdk/isekai-world-sdk.js`（SDK alpha：`defineWorld` standard/custom、`ctx.run.*`、`ctx.host.*`）、`#screen-plugin-world` 自绘舞台、`activeRun.pluginRun` checkpoint/续玩/结算/人生流水与 `examples/plugins/` 两个示例包。**先读 `docs/PLUGIN-WORLDS.md`**（再读 `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`）。下一步 M4：Declarative World（`world.json` → iframe SDK 通用事件运行时）与标准流程能力桥接。
 
 ---
 
@@ -73,7 +73,7 @@
    - 当前入口：本地一键启动固定 `local`（`LocalSqliteStore`，同源 RPC）；服务器模式 `?store=remote` 用 `RemoteSqliteStore` + 登录浮层；local/remote 打开失败不回退，local 显示可重试 `#boot-error` 层，remote 未登录停在上层登录浮层（不写本地 guest 存档）
    - **v6 数据库（`db/schema-v6.sql`）**：`save_state.data_json` 存 `{profile, activeRun, awardRain, pluginState}` 一份 JSON，`lives` / `life_events` 保留关系表，`event_votes` / `event_stats` 存投票与聚合增量；hosted 额外维护 `AUTH_SCHEMA` 认证表，`server/api_v1.py` 与本地共用 schema-v6；备份/恢复脚本校验 `schema_version=6`；导入接受 v6 bundle 或 v5 bundle（自动迁到 v6），不支持 v4 及更早
    - **事件投票（ADR-0108）**：`profile.eventVotes` 已从 `Meta.data` / profile JSON 删除；本地/浏览器 `voter_key='profile:<profileId>'`，hosted 为 `ip:<sha256(规范化IP)>`，hosted `event_votes` 主键实现每设备（IP）每事件一票；`event_stats` 是全局聚合增量，展示=静态基数+delta。hosted 端 `--trusted-proxy` 内的反代才可提供 `X-Forwarded-For`（仅投票 voter key 使用，鉴权/限流/allowlist 仍看 TCP peer）；`deploy/isekai-api.service` 已带 `--trusted-proxy 127.0.0.1/32,::1/128` 配合 Caddy。投票不 bump profile revision；hosted export bundle 不含全局投票/统计
-   - 插件/扩展正式入口是 `web/extensions/panel.js`（M2 已替换旧 `web/plugins/plugin-entry.js`；脚本加载于 `index.html` 的 runtime-boot 之后、app.js 之前）：右上角「扩展」面板，导入 v2 ZIP、权限确认、启用/禁用/版本切换/卸载；库为独立 IndexedDB `isekai-plugin-library-v2`（`web/extensions/library.js`），目录为 `web/extensions/directory.js`。M2 插件世界卡可见但禁用（M3 接入运行时）；插件/扩展仍只能在 sandbox iframe 与 manifest 权限内运行，**不得**接触 `web/ai/`、宿主 Cookie/Token
+- 插件/扩展正式入口是 `web/extensions/panel.js`（M2 已替换旧 `web/plugins/plugin-entry.js`；脚本加载于 `index.html` 的 runtime-boot 之后、app.js 之前）：右上角「扩展」面板，导入 v2 ZIP、权限确认、启用/禁用/版本切换/卸载；库为独立 IndexedDB `isekai-plugin-library-v2`（`web/extensions/library.js`），目录为 `web/extensions/directory.js`。M3 起已启用的 runtime 插件世界可启动/续玩（声明式 data 世界到 M4 才可用）：`web/app/play.js` 经 `IsekaiWorldLaunchService` 按目录条目 `kind` 构造 `LocalCoreRuntime` 或 `IsekaiSandboxWorldRuntime`；沙箱 iframe 只允许 `sandbox="allow-scripts"`（opaque origin），宿主从不 eval/import 插件代码；WRP 消息逐条过 `web/extensions/protocol.js`（source/nonce/channel/schema/字节上限/速率/超时/checkpoint 背压）；custom 舞台 `#screen-plugin-world` 的返回/放弃/通知/确认对话框由宿主渲染且永远在 iframe 之上；`run.checkpoint`/`run.finish` 只有宿主落盘成功才 ack，失败保留 run；插件只能拿到 manifest 声明且用户授权的宿主服务（storage/network/notify/read:session 摘要），**不得**接触 `web/ai/`、宿主 Cookie/Token/DOM/Store。
    - hosted：限速与登录失败锁定已持久化到 SQLite（同主机同库共享，非多节点分布式；ADR-0064）；`/auth/refresh` 带 CSRF 才完整旋转，无 token 只换 access；可选 `--ip-allowlist` / `--bind`
    - 浏览器测试统一用 `tools/lib/test-local-store.mjs` 启动临时 `store_server.py`，以 `file://` + `?localBase=...` 走真实 local 模式（或 `serve.py` HTTP）；不再使用 `?store=browser` / IndexedDB 测试夹具；新测试不要读取/写入 `isekai.meta.v1` / `isekai.run.v1` 作为存档，也不要依赖 `isekai-wasm-v2`
    - 内置 Python 运行库的版本/摘要只改 `vendor/python/runtime-manifest.json` 与对应压缩包，并同步 `tools/embedded-python.ps1`/`.sh` 中引用的 id/sha256；`python tools/test_embedded_python.py` 会在当前平台实际解压并 import sqlite3/argon2 验证
@@ -97,8 +97,8 @@
 
 ```powershell
 cd D:\dshWork\isekai-rebirth-simulator-full-20261214
-node tools/check.mjs --json     # fast 总门禁（选中 38 步：33 pass / 5 skip）
-node tools/check.mjs --all --json  # 全量门禁（选中 61 步：56 pass / 5 skip，含浏览器/hosted）
+node tools/check.mjs --json     # fast 总门禁（选中 39 步：34 pass / 5 skip）
+node tools/check.mjs --all --json  # 全量门禁（选中 63 步：58 pass / 5 skip，含浏览器/hosted）
 node tools/simulate.mjs 60      # 引擎无头模拟（不需要浏览器）
 node tools/e2e.mjs xiuxian      # 主流程（Chrome 真实点击）
 node tools/e2e_meta.mjs         # 灵魂强化 + 灵魂羁绊
@@ -137,6 +137,8 @@ node tools/test_local_core_runtime.mjs    # ADR-0125 M1：LocalCoreRuntime 与 S
 node tools/test_sdk_kernel.mjs            # ADR-0125 M1：SDK 同源内核 bundle 未过期 + 隔离 VM 实跑（改内核固定四文件后先跑 node tools/build_sdk_kernel.mjs）
 node tools/test_plugin_package_library.mjs  # ADR-0125 M2：ZIP/包/manifest + PluginLibrary/scope/权限/storage/版本 + WorldDirectory（fast）
 node tools/test_extensions_browser.mjs      # ADR-0125 M2 浏览器 E2E：面板导入/权限确认/世界卡/刷新持久化/坏包/禁用卸载/续玩提示（full）
+node tools/test_plugin_world_runtime.mjs    # ADR-0125 M3：WRP/SandboxWorldRuntime/SDK alpha VM 环回、示例与权限门（fast）
+node tools/test_plugin_world_browser.mjs    # ADR-0125 M3：examples 插件世界启动/游玩/刷新续玩/结算/禁用卸载重装 Chrome E2E（full）
 node tools/test_designer_core.mjs         # 事件设计器核心（overlay/lint/布局/预览）
 node tools/test_app_flow.mjs           # run 序列化/恢复/人生流水
 node tools/test_app_boot.mjs           # 启动/存档探测

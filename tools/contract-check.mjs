@@ -539,6 +539,34 @@ function checkRuntimeResult(result, phaseErrors) {
   }
 }
 
+const WRP_MESSAGE_TYPES = [
+  'runtime.init', 'runtime.ready', 'runtime.dispose', 'runtime.start', 'runtime.restore',
+  'runtime.serialize', 'runtime.dispatch', 'runtime.result', 'host.resize', 'host.visibility',
+  'host.result', 'run.update', 'run.checkpoint', 'run.finish', 'run.exit',
+  'host.storage.get', 'host.storage.set', 'host.net.request', 'host.notify',
+  'host.metaSummary', 'host.talentPool', 'host.bondTalentIds',
+];
+
+/** M3 guard: envelope type pattern must accept exactly the frozen WRP vocabulary. */
+function checkWrpTypePattern(schemas, phaseErrors) {
+  const wrp = schemas.get('wrp-message.schema.json');
+  const typeName = wrp && wrp.definitions && wrp.definitions.envelope &&
+    wrp.definitions.envelope.properties && wrp.definitions.envelope.properties.type;
+  if (!typeName || !typeName.pattern) {
+    phaseErrors.push(fail('wrp-message schema lost its envelope type pattern', { file: 'wrp-message.schema.json' }));
+    return;
+  }
+  const re = new RegExp(typeName.pattern);
+  for (const t of WRP_MESSAGE_TYPES) {
+    if (!re.test(t)) phaseErrors.push(fail(`wrp envelope type pattern rejects ${t}`, { file: 'wrp-message.schema.json', path: '/definitions/envelope/properties/type/pattern' }));
+  }
+  // The frozen type grammar is a shape check; the vocabulary whitelist is the one in
+  // runtime-contract.js, cross-checked against schema oneOf by test_extension_contracts.
+  for (const bad of ['Host.metaSummary', 'host.', '.ready', 'run_update']) {
+    if (re.test(bad)) phaseErrors.push(fail(`wrp envelope type pattern wrongly accepts ${bad}`, { file: 'wrp-message.schema.json', path: '/definitions/envelope/properties/type/pattern' }));
+  }
+}
+
 function checkWrpMessage(msg, phaseErrors) {
   let bytes;
   try {
@@ -1007,6 +1035,9 @@ function runBusiness(exampleFiles, schemas) {
       checkLegacyFree(baseName, data, phaseErrors, `examples/${file}`);
     }
   }
+  // M3: the envelope type pattern must accept exactly the frozen WRP vocabulary
+  // (camelCase segments like host.metaSummary included), checked once per run.
+  if (checked > 0) checkWrpTypePattern(schemas, phaseErrors);
   addPhase('business', {
     ok: phaseErrors.length === 0,
     checked,

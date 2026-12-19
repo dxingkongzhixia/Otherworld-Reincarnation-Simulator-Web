@@ -1,4 +1,6 @@
 /** Shared fixture helpers for M2 package/library tests (not loaded by the app). */
+import fs from 'node:fs';
+import path from 'node:path';
 import zlib from 'node:zlib';
 
 const CRC_TABLE = (() => {
@@ -36,14 +38,7 @@ export function basePluginManifest(overrides = {}) {
   return Object.assign(m, overrides);
 }
 
-export function makePluginZip(manifest, extraFiles = []) {
-  const files = [
-    { path: 'manifest.json', data: JSON.stringify(manifest) },
-    { path: 'runtime/alpha.js', data: '/* alpha runtime */\n' },
-    { path: 'runtime/beta.js', data: '/* beta runtime */\n' },
-    { path: 'assets/alpha.png', data: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]) },
-    { path: 'ui/bar.html', data: '<!doctype html><p>slot</p>\n' },
-  ].concat(extraFiles);
+export function makeZipFromFiles(files) {
   const localParts = [];
   const centralParts = [];
   let offset = 0;
@@ -84,4 +79,34 @@ export function makePluginZip(manifest, extraFiles = []) {
   eocd.writeUInt32LE(centralBuf.length, 12);
   eocd.writeUInt32LE(offset, 16);
   return Buffer.concat([...localParts, centralBuf, eocd]);
+}
+
+export function makePluginZip(manifest, extraFiles = []) {
+  const files = [
+    { path: 'manifest.json', data: JSON.stringify(manifest) },
+    { path: 'runtime/alpha.js', data: '/* alpha runtime */\n' },
+    { path: 'runtime/beta.js', data: '/* beta runtime */\n' },
+    { path: 'assets/alpha.png', data: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]) },
+    { path: 'ui/bar.html', data: '<!doctype html><p>slot</p>\n' },
+  ].concat(extraFiles);
+  return makeZipFromFiles(files);
+}
+
+/** Zip a real example directory (manifest.json + runtime/*.js, POSIX paths). */
+export function makePluginZipFromDir(dir, transform) {
+  const files = [];
+  const walk = (rel) => {
+    const abs = path.join(dir, rel);
+    for (const name of fs.readdirSync(abs).sort()) {
+      const childRel = rel ? rel + '/' + name : name;
+      const st = fs.statSync(path.join(dir, childRel));
+      if (st.isDirectory()) walk(childRel);
+      else files.push({ path: childRel, data: fs.readFileSync(path.join(dir, childRel)) });
+    }
+  };
+  walk('');
+  const manifestEntry = files.find((f) => f.path === 'manifest.json');
+  if (!manifestEntry) throw new Error('example directory has no manifest.json: ' + dir);
+  if (typeof transform === 'function') transform(JSON.parse(manifestEntry.data.toString('utf8')), files);
+  return makeZipFromFiles(files);
 }

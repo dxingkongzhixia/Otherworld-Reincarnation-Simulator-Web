@@ -1,0 +1,22 @@
+{
+  "format": "isekai-plugin",
+  "apiVersion": 2,
+  "id": "example.clockwork",
+  "name": "钟楼纪事扩展",
+  "description": "ADR-0125 M3 示例：flow=standard / uiMode=host，自写状态机并复用宿主标准游玩与结算页面。",
+  "version": "1.0.0",
+  "permissions": ["content:worlds", "world:runtime", "read:session", "write:ui", "storage"],
+  "storage": { "quotaBytes": 4096 },
+  "worlds": [
+    {
+      "id": "clockwork",
+      "name": "钟楼纪事",
+      "description": "在停摆的钟楼里做出选择（标准宿主界面示例）",
+      "runtime": "runtime/clockwork.js",
+      "flow": "standard",
+      "uiMode": "host",
+      "randomSelectable": true,
+      "order": 10
+    }
+  ]
+}

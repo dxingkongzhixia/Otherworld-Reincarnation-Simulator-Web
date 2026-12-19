@@ -188,14 +188,14 @@ async function main() {
     const pluginCards = worldUi.cards.filter((c) => c.kind === 'plugin');
     assert.equal(pluginCards.length, 2);
     for (const c of pluginCards) {
-      assert.equal(c.disabled, true, 'M2 plugin cards are visible but not launchable until M3');
+      assert.equal(c.disabled, false, 'M3: enabled runtime worlds are launchable');
       assert.match(c.cls, /world-card--plugin/);
       assert.match(c.text, /插件/);
-      assert.match(c.title, /M3/);
+      assert.doesNotMatch(c.title, /M3/);
     }
     assert.ok(pluginCards.some((c) => /阿尔法/.test(c.text)) && pluginCards.some((c) => /贝塔/.test(c.text)));
     assert.ok(worldUi.cards.some((c) => c.kind === 'core' && c.world === 'magic' && !c.disabled));
-    console.log('PASS enabled plugin worlds appear as disabled plugin cards in WorldScreen');
+    console.log('PASS enabled plugin worlds appear as launchable plugin cards in WorldScreen');
 
     const alphaId = await page.evaluate(() => window.IsekaiExtensionContract.pluginWorldId('author.example', 'alpha'));
 
@@ -236,11 +236,11 @@ async function main() {
       return { hidden: b.hidden, text: b.textContent, title: b.title, unavailable: b.dataset.unavailable || '' };
     });
     assert.equal(resume.hidden, false);
-    assert.equal(resume.unavailable, '1');
-    assert.match(resume.text, /插件世界不可用/);
-    assert.match(resume.text, /M3/);
+    assert.equal(resume.unavailable, '');
+    assert.match(resume.text, /继续上一世/);
+    assert.match(resume.text, /阿尔法/);
     assert.match(resume.text, /示例扩展/);
-    console.log('PASS enabled plugin run on home shows M3-unavailable resume state (not hidden)');
+    console.log('PASS enabled plugin run on home is resumable (not hidden, no M3 placeholder)');
 
     // ---- disable -> world cards disappear, reload -> resume says 已禁用 ----
     await openPanel();

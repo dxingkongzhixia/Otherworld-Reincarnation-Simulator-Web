@@ -1,16 +1,43 @@
 /**
- * ADR-0125 M2: WorldDirectory — merges core/content worlds with enabled plugin worlds.
+ * ADR-0125 M2/M3: WorldDirectory — merges core/content worlds with enabled plugin worlds.
  * Home/world cards and resume labels read this facade; plugin worlds never masquerade
  * as host payloads and are not required to boot an iframe just to render cards.
+ *
+ * M3: enabled runtime worlds become playable/available (standard or custom flow) and
+ * join randomCandidates when randomSelectable !== false. Declarative (data-only)
+ * worlds remain unavailable until M4. Missing/disabled/version/API/SDK diagnostics
+ * for resume are preserved here.
  * Classic script + IIFE; factory exposed as window.IsekaiWorldDirectoryFactory.
  */
 (() => {
   const C = (typeof window !== 'undefined' && window.IsekaiExtensionContract) || null;
 
-  function dirError(code, message) {
-    const err = new Error(message || code);
-    err.code = code;
-    return err;
+  function pluginWorldAvailability(entry, manifest, apiVersion) {
+    const e = entry || {};
+    const m = manifest || {};
+    const sdkVersion = (C && C.defaultSdkVersion) || '2.0.0';
+    const hostApi = (C && C.apiVersion) || 2;
+    if (apiVersion !== undefined && apiVersion !== null && apiVersion !== hostApi) {
+      return { available: false, code: 'PLUGIN_API_INCOMPATIBLE', message: '插件存档 API 版本不兼容' };
+    }
+    if (C && typeof C.compareSemver === 'function') {
+      try {
+        if (e.minApiVersion !== undefined && e.minApiVersion > hostApi) {
+          return { available: false, code: 'PLUGIN_API_INCOMPATIBLE', message: `插件世界需要 API ≥ ${e.minApiVersion}` };
+        }
+        if (e.minSdkVersion && C.compareSemver(e.minSdkVersion, sdkVersion) > 0) {
+          return { available: false, code: 'SDK_VERSION_INCOMPATIBLE', message: `插件世界需要 SDK ≥ ${e.minSdkVersion}` };
+        }
+        if (m.minSdkVersion && C.compareSemver(m.minSdkVersion, sdkVersion) > 0) {
+          return { available: false, code: 'SDK_VERSION_INCOMPATIBLE', message: `插件需要 SDK ≥ ${m.minSdkVersion}` };
+        }
+      } catch (err) {
+        return { available: false, code: 'SDK_VERSION_INCOMPATIBLE', message: '插件版本声明无效' };
+      }
+    }
+    if (e.runtime) return { available: true, code: '', message: '' };
+    if (e.data) return { available: false, code: 'WORLD_UNAVAILABLE', message: '声明式插件世界将在 M4 接入' };
+    return { available: false, code: 'WORLD_UNAVAILABLE', message: '插件世界缺少运行时入口' };
   }
 
   function pluginEntriesFromLibraryWorlds(list) {
@@ -19,6 +46,9 @@
       const pluginName = raw.pluginName || (raw.manifest && raw.manifest.name) || raw.pluginId;
       const name = entry.name || raw.localId || raw.id;
       const description = entry.description || (pluginName + ' · 插件世界');
+      const availability = pluginWorldAvailability(entry, raw.manifest || {}, raw.apiVersion);
+      const flow = entry.flow || 'standard';
+      const uiMode = entry.uiMode || 'host';
       return {
         kind: 'plugin',
         id: raw.id,
@@ -31,18 +61,18 @@
         pluginName,
         pluginVersion: raw.pluginVersion,
         apiVersion: raw.apiVersion || 2,
-        flow: entry.flow || 'standard',
-        uiMode: entry.uiMode || 'host',
-        playable: false,
-        available: false,
-        randomSelectable: false,
-        unavailableReason: {
-          code: 'WORLD_UNAVAILABLE',
-          message: '插件世界运行时将在 M3 接入',
-        },
+        flow,
+        uiMode,
+        runtimePath: entry.runtime || null,
+        dataPath: entry.data || null,
+        icon: entry.icon || null,
+        playable: availability.available,
+        available: availability.available,
+        randomSelectable: availability.available && entry.randomSelectable !== false,
+        unavailableReason: availability.available ? null : { code: availability.code, message: availability.message },
         badge: '插件',
         cardClass: 'world-card--plugin world-card--generic',
-        cardAria: name + '（插件世界，M3 接入）',
+        cardAria: name + '（插件世界）',
         cardDescription: description,
         glyph: String(name || '?').slice(0, 1),
         manifest: raw.manifest || null,
@@ -107,7 +137,20 @@
           for (const plugin of pluginList) {
             let summary = null;
             if (typeof library.getSummary === 'function') summary = await library.getSummary(plugin.pluginId);
-            nextMeta.set(plugin.pluginId, { plugin, package: summary ? summary.package : null });
+            const packagesByVersion = new Map();
+            for (const version of plugin.versions || []) {
+              try {
+                const pkg = await library.getPackage(plugin.pluginId, version);
+                if (pkg) {
+                  packagesByVersion.set(version, {
+                    manifest: pkg.descriptor.manifest,
+                    worlds: pkg.worlds || [],
+                    version: pkg.version,
+                  });
+                }
+              } catch (e) { /* a missing version is diagnosed by describeRun */ }
+            }
+            nextMeta.set(plugin.pluginId, { plugin, package: summary ? summary.package : null, packagesByVersion });
           }
           nextPlugins = typeof library.listWorlds === 'function' ? await library.listWorlds() : [];
         }
@@ -155,9 +198,9 @@
       return (entry && entry.name) || String(id || '');
     }
 
-    function findPluginWorld(meta, worldId) {
-      if (!meta || !meta.package || !Array.isArray(meta.package.worlds)) return null;
-      return meta.package.worlds.find((w) => w.worldId === worldId) || null;
+    function findPluginWorld(worlds, worldId) {
+      if (!Array.isArray(worlds)) return null;
+      return worlds.find((w) => w.worldId === worldId) || null;
     }
 
     function describeRun(run) {
@@ -182,8 +225,10 @@
       const pluginVersion = String(pr.pluginVersion || '');
       const meta = pluginMeta.get(pluginId) || null;
       const installedPlugin = meta ? meta.plugin : null;
-      const pluginName = (installedPlugin && installedPlugin.name) || (meta && meta.package && meta.package.manifest && meta.package.manifest.name) || pluginId || '未知插件';
-      const worldInfo = findPluginWorld(meta, worldId);
+      const versionMeta = meta && meta.packagesByVersion && meta.packagesByVersion.get(pluginVersion);
+      const activeManifest = (meta && meta.package && meta.package.manifest) || {};
+      const pluginName = (installedPlugin && installedPlugin.name) || activeManifest.name || pluginId || '未知插件';
+      const worldInfo = versionMeta ? findPluginWorld(versionMeta.worlds, worldId) : null;
       const worldName = (worldInfo && worldInfo.entry && worldInfo.entry.name) || '';
       const labelText = worldName ? `${pluginName} · ${worldName}` : pluginName;
       if (!installedPlugin) {
@@ -210,11 +255,10 @@
           code: 'PLUGIN_API_INCOMPATIBLE', message: `插件 ${pluginName} 的存档 API 版本不兼容`,
         };
       }
-      const manifest = (meta && meta.package && meta.package.manifest) || {};
-      if (manifest.minSdkVersion && C && C.compareSemver(manifest.minSdkVersion, C.defaultSdkVersion) > 0) {
+      if (!versionMeta) {
         return {
           kind: 'plugin', available: false, label: labelText, pluginId, pluginVersion, worldId,
-          code: 'SDK_VERSION_INCOMPATIBLE', message: `需要插件 ${pluginName} 的 SDK ≥ ${manifest.minSdkVersion}`,
+          code: 'PLUGIN_VERSION_INCOMPATIBLE', message: `需要插件 ${pluginName}（缺少 v${pluginVersion || '?'} 的包）`,
         };
       }
       if (!worldInfo) {
@@ -223,10 +267,19 @@
           code: 'PLUGIN_WORLD_NOT_FOUND', message: `需要插件 ${pluginName}（该版本不含此世界）`,
         };
       }
-      // M2: packages/directories are ready, but the sandbox runtime/controller lands in M3.
+      const availability = pluginWorldAvailability(worldInfo.entry, versionMeta.manifest, pr.apiVersion);
+      if (!availability.available) {
+        const prefix = availability.code === 'SDK_VERSION_INCOMPATIBLE' || availability.code === 'PLUGIN_API_INCOMPATIBLE'
+          ? `需要插件 ${pluginName}：` : `需要插件 ${pluginName}：`;
+        return {
+          kind: 'plugin', available: false, label: labelText, pluginId, pluginVersion, worldId, worldInfo,
+          code: availability.code, message: prefix + availability.message,
+        };
+      }
       return {
-        kind: 'plugin', available: false, label: labelText, pluginId, pluginVersion, worldId,
-        code: 'WORLD_UNAVAILABLE', message: `需要插件 ${pluginName}：插件世界运行时将在 M3 接入`,
+        kind: 'plugin', available: true, label: labelText, pluginId, pluginVersion, worldId,
+        pluginName, version: pluginVersion, flow: worldInfo.entry.flow || 'standard',
+        uiMode: worldInfo.entry.uiMode || 'host', code: '', message: '', worldInfo,
       };
     }
 
@@ -268,7 +321,7 @@
     return api;
   }
 
-  const factory = Object.freeze({ create, pluginEntriesFromLibraryWorlds, coreEntriesFromContent });
+  const factory = Object.freeze({ create, pluginEntriesFromLibraryWorlds, coreEntriesFromContent, pluginWorldAvailability });
   if (typeof window !== 'undefined') {
     window.IsekaiWorldDirectoryFactory = factory;
     if (!window.IsekaiWorldDirectory) window.IsekaiWorldDirectory = null;

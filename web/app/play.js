@@ -17,6 +17,8 @@
   // ADR-0125 E5：游玩/续玩命令与存档走 LocalCoreRuntime，标准呈现层消费 StateView。
   const WorldRuntime = window.IsekaiWorldRuntime || null;
   const LocalCoreRuntime = WorldRuntime && WorldRuntime.LocalCoreRuntime;
+  // ADR-0125 M3：按目录条目的 kind 选择 LocalCoreRuntime 或 SandboxWorldRuntime。
+  const LaunchFactory = window.IsekaiWorldLaunchService || null;
   // Preact 10.29.8 + htm 3.1.1（本地 vendor 经典脚本，ADR-0090/0091/0092）。
   // 天赋页/属性页分别由 app/ui/talent-screen.js、attrs-screen.js 组件渲染；缺失时保留手写 DOM 回退。
   const TalentScreenFactory = (window.IsekaiUI && window.IsekaiUI.createTalentScreen) || null;
@@ -95,6 +97,469 @@
     let worldCutState = null;
     let selectionSeq = 0;
     let lifeSeq = 0;
+    let pluginNotifyTimer = 0;
+    let pluginRetryAction = null;
+
+    const launchService = LaunchFactory ? LaunchFactory.create({
+      directory: () => window.IsekaiWorldDirectory,
+      getMeta: () => Meta,
+      getTalents: () => TALENTS,
+    }) : null;
+
+    function isPluginRuntime(runtime) {
+      return !!(runtime && runtime.kind === 'sandbox');
+    }
+
+    function pluginErrorText(error) {
+      if (!error) return '未知错误';
+      return (error.code ? error.code + '：' : '') + (error.message || String(error));
+    }
+
+    function showHostNotice(text) {
+      const el = document.getElementById('isekai-plugin-notify-region');
+      if (!el) return;
+      el.textContent = String(text == null ? '' : text).slice(0, 500);
+      el.hidden = false;
+      if (pluginNotifyTimer) clearTimeout(pluginNotifyTimer);
+      pluginNotifyTimer = setTimeout(() => { el.hidden = true; }, 4000);
+    }
+
+    function hostConfirmGiveUp(message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('isekai-plugin-confirm');
+        const body = document.getElementById('isekai-plugin-confirm-body');
+        const cancel = document.getElementById('isekai-plugin-confirm-cancel');
+        const accept = document.getElementById('isekai-plugin-confirm-accept');
+        if (!modal || !cancel || !accept || typeof modal.addEventListener !== 'function') {
+          resolve(typeof window.confirm === 'function' ? !!window.confirm('放弃本局插件世界？本局进度会被清除。') : false);
+          return;
+        }
+        if (body) {
+          body.textContent = (message ? ('插件请求放弃本局：' + String(message).slice(0, 200) + '。') : '') +
+            '放弃后本局进度会被清除；插件本身和其它存档不受影响。';
+        }
+        modal.hidden = false;
+        const cleanup = () => {
+          modal.hidden = true;
+          cancel.removeEventListener('click', onCancel);
+          accept.removeEventListener('click', onAccept);
+          modal.removeEventListener('click', onBackdrop);
+          document.removeEventListener('keydown', onKey);
+        };
+        const onCancel = () => { cleanup(); resolve(false); };
+        const onAccept = () => { cleanup(); resolve(true); };
+        const onBackdrop = (ev) => { if (ev.target === modal) onCancel(); };
+        const onKey = (ev) => { if (ev.key === 'Escape') onCancel(); };
+        cancel.addEventListener('click', onCancel);
+        accept.addEventListener('click', onAccept);
+        modal.addEventListener('click', onBackdrop);
+        document.addEventListener('keydown', onKey);
+        try { accept.focus(); } catch (e) { /* ignore */ }
+      });
+    }
+
+    function showPluginError(error, retry) {
+      const modal = document.getElementById('isekai-plugin-error');
+      const text = pluginErrorText(error);
+      if (!modal) { showHostNotice(text); return; }
+      pluginRetryAction = typeof retry === 'function' ? retry : null;
+      const msg = document.getElementById('isekai-plugin-error-message');
+      if (msg) msg.textContent = text;
+      const retryBtn = document.getElementById('isekai-plugin-error-retry');
+      if (retryBtn) retryBtn.hidden = !pluginRetryAction;
+      modal.hidden = false;
+    }
+
+    function hidePluginError() {
+      const modal = document.getElementById('isekai-plugin-error');
+      if (modal) modal.hidden = true;
+      pluginRetryAction = null;
+    }
+
+    function disposeRuntime(runtime) {
+      if (!runtime || typeof runtime.dispose !== 'function') return;
+      try {
+        const ret = runtime.dispose();
+        if (ret && typeof ret.catch === 'function') ret.catch(() => {});
+      } catch (e) { /* disposal must never break navigation */ }
+    }
+
+    function clearPluginStage() {
+      const holder = document.getElementById('plugin-stage-frame');
+      if (holder) {
+        while (holder.firstChild) holder.removeChild(holder.firstChild);
+      }
+      const status = document.getElementById('plugin-stage-status');
+      if (status) status.textContent = '';
+    }
+
+    function disposeActivePluginRuntime() {
+      const runtime = state.runtime;
+      if (isPluginRuntime(runtime)) disposeRuntime(runtime);
+      clearPluginStage();
+    }
+
+    function updatePluginStageTitle(runtime, view) {
+      const title = document.getElementById('plugin-stage-title');
+      if (!title || !runtime) return;
+      const name = (runtime.options && runtime.options.title) || runtime.localId || runtime.worldId;
+      const year = view && Number.isFinite(Number(view.year)) ? ' · 第 ' + Number(view.year) + ' 年' : '';
+      title.textContent = name + year;
+    }
+
+    function pluginSummaryFor(runtime, view, explicit) {
+      const prev = state.pluginSummary || null;
+      if (explicit !== undefined && explicit !== null) {
+        return AppRunState && AppRunState.normalizeCheckpointSummary
+          ? AppRunState.normalizeCheckpointSummary(explicit, view, prev)
+          : explicit;
+      }
+      if (AppRunState && AppRunState.checkpointSummaryFromView) {
+        return AppRunState.checkpointSummaryFromView(view || state.view, prev);
+      }
+      const v = view || state.view || {};
+      return { year: Math.max(0, Math.trunc(Number(v.year) || 0)), eventsPlayed: Math.max(0, Math.trunc(Number(v.eventsPlayed) || 0)), reason: String(v.reason || '').slice(0, 200) };
+    }
+
+    function buildPluginActiveRun(runtime, snapshot, summary, previousSummary) {
+      if (!runtime || !AppRunState || !AppRunState.buildPluginRun) return null;
+      const info = runtime.readyInfo || {};
+      return AppRunState.buildPluginRun({
+        worldId: runtime.worldId, pluginId: runtime.pluginId, pluginVersion: runtime.pluginVersion,
+        runtimeVersion: info.runtimeVersion || '1.0.0',
+        snapshotVersion: Number.isInteger(info.saveSchemaVersion) ? info.saveSchemaVersion : 0,
+        snapshot, summary, previousSummary: previousSummary || state.pluginSummary,
+        seed: Number.isFinite(Number(state.pluginSeed)) ? Number(state.pluginSeed) : 0,
+        view: state.view,
+      });
+    }
+
+    function persistPluginRun(runtime, snapshot, summary) {
+      if (!isPluginRuntime(runtime) || runtime.disposed) return Promise.resolve(false);
+      const run = buildPluginActiveRun(runtime, snapshot, summary);
+      if (!run) return Promise.resolve(false);
+      state.runSave = run;
+      if (!Store) return Promise.resolve(false);
+      let commit;
+      if (checkpoint && typeof checkpoint.markRun === 'function') {
+        checkpoint.markRun(run, 'plugin-run');
+        commit = typeof checkpoint.flush === 'function' ? checkpoint.flush() : Promise.resolve(true);
+      } else if (typeof Store.saveRun === 'function') {
+        commit = Promise.resolve(Store.saveRun(run)).then(() => (Store.flush ? Store.flush() : true));
+      } else {
+        return Promise.resolve(false);
+      }
+      return Promise.resolve(commit).then((res) => res !== false).catch((error) => {
+        if (window.console && console.warn) console.warn('[app] plugin checkpoint failed:', runtimeErrorText(error));
+        return false;
+      });
+    }
+
+    async function snapshotFromPluginResult(runtime, result) {
+      if (result && result.snapshot && typeof result.snapshot === 'object') return result.snapshot;
+      return runtime.serialize();
+    }
+
+    /**
+     * Commit the latest snapshot for a plugin standard result. Ended views are never
+     * checkpointed: the life record clears activeRun atomically.
+     */
+    async function commitPluginResult(runtime, result) {
+      if (!isPluginRuntime(runtime)) return true;
+      const view = (result && result.view) || state.view;
+      if (view && (view.finished || view.phase === 'ended')) return true;
+      try {
+        const snapshot = await snapshotFromPluginResult(runtime, result);
+        const summary = pluginSummaryFor(runtime, view, result && result.summary);
+        state.pluginSummary = summary;
+        return await persistPluginRun(runtime, snapshot, summary);
+      } catch (error) {
+        if (window.console && console.warn) console.warn('[app] plugin snapshot failed:', runtimeErrorText(error));
+        return false;
+      }
+    }
+
+    /* ---------------- 插件世界（ADR-0125 M3：SandboxWorldRuntime + WRP） ---------------- */
+
+    function renderPluginHostView(runtime) {
+      if (!isPluginRuntime(runtime) || state.runtime !== runtime) return;
+      if (runtime.uiMode !== 'host') { updatePluginStageTitle(runtime, state.view); return; }
+      if (!state.view) return;
+      clearLog();
+      renderHistory(0);
+      renderHud();
+      renderCurrent(false, nextLogSeq());
+      scrollLogToBottom();
+    }
+
+    function handlePluginUpdate(runtime, payload) {
+      if (!isPluginRuntime(runtime) || state.runtime !== runtime || !payload) return;
+      if (payload.summary !== undefined) {
+        try { state.pluginSummary = pluginSummaryFor(runtime, state.view, payload.summary); } catch (e) { /* ignore malformed summary */ }
+      }
+      if (payload.snapshot !== undefined) state.pluginSnapshot = payload.snapshot;
+      if (payload.view !== undefined) {
+        state.view = payload.view;
+        state.terminal = null;
+        updatePluginStageTitle(runtime, payload.view);
+        if (runtime.uiMode === 'host') renderPluginHostView(runtime);
+      }
+    }
+
+    async function handlePluginCheckpoint(runtime, payload) {
+      if (!isPluginRuntime(runtime) || state.runtime !== runtime) {
+        const err = new Error('checkpoint belongs to a stale plugin runtime');
+        err.code = 'CHECKPOINT_REJECTED'; err.retryable = true;
+        throw err;
+      }
+      const summary = pluginSummaryFor(runtime, state.view, payload.summary);
+      state.pluginSummary = summary;
+      const ok = await persistPluginRun(runtime, payload.snapshot, summary);
+      if (!ok) {
+        const err = new Error('checkpoint was not persisted by the host');
+        err.code = 'CHECKPOINT_REJECTED'; err.retryable = true;
+        throw err;
+      }
+      if (runtime.uiMode === 'custom') {
+        const status = document.getElementById('plugin-stage-status');
+        if (status) status.textContent = '存档已确认';
+      }
+      paintResume();
+      return { saved: true };
+    }
+
+    async function handlePluginFinish(runtime, summary) {
+      if (!isPluginRuntime(runtime) || state.runtime !== runtime) {
+        const err = new Error('finish belongs to a stale plugin runtime');
+        err.code = 'CHECKPOINT_REJECTED'; err.retryable = false;
+        throw err;
+      }
+      if (!summary || typeof summary !== 'object') {
+        const err = new Error('finish summary is missing');
+        err.code = 'CHECKPOINT_REJECTED'; err.retryable = false;
+        throw err;
+      }
+      const baseView = state.view && typeof state.view === 'object' ? state.view : {
+        world: { id: runtime.worldId, name: (runtime.options && runtime.options.title) || runtime.worldId },
+        year: 0, eventsPlayed: 0, reason: '', attrs: [], resources: [], log: [],
+        controls: { canProceed: false, choices: [], canGiveUp: false }, uiMode: runtime.uiMode,
+      };
+      const endedView = Object.assign({}, baseView, {
+        phase: 'ended',
+        finished: true,
+        world: baseView.world || { id: runtime.worldId, name: runtime.worldId },
+        year: Math.max(0, Math.trunc(Number(summary.year) || 0)),
+        eventsPlayed: Math.max(0, Math.trunc(Number(summary.eventsPlayed) || 0)),
+        reason: String(summary.reason || baseView.reason || '终').slice(0, 500),
+        controls: { canProceed: false, choices: [], canGiveUp: false },
+        uiMode: runtime.uiMode,
+      });
+      delete endedView.error;
+      state.view = endedView;
+      state.terminal = summary;
+      state.pluginSummary = {
+        year: endedView.year, eventsPlayed: endedView.eventsPlayed,
+        reason: String(summary.reason || '').slice(0, 200),
+        label: summary.label ? String(summary.label).slice(0, 200) : (endedView.world.name || ''),
+      };
+      state.ending = false;
+      await endLife({ animate: false, pluginFinish: true });
+      // Let the host.result ack for run.finish leave the iframe before it is removed.
+      setTimeout(() => {
+        if (state.runtime === runtime) {
+          state.runtime = null;
+          disposeRuntime(runtime);
+          clearPluginStage();
+        }
+      }, 600);
+      return { recorded: true };
+    }
+
+    async function clearPluginRunForGiveUp() {
+      const clear = async () => { if (Store && typeof Store.clearRun === 'function') await Store.clearRun(); };
+      if (checkpoint && typeof checkpoint.critical === 'function') await checkpoint.critical('plugin-give-up', clear);
+      else await clear();
+      state.runSave = null;
+      state.pluginSummary = null;
+    }
+
+    async function handlePluginExit(runtime, info) {
+      if (!isPluginRuntime(runtime) || state.runtime !== runtime) return { ignored: true };
+      const reason = info && info.reason;
+      if (reason === 'error') {
+        showHostNotice('插件世界报告错误：' + String((info && info.message) || '').slice(0, 200));
+      }
+      state.runtime = null;
+      state.view = null;
+      state.terminal = null;
+      state.session = null;
+      state.ending = false;
+      state.commandPending = false;
+      disposeRuntime(runtime);
+      clearPluginStage();
+      show('home');
+      paintResume();
+    }
+
+    function makePluginCallbacks(box) {
+      return {
+        onUpdate: (payload) => handlePluginUpdate(box.runtime, payload),
+        onCheckpoint: (payload) => handlePluginCheckpoint(box.runtime, payload),
+        onFinish: (summary) => handlePluginFinish(box.runtime, summary),
+        onExit: (info) => handlePluginExit(box.runtime, info),
+        confirmGiveUp: (info) => hostConfirmGiveUp(info && info.message),
+        onGiveUpClear: () => clearPluginRunForGiveUp(),
+        onNotification: (text) => showHostNotice(text),
+        onError: () => { /* errors are also kept on runtime.errors; avoid noisy host console output */ },
+      };
+    }
+
+    /**
+     * Start a new plugin world or restore an existing plugin activeRun through
+     * WorldLaunchService → SandboxWorldRuntime. On failure the run is never deleted.
+     */
+    async function launchPluginWorld(entry, restoreRun) {
+      if (!launchService) { showPluginError({ code: 'WORLD_UNAVAILABLE', message: 'WorldLaunchService 未加载' }); return false; }
+      const seq = ++lifeSeq;
+      hidePluginError();
+      disposeActivePluginRuntime();
+      const stageMount = document.getElementById('plugin-stage-frame');
+      if (stageMount) stageMount.innerHTML = '';
+      const box = { runtime: null };
+      const callbacks = makePluginCallbacks(box);
+      const target = {
+        id: entry.id || entry.worldId,
+        worldId: entry.id || entry.worldId,
+        pluginId: entry.pluginId,
+        pluginVersion: entry.pluginVersion,
+        name: entry.name || '',
+      };
+      state.runtime = null;
+      state.world = null;
+      state.worldPayload = null;
+      state.session = null;
+      state.view = null;
+      state.terminal = null;
+      state.ending = false;
+      state.commandPending = false;
+      let info;
+      try {
+        info = await launchService.preparePluginLaunch(target, callbacks, {
+          mount: stageMount,
+          version: restoreRun && restoreRun.pluginRun ? restoreRun.pluginRun.pluginVersion : entry.pluginVersion,
+        });
+      } catch (error) {
+        if (seq !== lifeSeq) return false;
+        showPluginError(error, () => (restoreRun ? resumeRunNow() : launchPluginWorld(target)));
+        return false;
+      }
+      if (seq !== lifeSeq) { disposeRuntime(info.runtime); return false; }
+      const runtime = info.runtime;
+      box.runtime = runtime;
+      state.runtime = runtime;
+      state.runtimeKind = 'sandbox';
+      state.worldKey = runtime.worldId;
+      state.rootId = 0;
+      state.pluginSummary = null;
+      state.pluginLaunchInfo = info;
+      state.runSave = restoreRun || null;
+      state.pluginSeed = restoreRun ? (Number(restoreRun.seed) || 0) : 0;
+      if (info.uiMode === 'custom') {
+        updatePluginStageTitle(runtime, null);
+        const status = document.getElementById('plugin-stage-status');
+        if (status) status.textContent = restoreRun ? '正在恢复存档…' : '正在启动沙箱世界…';
+        show('plugin-world');
+      }
+      try {
+        let result;
+        if (restoreRun) {
+          result = await runtime.restore(restoreRun, {});
+        } else {
+          const seed = (Date.now() & 0x7fffffff) || 1;
+          state.pluginSeed = seed;
+          result = await runtime.start({ seed });
+        }
+        if (seq !== lifeSeq) { disposeRuntime(runtime); return false; }
+        state.view = result.view;
+        state.terminal = result.terminal || null;
+        state.lastDeathWin = false;
+        state.ending = false;
+        state.nextAdvanceAt = 0;
+        state.pluginSummary = pluginSummaryFor(runtime, result.view, result.summary);
+        if (info.uiMode === 'custom') {
+          const status = document.getElementById('plugin-stage-status');
+          if (status) status.textContent = restoreRun ? '已恢复存档' : '';
+          updatePluginStageTitle(runtime, result.view);
+        } else {
+          show('play');
+          clearLog();
+          renderHistory(0);
+          renderHud();
+          renderCurrent(false, nextLogSeq());
+          scrollLogToBottom();
+        }
+        if (!restoreRun) {
+          const saved = await commitPluginResult(runtime, result);
+          if (!saved) showHostNotice('自动保存尚未确认，请检查存档服务');
+        }
+        paintResume();
+        return true;
+      } catch (error) {
+        if (seq !== lifeSeq) return false;
+        state.runtime = null;
+        state.view = null;
+        state.terminal = null;
+        state.session = null;
+        state.ending = false;
+        disposeRuntime(runtime);
+        clearPluginStage();
+        showPluginError(error, () => (restoreRun ? resumeRunNow() : launchPluginWorld(target)));
+        paintResume();
+        return false;
+      }
+    }
+
+    function leavePluginToHome() {
+      const runtime = state.runtime;
+      if (isPluginRuntime(runtime)) {
+        state.runtime = null;
+        state.view = null;
+        state.terminal = null;
+        state.session = null;
+        state.ending = false;
+        state.commandPending = false;
+        disposeRuntime(runtime);
+        clearPluginStage();
+        show('home');
+        paintResume();
+        return;
+      }
+      show('home');
+    }
+
+    async function giveUpPluginFromShell() {
+      const runtime = state.runtime;
+      if (!isPluginRuntime(runtime) || state.ending || state.commandPending) return;
+      const confirmed = await hostConfirmGiveUp('');
+      if (!confirmed) return;
+      state.commandPending = true;
+      try {
+        await clearPluginRunForGiveUp();
+        state.runtime = null;
+        state.view = null;
+        state.terminal = null;
+        state.session = null;
+        state.ending = false;
+        disposeRuntime(runtime);
+        clearPluginStage();
+        show('home');
+        paintResume();
+      } catch (error) {
+        showHostNotice('放弃失败：' + runtimeErrorText(error));
+      } finally {
+        state.commandPending = false;
+      }
+    }
 
     function runtimeErrorText(error) {
       return (error && (error.code || error.message)) || String(error);
@@ -104,6 +569,7 @@
       if (!result || !result.view || !runtime) return false;
       if (state.runtime && state.runtime !== runtime) return false;
       state.runtime = runtime;
+      state.runtimeKind = runtime.kind || 'local';
       state.session = runtime.session || null;
       state.world = runtime.world || state.world;
       state.view = result.view;
@@ -303,7 +769,8 @@
       try {
         result = await runtime.dispatch({ type: 'choose', yes: !!yes });
       } catch (error) {
-        if (window.console && console.error) console.error('[app] choose failed:', runtimeErrorText(error));
+        if (isPluginRuntime(runtime)) showHostNotice('选择失败：' + runtimeErrorText(error));
+        else if (window.console && console.error) console.error('[app] choose failed:', runtimeErrorText(error));
         return;
       } finally {
         state.commandPending = false;
@@ -311,6 +778,11 @@
       if (!applyRuntimeResult(runtime, result)) return;
       armAdvanceDelay();
       renderCurrent(false, from);
+      if (isPluginRuntime(runtime)) {
+        const saved = await commitPluginResult(runtime, result);
+        if (!saved) showHostNotice('选择已生效，但存档尚未确认');
+        paintResume();
+      }
     }
 
     function clearLog() {
@@ -600,12 +1072,27 @@
     function selectWorldNow(key) {
       const directory = window.IsekaiWorldDirectory;
       const dentry = directory && typeof directory.get === 'function' ? directory.get(key) : null;
-      if (dentry && dentry.kind === 'plugin') return Promise.resolve(false); // M3: WorldLaunchService + SandboxWorldRuntime
+      if (dentry && dentry.kind === 'plugin') {
+        if (!dentry.playable || !dentry.available) return Promise.resolve(false);
+        selectionSeq += 1; // cancel any in-flight core-world ensureWorld
+        return launchPluginWorld(dentry);
+      }
+      if (dentry && dentry.kind === 'core' && dentry.playable === false) return Promise.resolve(false);
       const entry = WORLD_DATA[key] || null;
       const Content = window.IsekaiContent;
       const payload = entry ? entry.payload() : (Content && Content.payload ? Content.payload(key) : null);
       if (!payload) return Promise.resolve(false);
       if (!LocalCoreRuntime) return Promise.resolve(false);
+      lifeSeq += 1; // cancel any in-flight plugin launch
+      if (isPluginRuntime(state.runtime)) {
+        disposeActivePluginRuntime();
+        state.runtime = null;
+        state.view = null;
+        state.terminal = null;
+        state.session = null;
+        state.ending = false;
+        state.commandPending = false;
+      }
       const seq = ++selectionSeq;
       const runtime = new LocalCoreRuntime({ worldKey: key, payload });
       return runtime.ensureWorld().then((world) => {
@@ -645,16 +1132,26 @@
     }
 
     function bindWorldCards() {
-      document.querySelectorAll('.world-card[data-world]').forEach((card) => {
-        if (card.dataset.worldBound === '1') return;
-        card.dataset.worldBound = '1';
-        card.addEventListener('click', () => selectWorld(card.dataset.world));
+      // Delegated once on the stable #screen-world container. Preact rerenders the
+      // world screen in place (and reuses DOM nodes across builtin/dynamic layouts),
+      // so per-card listeners keyed by dataset flags would keep stale handlers
+      // (e.g. the old random card becoming a plugin card). Delegation always reads
+      // the current data-world / id at click time and survives rebinds.
+      const screen = document.getElementById('screen-world');
+      if (!screen || screen.dataset.worldDelegated === '1') return;
+      screen.dataset.worldDelegated = '1';
+      screen.addEventListener('click', (ev) => {
+        const target = ev.target && ev.target.closest ? ev.target : null;
+        if (!target) return;
+        const randomBtn = target.closest('#btn-world-random');
+        if (randomBtn) {
+          if (!randomBtn.disabled) pickRandomWorld();
+          return;
+        }
+        const card = target.closest('.world-card[data-world]');
+        if (!card || card.disabled) return;
+        selectWorld(card.dataset.world);
       });
-      const randomBtn = $('#btn-world-random');
-      if (randomBtn && randomBtn.dataset.worldBound !== '1') {
-        randomBtn.dataset.worldBound = '1';
-        randomBtn.addEventListener('click', pickRandomWorld);
-      }
     }
 
     /* ---------------- 天赋选择（TalentRepository/TalentController） ---------------- */
@@ -1263,7 +1760,11 @@
 
       if (view.finished || view.phase === 'ended') {
         setProceedDisabled(true);
-        setTimeout(() => endLife({ animate: true }), 500);
+        setTimeout(() => {
+          Promise.resolve(endLife({ animate: true })).catch((error) => {
+            if (isPluginRuntime(state.runtime)) showHostNotice('结算保存失败：' + runtimeErrorText(error));
+          });
+        }, 500);
         return;
       }
       const choiceList = (view.controls && Array.isArray(view.controls.choices)) ? view.controls.choices : [];
@@ -1322,6 +1823,8 @@
       const runtime = state.runtime;
       const view = state.view;
       if (!runtime || !view || view.finished || view.phase === 'ended' || !Store) return;
+      // Sandbox runtimes checkpoint asynchronously through commitPluginResult / run.checkpoint.
+      if (isPluginRuntime(runtime)) return;
       if (!checkpoint && !Store.saveRun) return;
       const run = runtime.snapshotSync ? runtime.snapshotSync() : null;
       if (!run) return;
@@ -1397,10 +1900,35 @@
 
     function resumeRunNow() {
       const run = state.runSave;
-      if (!run || !run.save || !WORLD_DATA[run.world]) return Promise.resolve(false);
+      if (!run) return Promise.resolve(false);
+      if (run.kind === 'plugin' || run.pluginRun) {
+        const directory = window.IsekaiWorldDirectory;
+        const desc = directory && typeof directory.describeRun === 'function' ? directory.describeRun(run) : null;
+        if (!desc || desc.kind !== 'plugin' || !desc.available) {
+          if (window.IsekaiExtensionPanel && typeof window.IsekaiExtensionPanel.open === 'function') window.IsekaiExtensionPanel.open();
+          paintResume();
+          return Promise.resolve(false);
+        }
+        const pr = run.pluginRun || {};
+        const worldName = (desc.worldInfo && desc.worldInfo.entry && desc.worldInfo.entry.name) || desc.label || run.world;
+        return launchPluginWorld({
+          id: run.world, worldId: run.world, pluginId: pr.pluginId,
+          pluginVersion: pr.pluginVersion, name: worldName,
+        }, run);
+      }
+      if (!run.save || !WORLD_DATA[run.world]) return Promise.resolve(false);
       const payload = WORLD_DATA[run.world].payload();
       if (!payload) return Promise.resolve(false);
       if (!LocalCoreRuntime) return Promise.resolve(false);
+      if (isPluginRuntime(state.runtime)) {
+        disposeActivePluginRuntime();
+        state.runtime = null;
+        state.view = null;
+        state.terminal = null;
+        state.session = null;
+        state.ending = false;
+        state.commandPending = false;
+      }
       const runtime = new LocalCoreRuntime({ worldKey: run.world, payload, talents: TALENTS[run.world] || [] });
       const seq = ++lifeSeq;
       return runtime.restore(run).then((result) => {
@@ -1489,37 +2017,8 @@
       state.deathAnim = { el: overlay, timer: setTimeout(dismiss, duration) };
     }
 
-    function endLife(options) {
-      const opts = options || {};
-      const view = state.view;
-      if (!view || state.ending) return;
-      state.ending = true;
-      // 反汇编确认：PlayingController.finish_life/show_end 不发经验，
-      // localAwardNumber 只有调试入口 debug_trigger_rain 会写入 20–29；
-      // 因此一世结束不自动创建经验雨，lifeRecord 的 expGain 保持 0。
-      state.runSave = null;
-      const terminal = state.terminal || null;
-      const worldKey = state.worldKey;
-      const rootId = state.rootId;
-      const finish = async () => {
-        if (!Store) return;
-        if (Store.clearRun) {
-          try { await Store.clearRun(); } catch (e) { /* 清 run 失败也要继续记人生流水 */ }
-        }
-        const record = AppRunState.lifeRecordFromView
-          ? AppRunState.lifeRecordFromView(view, terminal, worldKey, rootId, 0)
-          : null;
-        if (record) Store.recordLife(record);
-      };
-      if (checkpoint && checkpoint.critical) {
-        checkpoint.critical('end-life', finish).catch((error) => {
-          if (typeof console !== 'undefined' && console.warn) {
-            console.warn('[app] end-of-life checkpoint failed:', error && (error.code || error.message));
-          }
-        });
-      } else {
-        finish();
-      }
+    function renderDeathScreen(view, terminal, opts) {
+      const options = opts || {};
       paintResume();
       const talentNames = terminal && Array.isArray(terminal.talents) ? terminal.talents : [];
       const talents = talentNames.length ? talentNames.join('、') : '无';
@@ -1565,7 +2064,68 @@
       if (window.GameAudio) window.GameAudio.sfx('back');
       show('death');
       removeDeathAnim();
-      if (opts.animate) playDeathAnimation(!!state.lastDeathWin, year);
+      if (options.animate) playDeathAnimation(!!state.lastDeathWin, year);
+    }
+
+    async function endLife(options) {
+      const opts = options || {};
+      const view = state.view;
+      if (!view || state.ending) return false;
+      state.ending = true;
+      const runtime = state.runtime;
+      const plugin = isPluginRuntime(runtime);
+      // 反汇编确认：PlayingController.finish_life/show_end 不发经验，
+      // localAwardNumber 只有调试入口 debug_trigger_rain 会写入 20–29；
+      // 因此一世结束不自动创建经验雨，lifeRecord 的 expGain 保持 0。
+      state.runSave = null;
+      const terminal = state.terminal || null;
+      const worldKey = state.worldKey;
+      const rootId = state.rootId;
+      const finish = async () => {
+        if (!Store) return true;
+        const record = AppRunState && AppRunState.lifeRecordFromView
+          ? AppRunState.lifeRecordFromView(view, terminal, worldKey, rootId, 0)
+          : null;
+        if (plugin) {
+          // 插件世界：先 flush 已排队 checkpoint，再由 recordLife 原子清 activeRun 并记流水。
+          if (!record) return false;
+          await Store.recordLife(record);
+          return true;
+        }
+        if (Store.clearRun) {
+          try { await Store.clearRun(); } catch (e) { /* 清 run 失败也要继续记人生流水 */ }
+        }
+        if (record) await Store.recordLife(record);
+        return true;
+      };
+      let commitPromise;
+      if (checkpoint && typeof checkpoint.critical === 'function') commitPromise = checkpoint.critical('end-life', finish);
+      else commitPromise = Promise.resolve().then(finish);
+      if (plugin) {
+        try {
+          const ok = await commitPromise;
+          if (ok === false) {
+            const err = new Error('life record was not written');
+            err.code = 'CHECKPOINT_REJECTED';
+            throw err;
+          }
+        } catch (error) {
+          state.ending = false;
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('[app] plugin end-of-life checkpoint failed:', error && (error.code || error.message));
+          }
+          throw error;
+        }
+        renderDeathScreen(view, terminal, opts);
+        return true;
+      }
+      commitPromise.catch((error) => {
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[app] end-of-life checkpoint failed:', error && (error.code || error.message));
+        }
+      });
+      renderDeathScreen(view, terminal, opts);
+      return true;
     }
 
     function setDeathShareStatus(text) {
@@ -1611,7 +2171,8 @@
       try {
         result = await runtime.dispatch({ type: 'proceed' });
       } catch (error) {
-        if (window.console && console.error) console.error('[app] proceed failed:', runtimeErrorText(error));
+        if (isPluginRuntime(runtime)) showHostNotice('推进失败：' + runtimeErrorText(error));
+        else if (window.console && console.error) console.error('[app] proceed failed:', runtimeErrorText(error));
         return;
       } finally {
         state.commandPending = false;
@@ -1619,6 +2180,11 @@
       if (!applyRuntimeResult(runtime, result)) return;
       armAdvanceDelay();
       renderCurrent(false, historyFrom);
+      if (isPluginRuntime(runtime)) {
+        const saved = await commitPluginResult(runtime, result);
+        if (!saved) showHostNotice('操作已生效，但存档尚未确认');
+        paintResume();
+      }
     }
 
     async function handleGiveUpClick() {
@@ -1630,20 +2196,30 @@
       try {
         result = await runtime.dispatch({ type: 'giveUp' });
       } catch (error) {
-        if (window.console && console.error) console.error('[app] giveUp failed:', runtimeErrorText(error));
+        if (isPluginRuntime(runtime)) showHostNotice('放弃失败：' + runtimeErrorText(error));
+        else if (window.console && console.error) console.error('[app] giveUp failed:', runtimeErrorText(error));
         return;
       } finally {
         state.commandPending = false;
       }
       if (!applyRuntimeResult(runtime, result)) return;
-      endLife({ animate: false });
+      try {
+        await endLife({ animate: false });
+      } catch (error) {
+        if (isPluginRuntime(runtime)) showHostNotice('结算保存失败：' + runtimeErrorText(error));
+      }
     }
 
     function playAgain() {
       removeDeathAnim();
       detachChoices();
       const oldRuntime = state.runtime;
-      if (oldRuntime && typeof oldRuntime.dispose === 'function') oldRuntime.dispose();
+      disposeRuntime(oldRuntime);
+      if (isPluginRuntime(oldRuntime)) clearPluginStage();
+      state.runtimeKind = null;
+      state.pluginSummary = null;
+      state.pluginSeed = 0;
+      state.pluginLaunchInfo = null;
       state.ending = false;
       state.nextAdvanceAt = 0;
       state.lastRow = null;
@@ -1662,6 +2238,29 @@
 
     function init() {
       bindWorldCards();
+
+      // ADR-0125 M3：插件自绘舞台的宿主外壳按钮 / 错误重试 / 页面卸载时释放 iframe。
+      const pluginHomeBtn = document.getElementById('btn-plugin-home');
+      if (pluginHomeBtn) pluginHomeBtn.addEventListener('click', leavePluginToHome);
+      const pluginGiveUpBtn = document.getElementById('btn-plugin-giveup');
+      if (pluginGiveUpBtn) pluginGiveUpBtn.addEventListener('click', giveUpPluginFromShell);
+      const pluginErrorRetry = document.getElementById('isekai-plugin-error-retry');
+      if (pluginErrorRetry) pluginErrorRetry.addEventListener('click', () => {
+        const fn = pluginRetryAction;
+        hidePluginError();
+        if (typeof fn === 'function') {
+          Promise.resolve().then(fn).catch((error) => showPluginError(error, fn));
+        }
+      });
+      const pluginErrorHome = document.getElementById('isekai-plugin-error-home');
+      if (pluginErrorHome) pluginErrorHome.addEventListener('click', () => {
+        hidePluginError();
+        show('home');
+        paintResume();
+      });
+      window.addEventListener('pagehide', () => {
+        if (isPluginRuntime(state.runtime)) disposeRuntime(state.runtime);
+      });
 
       // 游玩页外壳/HUD/底部按钮 + 结算页：优先挂载 Preact 组件（app/ui/play-screen.js）。
       // #log 保持空子节点容器，由 SimpleBar 与 appendEventRow 命令式管理。

@@ -297,6 +297,44 @@
     </div>
   </section>
 
+  <!-- 插件世界自绘舞台（ADR-0125 M3：uiMode:"custom" 的沙箱 iframe 只在这里显示；宿主外壳永远在其上方） -->
+  <section class="screen" id="screen-plugin-world" data-plugin-stage="custom" aria-label="插件世界舞台">
+    <div class="plugin-stage-shell">
+      <header class="plugin-stage-bar">
+        <button class="btn small ghost plugin-stage-home" id="btn-plugin-home" type="button">返回主页</button>
+        <span class="plugin-stage-badge">插件</span>
+        <span class="plugin-stage-title" id="plugin-stage-title"></span>
+        <button class="btn small ghost plugin-stage-exit" id="btn-plugin-giveup" type="button">放弃本局</button>
+      </header>
+      <div class="plugin-stage-frame" id="plugin-stage-frame"></div>
+      <p class="plugin-stage-status" id="plugin-stage-status" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+
+</div>
+
+<!-- 扩展宿主外壳：通知区、放弃确认与错误重试（均位于任何插件 iframe 之外） -->
+<div id="isekai-plugin-notify-region" class="plugin-notify-region" role="status" aria-live="polite" hidden></div>
+<div id="isekai-plugin-confirm" class="plugin-confirm" role="alertdialog" aria-modal="true" aria-labelledby="isekai-plugin-confirm-title" hidden>
+  <div class="plugin-confirm-card">
+    <h2 id="isekai-plugin-confirm-title">放弃这一局插件世界？</h2>
+    <p id="isekai-plugin-confirm-body">放弃后本局进度会被清除；插件本身和其它存档不受影响。</p>
+    <div class="plugin-confirm-actions">
+      <button class="btn small ghost" id="isekai-plugin-confirm-cancel" type="button">继续游戏</button>
+      <button class="btn small" id="isekai-plugin-confirm-accept" type="button">确认放弃</button>
+    </div>
+  </div>
+</div>
+<div id="isekai-plugin-error" class="plugin-confirm" role="alertdialog" aria-modal="true" aria-labelledby="isekai-plugin-error-title" hidden>
+  <div class="plugin-confirm-card">
+    <h2 id="isekai-plugin-error-title">插件世界暂时无法运行</h2>
+    <p id="isekai-plugin-error-message"></p>
+    <p class="plugin-confirm-note">最近的已确认存档仍然保留，不会丢失。</p>
+    <div class="plugin-confirm-actions">
+      <button class="btn small ghost" id="isekai-plugin-error-home" type="button">返回主页</button>
+      <button class="btn small primary" id="isekai-plugin-error-retry" type="button">重试</button>
+    </div>
+  </div>
 </div>
 
 <script src="data/magic.js"></script>
@@ -332,6 +370,10 @@
 <script src="extensions/package-loader.js"></script>
 <script src="extensions/library.js"></script>
 <script src="extensions/directory.js"></script>
+<!-- ADR-0125 M3 沙箱世界运行时：WRP 校验 → SandboxWorldRuntime 主机 → WorldLaunchService → 管理面板 -->
+<script src="extensions/protocol.js"></script>
+<script src="extensions/world-runtime-host.js"></script>
+<script src="extensions/launch-service.js"></script>
 <script src="extensions/panel.js"></script>
 <script src="core/meta/meta-core.js"></script>
 <script src="core/meta/meta-entry.js"></script>

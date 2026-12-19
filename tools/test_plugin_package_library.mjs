@@ -344,20 +344,31 @@ async function main() {
   const alphaEntry = entries.find((e) => e.id === alphaId);
   assert.ok(alphaEntry && alphaEntry.kind === 'plugin');
   assert.equal(alphaEntry.badge, '插件');
-  assert.equal(alphaEntry.playable, false);
-  assert.equal(alphaEntry.available, false);
-  assert.equal(alphaEntry.unavailableReason.code, 'WORLD_UNAVAILABLE');
-  assert.match(alphaEntry.unavailableReason.message, /M3/);
-  assert.deepEqual(normalize(dir.randomCandidates().map((e) => e.id)).sort(), ['magic', 'xiuxian']);
+  assert.equal(alphaEntry.playable, true, 'M3: enabled runtime worlds are launchable');
+  assert.equal(alphaEntry.available, true);
+  assert.equal(alphaEntry.unavailableReason, null);
+  assert.equal(alphaEntry.flow, 'custom');
+  assert.equal(alphaEntry.uiMode, 'custom');
+  assert.equal(alphaEntry.runtimePath, 'runtime/alpha.js');
+  assert.equal(alphaEntry.randomSelectable, true);
+  assert.deepEqual(normalize(dir.randomCandidates().map((e) => e.id)).sort(), ['magic', 'xiuxian', alphaId, betaId].sort());
+  // data-only (declarative) worlds stay unavailable until M4
+  const dataAvail = DirectoryFactory.pluginWorldAvailability(
+    { id: 'tiny', name: '纸片小镇', data: 'worlds/tiny.json', flow: 'standard', uiMode: 'host' },
+    { permissions: ['content:worlds'] }, 2);
+  assert.equal(dataAvail.available, false);
+  assert.equal(dataAvail.code, 'WORLD_UNAVAILABLE');
+  assert.match(dataAvail.message, /M4/);
   const pluginRun = {
     kind: 'plugin', world: alphaId, pluginId: 'author.example', pluginVersion: '1.0.0', apiVersion: 2,
     pluginRun: { pluginId: 'author.example', pluginVersion: '1.0.0', apiVersion: 2, snapshotVersion: 1, snapshot: {}, summary: { year: 3, eventsPlayed: 4, reason: '' } },
   };
   let desc = dir.describeRun(pluginRun);
   assert.equal(desc.kind, 'plugin');
-  assert.equal(desc.available, false);
-  assert.equal(desc.code, 'WORLD_UNAVAILABLE');
+  assert.equal(desc.available, true);
+  assert.equal(desc.code, '');
   assert.match(desc.label, /示例扩展/);
+  assert.equal(desc.code, '');
   assert.equal(dir.describeRun({ kind: 'plugin', world: alphaId, pluginRun: { pluginId: 'author.example', pluginVersion: '9.9.9', apiVersion: 2 } }).code, 'PLUGIN_VERSION_INCOMPATIBLE');
   assert.equal(dir.describeRun({ kind: 'plugin', world: alphaId, pluginRun: { pluginId: 'author.example', pluginVersion: '1.0.0', apiVersion: 1 } }).code, 'PLUGIN_API_INCOMPATIBLE');
   assert.equal(dir.describeRun({ world: 'magic', save: {} }).available, true);
@@ -390,7 +401,7 @@ async function main() {
   assert.equal((await lib2.getPlugin('author.example')), null);
   assert.equal(dir.list().some((e) => e.kind === 'plugin'), false);
   assert.equal(dir.isBuiltinLayout(), true);
-  console.log('PASS WorldDirectory (merge/builtin layout/random/resume missing+disabled+M3 unavailable/uninstall)');
+  console.log('PASS WorldDirectory (merge/builtin layout/random/resume available/missing+disabled/data-M4/uninstall)');
 
   console.log('PASS M2 plugin package/library/directory tests');
 }

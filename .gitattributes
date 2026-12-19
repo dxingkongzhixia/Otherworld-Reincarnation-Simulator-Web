@@ -2,3 +2,8 @@
 # keep their working-tree line endings LF on Windows checkouts too (ADR-0122).
 .gitattributes text eol=lf
 web/data/*.js text eol=lf
+# Keep generated/hashed SDK scripts canonical without changing the repository's historical
+# EOL state for unrelated files.
+web/extensions/sdk/isekai-engine-v1.js text eol=lf
+web/extensions/sdk/kernel-manifest.json text eol=lf
+web/extensions/sdk/isekai-world-sdk.js text eol=lf
