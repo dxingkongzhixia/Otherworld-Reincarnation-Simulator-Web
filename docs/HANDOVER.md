@@ -5,7 +5,51 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
-> **2026-12-19 换会话交接（ADR-0125：M0–M5 全部完成）**
+> **最新交接（2026-12-19 晚，M5 后：临时部署 + UI/资源/浏览器缓存修复，ADR-0126～0130）**
+>
+> **现在在哪**
+> - 工作目录 `D:\dshWork\isekai-rebirth-simulator-web`；`main...origin/main` 对齐，工作区干净；最新提交 `af43915`。
+> - M0–M5 仍全部完成；本轮在 M5 之后做了 6 个修复提交：`ecd8634`（hosted 密码最短 6 位）→ `ab8a570`（非回环裸入口自动 remote，ADR-0126）→ `92c234c`（属性页天赋卡美术 + 必须分完属性点，ADR-0127）→ `61ca4b3`（恢复天赋选择页布局 + 游玩贴图预热，ADR-0128）→ `e90b91c`（Service Worker 持久缓存同源素材，ADR-0129）→ `af43915`（静态脚本 `?v=` 缓存击穿 + 天赋边框加入美术就绪门禁，ADR-0130）。
+>
+> **1. 临时 hosted 测试站（仍在运行）**
+> - 地址：`https://relay.strongholdprotocolcsym.top:57251/`；`/` 302 到 `/index.html?store=remote`；直接打开裸 `/index.html` 也会由前端按非回环主机自动判定 remote。`/health` 正常，schema v6。
+> - 服务器：`103.205.254.40`（SSH 端口 `57435`，root 密码由用户在会话中提供，**未写入仓库**；下会话继续操作需重新确认凭据）。公网 NAT `57251` → 内网 `8787`；UFW 放行 `8787/tcp`。
+> - 代码在 `/opt/isekai`；nginx vhost 为 `/www/server/panel/vhost/nginx/isekai-app.conf`（SSL 8787，静态 `root /opt/isekai/web`，`/api/` 反代到 `127.0.0.1:8896`，`/health` 反代；保留了原 relay 的 8081/51695 不动）。
+> - API：systemd `isekai-api.service`，由 `deploy/run-hosted.sh` 使用内置 Linux Python 运行；SQLite 在 `/var/lib/isekai/hosted.db`；`/etc/isekai/api.env` 的 `ISEKAI_ORIGIN=https://relay.strongholdprotocolcsym.top:57251`。
+> - 当前 DB 只有 **1 个真实测试账号**（**不要删除**），本轮所有 `smoke-*` 账号已清理；测试期间的真实数据未被覆盖。
+> - 该临时服务没有多节点/生产级高可用/自动备份任务；只是测试。静态改动上传到 `/opt/isekai/web/...` 即可；改 `server/` 后 `systemctl restart isekai-api.service`；改 nginx 后先 `nginx -t` 再 reload。SSH 凭据不写这里。
+>
+> **2. 当前行为与代码规则（下会话必须知道）**
+> - 存储模式（ADR-0126）：`store-default.js` 无显式 `store` 时，非回环 http(s) 自动 `remote`，回环（`localhost`/`127.0.0.0/8`/`::1`）和非 http(s) 为 `local`；`?store=remote` 强制 remote，`?store=local` 强制 local（如从局域网 IP 访问本地启动器时）；其他显式旧值回落 local。`remote-auth.js` 也使用 `IsekaiStoreMode.resolve()`，不要退回只查 `?store=remote`。
+> - hosted 密码最短 **6 位**（前端占位/校验、`server/api_v1.py` 的 `bind`、`docs/human/V2-API-SECURITY-PLUGIN.md`、`test_api_v1` 密码长度阶段同步）。
+> - 属性页（ADR-0127）：`renderProperty` 传 `rarity/weight`；`AttrsScreen` 复用 `TalentCard({interactive:false})`，输出不可点的 `DIV.talent-card.rarity-N`（不加 `.selected`，保留各自稀有度配色）；桌面 `.talents-preview` 两列、移动单列；`#btn-attrs-ok` 仅当 `#points` 为 0 且 `canSubmit` 时启用，`enterLifeFromProperty()` 还有 `if (Number(state.available) > 0) return;` 防御；“随机分配”一次分完即可进入。所有进入游戏的标准/内容/声明式测试都要先分完点再点按钮。
+> - 天赋选择页的 CSS 独立于属性页预览：**不要用 `:is()` 或 `:where()` 合并 `#screen-talents` 与 `#screen-attrs .talents-preview` 的规则**。`:is()` 会抬高稀有度背景优先级盖掉 `Border_selsected`；`:where()` 会压低天赋页单行规则优先级，导致 `.talent-desc` 变块级两行（本轮已发生并修复）。`test_screen_adaptation` 已锁定“天赋选择页 `.talent-desc` 必须 inline、行高单行；属性页卡片为 2 列 `DIV`、Border_n 背景、不可交互；属性点未分完按钮 disabled”。
+> - 游玩美术（ADR-0128）：`IsekaiResources.preloadWorldArt(world)` 预热 `xiuxian`/`magic`；`play.js` 选世界与恢复时启动预热，`show('play')` 前 `await waitForWorldArt(worldKey)`（最多 8s）；清单同时包含 `assets/ai-hq/*` 与 `assets/*` 两层。`UI_ART_ASSETS` 已含 `Border_1..4.png` 和 `Border_selsected.png`，`ui-art-ready` 会等它们与其它公共 UI 贴图、字体；新增公共关键贴图时补进这个数组，否则首屏可能出现短暂无美术。
+> - 浏览器资源持久化（ADR-0129）：`web/sw.js` 只在同目录 http(s) scope 接管 `assets/**` 与 `data/spine.js` 的 GET（无 Range、非音频）；cache-first，Cache Storage 名 `isekai-assets-<assetVersion>`，默认 `v1`；activate 删除旧 `isekai-assets-*` 并 `clients.claim`。`resource-loader.js` 在 http/https 注册 SW、`navigator.storage.persist()` 尽力申请持久化、在接管后补暖 SW 接管前已加载的资源（250ms/1800ms）。音频、HTML、应用 JS/CSS、API **不进** SW 缓存；这是素材持久缓存，不是完整 PWA 离线启动。浏览器清站点数据/无痕关闭/配额驱逐仍会清缓存。换素材需 bump `assetVersion`（query/meta/`__ISEKAI_ASSET_SOURCES__.version`）；`isekai-assets-v1` 当前由首访/游玩素材共享。
+> - 应用脚本缓存（ADR-0130）：`web/index.html` 所有 61 个本地 JS/CSS 引用统一带 `?v=20261219-7`；**以后改任何被 `index.html` 引用的 JS/CSS（含 `style.css`、`resource-loader.js`、`app/*`、vendor）都要把所有 `?v=` 同步 bump**，否则浏览器 HTTP 缓存可能继续执行旧脚本（与服务 Worker 无关）。`test_core_equivalence`/`test_m0_baseline` 的加载断言已允许 `?v=`。`web/sw.js` 只按 pathname 匹配 `data/spine.js`，带 query 仍会缓存。
+> - 测试稳定性：`test_restoration_play_ui.mjs` 已加 `ui-art-ready` 等待与点击 `#btn-again` 后等 `screen-home`（旧固定 sleep 曾造成全量门禁偶发失败）；`test_resource_cache_protocols.mjs` 新增 `runPersistentAssetCacheCheck`（首次 cache、reload 71/71 从 SW、离线 fetch、cache 版本），并在 finally `closeAllConnections` + 2s 上限避免测试挂死。
+>
+> **3. 验证（本轮最后一次全量统计）**
+> - `node tools/check.mjs --all --json`：**66 步，61 pass / 5 skip，ok=true**；报告 `_tmp/check/check-2026-12-19_14-36-01-397/report.json`；5 个 skip 仍是缺 `source/*.apk` 的 reverse 步骤。
+> - fast：41 步，36 pass / 5 skip。三个 digests 未变（`EXPECTED_ENGINE_DIGEST = 61a4dd4c…`、`EXPECTED_XIUXIAN_DIGEST = 036b51e2…`、`EXPECTED_META_DIGEST = b2ff63d9…`）。
+> - 线上 Chrome 已实测：密码 6 位绑定；属性页卡片美术与必须分完点；全量素材 Service Worker 持久缓存（首访 32 条 → reload 71/71 来自 SW → 进游玩 78 条；断网可读 `Game_logo.png`、`ai-hq/xiu_str.png`、`XiuxianBg.png`）；天赋选择页单行布局恢复；游玩页进入后 HUD/卷轴/背景美术齐全。
+> - 所有 smoke 账号已清理；`git status` 干净；最新 `af43915` 已推送 origin/main。
+>
+> **4. 未做 / 观察项**
+> - 没有强制下一里程碑；持久目标已暂停。可选仍是 M5 后边界（插件签名/商店/跨设备同步等），不要重开旧 EventPack。
+> - 字体/音频的持久离线缓存未做（音频明确排除在 SW 外）；完整 PWA 离线启动（HTML/JS/CSS）未做。
+> - 历史访问日志里曾看到同一浏览器会话 `GET /api/v1/event-stats` 200 但 `PUT /api/v1/checkpoint` 403 的现象，本轮未复现也未改动；若用户继续报告“存档未确认/403”，优先排查多标签页刷新后 CSRF token 轮换/旧页面缓存，再查 `remote-sqlite-store` 的 refresh 重试路径。
+> - 临时测试站由本轮手动部署到中继，**未自动备份/未纳入 CI/CD**；关闭或迁移需另处理。本文件只记录部署概览，不存任何 SSH 密码。
+>
+> **5. 下会话开头**
+> 1. 读 `D:\dshWork\AGENTS.md` → 项目 `AGENTS.md` → 本交接 → 对应 ADR-0126～0130。
+> 2. 跑 `git status -sb; git log -5 --oneline`，确认 `af43915` 且工作区干净。
+> 3. 若用户报告页面未更新：先确认 `index.html` 的 `?v=` 已 bump，再 `Ctrl+F5`；若资源变更：先 bump `assetVersion` 并确认 SW cache 名改变；不要用删除 `sw.js` 的方法“修缓存”。
+> 4. 常规回归：`node tools/check.mjs --all --json`；缓存专项：`node tools/test_resource_cache_protocols.mjs`。
+
+> **历史交接：2026-12-19 M5 完成时（ADR-0125：M0–M5 全部完成）**
+>
+> 以下为 M5 完成时快照；最新状态与规则以本页顶部“最新交接”和 ADR-0126～0130 为准。
 
 > **新会话怎么开始**
 > 1. 工作目录 `D:\dshWork\isekai-rebirth-simulator-web`；依次读 `D:\dshWork\AGENTS.md` → 项目 `AGENTS.md` → 本交接 → `docs/PLUGIN-WORLDS.md`（契约/限制/错误码/API/测试命令总入口）；需要决策背景时读 `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`。
