@@ -171,10 +171,10 @@ async function main() {
   console.log('PASS M0 standard UI DOM hook/copy baseline');
 
   // ---- new contract script is loaded in the host before app scripts ----
-  assert.ok(index.includes('<script src="core/engine/runtime-contract.js"></script>'), 'index.html must load engine runtime-contract.js');
+  assert.ok(/<script src="core\/engine\/runtime-contract\.js(?:\?v=[^"]+)?"><\/script>/.test(index), 'index.html must load engine runtime-contract.js');
   assert.ok(index.indexOf('core/engine/runtime-contract.js') > index.indexOf('core/engine/engine-entry.js'));
   assert.ok(index.indexOf('core/engine/runtime-contract.js') < index.indexOf('app/play.js'));
-  assert.ok(index.includes('<script src="core/engine/runtime.js"></script>'), 'index.html must load engine runtime.js');
+  assert.ok(/<script src="core\/engine\/runtime\.js(?:\?v=[^"]+)?"><\/script>/.test(index), 'index.html must load engine runtime.js');
   assert.ok(index.indexOf('core/engine/runtime.js') > index.indexOf('core/engine/runtime-contract.js'));
   assert.ok(index.indexOf('core/engine/runtime.js') < index.indexOf('app/play.js'));
 

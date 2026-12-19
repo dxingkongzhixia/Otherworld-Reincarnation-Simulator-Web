@@ -208,7 +208,11 @@ async function runPersistentAssetCacheCheck(browser) {
     assert.equal(errors.length, 0, errors.join(' | '));
   } finally {
     await page.close();
-    await new Promise((resolve) => server.close(resolve));
+    if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
+    await Promise.race([
+      new Promise((resolve) => server.close(resolve)),
+      sleep(2000),
+    ]);
   }
 }
 

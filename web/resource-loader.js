@@ -307,6 +307,8 @@
     'assets/Attribute_title.png', 'assets/AttributeBg.png',
     'assets/RandomAttributeBtn.png', 'assets/btn_add_gold.png', 'assets/btn_min_gold.png',
     'assets/Talent_title.png', 'assets/Talent_btn.png', 'assets/HaveAllTalent_is.png',
+    'assets/Border_1.png', 'assets/Border_2.png', 'assets/Border_3.png', 'assets/Border_4.png',
+    'assets/Border_selsected.png',
     'assets/IntoLife.png', 'assets/InterGame.png',
     'assets/UndateExpUi_1.png', 'assets/UndateExpUi_2.png',
     'assets/FriendsShipGold.png', 'assets/TalkBtn.png', 'assets/GiftBtn.png',

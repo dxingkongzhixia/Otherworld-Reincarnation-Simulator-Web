@@ -192,8 +192,8 @@ function main() {
       legacy + ' compatibility copy must stay deleted; use web/core/');
   }
   const html = fs.readFileSync(path.join(ROOT, 'web', 'index.html'), 'utf8');
-  assert.ok(/<script src="core\/engine\/engine-core\.js"><\/script>/.test(html), 'index.html must load core/engine/engine-core.js');
-  assert.ok(/<script src="core\/meta\/meta-core\.js"><\/script>/.test(html), 'index.html must load core/meta/meta-core.js');
+  assert.ok(/<script src="core\/engine\/engine-core\.js(?:\?v=[^"]+)?"><\/script>/.test(html), 'index.html must load core/engine/engine-core.js');
+  assert.ok(/<script src="core\/meta\/meta-core\.js(?:\?v=[^"]+)?"><\/script>/.test(html), 'index.html must load core/meta/meta-core.js');
   assert.ok(!/<script[^>]+src="engine\.js"/.test(html), 'index.html must not load the removed engine.js copy');
   assert.ok(!/<script[^>]+src="meta\.js"/.test(html), 'index.html must not load the removed meta.js copy');
 
