@@ -284,6 +284,8 @@ try {
             rarity, expectedRarity: rarityOf(weightById[el.dataset.talentId]),
             bgImage: cs.backgroundImage, color: cs.color,
             whiteSpace: line ? getComputedStyle(line).whiteSpace : '',
+            descDisplay: el.querySelector('.talent-desc') ? getComputedStyle(el.querySelector('.talent-desc')).display : '',
+            lineHeight: line ? line.getBoundingClientRect().height : 0,
             aria: el.getAttribute('aria-label') || '',
             text: (el.textContent || '').trim(),
           };
@@ -311,7 +313,8 @@ try {
       check('天赋卡片为原版单行稀有度条（桌面两列网格）', talents.cards.length >= 2 &&
         near(talents.cards[0].top, talents.cards[1].top, 2) && talents.cards[0].right <= talents.cards[1].left + 1 &&
         talents.cards[0].width >= 300 &&
-        talents.cards.every((c) => near(c.height / c.width, 64 / 641, 0.025) && c.whiteSpace === 'nowrap'),
+        talents.cards.every((c) => near(c.height / c.width, 64 / 641, 0.025) && c.whiteSpace === 'nowrap'
+          && c.descDisplay === 'inline' && c.lineHeight <= c.height * 0.8),
         `c0=${talents.cards[0].width.toFixed(0)}×${talents.cards[0].height.toFixed(0)} c1Left=${talents.cards[1].left.toFixed(0)}`);
       check('天赋卡片按 weight 稀有度用 Border_1..4 且黑白字色与原版一致',
         talents.cards.every((c) => c.rarity === c.expectedRarity) &&
@@ -374,6 +377,7 @@ try {
             left: r.left, right: r.right, top: r.top, width: r.width, height: r.height,
             rarity: Number(el.dataset.rarity), bgImage: cs.backgroundImage, color: cs.color,
             pointerEvents: cs.pointerEvents, tag: el.tagName,
+            descDisplay: getComputedStyle(el.querySelector('.talent-desc')).display,
           };
         });
         const ok = document.querySelector('#btn-attrs-ok');
@@ -386,7 +390,7 @@ try {
         attrs.cards.length === 3 &&
         near(attrs.cards[0].top, attrs.cards[1].top, 2) && attrs.cards[0].right <= attrs.cards[1].left + 1 &&
         attrs.cards[2].top > attrs.cards[0].top + 4 &&
-        attrs.cards.every((c) => c.tag === 'DIV' && c.pointerEvents === 'none' &&
+        attrs.cards.every((c) => c.tag === 'DIV' && c.pointerEvents === 'none' && c.descDisplay === 'inline' &&
           c.bgImage.includes('Border_' + (c.rarity + 1) + '.png') &&
           near(c.height / c.width, 64 / 641, 0.03)),
         JSON.stringify(attrs.cards.map((c) => ({ rarity: c.rarity, tag: c.tag, top: Math.round(c.top), w: Math.round(c.width), h: Math.round(c.height) }))));

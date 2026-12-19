@@ -41,6 +41,32 @@
   // PlayingController.trim_rows_soon: active rows >= 40, scroll near bottom, remove up to 20.
   const ROW_TRIM_THRESHOLD = 40;
   const ROW_TRIM_COUNT = 20;
+  const WORLD_ART_WAIT_MS = 8000;
+
+  // 游玩页的背景/HUD/卷轴贴图只在 play 屏显示时才由 CSS 请求。选世界后先预热，
+  // 真正切入 play 前最多等 8s，避免初入游玩时出现无美术的半成品画面。
+  function preloadWorldArt(worldKey) {
+    const resources = window.IsekaiResources;
+    if (!resources || typeof resources.preloadWorldArt !== 'function') return Promise.resolve(true);
+    return Promise.resolve(resources.preloadWorldArt(worldKey)).catch(() => false);
+  }
+
+  function waitForWorldArt(worldKey) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        resolve(false);
+      }, WORLD_ART_WAIT_MS);
+      preloadWorldArt(worldKey).then((ok) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(ok);
+      });
+    });
+  }
   // WorldCutTo.<run>d__9.MoveNext（0xA9BB88）：hold=0.12s，total=world==0?1.0:1.15s；
   // smoothstep(3t^2-2t^3)，CanvasGroup alpha=1-t 线性淡出，magic 旋转 Disk -360°，
   // xiuxian 左右云层向外滑出（参考分辨率 1080×1920，CanvasScaler Expand）。
@@ -1160,6 +1186,7 @@
         state.runtime = runtime;
         state.worldKey = key;
         state.world = world;
+        preloadWorldArt(key);
         state.worldPayload = payload;
         state.session = null;
         state.view = null;
@@ -1785,6 +1812,7 @@
       // start() can autoplay an entire ismain==2 chain.  Render every newly
       // entered event, not only session.current (the final event in the chain).
       renderCurrent(true, 0);
+      await waitForWorldArt(state.worldKey);
       show('play');
       scrollLogToBottom();
       // PropertyController.enter_life 在 PlayerMod/PlayerDataStore 初始化后调用
@@ -2047,7 +2075,8 @@
       }
       const runtime = new LocalCoreRuntime({ worldKey: run.world, payload, talents: TALENTS[run.world] || [] });
       const seq = ++lifeSeq;
-      return runtime.restore(run).then((result) => {
+      preloadWorldArt(run.world);
+      return runtime.restore(run).then(async (result) => {
         if (seq !== lifeSeq) { runtime.dispose(); return false; }
         state.worldKey = run.world;
         state.worldPayload = payload;
@@ -2065,6 +2094,7 @@
           renderDeathScreen(state.view, state.terminal, { animate: false });
           Promise.resolve(endLife({ animate: false })).catch(() => {});
         } else {
+          await waitForWorldArt(run.world);
           clearLog();
           renderHistory(0);
           renderHud();

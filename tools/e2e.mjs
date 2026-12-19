@@ -73,6 +73,13 @@ if (plus) await plus.click();
 if (!(await page.$eval('#btn-attrs-ok', (el) => el.disabled))) {
   throw new Error('还有可用属性点时，进入转生按钮应保持禁用');
 }
+const artPreload = await page.evaluate(async (w) => {
+  const api = window.IsekaiResources;
+  if (!api || typeof api.preloadWorldArt !== 'function') return { ok: false, reason: 'missing preloadWorldArt' };
+  const ok = await api.preloadWorldArt(w);
+  return { ok, world: w };
+}, world);
+if (!artPreload.ok) throw new Error('游玩页美术预热失败: ' + JSON.stringify(artPreload));
 await page.click('#btn-roll');
 const pointsLeft = await page.$eval('#points', (el) => Number(el.textContent));
 if (pointsLeft !== 0) throw new Error('随机分配后可用属性应为 0，实际 ' + pointsLeft);

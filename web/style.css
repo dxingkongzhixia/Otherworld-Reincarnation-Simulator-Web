@@ -1660,7 +1660,7 @@ html.ui-art-ready #screen-talents .talent-list {
   margin: 0 auto;
   align-content: start;
 }
-html.ui-art-ready :where(#screen-talents, #screen-attrs .talents-preview) .talent-card {
+html.ui-art-ready #screen-talents .talent-card {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1683,18 +1683,18 @@ html.ui-art-ready :where(#screen-talents, #screen-attrs .talents-preview) .talen
   background-repeat: no-repeat;
   transition: filter .15s ease, transform .1s ease;
 }
-html.ui-art-ready :where(#screen-talents, #screen-attrs .talents-preview) .talent-card.rarity-0 { background-image: url("assets/Border_1.png"); }
-html.ui-art-ready :where(#screen-talents, #screen-attrs .talents-preview) .talent-card.rarity-1 { background-image: url("assets/Border_2.png"); }
-html.ui-art-ready :where(#screen-talents, #screen-attrs .talents-preview) .talent-card.rarity-2 { background-image: url("assets/Border_3.png"); }
-html.ui-art-ready :where(#screen-talents, #screen-attrs .talents-preview) .talent-card.rarity-3 { background-image: url("assets/Border_4.png"); }
+html.ui-art-ready #screen-talents .talent-card.rarity-0 { background-image: url("assets/Border_1.png"); }
+html.ui-art-ready #screen-talents .talent-card.rarity-1 { background-image: url("assets/Border_2.png"); }
+html.ui-art-ready #screen-talents .talent-card.rarity-2 { background-image: url("assets/Border_3.png"); }
+html.ui-art-ready #screen-talents .talent-card.rarity-3 { background-image: url("assets/Border_4.png"); }
 /* TalentController.refresh_views：选中或 rarity>1 的文字用白色，其余黑色 */
-html.ui-art-ready :where(#screen-talents, #screen-attrs .talents-preview) .talent-card.rarity-2,
-html.ui-art-ready :where(#screen-talents, #screen-attrs .talents-preview) .talent-card.rarity-3,
+html.ui-art-ready #screen-talents .talent-card.rarity-2,
+html.ui-art-ready #screen-talents .talent-card.rarity-3,
 html.ui-art-ready #screen-talents .talent-card.selected { color: #fff; }
 html.ui-art-ready #screen-talents .talent-card.selected {
   background-image: url("assets/Border_selsected.png");
 }
-html.ui-art-ready :where(#screen-talents, #screen-attrs .talents-preview) .talent-line {
+html.ui-art-ready #screen-talents .talent-line {
   display: block;
   width: 100%;
   font-size: clamp(10.5px, calc(var(--stage-w) * 3.35 / 100), 19px);
@@ -1705,11 +1705,11 @@ html.ui-art-ready :where(#screen-talents, #screen-attrs .talents-preview) .talen
   overflow: hidden;
   text-overflow: ellipsis;
 }
-html.ui-art-ready :where(#screen-talents, #screen-attrs .talents-preview) .talent-card.is-long .talent-line {
+html.ui-art-ready #screen-talents .talent-card.is-long .talent-line {
   font-size: clamp(9.5px, calc(var(--stage-w) * 2.75 / 100), 16px);
 }
-html.ui-art-ready :where(#screen-talents, #screen-attrs .talents-preview) .talent-name,
-html.ui-art-ready :where(#screen-talents, #screen-attrs .talents-preview) .talent-desc {
+html.ui-art-ready #screen-talents .talent-name,
+html.ui-art-ready #screen-talents .talent-desc {
   display: inline;
   margin: 0;
   color: inherit;
@@ -1718,10 +1718,65 @@ html.ui-art-ready :where(#screen-talents, #screen-attrs .talents-preview) .talen
   line-height: inherit;
   text-shadow: none;
 }
-html.ui-art-ready :where(#screen-talents, #screen-attrs .talents-preview) .talent-desc::before { content: "("; }
-html.ui-art-ready :where(#screen-talents, #screen-attrs .talents-preview) .talent-desc::after { content: ")"; }
+html.ui-art-ready #screen-talents .talent-desc::before { content: "("; }
+html.ui-art-ready #screen-talents .talent-desc::after { content: ")"; }
 html.ui-art-ready #screen-talents .talent-card:hover { filter: brightness(1.06); }
 html.ui-art-ready #screen-talents .talent-card:active { transform: scale(.995); }
+/* 属性页已选天赋：独立复用天赋卡的稀有度美术，不影响天赋选择页的布局与优先级 */
+html.ui-art-ready #screen-attrs .talents-preview .talent-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 641 / 64;
+  padding: 0 4%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: #000;
+  font-family: "Isekai PingFang", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-align: center;
+  text-shadow: none;
+  background-color: transparent;
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+html.ui-art-ready #screen-attrs .talents-preview .talent-card.rarity-0 { background-image: url("assets/Border_1.png"); }
+html.ui-art-ready #screen-attrs .talents-preview .talent-card.rarity-1 { background-image: url("assets/Border_2.png"); }
+html.ui-art-ready #screen-attrs .talents-preview .talent-card.rarity-2 { background-image: url("assets/Border_3.png"); }
+html.ui-art-ready #screen-attrs .talents-preview .talent-card.rarity-3 { background-image: url("assets/Border_4.png"); }
+html.ui-art-ready #screen-attrs .talents-preview .talent-card.rarity-2,
+html.ui-art-ready #screen-attrs .talents-preview .talent-card.rarity-3 { color: #fff; }
+html.ui-art-ready #screen-attrs .talents-preview .talent-line {
+  display: block;
+  width: 100%;
+  font-size: clamp(10.5px, calc(var(--stage-w) * 3.35 / 100), 19px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html.ui-art-ready #screen-attrs .talents-preview .talent-card.is-long .talent-line {
+  font-size: clamp(9.5px, calc(var(--stage-w) * 2.75 / 100), 16px);
+}
+html.ui-art-ready #screen-attrs .talents-preview .talent-name,
+html.ui-art-ready #screen-attrs .talents-preview .talent-desc {
+  display: inline;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  text-shadow: none;
+}
+html.ui-art-ready #screen-attrs .talents-preview .talent-desc::before { content: "("; }
+html.ui-art-ready #screen-attrs .talents-preview .talent-desc::after { content: ")"; }
 html.ui-art-ready #screen-talents #btn-talent-back {
   width: clamp(30px, calc(var(--stage-w) * 9 / 100), 56px);
   height: auto;

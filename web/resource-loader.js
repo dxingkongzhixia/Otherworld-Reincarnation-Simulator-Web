@@ -313,6 +313,63 @@
     'assets/GiftYesBtn.png', 'assets/XXX.png', 'assets/sharelife.png', 'assets/returnlife.png',
     'assets/d3133177-6c40-4294-8b19-866f163cce4f.png',
   ];
+  // 游玩页贴图只在画面首次显示时由 CSS 背景开始下载；提前按世界预热，
+  // 避免“首页/属性页已有美术、刚进入游玩却暂时裸奔”的加载窗口。
+  // 每项同时预热 ai-hq 高清层与原回退层，和 style.css 的双层背景一致。
+  const PLAY_ART = {
+    xiuxian: [
+      'assets/ai-hq/XiuxianBg.png', 'assets/XiuxianBg.png',
+      'assets/ai-hq/titlebg.png', 'assets/titlebg.png',
+      'assets/ai-hq/cloud.png', 'assets/cloud.png',
+      'assets/ai-hq/xiuxian_paper.webp', 'assets/xiuxian_content.png',
+      'assets/ai-hq/boxbgnobtn.png', 'assets/boxbgnobtn.png',
+      'assets/ai-hq/boxxiuxian.png', 'assets/boxxiuxian.png',
+      'assets/ai-hq/xiuxian_button.png', 'assets/xiuxian_button.png',
+      'assets/ai-hq/click_btn.png', 'assets/click_btn.png',
+      'assets/ai-hq/xiu_str.png', 'assets/xiu_str.png',
+      'assets/ai-hq/xiu_wit.png', 'assets/xiu_wit.png',
+      'assets/ai-hq/xiu_mag.png', 'assets/xiu_mag.png',
+      'assets/ai-hq/xiu_fam.png', 'assets/xiu_fam.png',
+      'assets/ai-hq/xiu_quality.png', 'assets/xiu_quality.png',
+      'assets/ai-hq/xiu_lick.png', 'assets/xiu_lick.png',
+      'assets/ai-hq/xiu_agi.png', 'assets/xiu_agi.png',
+      'assets/ai-hq/xiu_charm.png', 'assets/xiu_charm.png',
+    ],
+    magic: [
+      'assets/ai-hq/fantasy_bg.png', 'assets/fantasy_bg.png',
+      'assets/ai-hq/fantBg.png', 'assets/fantBg.png',
+      'assets/ai-hq/fantasy_content.png', 'assets/fantasy_content.png',
+      'assets/ai-hq/conmitbg.png', 'assets/conmitbg.png',
+      'assets/ai-hq/click_btn.png', 'assets/click_btn.png',
+      'assets/ai-hq/str.png', 'assets/str.png',
+      'assets/ai-hq/wit.png', 'assets/wit.png',
+      'assets/ai-hq/mag.png', 'assets/mag.png',
+      'assets/ai-hq/fam.png', 'assets/fam.png',
+      'assets/ai-hq/magicpower.png', 'assets/magicpower.png',
+      'assets/ai-hq/lick.png', 'assets/lick.png',
+      'assets/ai-hq/agi.png', 'assets/agi.png',
+      'assets/ai-hq/charm.png', 'assets/charm.png',
+    ],
+  };
+  const playArtJobs = new Map();
+  function preloadImage(path) {
+    return new Promise((resolve) => {
+      if (typeof Image === 'undefined' || !path) { resolve(false); return; }
+      const img = new Image();
+      img.onload = () => resolve(true);
+      img.onerror = () => resolve(false);
+      img.src = path;
+    });
+  }
+  function preloadWorldArt(worldKey) {
+    const key = String(worldKey || '');
+    const list = PLAY_ART[key];
+    if (!list || !list.length) return Promise.resolve(true);
+    if (playArtJobs.has(key)) return playArtJobs.get(key);
+    const job = Promise.all(list.map(preloadImage)).then((results) => results.every(Boolean));
+    playArtJobs.set(key, job);
+    return job;
+  }
   function probeUiFont() {
     if (!document.fonts || typeof document.fonts.load !== 'function') return Promise.resolve(false);
     return document.fonts.load('16px "Isekai PingFang"')
@@ -342,6 +399,7 @@
     attachAudio,
     loadScript,
     probeImage: probeOne,
+    preloadWorldArt,
     placeholder: PLACEHOLDER,
     cache: {
       get: cacheGet,
