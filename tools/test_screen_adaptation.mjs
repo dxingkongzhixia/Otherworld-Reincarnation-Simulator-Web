@@ -161,6 +161,7 @@ try {
   const cases = [
     { name: 'desktop 1366×768', width: 1366, height: 768, safe: null, desktop: true, checkAnim: true },
     { name: 'desktop 1024×768', width: 1024, height: 768, safe: null, desktop: true, checkAnim: false },
+    { name: 'desktop 1707×817（缩放后浏览器视口）', width: 1707, height: 817, safe: null, desktop: true, checkAnim: false },
     { name: 'desktop 1920×1080', width: 1920, height: 1080, safe: null, desktop: true, checkAnim: false },
     {
       name: 'mobile 390×844', width: 390, height: 844, safe: null, desktop: false, checkAnim: false, checkMobileBond: true,
@@ -421,6 +422,12 @@ try {
       }
       check('桌面卷轴居中且够宽（≥ 780px）', play.log.width >= 780 && near((play.log.left + play.log.right) / 2, cfg.width / 2, 2),
         `w=${play.log.width.toFixed(1)} center=${((play.log.left + play.log.right) / 2).toFixed(1)}`);
+      const playBottomGap = cfg.height - play.safe.bottom - play.proceed.bottom;
+      check('桌面游玩页撑满高度，继续按钮贴近底部安全区', playBottomGap >= 8 && playBottomGap <= 56,
+        `btnBottom=${play.proceed.bottom.toFixed(1)} vh=${cfg.height} gap=${playBottomGap.toFixed(1)}`);
+      check('桌面卷轴吃掉 HUD 与继续按钮之间的剩余高度', play.log.height >= cfg.height * 0.5 &&
+        play.proceed.top - play.log.bottom >= 6 && play.proceed.top - play.log.bottom <= 24,
+        `logH=${play.log.height.toFixed(1)} logToBtn=${(play.proceed.top - play.log.bottom).toFixed(1)}`);
     } else {
       check('游玩页 HUD 铺满舞台宽', near(play.hud.left, play.app.left, 1.5) && near(play.hud.right, play.app.right, 1.5),
         `hud=${play.hud.left.toFixed(1)}..${play.hud.right.toFixed(1)} app=${play.app.left.toFixed(1)}..${play.app.right.toFixed(1)}`);

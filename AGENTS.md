@@ -54,7 +54,7 @@
    - `web/data/magic.js` / `xiuxian.js` / `talents.js` / `worlds.js` ← `tools/build_web_data.py`（读 `content/worlds/*.json` + overlay）
    - `web/data/meta-data.js` ← `tools/build_web_meta.py`
    - `web/data/spine.js` ← `tools/build_web_spine.py`
-4. **网页版保持经典脚本 + IIFE（无构建、无 ESM）**：本地入口已从 `file://` 双击改为 `start-local` 一键启动（ADR-0109），但仍不使用打包器/ES module，直接由 `serve.py` / Caddy 静态托管；`web/*.js` 新增文件继续用经典脚本 + IIFE。`web/index.html` 中本地 JS/CSS 引用统一带 `?v=YYYYMMDD-N`（当前 `20261219-8`）；改动这些脚本/样式后必须同步 bump 全部 `?v=`，否则浏览器 HTTP 缓存可能继续执行旧代码（SW 不缓存应用 JS/CSS）
+4. **网页版保持经典脚本 + IIFE（无构建、无 ESM）**：本地入口已从 `file://` 双击改为 `start-local` 一键启动（ADR-0109），但仍不使用打包器/ES module，直接由 `serve.py` / Caddy 静态托管；`web/*.js` 新增文件继续用经典脚本 + IIFE。`web/index.html` 中本地 JS/CSS 引用统一带 `?v=YYYYMMDD-N`（当前 `20261219-9`）；改动这些脚本/样式后必须同步 bump 全部 `?v=`，否则浏览器 HTTP 缓存可能继续执行旧代码（SW 不缓存应用 JS/CSS）
    - hosted 的写请求要过三道服务端闸：Origin/Referer 在允许集内（`ORIGIN_DENIED`）、凭证有效、
      且凭证是 cookie 时带匹配的 `X-CSRF-Token`（`CSRF_FAILED`）；`Content-Type` 必须是
      `application/json`（`CONTENT_TYPE_DENIED`，`/save/import/preview` 的存档二进制体除外）。

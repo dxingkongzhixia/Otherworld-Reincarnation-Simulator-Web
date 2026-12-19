@@ -4039,17 +4039,27 @@ html:not(.ui-art-ready) .fallback-banner {
   }
 
   /* ---------- 游玩：居中宽卷轴 + 全宽世界背景 ---------- */
+  /* 桌面游玩页改成撑满视口的纵向 flex：HUD 单行/双行高度随宽度变化，
+     固定减高公式会在宽屏留下大块底部空白。卷轴吃掉剩余高度，按钮贴近底部安全区。 */
+  html.ui-art-ready #screen-play.active {
+    display: flex;
+    flex-direction: column;
+    height: var(--stage-h);
+    min-height: var(--stage-h);
+  }
   html.ui-art-ready #screen-play .hud {
+    flex: 0 0 auto;
     width: min(960px, calc(100% - 64px - var(--safe-left) - var(--safe-right)));
     margin: 0 auto;
     padding: calc(18px + var(--safe-top)) 0 0;
     gap: 10px;
   }
   html.ui-art-ready #screen-play .log {
+    flex: 1 1 0;
     width: min(860px, calc(100% - 64px - var(--safe-left) - var(--safe-right)));
-    height: calc(var(--stage-h) - 388px - var(--safe-top) - var(--safe-bottom));
-    min-height: 280px;
-    max-height: 640px;
+    height: auto;
+    min-height: 240px;
+    max-height: none;
     margin: 14px auto 0;
     padding: 30px 34px 32px;
   }
@@ -4058,6 +4068,7 @@ html:not(.ui-art-ready) .fallback-banner {
     margin: 14px auto 0;
   }
   html.ui-art-ready #screen-play .play-footer {
+    flex: 0 0 auto;
     width: min(520px, calc(100% - 64px - var(--safe-left) - var(--safe-right)));
     margin: 12px auto 0;
   }
@@ -4191,7 +4202,6 @@ html:not(.ui-art-ready) .fallback-banner {
   }
   html.ui-art-ready #screen-play .log {
     width: min(880px, calc(100% - 64px - var(--safe-left) - var(--safe-right)));
-    height: calc(var(--stage-h) - 310px - var(--safe-top) - var(--safe-bottom));
   }
   html.ui-art-ready #screen-play .choices:not(.in-row) {
     width: min(880px, calc(100% - 64px - var(--safe-left) - var(--safe-right)));
