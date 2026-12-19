@@ -101,6 +101,8 @@ try {
   }
   await page.click('#btn-talent-submit');
   await sleep(250);
+  await page.click('#btn-roll');
+  await sleep(100);
   await page.click('#btn-attrs-ok');
   await sleep(300);
 

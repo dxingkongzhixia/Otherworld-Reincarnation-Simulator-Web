@@ -21,7 +21,7 @@
   }
 
   function TalentCard(props) {
-    const { talent, selected, offset, onToggle } = props;
+    const { talent, selected, offset, onToggle, interactive } = props;
     // 原版 TalentData.rarity = clamp(weight, 0, 3)，对应 Border_1..4；
     // 选中态用 Border_selsected，且 title = display_name = name(content)。
     const rarity = Math.max(0, Math.min(3, Math.trunc(Number(talent.rarity != null ? talent.rarity : talentRarity(talent)) || 0)));
@@ -29,6 +29,18 @@
     const content = (talent && talent.content) || '';
     const label = content ? name + '(' + content + ')' : name;
     const cls = 'talent-card rarity-' + rarity + (selected ? ' selected' : '') + (label.length >= 24 ? ' is-long' : '');
+    if (interactive === false) {
+      // 属性页已选天赋摘要：同一套稀有度卡美术，但不可点击/不可聚焦。
+      return html`<div
+        class=${cls}
+        data-talent-id=${String(talent.id)}
+        data-rarity=${String(rarity)}
+        aria-label=${label}
+        ref=${(el) => { if (el) el.style.setProperty('--shine-offset', String(offset == null ? 0 : offset)); }}
+      >
+        <span class="talent-line"><b class="talent-name">${name}</b><span class="talent-desc">${content}</span></span>
+      </div>`;
+    }
     return html`<button
       type="button"
       class=${cls}

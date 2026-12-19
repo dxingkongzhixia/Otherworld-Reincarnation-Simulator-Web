@@ -3,7 +3,7 @@
  *
  * 状态仍由 web/app/play.js 的 PropertyController 逻辑管理，本组件只负责声明式渲染：
  *   - 保持既有 DOM 契约：#points / #attr-list .attr-row[data-k] /
- *     button[data-d="-1"|"1"] / [data-val] / #talent-preview .talent-chip /
+ *     button[data-d="-1"|"1"] / [data-val] / #talent-preview .talent-card /
  *     #btn-roll / #btn-attrs-ok / #btn-attrs-back；
  *   - +/- 长按连发（ButtonLongPress）：按住 600ms 后每 70ms 重复，与 play.js 原常量一致；
  *   - 文本由 Preact 自动转义；不依赖 JSX/构建链。
@@ -16,6 +16,7 @@
     return;
   }
   const { useRef, useEffect } = hooks;
+  const TalentCard = UI.TalentCard;
   const HOLD_MS = 600;     // ButtonLongPress.holdTime = 0.6f
   const REPEAT_MS = 70;    // PropertyController.REPEAT_INTERVAL = 0.07f
 
@@ -87,8 +88,25 @@
     const rows = props.rows || [];
     const chosenTalents = props.chosenTalents || [];
     const preview = chosenTalents.length
-      ? chosenTalents.map((t) => html`<div class="talent-chip" key=${String(t.id)}><b>${t.name || ''}</b> · ${t.content || ''}</div>`)
+      ? chosenTalents.map((t) => {
+        const rarity = Math.max(0, Math.min(3, Math.trunc(Number(t.rarity != null ? t.rarity : t.weight) || 0)));
+        const name = t.name || '';
+        const content = t.content || '';
+        if (TalentCard) {
+          return html`<${TalentCard}
+            key=${String(t.id)}
+            talent=${{ id: t.id, name, content, rarity, weight: rarity }}
+            selected=${false}
+            interactive=${false}
+          />`;
+        }
+        const label = content ? name + '(' + content + ')' : name;
+        return html`<div class="talent-card rarity-${rarity}" key=${String(t.id)} data-talent-id=${String(t.id)} data-rarity=${String(rarity)} aria-label=${label}>
+          <span class="talent-line"><b class="talent-name">${name}</b><span class="talent-desc">${content}</span></span>
+        </div>`;
+      })
       : html`<div class="talent-chip">未选择天赋</div>`;
+    const canSubmit = props.canSubmit === true && Number(props.points) === 0;
     return html`<${Preact.Fragment}>
       <div class="stars"></div>
       <h2 class="title-bar">属性分配</h2>
@@ -108,7 +126,9 @@
       </div>
       <div class="talents-preview" id="talent-preview">${preview}</div>
       <div class="play-footer">
-        <button class="btn primary" id="btn-attrs-ok" type="button" onClick=${() => { if (props.onOk) props.onOk(); }}>进入转生</button>
+        <button class="btn primary" id="btn-attrs-ok" type="button" disabled=${!canSubmit}
+          title=${canSubmit ? undefined : '请先分配完所有可用属性'}
+          onClick=${() => { if (props.onOk) props.onOk(); }}>进入转生</button>
         <button class="btn small ghost" id="btn-attrs-back" type="button" onClick=${() => { if (props.onBack) props.onBack(); }}>返回天赋</button>
       </div>
     </${Preact.Fragment}>`;
@@ -122,6 +142,7 @@
       rows: (initialProps && initialProps.rows) || [],
       points: (initialProps && initialProps.points) || 0,
       chosenTalents: (initialProps && initialProps.chosenTalents) || [],
+      canSubmit: false,
     }, initialProps || {});
     function paint() {
       Preact.render(html`<${AttrsScreen} ...${stateProps} ...${bound} />`, root);

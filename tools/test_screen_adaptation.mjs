@@ -137,6 +137,8 @@ async function selectTalentsAndEnter(page) {
   }
   await page.click('#btn-talent-submit');
   await sleep(130);
+  await page.click('#btn-roll');
+  await sleep(60);
   await page.click('#btn-attrs-ok');
   await sleep(500);
 }
@@ -365,13 +367,38 @@ try {
           const r = el.getBoundingClientRect();
           return { left: r.left, right: r.right, top: r.top, width: r.width };
         });
-        const chips = [...document.querySelectorAll('#talent-preview .talent-chip')].map((el) => el.getBoundingClientRect().top);
-        return { rows, chips };
+        const cards = [...document.querySelectorAll('#talent-preview .talent-card')].map((el) => {
+          const r = el.getBoundingClientRect();
+          const cs = getComputedStyle(el);
+          return {
+            left: r.left, right: r.right, top: r.top, width: r.width, height: r.height,
+            rarity: Number(el.dataset.rarity), bgImage: cs.backgroundImage, color: cs.color,
+            pointerEvents: cs.pointerEvents, tag: el.tagName,
+          };
+        });
+        const ok = document.querySelector('#btn-attrs-ok');
+        return { rows, cards, okDisabled: !!(ok && ok.disabled) };
       });
       check('属性分配两列网格', attrs.rows.length >= 4 &&
         near(attrs.rows[0].top, attrs.rows[1].top, 2) && attrs.rows[0].right <= attrs.rows[1].left + 1,
         attrs.rows.map((r) => `${r.left.toFixed(0)}..${r.right.toFixed(0)}`).join(' | '));
+      check('属性页已选天赋复用天赋选择卡美术（两列、稀有度边框、不可交互）',
+        attrs.cards.length === 3 &&
+        near(attrs.cards[0].top, attrs.cards[1].top, 2) && attrs.cards[0].right <= attrs.cards[1].left + 1 &&
+        attrs.cards[2].top > attrs.cards[0].top + 4 &&
+        attrs.cards.every((c) => c.tag === 'DIV' && c.pointerEvents === 'none' &&
+          c.bgImage.includes('Border_' + (c.rarity + 1) + '.png') &&
+          near(c.height / c.width, 64 / 641, 0.03)),
+        JSON.stringify(attrs.cards.map((c) => ({ rarity: c.rarity, tag: c.tag, top: Math.round(c.top), w: Math.round(c.width), h: Math.round(c.height) }))));
+      check('属性点未分配完时禁止进入转生', attrs.okDisabled === true);
 
+      await page.click('#btn-roll');
+      await sleep(160);
+      const ready = await page.evaluate(() => ({
+        points: Number(document.querySelector('#points').textContent),
+        disabled: !!document.querySelector('#btn-attrs-ok').disabled,
+      }));
+      check('属性点全部分配完后进入转生按钮才可用', ready.points === 0 && ready.disabled === false, JSON.stringify(ready));
       await page.click('#btn-attrs-ok');
       await sleep(520);
     } else {

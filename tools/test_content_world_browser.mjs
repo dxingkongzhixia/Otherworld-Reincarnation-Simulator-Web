@@ -208,6 +208,8 @@ async function main() {
     assert.deepEqual(attrPage.rows.map((r) => r.key), ['str', 'mana']);
     assert.deepEqual(attrPage.rows.map((r) => r.label), ['武力', '魔力']);
     assert.deepEqual(attrPage.rows.map((r) => r.value), ['0', '5']);
+    assert.equal(await page.$eval('#btn-attrs-ok', (el) => el.disabled), true,
+      'unspent attribute points must keep the enter button disabled');
     await page.click('#attr-list .attr-row[data-k="str"] button[data-d="1"]');
     await sleep(80);
     const attrAfterPlus = await page.evaluate(() => ({
@@ -216,6 +218,18 @@ async function main() {
     }));
     assert.equal(attrAfterPlus.points, '9');
     assert.equal(attrAfterPlus.str, '1');
+    assert.equal(await page.$eval('#btn-attrs-ok', (el) => el.disabled), true,
+      'the enter button must stay disabled while points remain');
+    for (let i = 0; i < 9; i++) {
+      await page.click('#attr-list .attr-row[data-k="mana"] button[data-d="1"]');
+    }
+    await sleep(80);
+    const attrReady = await page.evaluate(() => ({
+      points: document.querySelector('#points') ? document.querySelector('#points').textContent.trim() : '',
+      disabled: !!document.querySelector('#btn-attrs-ok').disabled,
+    }));
+    assert.equal(attrReady.points, '0');
+    assert.equal(attrReady.disabled, false);
     await page.click('#btn-attrs-ok');
     await page.waitForFunction(() => document.querySelector('#screen-play.active'), { timeout: 10000 });
     await sleep(250);
@@ -243,7 +257,7 @@ async function main() {
     assert.equal(playInfo.hudCells, 3, JSON.stringify(playInfo));
     assert.deepEqual(playInfo.hud, ['武力1', '生命25', '能量7']);
     assert.equal(playInfo.attrs.hp, 25);
-    assert.equal(playInfo.attrs.mana, 4);
+    assert.equal(playInfo.attrs.mana, 13);
     assert.equal(playInfo.attrs.str, 1);
     assert.equal(playInfo.resources.energy, 7);
     assert.equal(playInfo.mechanicsId, 'demo_rules');

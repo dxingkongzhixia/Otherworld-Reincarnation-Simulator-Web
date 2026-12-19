@@ -1516,27 +1516,30 @@
       }));
       const chosenTalents = (state.chosenTalents || []).map((t) => ({
         id: Number(t.id), name: t.name || '', content: t.content || '',
+        rarity: talentRarity(t), weight: talentRarity(t),
       }));
       const viewPoints = Number(state.available) || 0;
+      const canSubmit = viewPoints === 0;
       state.view = WorldRuntime && typeof WorldRuntime.buildSetupStateView === 'function'
         ? WorldRuntime.buildSetupStateView({
           world: state.world,
           worldKey: state.worldKey,
           setup: {
             step: 'attrs',
-            attrs: { points: viewPoints, rows, chosenTalents, canRoll: true, canSubmit: true },
+            attrs: { points: viewPoints, rows, chosenTalents, canRoll: true, canSubmit },
           },
         })
         : null;
       const attrsSetup = state.view && state.view.setup && state.view.setup.attrs
         ? state.view.setup.attrs
-        : { points: viewPoints, rows, chosenTalents };
+        : { points: viewPoints, rows, chosenTalents, canSubmit };
       if (attrsView) {
         // Preact 组件渲染整屏（app/ui/attrs-screen.js）：保持 DOM 契约不变。
         attrsView.update({
           points: attrsSetup.points,
           rows: attrsSetup.rows,
           chosenTalents: attrsSetup.chosenTalents || [],
+          canSubmit,
         });
         return;
       }
@@ -1558,8 +1561,21 @@
       if (preview) {
         const chosen = attrsSetup.chosenTalents || [];
         preview.innerHTML = chosen.length
-          ? chosen.map((t) => `<div class="talent-chip"><b>${escapeHtml(t.name || '')}</b> · ${escapeHtml(t.content || '')}</div>`).join('')
+          ? chosen.map((t) => {
+            const rarity = Math.max(0, Math.min(3, Math.trunc(Number(t.rarity != null ? t.rarity : t.weight) || 0)));
+            const name = t.name || '';
+            const content = t.content || '';
+            const label = content ? name + '(' + content + ')' : name;
+            const cls = 'talent-card rarity-' + rarity + (label.length >= 24 ? ' is-long' : '');
+            return `<div class="${cls}" data-talent-id="${Number(t.id)}" data-rarity="${rarity}" aria-label="${escapeHtml(label)}">`
+              + `<span class="talent-line"><b class="talent-name">${escapeHtml(name)}</b><span class="talent-desc">${escapeHtml(content)}</span></span></div>`;
+          }).join('')
           : '<div class="talent-chip">未选择天赋</div>';
+      }
+      const okBtn = $('#btn-attrs-ok');
+      if (okBtn) {
+        okBtn.disabled = !canSubmit;
+        okBtn.title = canSubmit ? '' : '请先分配完所有可用属性';
       }
     }
 
@@ -1686,6 +1702,7 @@
     }
 
     async function enterLifeFromProperty() {
+      if (Number(state.available) > 0) return;
       const base = state.propBase || {};
       const add = state.propAdd || {};
       const pendingPlugin = state.pendingPluginSetup && isPluginRuntime(state.pendingPluginRuntime) ? state.pendingPluginRuntime : null;
@@ -2552,6 +2569,7 @@
           points: 0,
           rows: propertyRows(state.propBase || {}, state.propAdd || {}),
           chosenTalents: [],
+          canSubmit: false,
         });
       }
       if (!attrsView) {

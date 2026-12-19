@@ -135,7 +135,7 @@ M1 实现 `LocalCoreRuntime`，内部继续同步调用现有 `World/Session`，
 **Cell / UI 兼容要求**（M1 必须保持）：
 
 - 天赋页：`#screen-talents`、`#talent-status`、`#talent-list .talent-card[data-talent-id][data-rarity]`、`#btn-talent-reroll`、`#btn-talent-all`、`#btn-talent-submit`、`#btn-talent-back`；文案「选择天赋」「确认选择」等不变。
-- 属性页：`#screen-attrs`、`#points`、`#attr-list .attr-row[data-k]`、`button[data-d="-1"|"1"]`、`[data-val]`、`#talent-preview .talent-chip`、`#btn-roll`、`#btn-attrs-ok`、`#btn-attrs-back`；文案「属性分配」「进入转生」「随机分配」等不变。
+- 属性页：`#screen-attrs`、`#points`、`#attr-list .attr-row[data-k]`、`button[data-d="-1"|"1"]`、`[data-val]`、`#talent-preview .talent-card[data-talent-id][data-rarity]`（已选天赋复用天赋选择的稀有度卡美术，只展示不可交互；空前缀用 `.talent-chip` 占位）、`#btn-roll`、`#btn-attrs-ok`、`#btn-attrs-back`；`#btn-attrs-ok` 在 `#points > 0` 时禁用，属性点全部分配完才可进入；文案「属性分配」「进入转生」「随机分配」等不变。
 - 游玩页：`#screen-play`、`.age-line`、`#hud .cell.attr-<key>` / `.cell.resource-<key>`、`#log`、`#btn-proceed`、`#btn-giveup`；文案「继续」「重开」不变；`#log` 仍由 SimpleBar/命令式行卡管理（组件只更新外壳与 HUD）。
 - 结算页：`#screen-death`、`#death-summary`、`#death-share-status`、`#btn-share`、`#btn-again`；文案「这一世结束了」「再次转生」等不变。
 - 世界/主页：`#screen-world .world-panel`、`.world-card[data-world]`、`#btn-resume`；主菜单「继续上一世」标签规则不变（插件世界增补见 §4.5）。

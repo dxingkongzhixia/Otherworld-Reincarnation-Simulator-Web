@@ -38,6 +38,8 @@ async function enterPlay(page, world) {
   }
   await page.click('#btn-talent-submit');
   await sleep(100);
+  await page.click('#btn-roll');
+  await sleep(30);
   await page.click('#btn-attrs-ok');
 }
 
@@ -168,6 +170,8 @@ try {
   }
   await page.click('#btn-talent-submit');
   await sleep(60);
+  await page.click('#btn-roll');
+  await sleep(20);
   await page.click('#btn-attrs-ok');
   assert.equal(await overlayState(page), null, '?fast=1 skips WorldCutTo overlay');
 

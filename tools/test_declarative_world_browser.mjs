@@ -127,6 +127,8 @@ async function main() {
     await page.waitForFunction(() => document.querySelector('#screen-attrs.active'), { timeout: 15000 });
     const plus = await page.$('#attr-list button[data-d="1"]');
     await plus.click();
+    await page.click('#btn-roll');
+    await sleep(80);
     await page.click('#btn-attrs-ok');
     await page.waitForFunction((id) => document.querySelector('#screen-play.active') && window.__isekai.runtimeKind === 'sandbox' &&
       window.__isekai.view && window.__isekai.view.world.id === id, { timeout: 25000 }, worldId);

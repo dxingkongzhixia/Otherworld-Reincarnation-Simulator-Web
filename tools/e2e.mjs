@@ -65,8 +65,20 @@ step('天赋确认 -> ' + (await active()));
 if ((await active()) !== 'screen-attrs') throw new Error('天赋确认后应进入属性页');
 const points = await page.$eval('#points', (el) => Number(el.textContent));
 if (points !== 20) throw new Error('属性分配初始可用点数应为 20，实际 ' + points);
+if (!(await page.$eval('#btn-attrs-ok', (el) => el.disabled))) {
+  throw new Error('属性点未分配完时，进入转生按钮应禁用');
+}
 const plus = await page.$('#attr-list button[data-d="1"]');
 if (plus) await plus.click();
+if (!(await page.$eval('#btn-attrs-ok', (el) => el.disabled))) {
+  throw new Error('还有可用属性点时，进入转生按钮应保持禁用');
+}
+await page.click('#btn-roll');
+const pointsLeft = await page.$eval('#points', (el) => Number(el.textContent));
+if (pointsLeft !== 0) throw new Error('随机分配后可用属性应为 0，实际 ' + pointsLeft);
+if (await page.$eval('#btn-attrs-ok', (el) => el.disabled)) {
+  throw new Error('属性点全部分配完后，进入转生按钮应可用');
+}
 await page.screenshot({ path: path.join(shotDir, '02-attrs.png') });
 
 await page.click('#btn-attrs-ok');
