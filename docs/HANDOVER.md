@@ -5,50 +5,60 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
-> **2026-12-19 最新交接（ADR-0125：M0、M1、M2 已完成；下一步 M3）**
-> - **现在在哪**：**M0、M1、M2 全部完成**，旧插件平台实现已整体删除；下一步 **M3**（`SandboxWorldRuntime`/WRP/plugin-run 续玩结算/SDK alpha）。总契约/限制/错误码/退役清单/接口细节以 **`docs/PLUGIN-WORLDS.md`** 为准。M1 细节保留在下方“前一交接”。
-> - **M2 已落地**：
->   - 新模块：`web/extensions/zip.js`（防御性 ZIP：stored/deflate、central/local 校验、路径/符号链接/加密/重复/限制/压缩比/CRC）、`package-loader.js`（`validateManifest` v2 全量校验 + `parsePackage`：MIME/引用/规范世界 id/文件与包 SHA-256）、`library.js`（`IsekaiPluginLibrary`，IndexedDB **`isekai-plugin-library-v2`**，stores `packages`/`plugins`）、`directory.js`（`IsekaiWorldDirectoryFactory.create({content,library})`）、`panel.js`（新面板 `#isekai-extension-toggle` / `#isekai-extension-panel` / `#isekai-extension-confirm`，权限说明+警告，导入/启用/禁用/版本切换/卸载）。
->   - `PluginLibrary`：scope `local` / `remote:<guestId|displayName>`，hosted 未登录 `resolveScope` 返回 `null`（不落 guest 库）；安装默认**禁用**、同版本不同内容 `PLUGIN_PACKAGE_CONFLICT`、新版本不自动切 activeVersion、`activate`/`enable(version)` 切换、可回滚；`enable` 要求 manifest 声明的权限已全部授权（授权是声明的子集）；`uninstall(version?)` 保留其他版本；插件 storage 按 manifest quota（缺省 1 MiB）；安装态/启用态/权限/storage 独立于存档，关闭重开/刷新保持。
->   - `WorldDirectory`：合并 core/content 与**已启用**插件世界；core/content 继续原版 2×2 布局，有插件世界时切动态网格 + “插件”徽标；**M2 插件世界卡可见但禁用**（`WORLD_UNAVAILABLE`，title 提示 M3），世界选择不会进入插件世界；`randomCandidates` 仅含可用/可随机条目；`app.js` 订阅目录变化 → `IsekaiUI.rerenderWorldScreen()` + `play.rebindWorldCards()`（幂等绑定防重复监听）+ `play.paintResume()`。
->   - 续玩：`WorldDirectory.describeRun(run)` 对插件 run 诊断 `PLUGIN_NOT_INSTALLED`（未安装）/`PLUGIN_DISABLED`（已禁用）/`PLUGIN_VERSION_INCOMPATIBLE`/`PLUGIN_API_INCOMPATIBLE`/`SDK_VERSION_INCOMPATIBLE`/`PLUGIN_WORLD_NOT_FOUND`/`WORLD_UNAVAILABLE`（M3）；`paintResume` 显示“插件世界不可用 + 原因”而不隐藏，点击打开扩展面板；core 未知世界仍按旧逻辑隐藏。
->   - 退役：删除整个 `web/plugins/*`（6 文件）、`web/index.html` 旧插件 5 个 script 标签（换为 6 个 extensions 脚本，加载于 runtime-boot 之后、app.js 之前）；`core/content/registry.js` 移除 `PluginEventPack.injectPayload`；`tools/schema_consistency.mjs` 不再读取 `web/plugins/event-pack.js`；`tools/test_screen_adaptation.mjs` 的“插件按钮”选择器改为 `#isekai-extension-toggle`。契约补丁：`text/html` 允许但**仅限 `ui/*.html`**，`plugin-package.invalid-mime` 样例改为 `application/octet-stream`；`test_extension_contracts` 的旧测试正则排除新 `test_plugin_package_library.mjs`。
-> - **M2 测试/结果**：新增 fast `plugin-package-library`（`tools/test_plugin_package_library.mjs`：ZIP/包/MIME/限制/压缩炸弹/路径/符号链接/加密/CRC、manifest 负例矩阵、fake-indexeddb 下 install/幂等/冲突/版本/权限/storage/scope 隔离/持久化、WorldDirectory 合并/随机/续玩诊断/卸载）；新增 full `extensions-browser`（`tools/test_extensions_browser.mjs`：真实文件导入+权限确认+默认禁用+启用后世界页插件卡+刷新持久化+坏包拒绝+禁用/卸载+插件 run 的 M3/已禁用/未安装续玩提示）；`tools/lib/plugin-fixture.mjs` 为测试夹具。**fast：33 pass / 5 skip（选中 38 步，ok=true）；full：56 pass / 5 skip（选中 61 步，ok=true）**（skip 仍为缺 `source/*.apk` 的 reverse 步骤；报告 `_tmp/m2b-full.json`）。`EXPECTED_ENGINE_DIGEST` 等三个摘要均未变；core/content E2E、screen-adaptation 146/146、restoration-* 全绿。
-> - **下一步（M3）**：`SandboxWorldRuntime`/WRP 主机（`sandbox="allow-scripts"` 不透明源 iframe、`srcdoc` 引导、同源 SDK kernel bundle `web/extensions/sdk/isekai-engine-v1.js`、nonce/来源/schema/限长/限频/超时/`runtime.dispose`）+ standard/custom 舞台（`#screen-plugin-world`）+ `activeRun.pluginRun` checkpoint/续玩/结算/人生流水接入 + host 服务（storage/net/notify/metaSummary/talentPool/bondTalentIds）权限门 + SDK alpha/两个示例；届时把 M2 禁用态插件卡改为可进入。
-> - **提交**：M2 实现 `0fa30f8`（`feat(extensions): M2 plugin library, directory, ZIP package loader and new panel`，已推送 `origin/main`）；此前 M0 `168dc77`、M1 `f9e6812` 及文档 `38bd559`/`b2bd81e`/`2386469` 均已推送。
+> **2026-12-19 换会话交接（ADR-0125：M0、M1、M2 已完成；下一步 M3）**
 
-> **2026-12-19 前一交接（ADR-0125：M0、M1 已完成；下一步 M2——已由顶部 M2 接续）**
-> - **现在在哪**：**M0 完成，M1 完成**（E5 运行时边界/StateView + play 流程/呈现接入 + SDK 同源内核入口）。M2–M5 待实现。总契约/限制/错误码/退役清单以 **`docs/PLUGIN-WORLDS.md`** 为准。
-> - **M1 已落地**：
->   - `web/core/engine/runtime.js`（经典脚本 IIFE，加载在 `runtime-contract.js` 之后）：`window.IsekaiWorldRuntime` 暴露 `LocalCoreRuntime`（`start/restore/dispatch/serialize/dispose/ensureWorld/snapshotSync`，内部同步调用现有 `World/Session`）、`buildStateView`、`buildFinishSummary`、`buildSetupStateView`、`choiceViews`、`playableRoots`、`runtimeError`。`start` 支持 `attrBonuses`/`talentIds`（setup 注入）、`dispatch` 支持 `choose/proceed/giveUp`；`RuntimeResult.raw`（含 `deathWin`）仅宿主内部使用，不跨 WRP。
->   - `web/app/play.js` 已改走运行时：世界选择用 `runtime.ensureWorld()`；开局用 `runtime.start(...)`；续玩用 `runtime.restore(...)`；继续/选项/重开用 `runtime.dispatch(...)`；checkpoint 用 `runtime.snapshotSync()`；`state.session` 不再作为读取源、不再直接 `new World/Session`、已移除 `packsReady`/EventPack 等待。HUD/年龄条/日志/选项/结算/人生流水改由 `StateView`+`FinishSummary` 驱动（`AppRunState.lifeRecordFromView`），天赋/属性 setup 也构建 `StateView.setup` 并据此渲染（DOM/文案不变）。`state.world` 仍保留为世界元数据宿主句柄（作者/点赞、属性配置、默认根等；M2 目录化时收敛）。
->   - **SDK 同源内核入口**：新增 [tools/build_sdk_kernel.mjs](tools/build_sdk_kernel.mjs)，把固定四文件（`engine-core.js` / `engine-entry.js` / `runtime-contract.js` / `runtime.js`）生成到 `web/extensions/sdk/isekai-engine-v1.js` + `kernel-manifest.json`（逐文件 SHA-256、bundle SHA-256、`kernelVersion:1`、`sdkVersion:"2.0.0"`、`apiVersion:2`）；`--check` 校验是否过期；`tools/test_sdk_kernel.mjs` 在隔离 window VM 中实跑 bundle 的 `IsekaiSDKKernel`/`LocalCoreRuntime`。改上述任一内核源文件后必须运行 `node tools/build_sdk_kernel.mjs`。
-> - **测试/护栏**：fast 新增 `local-core-runtime`（`tools/test_local_core_runtime.mjs`：与旧 `Session` 逐步比对 `StateView`/`serialize()`/终局摘要，覆盖中局 restore、giveUp、setup 注入、错误路径、schema、以及 play.js 已解耦的静态守卫）；`sdk-kernel`（`tools/test_sdk_kernel.mjs`）；`test_m0_baseline.mjs` 的 digest/DOM/文案未变。`EXPECTED_ENGINE_DIGEST = 61a4dd4c…`、`EXPECTED_XIUXIAN_DIGEST = 036b51e2…`、`EXPECTED_META_DIGEST = b2ff63d9…` 均未变。**fast：32 pass / 5 skip（选中 37 步，ok=true）；full：54 pass / 5 skip（选中 59 步，ok=true）**（skip 仍为缺 `source/*.apk` 的 reverse 步骤）。full 中 `e2e`、`content-world-browser`、`screen-adaptation`、`restoration-*`、`e2e-local` 等全部通过；报告 `_tmp/m1c-fast.json`、`_tmp/m1c-full.json`（不入库）。
-> - **下一步（M2）**：新 `PluginLibrary`（独立 IndexedDB、scope、ZIP 导入/校验/解包、包 hash、版本/启用/回滚/配额）→ `WorldDirectory`（core/content + 插件世界、`flow`/`uiMode`/可用性、动态世界卡、随机候选、续玩缺失插件提示）→ 新管理面板（权限确认、安装/启用/禁用/卸载）并删除旧 `web/plugins/*`、`index.html` 尾部旧插件标签；随后 M3 `SandboxWorldRuntime`/WRP/`activeRun.pluginRun` checkpoint/续玩/结算 + SDK alpha/examples；M4 Declarative/标准流程；M5 UI slots/加固。
-> - **提交**：M1 完整实现 `f9e6812`（play.js/StateView 接入 + SDK kernel，已推送 `origin/main`）；此前 M0 `168dc77`、文档 `38bd559`、M1 运行时层 `08b004a`、文档 `b2bd81e` 已推送。
+> **新会话怎么开始**
+> 1. 工作目录 `D:\dshWork\isekai-rebirth-simulator-web`；依次读 `D:\dshWork\AGENTS.md` → 项目 `AGENTS.md` → 本交接 → `docs/PLUGIN-WORLDS.md`（契约/限制/错误码/API/测试命令总入口）；需要决策背景时读 `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`。
+> 2. 先跑 `git status -sb; git log -3 --oneline`，确认基线 `main = origin/main = 1ddf3c1`（或之后的提交）。
+> 3. 后续路线：M3 → M4 → M5；旧插件平台已整体退役，不恢复 EventPack、`web/plugins/*`、旧 manifest、旧 `plugin_state` 或任何双轨兼容。持久目标此前已暂停；需要自动续轮时在新会话重新建立 goal。
 
-> **2026-12-19 前一交接（ADR-0125 M0 已完成：引擎/扩展契约 + 旧插件退役清单 + 行为护栏）**
-> - **现在在哪**：M0 已落地，**M1–M5 尚未写实现代码**；路线不再讨论。M0 总入口是 **`docs/PLUGIN-WORLDS.md`**（引擎 WorldRuntime/StateView 契约、manifest/package v2、WRP v2、plugin-run、默认限制/错误码、退役清单、验证命令与下一步）。
-> - **M0 交付**：`contracts/` 新增 `world-entry` / `plugin-package` / `world-runtime` / `wrp-message` / `plugin-run` schema与正反例；`plugin-manifest.schema.json` **已替换为 v2**（旧 v1 `entry` 移除）；`save-snapshot.schema.json` 的 `activeRun` 支持 core/content 旧结构（`kind` 可省略/engine）与 plugin 分支、`world` 不再限制三世界 enum；`plugin-run` 固化 opaque snapshot（≤512 KiB）与 summary。新增 `web/core/engine/runtime-contract.js`（已加载到 `web/index.html`，E5/WRP 常量与错误码）与 `web/extensions/contract.js`（v2 权限/限制/规范世界 id/SemVer 纯函数）。`contract-check` 新增 manifest v2/package/world-entry/StateView/WRP/plugin-run 业务校验。
-> - **旧插件退役进度**：旧 8 个 `tools/test_plugin_*.mjs` **已删除并从 `check.mjs` 摘除**（不再作为兼容验收）。`web/plugins/*`、`index.html` 尾部 5 个旧插件脚本标签、`play.js` 的 `packsReady`/EventPack 等待、`docs/PLUGIN-EVENTPACK.md` 仍作为**待移除遗留**留在仓库，M2/M5 删除；旧 `plugin_state` 记录/旧源码库不读不迁不嗅探，新 `PluginLibrary` 独立（M2）。**不要修旧插件、不要恢复 EventPack/双轨。**
-> - **测试/护栏**：新增 fast `extension-contracts`（`tools/test_extension_contracts.mjs`：v2 正反例、常量和 schema 一致、规范世界 id、旧 v1/旧 EventPack 消息拒绝、旧 `test_plugin_*.mjs` 必须不存在）与 `m0-baseline`（`tools/test_m0_baseline.mjs`：锁定 magic/xiuxian 固定种子事件流 digest、旧核心 run 恢复语义、标准 UI DOM/文案）；`EXPECTED_ENGINE_DIGEST = 61a4dd4c…`、`EXPECTED_XIUXIAN_DIGEST = 036b51e2…`、`EXPECTED_META_DIGEST = b2ff63d9…` 均未变。**fast：30 pass / 5 skip（ok=true）；full：52 pass / 5 skip（ok=true）**（skip 仍为缺 `source/*.apk` 的 reverse 步骤；full 新增契约步骤已通过）。文档改动后如再跑以实际报告为准。
-> - **当时的下一步（M1/M2 可并行，M3 依赖二者；M1 运行时层现已落地，见顶部）**：
->   1. **M1**：实现 `LocalCoreRuntime`（内部继续用 `World/Session`，输出 `StateView`）与 `WorldRuntime` 结果映射；`play.js` 改为经运行时命令/视图驱动，标准天赋/属性/游玩/结算组件改吃 `StateView`（保留 DOM/文案）；补运行时一致性测试（start/dispatch/serialize/restore/finish 对比旧 `Session`），`test_m0_baseline`、core/content E2E 全绿。
->   2. **M2**：新 `PluginLibrary`（独立 IndexedDB、scope、ZIP 导入/校验/解包、hash/版本/启用/回滚/配额）+ `WorldDirectory` 合并 core/content 与插件世界、动态世界卡/续玩缺失插件提示、新管理面板；删除 `web/plugins/*` 与旧入口标签/旧 `packsReady`。
->   3. **M3**：`SandboxWorldRuntime`/WRP 主机（`sandbox="allow-scripts"`、nonce/来源/schema/限长/限频/超时/`runtime.dispose`）+ standard/custom 舞台 + `activeRun.pluginRun` checkpoint/续玩/结算/人生流水接入 + SDK alpha 与两个示例；再 M4 Declarative/标准流程、M5 UI slots/加固/彻底删除旧体系。
-> - **规则**：继续经典脚本 + IIFE、无构建/ESM；不改 `source/`、不提交游戏资源/`saves/`、不手改 `web/data/*.js`；提交前 `python tools/repo_guard.py --staged`。M0 的具体文件/限制/错误码/消息表以 `docs/PLUGIN-WORLDS.md` 为准，ADR-0125 为决策依据。
-> - **提交**：M0 代码/契约/测试/文档提交 `168dc77` 已推送 `origin/main`；本机报告 `_tmp/m0-fast.json`、`_tmp/m0-full.json`（不入库）。
+> **当前状态（2026-12-19）**
+> - 分支/提交：`main` 已推送 `origin/main`；M0 `168dc77`、M1 `f9e6812`、M2 实现 `0fa30f8`、交接文档 `1ddf3c1`；工作区干净。
+> - 门禁实测（M1/M2 完成时）：fast 选中 38 步 **33 pass / 5 skip**；full `node tools/check.mjs --all --json` 选中 61 步 **56 pass / 5 skip**。5 个 skip 是缺 `source/*.apk` 的 reverse 步骤，不是失败。三个行为摘要 `EXPECTED_ENGINE_DIGEST = 61a4dd4c…` / `EXPECTED_XIUXIAN_DIGEST = 036b51e2…` / `EXPECTED_META_DIGEST = b2ff63d9…` 均未变。
+> - **M0 已交付**：`contracts/` v2 契约（`plugin-manifest`、`plugin-package`、`world-entry`、`world-runtime`、`wrp-message`、`plugin-run`、`save-snapshot` 的 core/plugin 分支），`contract-check` 业务校验，旧 8 个 `test_plugin_*.mjs` 已删除。
+> - **M1 已交付**：`web/core/engine/runtime.js`（`LocalCoreRuntime`、`StateView`、`FinishSummary`、setup 视图）、`web/app/play.js` 运行时化；SDK 同源内核 `web/extensions/sdk/isekai-engine-v1.js` 由 `tools/build_sdk_kernel.mjs` 从固定四文件（`engine-core.js` / `engine-entry.js` / `runtime-contract.js` / `runtime.js`）生成。改这四文件后必须重跑 `node tools/build_sdk_kernel.mjs` 并过 `test_sdk_kernel`。
+> - **M2 已交付**：
+>   - 新模块：`web/extensions/zip.js`（防御性 ZIP：stored/deflate、central/local 校验、路径/符号链接/加密/重复/限制/压缩比/CRC）、`package-loader.js`（`validateManifest` v2 全量校验 + `parsePackage`：MIME/引用/规范世界 id/文件与包 SHA-256；`.html` 仅允许 `ui/*.html`）、`library.js`（`IsekaiPluginLibrary`，独立 IndexedDB **`isekai-plugin-library-v2`**，stores `packages`/`plugins`）、`directory.js`（`IsekaiWorldDirectoryFactory.create({content, library})`）、`panel.js`（`#isekai-extension-toggle` / `#isekai-extension-panel` / `#isekai-extension-confirm`，权限说明+警告，导入/启用/禁用/版本切换/卸载）。
+>   - 加载顺序：`web/index.html` 在 `runtime-boot.js` 之后、`app.js` 之前依次加载 contract → zip → package-loader → library → directory → panel；旧 `web/plugins/*`（6 文件）和 index 旧 5 个标签已删除；`core/content/registry.js` 不再注入 `PluginEventPack`；`tools/schema_consistency.mjs` 只比 engine/build/designer 三处；`tools/test_screen_adaptation.mjs` 使用 `#isekai-extension-toggle`。
+>   - `PluginLibrary` 行为：scope `local` / `remote:<guestId|displayName>`（hosted 未登录 `resolveScope` 返回 `null`，不落 guest 库）；安装默认**禁用**；同版本不同 hash 报 `PLUGIN_PACKAGE_CONFLICT`；新版本不自动切 activeVersion；`activate`/`enable(version)` 原子切换可回滚；`enable` 要求 manifest 声明的权限全部已授权（授权是声明的子集）；`uninstall(version?)` 保留其他版本；插件 storage 按 manifest quota（缺省 1 MiB）计量并拒绝超限；安装/启用/权限/storage 独立于存档，刷新与重开保持。
+>   - `WorldDirectory` / UI：合并 core/content 与**已启用**插件世界；core/content 保持原版 2×2 布局，有插件世界时切换动态网格 + “插件”徽标；**M2 阶段插件世界卡可见但禁用**（`WORLD_UNAVAILABLE`，title 提示 M3），`selectWorldNow` 对插件卡直接返回 false，`randomCandidates` 只含可用/可随机条目；`app.js` 订阅目录变化后执行 `IsekaiUI.rerenderWorldScreen()` + `play.rebindWorldCards()`（`dataset.worldBound` 幂等绑定）+ `play.paintResume()`。
+>   - 续玩诊断：`WorldDirectory.describeRun(run)` 对插件 run 分别给出 `PLUGIN_NOT_INSTALLED` / `PLUGIN_DISABLED` / `PLUGIN_VERSION_INCOMPATIBLE` / `PLUGIN_API_INCOMPATIBLE` / `SDK_VERSION_INCOMPATIBLE` / `PLUGIN_WORLD_NOT_FOUND` / `WORLD_UNAVAILABLE`（M3）；`paintResume` 对插件 run 显示“插件世界不可用 + 原因”而不隐藏，点击打开扩展面板；core 未知世界仍按旧逻辑隐藏。
+>   - 测试：fast 新增 `plugin-package-library`（`tools/test_plugin_package_library.mjs`，fake-indexeddb），full 新增 `extensions-browser`（`tools/test_extensions_browser.mjs`，真实 Chrome 面板 E2E）；夹具 `tools/lib/plugin-fixture.mjs`。`test_extension_contracts.mjs` 的旧测试正则已排除新的 `test_plugin_package_library.mjs`。
 
-> **2026-12-19 历史交接（ADR-0125 已接受：插件世界包 + 自定义玩法/界面；旧插件平台整体废弃，待实施）**
-> - **新会话从这里开始**：读 `AGENTS.md` → `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`（已接受，本文件以下为其落地交接；**仅定案与交接，尚未写实现代码**）→ 直接做 ADR-0125 的 M0，随后 M1→M5。不要再重新讨论路线，不要恢复旧插件方案。
-> - **已确认路线**：E5 引擎运行时化（`WorldRuntime` 异步接口、`StateView` 视图、`LocalCoreRuntime` 包装现有 `World/Session`、`play.js`/组件解耦）+ `SandboxWorldRuntime`（iframe RPC）；插件世界支持 `flow:"standard"|"custom"`、`uiMode:"host"|"custom"`、Declarative 数据世界；新 `PluginLibrary`/`WorldDirectory`/WRP/SDK/UI slot。详见 ADR-0125 §3.1、§5、§7。
-> - **重大边界决定：旧插件体系全部放弃，不做适配/迁移/双轨**：旧 v1 manifest/entry、EventPack v1、旧 `plugin_state` 插件记录、旧 IndexedDB 源码、旧 `web/plugins/*`、旧 `docs/PLUGIN-EVENTPACK.md`、旧 `contracts/plugin-manifest.schema.json`、旧 `test_plugin_*.mjs` 随新平台落地直接删除/替换；不保留兼容层、不修旧插件测试、不迁旧插件数据。**保留并必须守住的是**核心游戏、内容世界、E1–E3 引擎机制/机制脚本、v6 存储与核心旧存档兼容。
-> - **引擎可改**：用户明确允许为了插件体系调整引擎；E5 重构用 `EXPECTED_ENGINE_DIGEST`、核心/内容世界 E2E、旧核心存档/run 做等价护栏；改变内置世界玩法语义须另立 ADR。
-> - **当前状态**：ADR-0125 已接受；本交接 + 旧插件 ADR/文档已标注废止；**实现代码尚未开始改动**，旧插件代码仍在仓库/入口里且照旧运行——这是待移除遗留，不是兼容目标。代码基线仍是 `48c59bc` 的验证结果：fast `32 pass / 5 skip`、full `58 pass / 5 skip`（skip = 缺 `source/*.apk` 的 reverse 步骤）；此前资源已恢复 204/204。文档改动未跑代码门禁。
-> - **阶段（ADR-0125 §7）**：M0 固化引擎/扩展契约 + 行为特征测试 + 旧插件退役/删除清单；M1 E5 运行时/`StateView`/`LocalCoreRuntime` + play/标准组件解耦；M2 新插件库/世界目录/ZIP 包导入并替换旧面板；M3 `SandboxWorldRuntime` + standard/custom + 自定义 UI 舞台 + run 存档/续玩/结算；M4 Declarative 世界 + SDK 标准流程/UI + 可选宿主元进度桥接；M5 UI slots + 加固 + 删除旧体系收尾。M1/M2 可在 M0 后并行，M3 依赖二者。
-> - **关键侦察结论/踩坑**（详见 ADR-0125 §2）：`app.js:17` 启动固定 `WORLD_DATA`、`play.js` 直读 `Session`/`WORLD_DATA` 并管续玩、`WorldScreen` 首次挂载渲染静态列表、`paintResume` 在 boot 时早于旧插件入口；保存契约 `contracts/save-snapshot.schema.json:91` 的 `activeRun.world` 仍是三世界 enum、`extras` 封闭，要随 plugin-run 分支同步；`engine-core.js` hooks 同步，不能逐个 RPC await，异步边界放在 `WorldRuntime` 命令层；旧 `plugin_state` 属于每份存档，不适合做跨存档安装库，新 `PluginLibrary` 必须独立。
-> - **规则**：继续经典脚本 + IIFE、无构建/ESM；hosted 安全边界/仓库资源守卫照旧（提交前 `python tools/repo_guard.py --staged`）；不改 `source/`、不提交游戏资源/`saves/`；不直接改 `web/data/*.js`；浏览器测试依赖在 `D:\dshWork\_tmp\e2e`。
-> - **提交**：本轮只提交文档（ADR-0125 + 交接/索引/旧 ADR 标注）到 `origin/main`，实现代码未动；新会话先 `git log -1 --oneline; git status -sb` 确认。
+> **下一步：M3（不要直接跳 M4/M5）**
+> 目标：让已启用的插件世界从“可见但禁用”变为可启动/可续玩，并完成运行时安全边界；严格按 `docs/PLUGIN-WORLDS.md` §3/§4.5–§4.8 与 ADR-0125 §4–§5 实现（文件名/接口以那里契约为准）：
+> 1. `SandboxWorldRuntime` + WRP 主机：按契约为不透明源 iframe（仅 `sandbox="allow-scripts"`），引导脚本注入同源 SDK 内核 bundle；握手/请求-响应的 origin/source/nonce、schema、限长、限频、超时、错误码、`runtime.dispose`；不向插件暴露宿主 DOM/Store/Cookie/Token。
+> 2. standard/custom 舞台（`#screen-plugin-world` iframe 或宿主外壳）与 `flow`/`uiMode` 分支；`WorldLaunchService` 按目录条目 `kind` 选择 `LocalCoreRuntime` 或 `SandboxWorldRuntime`；把 M2 的插件条目改为可用（`playable`/`available`），更新 `selectWorldNow` / `pickRandomWorld` / `paintResume`。
+> 3. `activeRun.pluginRun` 生命周期：启动、`snapshotSync` / checkpoint、`runtime.restore`、`finish` 结算摘要、人生流水（插件摘要接入 `AppRunState.lifeRecordFromView`）、切换世界/刷新时 dispose；与 `contracts/plugin-run.schema.json` 一致，不污染 core run。
+> 4. 宿主服务权限门：storage / network / notify / metaSummary / talentPool / bondTalentIds（按 manifest 声明 + 用户授权）；`content:events` 仅保留枚举、不授予旧 EventPack 通道。
+> 5. SDK alpha + 至少两个示例（standard + custom；放 examples/测试夹具，遵守资源守卫）；新增 fast 运行时/协议测试与 full 浏览器 E2E（插件世界启动/游玩/刷新续玩/卸载/缺失/禁用）。
+> 6. 同步更新 `docs/PLUGIN-WORLDS.md`、`docs/HANDOVER.md`、`docs/TESTING.md`、`docs/INDEX.md`、`README.md`、`AGENTS.md` 的状态与计数；`node tools/check.mjs --json` 与 `--all` 全绿后提交推送。
+
+> **M3 开工提醒（M2 留下的钩子/坑）**
+> - 两处测试目前明确断言 M2 的禁用态，M3 必须同步改：`tools/test_plugin_package_library.mjs`（`WORLD_UNAVAILABLE`/M3 文案/`playable:false`）与 `tools/test_extensions_browser.mjs`（插件卡 disabled/title M3、续玩 M3 不可用文案）。
+> - `web/extensions/directory.js`：`pluginEntriesFromLibraryWorlds` 硬编码 `playable:false`/`available:false`/`WORLD_UNAVAILABLE`；`describeRun` 对已启用且版本存在也返回 `WORLD_UNAVAILABLE`。M3 在此接入运行时可用性判断，但缺失/禁用/版本/API 诊断必须保留。
+> - `web/app/play.js`：`selectWorldNow` 现在对 `kind==='plugin'` 直接 `return Promise.resolve(false)`；`paintResume` 对插件 run 已显示明确不可用状态并在 `resumeRun` 打开面板；M3 替换为真正 restore/启动。
+> - `bindWorldCards` 已幂等，目录变化后由 `rebindWorldCards()` 重绑，不要再叠加重复点击监听。
+> - `.html` 只允许 `ui/*.html`：`package-loader.js` 与 `tools/contract-check.mjs` 两处同时约束；加新 MIME/路径要改 schema + 两处校验 + tests。
+> - 插件 UI 权限 `ui:slots` 在 M2 只是权限声明（面板展示并确认），实际 slot 渲染属于 M5；M3 不要伪造 slot 能力。
+> - 工程规则：`web/` 保持经典脚本 + IIFE、无构建/ESM；不修改 `source/`、不提交游戏素材/`saves/`、不手改 `web/data/*.js`；提交前 `python tools/repo_guard.py --staged`；不要请求沙箱升级/审批。
+
+> **常用命令（在项目根执行）**
+> ```powershell
+> node tools/check.mjs --json          # fast（当前 38 步：33 pass / 5 skip）
+> node tools/check.mjs --all --json    # 全量（当前 61 步：56 pass / 5 skip）
+> node tools/test_plugin_package_library.mjs
+> node tools/test_extensions_browser.mjs
+> node tools/test_sdk_kernel.mjs
+> node tools/build_sdk_kernel.mjs --check
+> node tools/contract-check.mjs --all
+> ```
+
+---
+
+## 历史交接（按时间倒序，仅供追溯）
+
+> 过期状态以前面“2026-12-19 换会话交接”与 `docs/PLUGIN-WORLDS.md` 为准。
 
 > **2026-12-18 最新交接（ADR-0124：插件持久化收口 —— EventPack / 源码 scope / 插件 storage）**
 > - **EventPack 持久化 + 就绪门控**：`PluginManager` 将启用插件的规范化事件包存入 `plugin_state`（`isekai.plugin-manager` 记录的 `eventPack`，禁用/卸载/清包移除），`restore()` 在启动 host 前重新校验注册；`PluginEntry.packsReady` 在持久化包注册后 resolve，`play.js` 的 `selectWorld` / `resumeRun` 建 World 前等待它，刷新后即使插件代码延迟 `eventpack.set` 也不会丢插件事件/误清停在该事件上的 run。
