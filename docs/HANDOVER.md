@@ -13,7 +13,7 @@
 > 3. 后续路线：ADR-0125 的 M0–M5 已全部完成，没有未完成的强制里程碑；旧插件平台已整体退役，不恢复 EventPack、`web/plugins/*`、旧 manifest、旧 `plugin_state` 或任何双轨兼容。持久目标此前已暂停；需要自动续轮时在新会话重新建立 goal。
 
 > **当前状态（2026-12-19，M5 完成后）**
-> - 分支/提交：`main` 与 `origin/main` 对齐；M0 `168dc77`、M1 `f9e6812`、M2 `0fa30f8`、M3 `c14061a`、M4 `751d66c`，M4 交接 `314d7d2`；本条 M5 实现/交接随后提交并推送。
+> - 分支/提交：`main` 与 `origin/main` 对齐；M0 `168dc77`、M1 `f9e6812`、M2 `0fa30f8`、M3 `c14061a`、M4 `751d66c`，M4 交接 `314d7d2`；M5 实现/交接 `ccfa7eb` 已推送，本条状态记录随后单独提交。
 > - 门禁实测（M5 完成时）：fast 选中 41 步 **36 pass / 5 skip**，报告 `_tmp/check/check-2026-12-19_11-46-39-143/report.json`；full 选中 66 步 **61 pass / 5 skip**，报告 `_tmp/check/check-2026-12-19_11-43-49-205/report.json`。5 个 skip 仍是缺 `source/*.apk` 的 reverse 步骤。三个行为摘要 `EXPECTED_ENGINE_DIGEST = 61a4dd4c…` / `EXPECTED_XIUXIAN_DIGEST = 036b51e2…` / `EXPECTED_META_DIGEST = b2ff63d9…` 均未变。
 > - **M0 已交付**：`contracts/` v2 契约（`plugin-manifest`、`plugin-package`、`world-entry`、`world-runtime`、`wrp-message`、`plugin-run`、`save-snapshot` 的 core/plugin 分支），`contract-check` 业务校验，旧 8 个 `test_plugin_*.mjs` 已删除。
 > - **M1 已交付**：`web/core/engine/runtime.js`（`LocalCoreRuntime`、`StateView`、`FinishSummary`、setup 视图）、`web/app/play.js` 运行时化；SDK 同源内核 `web/extensions/sdk/isekai-engine-v1.js` 由 `tools/build_sdk_kernel.mjs` 从固定四文件（`engine-core.js` / `engine-entry.js` / `runtime-contract.js` / `runtime.js`）生成。改这四文件后必须重跑 `node tools/build_sdk_kernel.mjs` 并过 `test_sdk_kernel`。
