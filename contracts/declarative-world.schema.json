@@ -1,0 +1,202 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://isekai-rebirth.local/contracts/declarative-world.schema.json",
+  "title": "Isekai Declarative World v1",
+  "description": "JSON-only world payload interpreted by the official SDK inside the opaque-origin plugin sandbox. The host never evaluates or injects this data into core WORLD_DATA.",
+  "definitions": {
+    "worldId": { "$ref": "world-entry.schema.json#/definitions/localWorldId" },
+    "semver": { "$ref": "world-entry.schema.json#/definitions/semver" },
+    "attrKey": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+    "metaAttrKey": { "type": "string", "enum": ["powerAtt", "wisdomAtt", "physiqueAtt", "familyAtt"] },
+    "int32": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
+    "eventId": {
+      "oneOf": [
+        { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        { "type": "string", "pattern": "^[1-9][0-9]{0,9}$" }
+      ]
+    },
+    "text": { "type": "string", "maxLength": 20000 },
+    "shortText": { "type": "string", "maxLength": 500 },
+    "nameText": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "labelText": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "optionText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400,
+      "pattern": "^.+-[1-9][0-9]{0,9}$"
+    },
+    "jumpList": {
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^[1-9][0-9]{0,9}(?:,[1-9][0-9]{0,9})*$"
+    },
+    "attrDef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label"],
+      "properties": {
+        "key": { "$ref": "#/definitions/attrKey" },
+        "label": { "$ref": "#/definitions/labelText" },
+        "initial": { "$ref": "#/definitions/int32" },
+        "min": { "$ref": "#/definitions/int32" },
+        "max": { "$ref": "#/definitions/int32" }
+      }
+    },
+    "resourceDef": { "$ref": "#/definitions/attrDef" },
+    "propertySlot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attr"],
+      "properties": {
+        "attr": { "$ref": "#/definitions/attrKey" },
+        "metaKey": { "$ref": "#/definitions/metaAttrKey" }
+      }
+    },
+    "propertySpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attrs"],
+      "properties": {
+        "points": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "attrs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": { "$ref": "#/definitions/propertySlot" }
+        }
+      }
+    },
+    "hudSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "attrs": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": { "$ref": "#/definitions/attrKey" }
+        },
+        "resources": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": { "$ref": "#/definitions/attrKey" }
+        }
+      }
+    },
+    "effectMap": {
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": { "$ref": "#/definitions/attrKey" },
+      "additionalProperties": { "$ref": "#/definitions/int32" }
+    },
+    "gateBounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "min": { "$ref": "#/definitions/int32" },
+        "max": { "$ref": "#/definitions/int32" }
+      }
+    },
+    "gateMap": {
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": { "$ref": "#/definitions/attrKey" },
+      "additionalProperties": { "$ref": "#/definitions/gateBounds" }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "pid", "content", "weight", "years"],
+      "properties": {
+        "id": { "$ref": "#/definitions/eventId" },
+        "pid": { "$ref": "#/definitions/eventId" },
+        "content": { "$ref": "#/definitions/text" },
+        "weight": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "years": { "$ref": "#/definitions/int32" },
+        "number": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "branchyears": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^(?:0|[1-9][0-9]{0,8})-(?:0|[1-9][0-9]{0,8})$"
+        },
+        "jump": { "$ref": "#/definitions/jumpList" },
+        "yes": { "$ref": "#/definitions/optionText" },
+        "no": { "$ref": "#/definitions/optionText" },
+        "type": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "reason": { "$ref": "#/definitions/shortText" },
+        "ismain": { "type": "integer", "minimum": 0, "maximum": 2 },
+        "site": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "issite": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "profession": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "isprofession": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "talent_id": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "istalent_id": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "deltalent": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "effects": { "$ref": "#/definitions/effectMap" },
+        "resourceEffects": { "$ref": "#/definitions/effectMap" },
+        "gates": { "$ref": "#/definitions/gateMap" },
+        "resourceGates": { "$ref": "#/definitions/gateMap" }
+      }
+    },
+    "events": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 5000,
+      "items": { "$ref": "#/definitions/event" }
+    },
+    "talent": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/int32" },
+      "required": ["id", "name", "content"],
+      "properties": {
+        "id": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "name": { "$ref": "#/definitions/nameText" },
+        "content": { "type": "string", "maxLength": 1000 },
+        "weight": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "hidden": { "type": "integer", "const": 0 },
+        "str": { "$ref": "#/definitions/int32" },
+        "wit": { "$ref": "#/definitions/int32" },
+        "mag": { "$ref": "#/definitions/int32" },
+        "fam": { "$ref": "#/definitions/int32" },
+        "phy": { "$ref": "#/definitions/int32" },
+        "lick": { "$ref": "#/definitions/int32" },
+        "agi": { "$ref": "#/definitions/int32" },
+        "charm": { "$ref": "#/definitions/int32" }
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "id", "name", "events"],
+  "properties": {
+    "format": { "const": "isekai-declarative-world" },
+    "version": { "type": "integer", "const": 1 },
+    "id": { "$ref": "#/definitions/worldId" },
+    "name": { "$ref": "#/definitions/nameText" },
+    "description": { "$ref": "#/definitions/shortText" },
+    "runtimeVersion": { "$ref": "#/definitions/semver" },
+    "saveSchemaVersion": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+    "defaultRootId": { "$ref": "#/definitions/eventId" },
+    "attributes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": { "$ref": "#/definitions/attrDef" }
+    },
+    "resources": {
+      "type": "array",
+      "maxItems": 64,
+      "items": { "$ref": "#/definitions/resourceDef" }
+    },
+    "property": { "$ref": "#/definitions/propertySpec" },
+    "hud": { "$ref": "#/definitions/hudSpec" },
+    "events": { "$ref": "#/definitions/events" },
+    "talents": {
+      "type": "array",
+      "maxItems": 256,
+      "items": { "$ref": "#/definitions/talent" }
+    }
+  }
+}

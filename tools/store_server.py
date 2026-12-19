@@ -822,7 +822,7 @@ def main(argv=None):
     store.init_db()
     Handler.store = store
     server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
-    print(json.dumps({'ok': True, 'url': 'http://127.0.0.1:%d%s' % (args.port, STORE_RPC_PATH), 'db': args.db}))
+    print(json.dumps({'ok': True, 'url': 'http://127.0.0.1:%d%s' % (server.server_address[1], STORE_RPC_PATH), 'db': args.db}))
     server.serve_forever()
 
 

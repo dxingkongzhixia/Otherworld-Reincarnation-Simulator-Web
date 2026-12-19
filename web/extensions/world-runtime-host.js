@@ -101,19 +101,36 @@
     };
   }
   function buildBootConfig(options) {
+    const opts = options || {};
+    const declarative = isPlainObject(opts.declarativeWorld);
     return {
-      worldId: options.worldId,
-      localId: options.localId,
-      nonce: options.nonce,
-      surfaceId: options.surfaceId || ('world:' + options.worldId),
+      worldId: opts.worldId,
+      localId: opts.localId,
+      nonce: opts.nonce,
+      surfaceId: opts.surfaceId || ('world:' + opts.worldId),
       apiVersion: Contract.apiVersion,
       sdkVersion: Contract.sdkVersion,
+      mode: declarative ? 'declarative' : 'scripted',
+      worldData: declarative ? cloneJson(opts.declarativeWorld) : undefined,
+      worldName: opts.title || opts.localId,
+      flow: opts.flow || 'standard',
+      uiMode: opts.uiMode || 'host',
     };
+  }
+  function declarativeBootstrapSource() {
+    return [
+      '(() => {',
+      '  const sdk = window.IsekaiWorldSDK;',
+      '  if (!sdk || typeof sdk.defineDeclarativeWorld !== "function") throw new Error("IsekaiWorldSDK declarative bootstrap is unavailable");',
+      '  sdk.__declarativeBootstrap = (config) => sdk.defineDeclarativeWorld(config);',
+      '})();',
+    ].join('\n');
   }
   function buildSrcdoc(options) {
     const urls = options.urls || resolveSdkUrls(options);
     const csp = options.csp === false ? '' : cspFor(urls.base);
     const boot = jsJson(options.bootConfig || buildBootConfig(options));
+    const declarative = !!(options.bootConfig && options.bootConfig.mode === 'declarative');
     return [
       '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
       csp ? '<meta http-equiv="Content-Security-Policy" content="' + escapeHtmlAttr(csp) + '">' : '',
@@ -123,7 +140,8 @@
       '</head><body><div id="isekai-world-root"></div>',
       '<script src="' + escapeHtmlAttr(urls.kernelUrl) + '"><\/script>',
       '<script src="' + escapeHtmlAttr(urls.sdkUrl) + '"><\/script>',
-      '<script>/* ---- sandboxed plugin runtime ---- */\n' + escapeScriptSource(options.runtimeSource) + '\n<\/script>',
+      declarative ? '<script>' + escapeScriptSource(declarativeBootstrapSource()) + '<\/script>'
+        : '<script>/* ---- sandboxed plugin runtime ---- */\n' + escapeScriptSource(options.runtimeSource) + '\n<\/script>',
       '<script>window.IsekaiWorldSDK.__boot(' + boot + ');<\/script>',
       '</body></html>',
     ].join('');
@@ -134,10 +152,11 @@
       const opts = options || {};
       if (!opts.worldId || !opts.localId) throw makeError('WORLD_UNAVAILABLE', 'SandboxWorldRuntime requires worldId and localId', false);
       if (!opts.pluginId || !opts.pluginVersion) throw makeError('WORLD_UNAVAILABLE', 'SandboxWorldRuntime requires pluginId and pluginVersion', false);
-      if (typeof opts.runtimeSource !== 'string') throw makeError('WORLD_UNAVAILABLE', 'SandboxWorldRuntime requires plugin runtime source', false);
+      if (typeof opts.runtimeSource !== 'string' && !isPlainObject(opts.declarativeWorld)) throw makeError('WORLD_UNAVAILABLE', 'SandboxWorldRuntime requires plugin runtime source or declarative world data', false);
       this.kind = 'sandbox';
       this.isPlugin = true;
       this.options = opts;
+      this.worldMode = isPlainObject(opts.declarativeWorld) ? 'declarative' : 'scripted';
       this.worldId = String(opts.worldId);
       this.worldKey = this.worldId;
       this.localId = String(opts.localId);
@@ -178,7 +197,11 @@
       this.surfaceId = opts.surfaceId || ('world:' + this.worldId);
       this.nonce = randomNonce(32);
       this.urls = resolveSdkUrls(opts);
-      this.bootConfig = buildBootConfig({ worldId: this.worldId, localId: this.localId, nonce: this.nonce, surfaceId: this.surfaceId });
+      this.bootConfig = buildBootConfig({
+        worldId: this.worldId, localId: this.localId, nonce: this.nonce, surfaceId: this.surfaceId,
+        title: opts.title || this.localId, flow: this.flow, uiMode: this.uiMode,
+        declarativeWorld: isPlainObject(opts.declarativeWorld) ? opts.declarativeWorld : null,
+      });
       this._handshake = new Promise((resolve, reject) => {
         this._handshakeResolve = resolve;
         this._handshakeReject = reject;
@@ -206,6 +229,7 @@
       frame.setAttribute('title', (opts.title || this.localId) + '（插件世界沙箱）');
       frame.setAttribute('data-isekai-wrp', '1');
       frame.setAttribute('data-world-id', this.worldId);
+      frame.setAttribute('data-world-mode', this.worldMode);
       if (opts.mount && typeof opts.mount.appendChild === 'function') {
         frame.style.border = '0';
         frame.style.width = '100%';
@@ -228,9 +252,7 @@
         holder.appendChild(frame);
       }
       frame.addEventListener('load', () => this._onFrameLoad());
-      frame.srcdoc = buildSrcdoc({
-        urls: this.urls, bootConfig: this.bootConfig, runtimeSource: opts.runtimeSource, csp: opts.csp,
-      });
+      frame.srcdoc = buildSrcdoc({ urls: this.urls, bootConfig: this.bootConfig, runtimeSource: opts.runtimeSource, csp: opts.csp });
     }
 
     _onFrameLoad() {

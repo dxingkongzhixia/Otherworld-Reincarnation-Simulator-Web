@@ -22,7 +22,8 @@
  *   ctx.host.storageGet/storageSet/request/notify/metaSummary/talentPool/bondTalentIds
  *   sdk.engine / sdk.runtime (sandbox copy of the official kernel), sdk.flow, sdk.ui
  *
- * Declarative data worlds (sdk.flow.createEventFlow) are M4; M3 is Scripted Worlds only.
+ * Declarative data worlds use sdk.flow.createEventFlow / defineDeclarativeWorld (M4).
+ * The official same-source kernel runs World/Session entirely inside this iframe.
  * Classic script + IIFE. No eval/new Function; plugin code was already loaded by the
  * host bootstrap as its own <script> text inside the sandbox.
  */
@@ -530,8 +531,240 @@
     definitions.set(localId, definition);
     return definition;
   }
+  function createEventFlow(config, options) {
+    if (!isPlainObject(config) || !isPlainObject(config.worldData)) throw sdkError('PLUGIN_PACKAGE_INVALID', 'createEventFlow requires {worldData}', false);
+    const EngineCore = kernel && kernel.engine || window.Isekai || null;
+    const RuntimeAdapter = kernel && kernel.runtime || window.IsekaiWorldRuntime || null;
+    if (!EngineCore || !EngineCore.World || !EngineCore.Session) throw sdkError('WORLD_UNAVAILABLE', 'same-source engine kernel is unavailable', false);
+    if (!RuntimeAdapter || typeof RuntimeAdapter.buildStateView !== 'function' || typeof RuntimeAdapter.buildFinishSummary !== 'function') throw sdkError('WORLD_UNAVAILABLE', 'same-source runtime adapter is unavailable', false);
+    const payload = cloneJson(config.worldData);
+    const worldName = config.name || payload.name || config.localId || 'plugin world';
+    const eventReasons = new Map();
+    for (const ev of Array.isArray(payload.events) ? payload.events : []) {
+      if (typeof ev.reason === 'string' && ev.reason.trim()) eventReasons.set(String(ev.id), slice(ev.reason, 500));
+      delete ev.reason;
+    }
+    const EVENT_FIELDS = ['pid', 'content', 'weight', 'years', 'jump', 'yes', 'no', 'type', 'ismain',
+      'site', 'issite', 'isprofession', 'profession', 'talent_id', 'istalent_id', 'deltalent', 'branchyears',
+      'str', 'wit', 'mag', 'fam', 'phy', 'lick', 'agi', 'charm',
+      'lessstr', 'lesswit', 'lessmag', 'lessfam', 'lessphy', 'lesslick', 'lessagi', 'lesscharm',
+      'isstr', 'iswit', 'ismag', 'isfam', 'isphy', 'islick', 'isagi', 'ischarm',
+      'number', 'author', 'like', 'dislike'];
+    function toKernelEventRow(event) {
+      const hasExtra = event.effects !== undefined || event.resourceEffects !== undefined || event.gates !== undefined || event.resourceGates !== undefined;
+      const row = new Array(hasExtra ? 49 : 45).fill('');
+      const put = (i, v) => { row[i] = v === undefined || v === null ? '' : String(v); };
+      put(0, event.pid); put(1, event.content); put(2, event.weight); put(3, event.years); put(4, event.jump);
+      put(5, event.yes); put(6, event.no); put(7, event.type === undefined ? 0 : event.type); put(8, event.ismain === undefined ? 0 : event.ismain);
+      put(9, event.site === undefined ? 0 : event.site); put(10, event.issite === undefined ? 0 : event.issite);
+      put(11, event.isprofession === undefined ? 0 : event.isprofession); put(12, event.profession === undefined ? 0 : event.profession);
+      put(13, event.talent_id === undefined ? 0 : event.talent_id); put(14, event.istalent_id === undefined ? 0 : event.istalent_id);
+      put(15, event.deltalent === undefined ? 0 : event.deltalent); put(16, event.branchyears);
+      const legacy = { str: 17, wit: 18, mag: 19, fam: 20, phy: 21, lick: 22, agi: 23, charm: 24 };
+      for (const key of Object.keys(legacy)) put(legacy[key], event[key] === undefined ? 0 : event[key]);
+      for (let i = 0; i < 8; i++) put(25 + i, '100000');
+      put(41, event.number === undefined ? 0 : event.number);
+      put(42, ''); put(43, 0); put(44, 0);
+      if (hasExtra) {
+        put(45, event.effects === undefined ? '' : JSON.stringify(event.effects));
+        put(46, event.resourceEffects === undefined ? '' : JSON.stringify(event.resourceEffects));
+        put(47, event.gates === undefined ? '' : JSON.stringify(event.gates));
+        put(48, event.resourceGates === undefined ? '' : JSON.stringify(event.resourceGates));
+      }
+      return row;
+    }
+    payload.events = Object.fromEntries((Array.isArray(payload.events) ? payload.events : []).map((event) => [String(event.id), toKernelEventRow(event)]));
+    let world = null;
+    let session = null;
+    let rootId = Number(payload.defaultRootId || 0) || 0;
+    let seed = 0;
+    let selectedTalentIds = [];
+    let attrBonuses = {};
+    let setupStep = 'talents';
+    let setupTalents = [];
+    let chosenTalents = [];
+    let points = 20;
+    let propertyRows = [];
+
+    function ensureWorld() {
+      if (world) return world;
+      try { world = new EngineCore.World(payload); }
+      catch (error) { throw sdkError('RUNTIME_PROTOCOL_ERROR', error && error.message || 'invalid declarative world', false); }
+      rootId = Number(payload.defaultRootId || (world.roots[0] && world.roots[0].id) || 0) || 0;
+      points = Number(world.property && world.property.points) || 0;
+      propertyRows = ((world.property && world.property.slots) || []).map((slot) => ({ key: slot.key, attr: slot.attr, metaKey: slot.metaKey, label: slot.label, value: 0 }));
+      return world;
+    }
+    function talentPool(ctx) {
+      const pool = Array.isArray(payload.talents) ? payload.talents : [];
+      const context = cmdContext || (ctx && ctx.context) || {};
+      const hostPool = context.host && Array.isArray(context.host.talentPool) ? context.host.talentPool : null;
+      const combined = pool.concat(hostPool || []);
+      const seen = new Set();
+      return combined.filter((t) => t && Number.isFinite(Number(t.id)) && !seen.has(String(t.id)) && seen.add(String(t.id))).slice(0, 32);
+    }
+    let cmdContext = {};
+    function refreshTalents(ctx) {
+      const rng = EngineCore.systemRandom ? EngineCore.systemRandom(seed || ctx.seed || 1) : Math.random;
+      setupTalents = (EngineCore.rollTalents ? EngineCore.rollTalents(talentPool(ctx), 10, rng) : talentPool(ctx).slice(0, 10)).map(normalizeTalent);
+    }
+    function normalizeTalent(t) {
+      return { id: Math.trunc(Number(t.id) || 0), name: slice(t.name, 128), content: slice(t.content, 1000), rarity: Math.max(0, Math.min(3, Math.trunc(Number(t.weight) || 0))) };
+    }
+    function setupView(ctx) {
+      const rows = propertyRows.map((r) => Object.assign({}, r, { generic: !/^(str|wit|mag|fam|phy|lick|agi|charm)$/.test(r.attr) }));
+      const setup = { step: setupStep, statusText: setupStep === 'talents' ? '选择天赋' : '属性分配' };
+      if (setupStep === 'talents') setup.talents = { shown: setupTalents.slice(), chosenIds: chosenTalents.map((t) => t.id), canSubmit: chosenTalents.length > 0, canRefresh: true, canSelectAll: true };
+      else setup.attrs = { points: Math.max(0, points - rows.reduce((sum, r) => sum + r.value, 0)), rows, chosenTalents: chosenTalents.slice(), canRoll: true, canSubmit: true };
+      const base = RuntimeAdapter.buildSetupStateView({ world: { name: worldName }, worldKey: config.worldId || '', setup, uiMode: 'host' });
+      if (world) {
+        base.attrs = (world.attributes || []).map((a) => ({ key: a.key, label: a.label, value: Number(a.initial) || 0, initial: Number(a.initial) || 0, min: a.min == null ? null : a.min, max: a.max == null ? null : a.max, generic: !/^(str|wit|mag|fam|phy|lick|agi|charm)$/.test(a.key) }));
+        base.resources = (world.resources || []).map((r) => ({ key: r.key, label: r.label, value: Number(r.initial) || 0, initial: Number(r.initial) || 0, min: r.min == null ? null : r.min, max: r.max == null ? null : r.max }));
+        base.hud = world.hud || { attrs: base.attrs.map((x) => x.key), resources: base.resources.map((x) => x.key) };
+      }
+      return base;
+    }
+    function applySetup() {
+      for (const row of propertyRows) {
+        if (row.metaKey) continue;
+        if (session && Object.prototype.hasOwnProperty.call(session.attrs, row.attr)) session.attrs[row.attr] = Math.trunc(Number(session.attrs[row.attr]) || 0) + Math.trunc(Number(row.value) || 0);
+      }
+      for (const key of Object.keys(attrBonuses)) if (session && Object.prototype.hasOwnProperty.call(session.attrs, key)) session.attrs[key] = Math.trunc(Number(session.attrs[key]) || 0) + Math.trunc(Number(attrBonuses[key]) || 0);
+      for (const id of selectedTalentIds) if (session && typeof session.addTalentId === 'function') session.addTalentId(id);
+    }
+    function view(ctx, phase) {
+      const currentReason = session && session.current && eventReasons.get(String(session.current.id));
+      if (session && session.finished && currentReason) session.reason = currentReason;
+      return RuntimeAdapter.buildStateView(session, world, config.worldId || '', { phase: phase || (session.finished ? 'ended' : 'playing'), uiMode: 'host', worldName });
+    }
+    function terminal(ctx) {
+      const currentReason = session && session.current && eventReasons.get(String(session.current.id));
+      if (session && session.finished && currentReason) session.reason = currentReason;
+      return RuntimeAdapter.buildFinishSummary(session, world, config.worldId || '', { worldName });
+    }
+    function result(ctx, phase) {
+      const out = { view: view(ctx, phase || (session && session.finished ? 'ended' : 'playing')), snapshot: serialize() };
+      if (session && session.finished) out.terminal = terminal(ctx);
+      return out;
+    }
+    function serialize() {
+      if (!session) return { version: 1, stage: 'setup', seed, rootId, setupStep, setupTalents: setupTalents.slice(), chosenTalents: chosenTalents.slice(), propertyRows: propertyRows.map((r) => Object.assign({}, r)), attrBonuses: Object.assign({}, attrBonuses) };
+      const run = session.toRunState(config.worldId || '', rootId);
+      return Object.assign({ version: 1, stage: 'run', seed, rootId }, run);
+    }
+    function restoreSnapshot(snapshot, ctx) {
+      if (!isPlainObject(snapshot) || snapshot.version !== 1) throw sdkError('RUN_SNAPSHOT_VERSION_UNSUPPORTED', 'unsupported declarative world snapshot', false);
+      seed = Number(snapshot.seed) || 0;
+      rootId = Number(snapshot.rootId) || rootId;
+      selectedTalentIds = Array.isArray(snapshot.extras && snapshot.extras.talentIds) ? snapshot.extras.talentIds.map(Number).filter(Boolean) : [];
+      if (snapshot.stage === 'setup') {
+        session = null;
+        setupStep = snapshot.setupStep === 'attrs' ? 'attrs' : 'talents';
+        setupTalents = Array.isArray(snapshot.setupTalents) ? snapshot.setupTalents.map(normalizeTalent) : [];
+        chosenTalents = Array.isArray(snapshot.chosenTalents) ? snapshot.chosenTalents.map(normalizeTalent) : [];
+        propertyRows = Array.isArray(snapshot.propertyRows) ? snapshot.propertyRows.slice(0, 64).map((r) => ({ key: slice(r.key, 32), attr: slice(r.attr, 32), metaKey: r.metaKey || null, label: slice(r.label, 64), value: Math.trunc(Number(r.value) || 0) })) : propertyRows;
+        attrBonuses = isPlainObject(snapshot.attrBonuses) ? snapshot.attrBonuses : {};
+        return;
+      }
+      ensureWorld();
+      session = new EngineCore.Session(world, { talents: chosenTalents.map((t) => Object.assign({}, t)) }, seed || 1);
+      const restored = session.restoreRunState(Object.assign({}, snapshot, { kind: 'plugin', world: config.worldId || '' }));
+      if (!restored) throw sdkError('RUN_RESTORE_FAILED', 'declarative world could not restore this snapshot', false);
+      ctx.restored = true;
+    }
+    async function onCommand(command, ctx) {
+      const cmd = command || {};
+      if (cmd.type === 'start') {
+        seed = Number(cmd.seed) || 0;
+        const startContext = isPlainObject(cmd.context) ? cmd.context : {};
+        const setup = isPlainObject(startContext.setup) ? startContext.setup : {};
+        rootId = Number(setup.rootId || cmd.rootId) || rootId;
+        selectedTalentIds = Array.isArray(setup.talentIds || cmd.talentIds) ? (setup.talentIds || cmd.talentIds).map(Number).filter((id) => Number.isFinite(id) && id >= 1) : [];
+        attrBonuses = isPlainObject(setup.attrBonuses || cmd.attrBonuses) ? (setup.attrBonuses || cmd.attrBonuses) : {};
+        if (Array.isArray(setup.talents || cmd.talents)) chosenTalents = (setup.talents || cmd.talents).slice(0, 32).map(normalizeTalent);
+        cmdContext = isPlainObject(cmd.context) ? cmd.context : cmdContext;
+        ensureWorld();
+        if (config.mode === 'declarative' && !session && !ctx.restored) {
+          if (!setupTalents.length) refreshTalents(ctx);
+          return { view: setupView(ctx), snapshot: serialize() };
+        }
+        if (!chosenTalents.length) refreshTalents(ctx);
+        session = new EngineCore.Session(world, { talents: chosenTalents.slice() }, seed || 1);
+        applySetup();
+        session.start(rootId);
+        return result(ctx);
+      }
+      if (cmd.type === 'restore') { restoreSnapshot(cmd.snapshot, ctx); return result(ctx, session && session.finished ? 'ended' : setupStep && !session ? 'setup' : 'playing'); }
+      if (!session) {
+        if (cmd.type === 'setup') {
+          const action = cmd.action;
+          const payload = cmd.payload || {};
+          if (action === 'toggleTalent') {
+            const id = Math.trunc(Number(payload.id) || 0);
+            const idx = chosenTalents.findIndex((x) => x.id === id);
+            if (idx >= 0) chosenTalents.splice(idx, 1);
+            else { const next = setupTalents.find((x) => x.id === id); if (next && chosenTalents.length < 32) chosenTalents.push(next); }
+          } else if (action === 'refreshTalents') refreshTalents(ctx);
+          else if (action === 'selectAllTalents') chosenTalents = setupTalents.slice(0, 32);
+          else if (action === 'next') setupStep = 'attrs';
+          else if (action === 'back') setupStep = 'talents';
+          else if (action === 'submitAttrs') {
+            ensureWorld();
+            rootId = Number(payload.rootId) || rootId;
+            attrBonuses = isPlainObject(payload.attrBonuses) ? payload.attrBonuses : attrBonuses;
+            selectedTalentIds = Array.from(new Set([...(Array.isArray(payload.talentIds) ? payload.talentIds.map(Number).filter((id) => Number.isFinite(id) && id >= 1) : []), ...chosenTalents.map((t) => t.id)]));
+            session = new EngineCore.Session(world, { talents: chosenTalents.slice() }, seed || 1);
+            applySetup();
+            session.start(rootId);
+            return result(ctx);
+          } else if (action === 'add' || action === 'remove') {
+            const row = propertyRows.find((x) => x.key === String(payload.key || ''));
+            if (row) {
+              const delta = action === 'add' ? 1 : -1;
+              const remaining = points - propertyRows.reduce((sum, x) => sum + x.value, 0);
+              if (delta > 0 && remaining <= 0) return { view: setupView(ctx), snapshot: serialize() };
+              const next = Math.trunc(Number(row.value) || 0) + delta;
+              const def = (world.attributes || []).find((x) => x.key === row.attr);
+              const initial = Number(def && def.initial) || 0;
+              const min = def && def.min != null ? Number(def.min) : -2147483648;
+              const max = def && def.max != null ? Number(def.max) : 2147483647;
+              if (next >= 0 && initial + next >= min && initial + next <= max) row.value = next;
+            }
+          } else if (action === 'roll') {
+            let left = points;
+            for (const row of propertyRows) row.value = 0;
+            const rand = EngineCore.systemRandom ? EngineCore.systemRandom(seed + 17) : Math.random;
+            while (left-- > 0 && propertyRows.length) propertyRows[Math.floor(rand() * propertyRows.length)].value++;
+          }
+          return { view: setupView(ctx), snapshot: serialize() };
+        }
+        return { view: setupView(ctx), snapshot: serialize() };
+      }
+      if (cmd.type === 'proceed') { session.proceed(); return result(ctx); }
+      if (cmd.type === 'choose') { session.choose(cmd.yes === true); return result(ctx); }
+      if (cmd.type === 'giveUp') { session.finish(typeof cmd.reason === 'string' && cmd.reason ? cmd.reason : '主动重开'); return result(ctx); }
+      return result(ctx);
+    }
+    return Object.freeze({
+      flow: 'standard', uiMode: 'host', name: worldName, runtimeVersion: config.runtimeVersion || 'declarative-1.0.0', saveSchemaVersion: config.saveSchemaVersion || 1,
+      commands: ['start', 'restore', 'setup', 'proceed', 'choose', 'giveUp'],
+      onCommand, snapshot: () => serialize(), dispose() { session = null; world = null; },
+    });
+  }
+  function defineDeclarativeWorld(config) {
+    if (!isPlainObject(config)) throw new Error('defineDeclarativeWorld: config must be an object');
+    const flow = createEventFlow(config);
+    definitions.set(String(config.localId || ''), flow);
+    return flow;
+  }
+
   function boot(config) {
     if (activeClient) return activeClient;
+    if (config && config.mode === 'declarative') {
+      const prepared = Object.assign({}, config, { flow: 'standard', uiMode: 'host' });
+      prepared.worldData = isPlainObject(prepared.worldData) ? prepared.worldData : {};
+      definitions.set(String(prepared.localId || prepared.worldData.id || ''), createEventFlow(prepared));
+    }
     activeClient = new WorldRuntimeClient(config || {});
     return activeClient;
   }
@@ -540,6 +773,7 @@
     version: SDK_VERSION,
     apiVersion: API_VERSION,
     defineWorld,
+    defineDeclarativeWorld,
     __boot: boot,
     engine: kernel && kernel.engine || window.Isekai || null,
     runtime: kernel && kernel.runtime || window.IsekaiWorldRuntime || null,
@@ -551,6 +785,7 @@
       checkpointSummary: checkpointSummaryFromView,
       finishSummary: finishSummaryFromView,
       buildSummaryText,
+      createEventFlow,
     }),
     ui: Object.freeze({ el: uiEl, append: appendChildren }),
   };

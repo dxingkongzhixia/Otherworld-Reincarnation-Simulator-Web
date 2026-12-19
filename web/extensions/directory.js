@@ -3,10 +3,9 @@
  * Home/world cards and resume labels read this facade; plugin worlds never masquerade
  * as host payloads and are not required to boot an iframe just to render cards.
  *
- * M3: enabled runtime worlds become playable/available (standard or custom flow) and
- * join randomCandidates when randomSelectable !== false. Declarative (data-only)
- * worlds remain unavailable until M4. Missing/disabled/version/API/SDK diagnostics
- * for resume are preserved here.
+ * M3/M4: enabled runtime and declarative worlds become playable/available (standard or
+ * custom flow) and join randomCandidates when randomSelectable !== false. Missing,
+ * disabled, package-shape, version, API and SDK diagnostics for resume are preserved.
  * Classic script + IIFE; factory exposed as window.IsekaiWorldDirectoryFactory.
  */
 (() => {
@@ -36,7 +35,7 @@
       }
     }
     if (e.runtime) return { available: true, code: '', message: '' };
-    if (e.data) return { available: false, code: 'WORLD_UNAVAILABLE', message: '声明式插件世界将在 M4 接入' };
+    if (e.data) return { available: true, code: '', message: '' };
     return { available: false, code: 'WORLD_UNAVAILABLE', message: '插件世界缺少运行时入口' };
   }
 
@@ -65,6 +64,7 @@
         uiMode,
         runtimePath: entry.runtime || null,
         dataPath: entry.data || null,
+        worldMode: entry.runtime ? 'scripted' : entry.data ? 'declarative' : 'unknown',
         icon: entry.icon || null,
         playable: availability.available,
         available: availability.available,

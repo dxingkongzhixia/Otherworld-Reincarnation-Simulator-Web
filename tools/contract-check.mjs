@@ -66,6 +66,7 @@ const MIME_BY_EXT = {
 const EXTENSION_SCHEMAS = new Set([
   'plugin-manifest.schema.json', 'plugin-package.schema.json', 'world-entry.schema.json',
   'world-runtime.schema.json', 'wrp-message.schema.json', 'plugin-run.schema.json',
+  'declarative-world.schema.json',
 ]);
 const LEGACY_EXTENSION_KEYS = new Set([
   'eventpack', 'event_pack', 'packsready', 'plugin_state', 'packsready',
@@ -1030,8 +1031,9 @@ function runBusiness(exampleFiles, schemas) {
     if (schemaFile === 'wrp-message.schema.json') {
       checkWrpMessage(data, phaseErrors);
     }
+    if (!schemaFile) continue;
     const baseName = path.basename(schemaFile, '.schema.json');
-    if (EXTENSION_SCHEMAS.has(schemaFile) && /^(plugin-|world-|wrp-)/.test(baseName)) {
+    if (EXTENSION_SCHEMAS.has(schemaFile) && /^(plugin-|world-|wrp-|declarative-)/.test(baseName)) {
       checkLegacyFree(baseName, data, phaseErrors, `examples/${file}`);
     }
   }

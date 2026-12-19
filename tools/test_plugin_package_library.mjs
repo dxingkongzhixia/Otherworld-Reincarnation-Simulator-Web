@@ -352,13 +352,13 @@ async function main() {
   assert.equal(alphaEntry.runtimePath, 'runtime/alpha.js');
   assert.equal(alphaEntry.randomSelectable, true);
   assert.deepEqual(normalize(dir.randomCandidates().map((e) => e.id)).sort(), ['magic', 'xiuxian', alphaId, betaId].sort());
-  // data-only (declarative) worlds stay unavailable until M4
+  // M4: data-only declarative worlds launch through the official SDK event flow.
   const dataAvail = DirectoryFactory.pluginWorldAvailability(
     { id: 'tiny', name: '纸片小镇', data: 'worlds/tiny.json', flow: 'standard', uiMode: 'host' },
     { permissions: ['content:worlds'] }, 2);
-  assert.equal(dataAvail.available, false);
-  assert.equal(dataAvail.code, 'WORLD_UNAVAILABLE');
-  assert.match(dataAvail.message, /M4/);
+  assert.equal(dataAvail.available, true);
+  assert.equal(dataAvail.code, '');
+  assert.equal(dataAvail.message, '');
   const pluginRun = {
     kind: 'plugin', world: alphaId, pluginId: 'author.example', pluginVersion: '1.0.0', apiVersion: 2,
     pluginRun: { pluginId: 'author.example', pluginVersion: '1.0.0', apiVersion: 2, snapshotVersion: 1, snapshot: {}, summary: { year: 3, eventsPlayed: 4, reason: '' } },
@@ -401,7 +401,7 @@ async function main() {
   assert.equal((await lib2.getPlugin('author.example')), null);
   assert.equal(dir.list().some((e) => e.kind === 'plugin'), false);
   assert.equal(dir.isBuiltinLayout(), true);
-  console.log('PASS WorldDirectory (merge/builtin layout/random/resume available/missing+disabled/data-M4/uninstall)');
+  console.log('PASS WorldDirectory (merge/builtin layout/random/resume available/missing+disabled/data playable/uninstall)');
 
   console.log('PASS M2 plugin package/library/directory tests');
 }

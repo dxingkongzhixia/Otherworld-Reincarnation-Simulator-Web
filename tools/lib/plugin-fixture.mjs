@@ -44,7 +44,7 @@ export function makeZipFromFiles(files) {
   let offset = 0;
   for (const entry of files) {
     const name = Buffer.from(entry.path, 'utf8');
-    const data = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(String(entry.data), 'utf8');
+    const data = Buffer.isBuffer(entry.data) ? entry.data : (entry.data instanceof Uint8Array ? Buffer.from(entry.data.buffer, entry.data.byteOffset, entry.data.byteLength) : Buffer.from(String(entry.data), 'utf8'));
     const comp = zlib.deflateRawSync(data);
     const crc = crc32(data);
     const local = Buffer.alloc(30);

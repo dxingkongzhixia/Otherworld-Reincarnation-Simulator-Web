@@ -1,0 +1,31 @@
+{
+  "format": "isekai-declarative-world",
+  "version": 1,
+  "id": "harbor",
+  "name": "潮汐港",
+  "description": "无 JS 的声明式插件世界示例",
+  "runtimeVersion": "1.0.0",
+  "saveSchemaVersion": 1,
+  "defaultRootId": 1,
+  "attributes": [
+    { "key": "courage", "label": "勇气", "initial": 1, "min": 0, "max": 20 },
+    { "key": "insight", "label": "洞见", "initial": 1, "min": 0, "max": 20 }
+  ],
+  "resources": [
+    { "key": "coins", "label": "金币", "initial": 0, "min": 0, "max": 100 }
+  ],
+  "property": {
+    "points": 3,
+    "attrs": [{ "attr": "courage" }, { "attr": "insight" }]
+  },
+  "hud": { "attrs": ["courage", "insight"], "resources": ["coins"] },
+  "events": [
+    { "id": 1, "pid": 1, "content": "你在退潮后的码头醒来。", "weight": 1, "years": 0 },
+    { "id": 2, "pid": 1, "content": "老船长邀请你登船。", "weight": 10, "years": 1, "yes": "登船-3", "no": "留下-4" },
+    { "id": 3, "pid": 1, "content": "海风带来了远帆的消息。", "weight": 1, "years": 2, "effects": { "courage": 1, "coins": 2 }, "type": 1 },
+    { "id": 4, "pid": 1, "content": "你在岸边守到日落。", "weight": 1, "years": 2, "effects": { "insight": 1 }, "type": 2 }
+  ],
+  "talents": [
+    { "id": 1, "name": "识潮者", "content": "听得懂浪的提醒", "weight": 1 }
+  ]
+}

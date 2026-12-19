@@ -1,0 +1,108 @@
+{
+  "format": "isekai-declarative-world",
+  "version": 1,
+  "id": "harbor",
+  "name": "潮汐港",
+  "description": "退潮后的码头、老船长的邀请，以及两条截然不同的人生。",
+  "runtimeVersion": "1.0.0",
+  "saveSchemaVersion": 1,
+  "defaultRootId": 1,
+  "attributes": [
+    { "key": "courage", "label": "勇气", "initial": 1, "min": 0, "max": 30 },
+    { "key": "insight", "label": "洞见", "initial": 1, "min": 0, "max": 30 }
+  ],
+  "resources": [
+    { "key": "coins", "label": "金币", "initial": 2, "min": 0, "max": 999 },
+    { "key": "lamps", "label": "航灯", "initial": 0, "min": 0, "max": 12 }
+  ],
+  "property": {
+    "points": 6,
+    "attrs": [
+      { "attr": "courage" },
+      { "attr": "insight" }
+    ]
+  },
+  "hud": {
+    "attrs": ["courage", "insight"],
+    "resources": ["coins", "lamps"]
+  },
+  "events": [
+    {
+      "id": 1,
+      "pid": 1,
+      "content": "你在退潮后的潮汐港醒来。缆绳滴着海水，远处灯塔只剩下一盏还亮着。",
+      "weight": 1,
+      "years": 0
+    },
+    {
+      "id": 2,
+      "pid": 1,
+      "content": "老船长把一张航海图拍在木箱上：‘风暴前最后一班船，敢不敢跟我走？’",
+      "weight": 100,
+      "years": 1,
+      "yes": "登上帆船-3",
+      "no": "留守码头-4"
+    },
+    {
+      "id": 3,
+      "pid": 1,
+      "content": "你登上甲板。风灌满旧帆，港口灯火迅速缩成一线；你第一次听见海鸟叫出远方。",
+      "weight": 80,
+      "years": 2,
+      "effects": { "courage": 2 },
+      "resourceEffects": { "lamps": 1 },
+      "jump": "5,6"
+    },
+    {
+      "id": 4,
+      "pid": 1,
+      "content": "你留在码头，帮渔民整理渔网。潮声规律而安稳，你把每个浪头都记进贝壳册。",
+      "weight": 80,
+      "years": 2,
+      "effects": { "insight": 2 },
+      "resourceEffects": { "coins": 3 },
+      "jump": "7,8"
+    },
+    {
+      "id": 5,
+      "pid": 1,
+      "content": "第二年春天，船队带回失落的航灯配方。你的名字被写进航海志。",
+      "weight": 1,
+      "years": 3,
+      "type": 1,
+      "reason": "远航成名"
+    },
+    {
+      "id": 6,
+      "pid": 1,
+      "content": "一场无星之夜后，船只沉入银色浅滩。你和幸存者点亮最后一盏航灯，等来救援。",
+      "weight": 1,
+      "years": 4,
+      "type": 2,
+      "reason": "灯塔守望者"
+    },
+    {
+      "id": 7,
+      "pid": 1,
+      "content": "你用多年积蓄买下废弃灯塔，把它改造成港口图书馆。潮水替你们翻页。",
+      "weight": 1,
+      "years": 3,
+      "type": 1,
+      "reason": "潮汐书馆"
+    },
+    {
+      "id": 8,
+      "pid": 1,
+      "content": "大雾封港那夜，你凭贝壳册算出暗流，引导渔船安全回航。从此人们称你为守港人。",
+      "weight": 1,
+      "years": 5,
+      "type": 2,
+      "reason": "守港一生"
+    }
+  ],
+  "talents": [
+    { "id": 1001, "name": "识潮者", "content": "听得懂浪的提醒，初始洞见更高。", "weight": 2, "insight": 1 },
+    { "id": 1002, "name": "缆绳手", "content": "风浪中也能站稳脚步。", "weight": 1, "courage": 1 },
+    { "id": 1003, "name": "灯塔后人", "content": "天生熟悉夜里的光。", "weight": 3, "insight": 2 }
+  ]
+}

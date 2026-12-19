@@ -196,6 +196,9 @@
     function disposeActivePluginRuntime() {
       const runtime = state.runtime;
       if (isPluginRuntime(runtime)) disposeRuntime(runtime);
+      if (isPluginRuntime(state.pendingPluginRuntime)) disposeRuntime(state.pendingPluginRuntime);
+      state.pendingPluginRuntime = null;
+      state.pendingPluginSetup = false;
       clearPluginStage();
     }
 
@@ -464,6 +467,8 @@
       state.pluginLaunchInfo = info;
       state.runSave = restoreRun || null;
       state.pluginSeed = restoreRun ? (Number(restoreRun.seed) || 0) : 0;
+      state.pendingPluginRuntime = null;
+      state.pendingPluginSetup = false;
       if (info.uiMode === 'custom') {
         updatePluginStageTitle(runtime, null);
         const status = document.getElementById('plugin-stage-status');
@@ -486,6 +491,24 @@
         state.ending = false;
         state.nextAdvanceAt = 0;
         state.pluginSummary = pluginSummaryFor(runtime, result.view, result.summary);
+        if (!restoreRun && info.worldMode === 'declarative' && result.view && result.view.phase === 'setup') {
+          state.pendingPluginRuntime = runtime;
+          state.pendingPluginSetup = true;
+          state.runtimeKind = 'sandbox';
+          state.worldKey = runtime.worldId;
+          state.rootId = Number(result.snapshot && result.snapshot.rootId || result.view.setup && result.view.setup.attrs && result.view.setup.attrs.defaultRootId) || 0;
+          state.worldPayload = null;
+          state.world = declarativeWorldHandle(result.view, info);
+          const sdkSetup = result.view.setup && result.view.setup.talents;
+          state.shownTalents = (sdkSetup && Array.isArray(sdkSetup.shown) ? sdkSetup.shown : []).map((t) => ({ id: Number(t.id), name: t.name, content: t.content, weight: Number(t.rarity) || 0 }));
+          state.chosenTalents = [];
+          state.allMode = false;
+          state.needsRoll = false;
+          show('talents');
+          renderTalents();
+          paintResume();
+          return true;
+        }
         if (info.uiMode === 'custom') {
           const status = document.getElementById('plugin-stage-status');
           if (status) status.textContent = restoreRun ? '已恢复存档' : '';
@@ -511,6 +534,8 @@
         state.terminal = null;
         state.session = null;
         state.ending = false;
+        state.pendingPluginRuntime = null;
+        state.pendingPluginSetup = false;
         disposeRuntime(runtime);
         clearPluginStage();
         showPluginError(error, () => (restoreRun ? resumeRunNow() : launchPluginWorld(target)));
@@ -519,16 +544,39 @@
       }
     }
 
+    function declarativeWorldHandle(view, info) {
+      const worldData = (info && info.declarativeWorld) || {};
+      const attrs = (view && view.attrs) || [];
+      const resources = (view && view.resources) || [];
+      const slots = ((worldData.property && worldData.property.attrs) || []).map((row) => ({
+        key: row.metaKey || row.attr, attr: row.attr, metaKey: row.metaKey || null,
+        label: (attrs.find((a) => a.key === row.attr) || {}).label || row.attr,
+      }));
+      const defaultSlots = !slots.length ? attrs.slice(0, 4).map((a) => ({ key: a.key, attr: a.key, metaKey: null, label: a.label })) : slots;
+      return {
+        name: view && view.world && view.world.name || info && info.entry && info.entry.name || '',
+        attributes: attrs.map((a) => ({ key: a.key, label: a.label, initial: Number(a.initial) || 0, min: a.min == null ? null : a.min, max: a.max == null ? null : a.max })),
+        resources: resources.map((r) => ({ key: r.key, label: r.label, initial: Number(r.initial) || 0, min: r.min == null ? null : r.min, max: r.max == null ? null : r.max })),
+        property: { points: Number(worldData.property && worldData.property.points), slots: defaultSlots },
+        hud: view && view.hud || { attrs: attrs.map((a) => a.key), resources: resources.map((r) => r.key) },
+        talents: Array.isArray(worldData.talents) ? worldData.talents.slice() : [],
+        plugin: true,
+      };
+    }
+
     function leavePluginToHome() {
-      const runtime = state.runtime;
-      if (isPluginRuntime(runtime)) {
+      const runtime = state.runtime || state.pendingPluginRuntime;
+      if (isPluginRuntime(runtime) || isPluginRuntime(state.pendingPluginRuntime)) {
         state.runtime = null;
         state.view = null;
         state.terminal = null;
         state.session = null;
         state.ending = false;
         state.commandPending = false;
+        state.pendingPluginRuntime = null;
+        state.pendingPluginSetup = false;
         disposeRuntime(runtime);
+        if (state.pendingPluginRuntime && state.pendingPluginRuntime !== runtime) disposeRuntime(state.pendingPluginRuntime);
         clearPluginStage();
         show('home');
         paintResume();
@@ -538,7 +586,7 @@
     }
 
     async function giveUpPluginFromShell() {
-      const runtime = state.runtime;
+      const runtime = state.runtime || state.pendingPluginRuntime;
       if (!isPluginRuntime(runtime) || state.ending || state.commandPending) return;
       const confirmed = await hostConfirmGiveUp('');
       if (!confirmed) return;
@@ -550,7 +598,10 @@
         state.terminal = null;
         state.session = null;
         state.ending = false;
+        state.pendingPluginRuntime = null;
+        state.pendingPluginSetup = false;
         disposeRuntime(runtime);
+        if (state.pendingPluginRuntime && state.pendingPluginRuntime !== runtime) disposeRuntime(state.pendingPluginRuntime);
         clearPluginStage();
         show('home');
         paintResume();
@@ -1166,7 +1217,10 @@
     }
 
     function rollShownTalents() {
-      state.shownTalents = rollTalents(talentPool(), TALENT_ROLL_COUNT);
+      const pendingSetupTalents = state.pendingPluginSetup && state.view && state.view.setup && state.view.setup.talents;
+      const pool = pendingSetupTalents && Array.isArray(pendingSetupTalents.shown) ? pendingSetupTalents.shown :
+        (state.pendingPluginSetup && state.world && Array.isArray(state.world.talents) ? state.world.talents : talentPool());
+      state.shownTalents = rollTalents(pool, TALENT_ROLL_COUNT);
       state.chosenTalents = [];
       state.allMode = false;
       state.needsRoll = false;
@@ -1625,7 +1679,8 @@
     async function enterLifeFromProperty() {
       const base = state.propBase || {};
       const add = state.propAdd || {};
-      if (!LocalCoreRuntime) return;
+      const pendingPlugin = state.pendingPluginSetup && isPluginRuntime(state.pendingPluginRuntime) ? state.pendingPluginRuntime : null;
+      if (!pendingPlugin && !LocalCoreRuntime) return;
       // Session 已按世界属性声明写入 initial；属性页分配的槽位再叠加到对应属性上（经运行时 start 注入）。
       const attrBonuses = {};
       for (const slot of propertySlots()) {
@@ -1638,25 +1693,52 @@
       for (const id of Meta.bondTalentIds()) if (talentIds.indexOf(Number(id)) < 0) talentIds.push(Number(id));
       // PropertyController.enter_life：重置 level/useProgressExp，并在 unExperience<=0 时补 100
       if (Meta.onEnterLife) Meta.onEnterLife();
-      const runtime = (state.runtime && state.runtime.worldKey === state.worldKey && !state.runtime.session && !state.runtime.disposed)
+      const runtime = pendingPlugin || ((state.runtime && state.runtime.worldKey === state.worldKey && !state.runtime.session && !state.runtime.disposed)
         ? state.runtime
-        : new LocalCoreRuntime({ worldKey: state.worldKey, payload: state.worldPayload, world: state.world, talents: talentPool() });
+        : new LocalCoreRuntime({ worldKey: state.worldKey, payload: state.worldPayload, world: state.world, talents: talentPool() }));
       const seq = ++lifeSeq;
       let result;
       try {
-        result = await runtime.start({
-          seed: Date.now() & 0x7fffffff,
-          rootId: state.rootId,
-          talents: talentPool(),
-          attrBonuses,
-          talentIds,
-        });
+        if (pendingPlugin) {
+          result = await runtime.dispatch({
+            type: 'setup', step: 'attrs', action: 'submitAttrs',
+            payload: { rootId: state.rootId, attrBonuses, talentIds },
+          });
+        } else {
+          result = await runtime.start({
+            seed: Date.now() & 0x7fffffff,
+            rootId: state.rootId,
+            talents: talentPool(),
+            attrBonuses,
+            talentIds,
+          });
+        }
       } catch (error) {
         if (window.console && console.error) console.error('[app] runtime start failed:', runtimeErrorText(error));
         return;
       }
       if (seq !== lifeSeq) {
         runtime.dispose();
+        return;
+      }
+      if (pendingPlugin) {
+        state.pendingPluginSetup = false;
+        state.pendingPluginRuntime = null;
+        state.runtime = runtime;
+        state.runtimeKind = 'sandbox';
+        state.terminal = result.terminal || null;
+        state.view = result.view;
+        state.pluginSummary = pluginSummaryFor(runtime, result.view, result.summary);
+        show('play');
+        clearLog();
+        renderHistory(0);
+        renderHud();
+        renderCurrent(false, nextLogSeq());
+        scrollLogToBottom();
+        const saved = await commitPluginResult(runtime, result);
+        if (!saved) showHostNotice('自动保存尚未确认，请检查存档服务');
+        paintResume();
+        playWorldCutTo(state.worldKey);
         return;
       }
       applyRuntimeResult(runtime, result);

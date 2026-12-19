@@ -50,15 +50,25 @@ async function main() {
   for (const suffix of ['', '-wal', '-shm']) {
     try { fs.unlinkSync(dbPath + suffix); } catch (e) { /* ignore */ }
   }
-  const port = 8895;
-  const url = `http://127.0.0.1:${port}/api/v1/store/rpc`;
-  const child = spawn('python', [path.join(ROOT, 'tools', 'store_server.py'), '--db', dbPath, '--port', String(port)], {
-    cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
+  let url = '';
+  let serverError = '';
+  const child = spawn('python', [path.join(ROOT, 'tools', 'store_server.py'), '--db', dbPath, '--port', '0'], {
+    cwd: ROOT, env: Object.assign({}, process.env, { PYTHONUNBUFFERED: '1' }), stdio: ['ignore', 'pipe', 'pipe'],
   });
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => {
+    for (const line of chunk.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      try { url = JSON.parse(line).url || url; } catch (e) { /* ignore non-json log */ }
+    }
+  });
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', (chunk) => { serverError += String(chunk); if (serverError.length > 4000) serverError = serverError.slice(-4000); });
   try {
     let ready = false;
     for (let i = 0; i < 60; i++) {
       try {
+        if (!url) throw new Error('server url not ready');
         const res = await fetch(url, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ method: 'status', params: {} }),
@@ -67,7 +77,7 @@ async function main() {
       } catch (e) { /* retry */ }
       await sleep(100);
     }
-    assert.equal(ready, true, 'local store server did not start');
+    assert.equal(ready, true, 'local store server did not start: ' + serverError);
 
     const localCtx = loadSandbox(['web/adapters/store/local-sqlite-store.js']);
     const LocalSqliteStore = localCtx.window.LocalSqliteStore;

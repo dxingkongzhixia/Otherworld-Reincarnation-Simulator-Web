@@ -93,8 +93,10 @@
     const limits = Object.assign({}, LIMITS, opts.limits || {});
     let bytes;
     if (input instanceof Uint8Array) bytes = input;
-    else if (input instanceof ArrayBuffer) bytes = new Uint8Array(input);
-    else if (input && input.buffer instanceof ArrayBuffer) bytes = new Uint8Array(input.buffer, input.byteOffset || 0, input.byteLength);
+    else if (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView(input) && !(input instanceof DataView)) {
+      bytes = new Uint8Array(input.buffer, input.byteOffset || 0, input.byteLength);
+    } else if (input instanceof ArrayBuffer || Object.prototype.toString.call(input) === '[object ArrayBuffer]') bytes = new Uint8Array(input);
+    else if (input && input.buffer && (input.buffer instanceof ArrayBuffer || Object.prototype.toString.call(input.buffer) === '[object ArrayBuffer]')) bytes = new Uint8Array(input.buffer, input.byteOffset || 0, input.byteLength);
     else throw zipError('PLUGIN_PACKAGE_INVALID', 'ZIP input must be bytes');
 
     if (!bytes.length || bytes.length < 22) throw zipError('PLUGIN_PACKAGE_INVALID', 'file is too small to be a ZIP package');

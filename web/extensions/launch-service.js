@@ -124,9 +124,7 @@
       const world = worlds.find((w) => w.worldId === worldId) || null;
       if (!world) throw launchError('PLUGIN_WORLD_NOT_FOUND', `插件 ${plugin.name || pluginId} 的 v${desired} 不含世界 ${worldId}`, false);
       const entry = world.entry || {};
-      if (!entry.runtime) {
-        throw launchError('WORLD_UNAVAILABLE', entry.data ? '声明式插件世界将在 M4 接入' : '插件世界缺少 runtime 入口', false);
-      }
+      if (!entry.runtime && !entry.data) throw launchError('WORLD_UNAVAILABLE', '插件世界缺少 runtime/data 入口', false);
       if (Ext && typeof Ext.compareSemver === 'function') {
         const sdk = Ext.defaultSdkVersion || (Contract && Contract.sdkVersion) || '2.0.0';
         const hostApi = Ext.apiVersion || 2;
@@ -140,11 +138,28 @@
           throw launchError('SDK_VERSION_INCOMPATIBLE', '插件版本声明无效', false);
         }
       }
-      const file = await library.getFile(pluginId, entry.runtime, desired);
-      if (!file || !file.data) throw launchError('PLUGIN_PACKAGE_ENTRY_MISSING', `插件包缺少运行时文件 ${entry.runtime}`, false);
-      let runtimeSource;
-      try { runtimeSource = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8', { fatal: false }).decode(file.data) : String.fromCharCode.apply(null, file.data); }
-      catch (e) { throw launchError('PLUGIN_PACKAGE_INVALID', '插件运行时文件不是有效的 UTF-8', false); }
+      let runtimeSource = '';
+      let declarativeWorld = null;
+      if (entry.runtime) {
+        const file = await library.getFile(pluginId, entry.runtime, desired);
+        if (!file || !file.data) throw launchError('PLUGIN_PACKAGE_ENTRY_MISSING', `插件包缺少运行时文件 ${entry.runtime}`, false);
+        try { runtimeSource = decodeUtf8File(file.data); }
+        catch (e) { throw launchError('PLUGIN_PACKAGE_INVALID', '插件运行时文件不是有效的 UTF-8', false); }
+      } else {
+        const file = await library.getFile(pluginId, entry.data, desired);
+        if (!file || !file.data) throw launchError('PLUGIN_PACKAGE_ENTRY_MISSING', `插件包缺少世界数据文件 ${entry.data}`, false);
+        try { declarativeWorld = JSON.parse(decodeUtf8File(file.data)); }
+        catch (e) { throw launchError('PLUGIN_PACKAGE_INVALID', '声明式世界 JSON 无效', false); }
+        let info;
+        try { info = validateDeclarativeWorld(declarativeWorld, world.localId || entry.id, '/' + entry.data); }
+        catch (e) {
+          if (e && e.code) throw e;
+          throw launchError('PLUGIN_PACKAGE_INVALID', '声明式世界数据无效', false);
+        }
+        declarativeWorld.defaultRootId = info.defaultRootId;
+        declarativeWorld.runtimeVersion = info.runtimeVersion;
+        declarativeWorld.saveSchemaVersion = info.saveSchemaVersion;
+      }
       const declared = Array.isArray(manifest.permissions) ? manifest.permissions : [];
       // content:events is a compatibility enum only; M2 retired EventPack and no host
       // service consumes it. Never expose it to a runtime as an effective capability.
@@ -168,7 +183,7 @@
       const runtime = SandboxFactory.create({
         worldId, localId: world.localId || entry.id, title: entry.name || world.localId,
         pluginId, pluginVersion: desired, flow, uiMode, manifest, grantedPermissions: effective,
-        runtimeSource, library, hostServices,
+        runtimeSource, declarativeWorld, library, hostServices,
         locale: ex.locale || 'zh-CN', themeTokens: ex.themeTokens || {},
         sdkBaseUrl: baseUrl, mount: uiMode === 'custom' ? ex.mount : undefined,
         csp: ex.csp, limits: ex.limits,
@@ -180,6 +195,7 @@
         runtime, kind: 'plugin', worldId, localId: world.localId || entry.id, pluginId,
         pluginName: plugin.name || manifest.name || pluginId, pluginVersion: desired,
         flow, uiMode, entry, manifest, permissions: effective, packageSha256: pkg.packageSha256 || '',
+        worldMode: entry.runtime ? 'scripted' : 'declarative', declarativeWorld,
       };
     }
 
@@ -192,7 +208,20 @@
     };
   }
 
-  const api = { create, buildMetaSummary, buildTalentPool };
+  function validateDeclarativeWorld(world, expectedLocalId, sourcePath) {
+    const loader = (typeof window !== 'undefined' && window.IsekaiPackageLoader) ||
+      (typeof globalThis !== 'undefined' && globalThis.IsekaiPackageLoader) || null;
+    if (!loader || typeof loader.validateDeclarativeWorld !== 'function') {
+      throw launchError('PLUGIN_LIBRARY_ERROR', 'Declarative world validator is unavailable', true);
+    }
+    return loader.validateDeclarativeWorld(world, expectedLocalId, sourcePath);
+  }
+
+  function decodeUtf8File(data) {
+    return typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8', { fatal: false }).decode(data) : String.fromCharCode.apply(null, data);
+  }
+
+  const api = { create, buildMetaSummary, buildTalentPool, validateDeclarativeWorld };
   if (typeof window !== 'undefined') window.IsekaiWorldLaunchService = api;
   if (typeof globalThis !== 'undefined') globalThis.IsekaiWorldLaunchService = api;
 })();

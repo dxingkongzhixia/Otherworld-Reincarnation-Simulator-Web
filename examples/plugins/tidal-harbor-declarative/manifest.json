@@ -1,0 +1,21 @@
+{
+  "format": "isekai-plugin",
+  "apiVersion": 2,
+  "id": "example.tidal-harbor",
+  "name": "潮汐港合集",
+  "description": "ADR-0125 M4 示例：纯 JSON Declarative World，由沙箱内官方 SDK 通用事件运行时执行并复用宿主标准界面。",
+  "version": "1.0.0",
+  "permissions": ["content:worlds"],
+  "worlds": [
+    {
+      "id": "harbor",
+      "name": "潮汐港",
+      "description": "无 JS 的事件世界：登船或留守，都会通向不同结局。",
+      "data": "worlds/harbor.json",
+      "flow": "standard",
+      "uiMode": "host",
+      "randomSelectable": true,
+      "order": 20
+    }
+  ]
+}
