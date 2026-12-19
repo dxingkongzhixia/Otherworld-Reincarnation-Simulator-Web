@@ -5,7 +5,36 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
-> **最新交接（2026-12-19 深夜：桌面游玩页纵向撑满视口，消除底部大块空白，ADR-0132）**
+> **最新交接（2026-12-19 近午夜：补全正式版结算灵元回馈，打通灵魂强化闭环，ADR-0133）**
+>
+> **现在在哪**
+> - 工作目录 `D:\dshWork\isekai-rebirth-simulator-web`；实现提交 `1051035` 已推送 `origin/main`，本交接随后单独提交并推送。
+> - 用户截图：一局结束后灵魂强化停在 Lv1 / 未使用经验 68 / 进度 32/108 / 可用属性点 0，四个加号都不可点，反馈「机制没做完」。
+> - 调查结论：提供的 `versionName 0.1.0` APK 是早期构建，正常流程确实没有结算灵元（`finish_life/show_end` 不写 `PlayerSaveData`；`localAwardNumber` 只有调试 `debug_trigger_rain` 写 20–29，全库 `PlayerDataStore.load/save` 调用点已重新扫描确认）。但正式版 1.0+ 并非如此：官方简介/截图/玩家实测表明每局结算回馈灵元，数量随经历/点击事件数增长；另拉了公开镜像官方 1.5.9（`com.DefaultCompany.RebirthWorld`、MD5 `1bb2e28aa6e31525e05600b88bb86431`）只读对照，`ModlUI.LeftBtnListener/RightBtnListener` 会把弹窗奖励值加到 `unExperience` 并保存，`ExperienceUI.UpgradeBtn` 公式与现有网页一致；1.3.4+ 的「机缘」气泡和广告单倍/三倍是后续版本机制。详见 ADR-0133 与 `REVERSE.md §26`。
+> - 本次补全：`Meta.lifeReward(eventsPlayed)=max(0, trunc(eventsPlayed))`（核心世界每条经历事件回馈 1 点灵元，依据正式版表现的可解释规则）；核心 `recordLife` 同次提交 `expGain=reward` 与 `profile.unExperience=旧余额+reward`；死亡页 `#death-reward` 保存中显示「本局灵元 +N（结算保存后入账）」，成功后显示「获得灵元 +N（已入账）」。旧经验雨逻辑不变（仍不自动创建）。
+>
+> **1. 当前行为与代码规则**
+> - **奖励只发一次/随结算成功入账**：`play.js` 的 `endLife` 核心 `finish` 里计算 `reward` 并把 `profile` 放进 `Store.recordLife(record)`；`recordLife` 成功后才写内存 `Meta.data.unExperience`（优先取返回快照），失败不改余额、保留终局 run，重试仍由同一旧余额 + 同一确定性奖励重算，不重复发。不要在 `recordLife` 前单独 `Meta.save()` 奖励。
+> - `lifeRecord.expGain` 现在记录本局结算灵元（核心世界）；插件世界 `reward=0`、`expGain=0` 的契约不变。`tools/test_plugin_world_runtime.mjs` 的断言仍应通过。
+> - 死亡页组件（`web/app/ui/play-screen.js`）与静态回退（`index.html`）均有 `#death-reward`；`play.js` 的 `deathRewardText/setDeathRewardStatus` 负责 pending/credited 文案。`#death-summary` 仍保留「经历事件 N 条」，e2e 以它核对奖励。
+> - `Meta.lifeReward` 是**正式版补全规则**，不是 0.1.0 二进制里直接读出的公式：86 条经历↔v1.0.0 截图 86 点、玩家实测每多点击事件就多给，采用 1 条=1 点；官方 1.5.9 `ModlUI` 证实显示值入账 `unExperience`，但奖励数值上游唯一闭式未找到。
+> - 未实现：广告单倍/三倍领取（网页无广告 SDK，不模拟广告）、1.3.4+ 机缘气泡及其服务器 `RedEnvelopeRainSaveData/awardData`（`triggerNum/frequency/wAwardPro/gAwardPro`）、每周次数限制。若用户要「完全按 1.5.9 含机缘」，需另立 ADR 设计无广告单机规则；当前已把「结算得灵元 → 强化升级 → 获得并分配属性点」核心闭环打通。
+> - 改了 4 个被 `index.html` 引用的文件（`core/meta/meta-core.js`、`app/play.js`、`app/ui/play-screen.js`、`style.css`），全部 61 处 `?v=` 已从 `20261219-9` bump 到 **`20261219-10`**；AGENTS.md 已同步。以后继续遵守 ADR-0130。
+>
+> **2. 验证**
+> - `node tools/test_restoration_m3.mjs` → **PASS**：新增 `lifeReward` 边界与闭环数值：Lv1、68 灵元、32/108 进度 + 86 奖励 = 154；再按 76 次（Lv1 每次吸收 1）到 Lv2、余 78 灵元、进度清零、`attribute=1`；`addPoint('powerAtt')` 成功、属性点归 0、力量 +1。
+> - `node tools/e2e_local.mjs xiuxian` → **PASS**（真实 Chrome + `serve.py`/SQLite）：本局 85 次推进 + 39 次选择 = 124 条经历；死亡页显示「获得灵元 +124（已入账）」；开局 100 灵元→224，`lives[0].expGain=124`、`eventsPlayed=124`、`activeRun=null`；随后真实 `Meta.upgradeOnce` 升到 Lv2 并 `Meta.addPoint('powerAtt')`，flush 后 SQLite 的 level=2/powerAtt=1/unExperience 与内存一致。
+> - 全量门禁 `node tools/check.mjs --all --json`：**ok=true，66 步，61 pass / 5 skip**；报告 `_tmp/check/check-2026-12-19_15-51-14-079/report.json`（含 `e2e_local`、`e2e_meta`、hosted 浏览器与插件测试）。5 skip 仍为缺 `source/*.apk` 的 reverse 步骤。
+> - **线上已部署**（2026-12-19 23:54 +0800）：上传 `index.html`、`style.css`、`core/meta/meta-core.js`、`app/play.js`、`app/ui/play-screen.js` 到 `/opt/isekai/web/`；备份 `/opt/isekai/web-backups/20261219-235426/`；HTTPS 下载 5 文件 SHA-256 与本地一致，线上 index 61 处 `?v=20261219-10`，`/health` 正常；未重启 API/nginx（纯静态）。用户强刷后旧存档余额 68 不会自动补发历史奖励，下一局结算开始按新规则入账。
+>
+> **3. 下会话开头**
+> 1. 读 `D:\dshWork\AGENTS.md` → 项目 `AGENTS.md` → 本交接 → ADR-0133 + `REVERSE.md §26`。
+> 2. 跑 `git status -sb; git log -5 --oneline`，确认工作区干净且包含 `1051035` 及本交接提交。
+> 3. 回归：`node tools/test_restoration_m3.mjs`、`node tools/e2e_local.mjs xiuxian`，需要全量时 `node tools/check.mjs --all --json`。若用户继续要求「灵魂强化完全体」，下一步是单独设计并实现无广告版机缘气泡（可参考 `ExperienceUI` 的反汇编字段），不要直接照搬广告三倍。
+>
+> 参考网页：官方简介 https://a.4399.cn/game-id-217002.html ；v1.0.0 结算截图转录 https://m.okemu.com/newgame/852636.html ；玩家实测 https://www.9game.cn/wenda/1264374.html ；机缘系统 https://www.taptap.cn/moment/254255595786342380 。
+
+> **此前交接（2026-12-19 深夜：桌面游玩页纵向撑满视口，消除底部大块空白，ADR-0132）**
 >
 > **现在在哪**
 > - 工作目录 `D:\dshWork\isekai-rebirth-simulator-web`；实现提交 `635fc94` 已推送 `origin/main`，本交接随后单独提交并推送。
@@ -112,7 +141,7 @@
 
 > **历史交接：2026-12-19 M5 完成时（ADR-0125：M0–M5 全部完成）**
 >
-> 以下为 M5 完成时快照；最新状态与规则以本页顶部各条交接和 ADR-0126～0132 为准。
+> 以下为 M5 完成时快照；最新状态与规则以本页顶部各条交接和 ADR-0126～0133 为准。
 
 > **新会话怎么开始**
 > 1. 工作目录 `D:\dshWork\isekai-rebirth-simulator-web`；依次读 `D:\dshWork\AGENTS.md` → 项目 `AGENTS.md` → 本交接 → `docs/PLUGIN-WORLDS.md`（契约/限制/错误码/API/测试命令总入口）；需要决策背景时读 `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`。
