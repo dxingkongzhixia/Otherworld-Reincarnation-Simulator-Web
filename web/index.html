@@ -8,8 +8,8 @@
 <meta name="isekai-asset-server" content="">
 <title>异世界转生模拟器 · 网页复刻版</title>
 <link rel="icon" href="assets/Game_logo.png">
-<link rel="stylesheet" href="vendor/simplebar/simplebar.min.css?v=20261220-1">
-<link rel="stylesheet" href="style.css?v=20261220-1">
+<link rel="stylesheet" href="vendor/simplebar/simplebar.min.css?v=20261221-1">
+<link rel="stylesheet" href="style.css?v=20261221-1">
 <script>
 /* ADR-0109: file:// is no longer a supported entry; show static guidance and let
    boot scripts skip app initialization/network work (no RPC/asset probes).
@@ -98,22 +98,20 @@
     <div class="stars"></div>
     <div class="home-layout">
       <div class="home-hero">
-        <img class="logo-img" src="assets/Game_logo.png" alt="异世界转生模拟器">
-        <p class="subtitle">网页复刻版 · 数据取自 APK 逆向</p>
-        <div class="panel">
-          <p class="intro">你下班走在路上<br>突然感觉背后一凉<br>……<br>陷入了无尽的漆暗中</p>
+        <div class="home-emblem">
+          <div class="home-orbits" aria-hidden="true"></div>
+          <h1 class="home-title">异世界转生模拟器</h1>
         </div>
+        <p class="home-tagline">一世落幕，下一世由此开始。</p>
       </div>
       <div class="home-side">
-        <div class="menu">
-          <button class="btn img-btn img-enter" id="btn-enter" aria-label="进入转生" data-sfx="ui"></button>
-          <button class="btn img-btn img-strengthen" id="btn-strengthen" aria-label="灵魂强化" data-sfx="ui"></button>
-          <button class="btn img-btn img-bond" id="btn-bond" aria-label="灵魂羁绊" data-sfx="ui"></button>
-          <button class="btn img-btn img-gift" id="btn-giftcode" aria-label="礼包兑换" data-sfx="ui"></button>
-        </div>
         <button class="btn resume" id="btn-resume" type="button" hidden></button>
-        <div class="version">网页复刻 v0.1 · 原版 v1.6.0 · <a class="designer-entry" id="btn-designer" href="designer.html">事件设计器</a></div>
-        <div class="storage" id="storage-badge"></div>
+        <div class="menu">
+          <button class="btn" id="btn-enter" type="button" data-sfx="ui">进入转生</button>
+          <button class="btn" id="btn-strengthen" type="button" data-sfx="ui">灵魂强化</button>
+          <button class="btn" id="btn-bond" type="button" data-sfx="ui">灵魂羁绊</button>
+          <button class="btn" id="btn-giftcode" type="button" data-sfx="ui">礼包兑换</button>
+        </div>
         <div class="home-tools">
           <button class="btn small ghost store-mode-btn" id="btn-save-transfer" type="button">存档导入 / 导出</button>
           <div class="remote-account" id="remote-account" hidden>
@@ -122,6 +120,8 @@
             <button class="btn small ghost" type="button" id="remote-account-logout">退出云端</button>
           </div>
         </div>
+        <div class="version">网页复刻 v0.1 · 原版 v1.6.0 · <a class="designer-entry" id="btn-designer" href="designer.html">事件设计器</a></div>
+        <div class="storage" id="storage-badge"></div>
         <div class="life-history" id="life-history" hidden>
           <div class="history-title">过往人生</div>
           <div id="life-history-list"></div>
@@ -192,6 +192,7 @@
       <div class="choices" id="choices"></div>
       <div class="play-footer">
         <button class="btn" id="btn-proceed">继续</button>
+        <button class="btn" id="btn-exit-world" type="button">保存退出</button>
         <button class="btn small ghost" id="btn-giveup">重开</button>
       </div>
       <aside class="isekai-slot-anchor isekai-slot-sidebar" data-isekai-slot="play.sidebar" aria-label="扩展侧栏"></aside>
@@ -214,7 +215,7 @@
       </header>
       <div class="st-arena">
         <div class="st-figure" aria-hidden="true"><img src="assets/l159/BodyIm.png" alt=""></div>
-        <div class="st-level-row meta-row"><span>等级</span><b id="st-level">0</b></div>
+        <div class="st-level-row meta-row" aria-live="polite" aria-atomic="true"><span>等级</span><b id="st-level">0</b></div>
         <div class="attr-list" id="st-attrs"></div>
       </div>
       <div class="st-side">
@@ -292,7 +293,7 @@
       <div class="bond-gift-sheet">
         <div class="bond-gift-head">
           <div class="bond-gift-heading">
-            <h3 class="bond-gift-title" id="bd-gift-title">选择礼物拖到白洛竹身上</h3>
+            <h3 class="bond-gift-title" id="bd-gift-title">点选礼物送给白洛竹，也可拖到她身上</h3>
             <p class="bond-gift-count" id="bd-gift-count">礼物次数：5/10</p>
           </div>
           <button class="btn small ghost bond-gift-close" id="bd-gift-close" type="button" data-sfx="none" aria-label="关闭礼物面板">×</button>
@@ -306,27 +307,32 @@
   <!-- 礼包码 -->
   <section class="screen" id="screen-giftcode">
     <div class="stars"></div>
-    <h2 class="title-bar">礼包兑换</h2>
-    <div class="panel meta-panel">
-      <p class="intro" style="font-size:13px;line-height:1.9">兑换码不区分大小写，每个码只能使用一次。</p>
+    <div class="gift-redeem">
+      <button class="btn ghost" id="btn-gift-back" type="button">← 返回</button>
+      <img class="gift-redeem-icon" src="assets/GiftBtn.png" alt="">
+      <h2 id="gift-heading">礼包兑换</h2>
+      <form id="gift-form" aria-labelledby="gift-heading">
+        <label for="gift-input">兑换码</label>
+        <input id="gift-input" class="gift-input" type="text" placeholder="输入兑换码" autocomplete="off"
+          spellcheck="false" aria-describedby="gift-help">
+        <p id="gift-help">不区分大小写，每个兑换码只能使用一次。</p>
+        <button class="btn primary" id="btn-gift-send" type="submit">兑换礼包</button>
+        <p class="bond-status" id="gift-result" role="status"></p>
+      </form>
     </div>
-    <input id="gift-input" class="gift-input" type="text" placeholder="输入兑换码" autocomplete="off">
-    <button class="btn primary" id="btn-gift-send">兑换</button>
-    <p class="bond-status" id="gift-result"></p>
-    <button class="btn ghost" id="btn-gift-back">返回</button>
   </section>
 
   <!-- 结算 -->
   <section class="screen" id="screen-death">
     <div class="stars"></div>
-    <h2 class="title-bar">这一世结束了</h2>
+    <h2 class="title-bar" tabindex="-1">这一世结束了</h2>
     <div class="panel" id="death-summary"></div>
     <p class="death-reward" id="death-reward" role="status"></p>
-    <p class="death-share-status" id="death-share-status" role="status"></p>
     <div class="death-actions">
       <button class="btn" id="btn-share" type="button">分享这一世</button>
       <button class="btn primary" id="btn-again" type="button">再次转生</button>
     </div>
+    <p class="death-share-status" id="death-share-status" role="status"></p>
     <div class="isekai-slot-anchor isekai-slot-death" data-isekai-slot="death.afterSummary"></div>
   </section>
 
@@ -370,69 +376,71 @@
   </div>
 </div>
 
-<script src="data/magic.js?v=20261220-1"></script>
-<script src="data/xiuxian.js?v=20261220-1"></script>
-<script src="data/talents.js?v=20261220-1"></script>
+<script src="data/magic.js?v=20261221-1"></script>
+<script src="data/xiuxian.js?v=20261221-1"></script>
+<script src="data/talents.js?v=20261221-1"></script>
 <!-- 内容包注册表：worlds.js 由 tools/build_web_data.py 生成（__WORLDS__ + 新世界 payload，内置世界沿用上面脚本） -->
-<script src="data/worlds.js?v=20261220-1"></script>
-<script src="data/meta-data.js?v=20261220-1"></script>
-<script src="data/spine.js?v=20261220-1"></script>
+<script src="data/worlds.js?v=20261221-1"></script>
+<script src="data/meta-data.js?v=20261221-1"></script>
+<script src="data/spine.js?v=20261221-1"></script>
 <!-- Preact 10.29.8（MIT）+ htm 3.1.1（Apache-2.0），本地 vendor UMD 经典脚本；无构建、无网络依赖，双击 file:// 可用 -->
-<script src="vendor/preact/preact.min.umd.js?v=20261220-1"></script>
-<script src="vendor/preact/hooks.umd.js?v=20261220-1"></script>
-<script src="vendor/htm/htm.umd.js?v=20261220-1"></script>
-<script src="resource-loader.js?v=20261220-1"></script>
-<script src="fallback.js?v=20261220-1"></script>
-<script src="core/content/registry.js?v=20261220-1"></script>
-<script src="core/engine/engine-core.js?v=20261220-1"></script>
-<script src="core/engine/engine-entry.js?v=20261220-1"></script>
-<script src="core/engine/mechanics-loader.js?v=20261220-1"></script>
-<script src="core/engine/runtime-contract.js?v=20261220-1"></script>
-<script src="core/engine/runtime.js?v=20261220-1"></script>
-<script src="audio.js?v=20261220-1"></script>
-<script src="runtime/store-default.js?v=20261220-1"></script>
-<script src="adapters/store/local-sqlite-store.js?v=20261220-1"></script>
-<script src="adapters/store/remote-sqlite-store.js?v=20261220-1"></script>
-<script src="spine.js?v=20261220-1"></script>
-<script src="compat/store-compat.js?v=20261220-1"></script>
-<script src="runtime/runtime-context.js?v=20261220-1"></script>
-<script src="runtime/runtime-boot.js?v=20261220-1"></script>
+<script src="vendor/preact/preact.min.umd.js?v=20261221-1"></script>
+<script src="vendor/preact/hooks.umd.js?v=20261221-1"></script>
+<script src="vendor/htm/htm.umd.js?v=20261221-1"></script>
+<script src="resource-loader.js?v=20261221-1"></script>
+<script src="fallback.js?v=20261221-1"></script>
+<script src="core/content/registry.js?v=20261221-1"></script>
+<script src="core/engine/engine-core.js?v=20261221-1"></script>
+<script src="core/engine/engine-entry.js?v=20261221-1"></script>
+<script src="core/engine/mechanics-loader.js?v=20261221-1"></script>
+<script src="core/engine/runtime-contract.js?v=20261221-1"></script>
+<script src="core/engine/runtime.js?v=20261221-1"></script>
+<script src="audio.js?v=20261221-1"></script>
+<script src="runtime/store-default.js?v=20261221-1"></script>
+<script src="adapters/store/local-sqlite-store.js?v=20261221-1"></script>
+<script src="adapters/store/remote-sqlite-store.js?v=20261221-1"></script>
+<script src="spine.js?v=20261221-1"></script>
+<script src="compat/store-compat.js?v=20261221-1"></script>
+<script src="runtime/runtime-context.js?v=20261221-1"></script>
+<script src="runtime/runtime-boot.js?v=20261221-1"></script>
 <!-- ADR-0125 M2 新扩展平台：契约 → ZIP/包校验 → PluginLibrary → WorldDirectory → 管理面板 -->
-<script src="extensions/contract.js?v=20261220-1"></script>
-<script src="extensions/zip.js?v=20261220-1"></script>
-<script src="extensions/package-loader.js?v=20261220-1"></script>
-<script src="extensions/library.js?v=20261220-1"></script>
-<script src="extensions/directory.js?v=20261220-1"></script>
+<script src="extensions/contract.js?v=20261221-1"></script>
+<script src="extensions/zip.js?v=20261221-1"></script>
+<script src="extensions/package-loader.js?v=20261221-1"></script>
+<script src="extensions/library.js?v=20261221-1"></script>
+<script src="extensions/directory.js?v=20261221-1"></script>
 <!-- ADR-0125 M3 沙箱世界运行时：WRP 校验 → SandboxWorldRuntime 主机 → WorldLaunchService → 管理面板 -->
-<script src="extensions/protocol.js?v=20261220-1"></script>
-<script src="extensions/world-runtime-host.js?v=20261220-1"></script>
+<script src="extensions/protocol.js?v=20261221-1"></script>
+<script src="extensions/world-runtime-host.js?v=20261221-1"></script>
 <!-- ADR-0125 M5 宿主 UI 槽位：SlotHost（opaque-origin iframe + WRP slot surface） -->
-<script src="extensions/slot-host.js?v=20261220-1"></script>
-<script src="extensions/launch-service.js?v=20261220-1"></script>
-<script src="extensions/panel.js?v=20261220-1"></script>
-<script src="core/meta/meta-core.js?v=20261220-1"></script>
-<script src="core/meta/meta-entry.js?v=20261220-1"></script>
-<script src="app/event-votes.js?v=20261220-1"></script>
-<script src="app/run-state.js?v=20261220-1"></script>
-<script src="app/boot.js?v=20261220-1"></script>
-<script src="app/checkpoint-coordinator.js?v=20261220-1"></script>
-<script src="app/ui/html.js?v=20261220-1"></script>
-<script src="app/ui/talent-screen.js?v=20261220-1"></script>
-<script src="app/ui/attrs-screen.js?v=20261220-1"></script>
-<script src="app/ui/strengthen-screen.js?v=20261220-1"></script>
-<script src="app/ui/bond-screen.js?v=20261220-1"></script>
-<script src="app/ui/play-screen.js?v=20261220-1"></script>
-<script src="app/ui/log-view.js?v=20261220-1"></script>
-<script src="app/ui/app-shell.js?v=20261220-1"></script>
-<script src="app/ui.js?v=20261220-1"></script>
-<script src="app/play.js?v=20261220-1"></script>
-<script src="app/strengthen-fx.js?v=20261220-1"></script>
-<script src="app/meta-ui.js?v=20261220-1"></script>
-<script src="vendor/simplebar/simplebar.min.js?v=20261220-1"></script>
-<script src="app/scrollbars.js?v=20261220-1"></script>
-<script src="app.js?v=20261220-1"></script>
-<script src="app/save-transfer.js?v=20261220-1"></script>
-<script src="app/store-conflict.js?v=20261220-1"></script>
-<script src="remote-auth.js?v=20261220-1"></script>
+<script src="extensions/slot-host.js?v=20261221-1"></script>
+<script src="extensions/launch-service.js?v=20261221-1"></script>
+<script src="extensions/panel.js?v=20261221-1"></script>
+<script src="core/meta/meta-core.js?v=20261221-1"></script>
+<script src="core/meta/meta-entry.js?v=20261221-1"></script>
+<script src="app/event-votes.js?v=20261221-1"></script>
+<script src="app/run-state.js?v=20261221-1"></script>
+<script src="app/boot.js?v=20261221-1"></script>
+<script src="app/checkpoint-coordinator.js?v=20261221-1"></script>
+<script src="app/ui/html.js?v=20261221-1"></script>
+<script src="app/ui/talent-screen.js?v=20261221-1"></script>
+<script src="app/ui/attrs-screen.js?v=20261221-1"></script>
+<script src="app/ui/strengthen-screen.js?v=20261221-1"></script>
+<script src="app/ui/bond-screen.js?v=20261221-1"></script>
+<script src="app/ui/play-screen.js?v=20261221-1"></script>
+<script src="app/ui/log-view.js?v=20261221-1"></script>
+<script src="app/ui/app-shell.js?v=20261221-1"></script>
+<script src="vendor/three/three.min.js?v=20261221-1"></script>
+<script src="app/ui/home-cycle.js?v=20261221-1"></script>
+<script src="app/ui.js?v=20261221-1"></script>
+<script src="app/play.js?v=20261221-1"></script>
+<script src="app/strengthen-fx.js?v=20261221-1"></script>
+<script src="app/meta-ui.js?v=20261221-1"></script>
+<script src="vendor/simplebar/simplebar.min.js?v=20261221-1"></script>
+<script src="app/scrollbars.js?v=20261221-1"></script>
+<script src="app.js?v=20261221-1"></script>
+<script src="app/save-transfer.js?v=20261221-1"></script>
+<script src="app/store-conflict.js?v=20261221-1"></script>
+<script src="remote-auth.js?v=20261221-1"></script>
 </body>
 </html>

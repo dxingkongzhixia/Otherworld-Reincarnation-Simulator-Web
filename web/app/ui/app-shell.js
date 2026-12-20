@@ -83,22 +83,20 @@
     return html`<div class="stars"></div>
       <div class="home-layout">
         <div class="home-hero">
-          <img class="logo-img" src="assets/Game_logo.png" alt="异世界转生模拟器" />
-          <p class="subtitle">网页复刻版 · 数据取自 APK 逆向</p>
-          <div class="panel">
-            <p class="intro">你下班走在路上<br />突然感觉背后一凉<br />……<br />陷入了无尽的漆暗中</p>
+          <div class="home-emblem">
+            <div class="home-orbits" aria-hidden="true"></div>
+            <h1 class="home-title">异世界转生模拟器</h1>
           </div>
+          <p class="home-tagline">一世落幕，下一世由此开始。</p>
         </div>
         <div class="home-side">
-          <div class="menu">
-            <button class="btn img-btn img-enter" id="btn-enter" aria-label="进入转生" data-sfx="ui"></button>
-            <button class="btn img-btn img-strengthen" id="btn-strengthen" aria-label="灵魂强化" data-sfx="ui"></button>
-            <button class="btn img-btn img-bond" id="btn-bond" aria-label="灵魂羁绊" data-sfx="ui"></button>
-            <button class="btn img-btn img-gift" id="btn-giftcode" aria-label="礼包兑换" data-sfx="ui"></button>
-          </div>
           <button class="btn resume" id="btn-resume" type="button" hidden=${true}></button>
-          <div class="version">网页复刻 v0.1 · 原版 v1.6.0 · <a class="designer-entry" id="btn-designer" href="designer.html">事件设计器</a></div>
-          <div class="storage" id="storage-badge"></div>
+          <div class="menu">
+            <button class="btn" id="btn-enter" type="button" data-sfx="ui">进入转生</button>
+            <button class="btn" id="btn-strengthen" type="button" data-sfx="ui">灵魂强化</button>
+            <button class="btn" id="btn-bond" type="button" data-sfx="ui">灵魂羁绊</button>
+            <button class="btn" id="btn-giftcode" type="button" data-sfx="ui">礼包兑换</button>
+          </div>
           <div class="home-tools">
             <button class="btn small ghost store-mode-btn" id="btn-save-transfer" type="button">存档导入 / 导出</button>
             <div class="remote-account" id="remote-account" hidden=${true}>
@@ -107,6 +105,8 @@
               <button class="btn small ghost" type="button" id="remote-account-logout">退出云端</button>
             </div>
           </div>
+          <div class="version">网页复刻 v0.1 · 原版 v1.6.0 · <a class="designer-entry" id="btn-designer" href="designer.html">事件设计器</a></div>
+          <div class="storage" id="storage-badge"></div>
           <div class="life-history" id="life-history" hidden=${true}>
             <div class="history-title">过往人生</div>
             <div id="life-history-list"></div>

@@ -313,19 +313,27 @@
     'assets/UndateExpUi_1.png', 'assets/UndateExpUi_2.png',
     'assets/FriendsShipGold.png', 'assets/TalkBtn.png', 'assets/GiftBtn.png',
     'assets/GiftYesBtn.png', 'assets/XXX.png', 'assets/sharelife.png', 'assets/returnlife.png',
+    'assets/xiu_str.png', 'assets/xiu_wit.png', 'assets/xiu_mag.png', 'assets/xiu_fam.png',
+    'assets/xiu_quality.png', 'assets/xiu_lick.png', 'assets/xiu_agi.png', 'assets/xiu_charm.png',
     'assets/d3133177-6c40-4294-8b19-866f163cce4f.png',
+    // 强化和羁绊的 1.5.9 贴图会替换可见文字，缺图时保留文字版。
+    'assets/l159/ReturnUpBtn.png', 'assets/l159/JiyuanTips.png', 'assets/l159/FriendsShipGold.png',
+    'assets/l159/Power.png', 'assets/l159/Wisdom.png',
+    'assets/l159/Physique.png', 'assets/l159/Family.png',
+    'assets/l159/UndateExpUi_1.png', 'assets/l159/UndateExpUi_3.png',
+    'assets/l159/BaiLuozhu_SRGrode.png', 'assets/l159/BaiLuozhu_SSRGrode.png', 'assets/l159/LockRole.png',
+    'assets/l159/BaiName.png', 'assets/l159/TalkBtn.png', 'assets/l159/GiftSendBtn.png', 'assets/l159/GivrGiftTips.png',
   ];
   // 游玩页贴图只在画面首次显示时由 CSS 背景开始下载；提前按世界预热，
   // 避免“首页/属性页已有美术、刚进入游玩却暂时裸奔”的加载窗口。
-  // 每项同时预热 ai-hq 高清层与原回退层，和 style.css 的双层背景一致。
+  // 预热 style.css 使用的场景背景与原版九宫格行卡。
   const PLAY_ART = {
     xiuxian: [
       'assets/ai-hq/XiuxianBg.png', 'assets/XiuxianBg.png',
       'assets/ai-hq/titlebg.png', 'assets/titlebg.png',
       'assets/ai-hq/cloud.png', 'assets/cloud.png',
-      'assets/ai-hq/xiuxian_paper.webp', 'assets/xiuxian_content.png',
-      'assets/ai-hq/boxbgnobtn.png', 'assets/boxbgnobtn.png',
-      'assets/ai-hq/boxxiuxian.png', 'assets/boxxiuxian.png',
+      'assets/xiuxian_content.png',
+      'assets/boxbgnobtn.png', 'assets/boxxiuxian.png',
       'assets/ai-hq/xiuxian_button.png', 'assets/xiuxian_button.png',
       'assets/ai-hq/click_btn.png', 'assets/click_btn.png',
       'assets/ai-hq/xiu_str.png', 'assets/xiu_str.png',
@@ -340,8 +348,8 @@
     magic: [
       'assets/ai-hq/fantasy_bg.png', 'assets/fantasy_bg.png',
       'assets/ai-hq/fantBg.png', 'assets/fantBg.png',
-      'assets/ai-hq/fantasy_content.png', 'assets/fantasy_content.png',
-      'assets/ai-hq/conmitbg.png', 'assets/conmitbg.png',
+      'assets/fantasy_content.png',
+      'assets/conmitbg.png',
       'assets/ai-hq/click_btn.png', 'assets/click_btn.png',
       'assets/ai-hq/str.png', 'assets/str.png',
       'assets/ai-hq/wit.png', 'assets/wit.png',

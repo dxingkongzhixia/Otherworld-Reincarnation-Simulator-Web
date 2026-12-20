@@ -416,6 +416,12 @@ html, body {
 
 .play-footer { display: flex; gap: 12px; margin-top: 14px; }
 .play-footer .btn:first-child { flex: 1; }
+#screen-play #btn-exit-world {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding-inline: clamp(6px, 2vw, 16px);
+  white-space: nowrap;
+}
 
 /* ---------- 结算 ---------- */
 #death-summary { line-height: 2; font-size: 15px; }
@@ -1118,18 +1124,47 @@ body.gift-panel-open { overflow: hidden; }
 .entry.event-row.is-current .row-triangle { border-top-color: var(--gold); opacity: 1; }
 
 /* ---------- 结算页（end_view / share / rebirth） ---------- */
-.death-actions { display: flex; gap: 12px; margin-top: 14px; }
-.death-actions .btn { flex: 1 1 0; width: auto; }
-#death-summary p:first-child { color: #f0e6d2; }
+.death-actions { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; margin-top: 16px; }
+#screen-death .death-actions .btn {
+  min-height: 46px;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid #82749c;
+  border-radius: 10px;
+  background: #231b3b;
+  color: #f3eaf8;
+  font-size: 15px;
+  letter-spacing: 0;
+  text-shadow: none;
+  box-shadow: none;
+}
+#screen-death .death-actions #btn-again {
+  border-color: #f5cb82;
+  background: #f5cb82;
+  color: #281b29;
+  font-weight: 700;
+}
+#screen-death .death-actions .btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+#screen-death.is-transitioning > * { visibility: hidden; }
+#screen-death #death-summary { color: #eddfef; line-height: 1.6; overflow-wrap: anywhere; }
+#death-summary p { margin: 6px 0; }
+#death-summary .death-age-summary { margin-top: 0; color: #f5cb82; }
+.death-age-summary b { font-size: 1.65em; line-height: 1; }
+.death-last-event { padding-block: 8px; border-bottom: 1px solid #5c4b6c; color: #fff7ee; }
+.death-last-event:empty { display: none; }
 .death-share-status {
   margin: 10px 0 0;
-  min-height: 18px;
   text-align: center;
   color: var(--text-dim);
   font-size: 12px;
 }
+.death-share-status:empty { margin: 0; }
 .death-reward {
   margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #8c724f;
+  border-radius: 10px;
+  background: #322538;
   text-align: center;
   color: var(--gold, #d9b46a);
   font-size: 15px;
@@ -1537,16 +1572,20 @@ html.ui-art-ready #screen-attrs #btn-roll {
   background: transparent url("assets/RandomAttributeBtn.png") center / 100% 100% no-repeat;
 }
 #screen-attrs .attr-list {
-  background: url("assets/AttributeBg.png") center / 100% 100% no-repeat, rgba(50, 48, 68, .76);
+  background: #171226;
   border: 1px solid rgba(217, 180, 106, .55);
   border-radius: 12px;
   padding: 22px 16px;
   gap: 7px;
 }
+html.ui-art-ready #screen-attrs .attr-list {
+  border: 10px solid transparent;
+  border-image: url("assets/AttributeBg.png") 20 stretch;
+}
 #screen-attrs .attr-row {
   grid-template-columns: 1fr 42px 52px 42px;
   padding: 7px 8px;
-  background: rgba(20, 16, 38, .55);
+  background: #211932;
   border-color: rgba(217, 180, 106, .28);
 }
 #screen-attrs .attr-row .name { display: flex; align-items: center; gap: 8px; }
@@ -1582,26 +1621,21 @@ html.ui-art-ready #screen-attrs .play-footer {
   gap: 12px;
   align-items: center;
 }
-html.ui-art-ready #screen-attrs #btn-attrs-ok {
-  height: 58px;
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-  color: transparent;
-  font-size: 0;
-  background: transparent url("assets/IntoLife.png") center / contain no-repeat;
+#screen-attrs .play-footer :is(#btn-attrs-ok, #btn-attrs-back) {
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 1px;
 }
-html.ui-art-ready #screen-attrs #btn-attrs-back {
+html.ui-art-ready #screen-attrs .play-footer :is(#btn-attrs-ok, #btn-attrs-back) {
   height: 58px;
   padding: 0 14px;
   border: 0;
   border-radius: 0;
   box-shadow: none;
   color: #fff;
-  font-size: 16px;
-  letter-spacing: 1px;
   text-shadow: 0 1px 3px rgba(20, 12, 40, .88);
-  background: transparent url("assets/Talent_btn.png") center / contain no-repeat;
+  background: transparent url("assets/Talent_btn.png") center / 100% 100% no-repeat;
   transition: transform .15s ease, filter .15s ease;
 }
 html.ui-art-ready #screen-attrs #btn-attrs-back:hover { filter: brightness(1.08); }
@@ -1650,18 +1684,6 @@ html.ui-art-ready #screen-talents .title-bar {
   overflow: hidden;
 }
 html.ui-art-ready #screen-talents .title-bar::before, html.ui-art-ready #screen-talents .title-bar::after { content: none; }
-/* 原版 TalentPage 没有网页额外状态行；保留节点给读屏，不占视觉空间 */
-html.ui-art-ready #screen-talents .talent-status {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
 html.ui-art-ready #screen-talents .talent-list {
   display: flex;
   flex-direction: column;
@@ -1911,7 +1933,7 @@ html.ui-art-ready #screen-talents #btn-talent-submit:disabled {
   text-shadow: 0 1px 3px #000;
   background: url("assets/click_btn.png") center / 100% 100% no-repeat, linear-gradient(180deg, #566890, #283054);
 }
-#btn-proceed {
+:is(#btn-proceed, #btn-exit-world) {
   min-height: 46px;
   border: 0;
   color: #fff;
@@ -1932,24 +1954,6 @@ html.ui-art-ready #screen-talents #btn-talent-submit:disabled {
     linear-gradient(180deg, rgba(22, 18, 40, .82), rgba(12, 10, 26, .88)),
     url("assets/ActivationBg.png") center / 100% 100% no-repeat;
   border-color: rgba(217, 180, 106, .58);
-}
-html.ui-art-ready .death-actions #btn-share {
-  height: 46px;
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-  color: transparent;
-  font-size: 0;
-  background: transparent url("assets/sharelife.png") center / contain no-repeat;
-}
-html.ui-art-ready .death-actions #btn-again {
-  height: 46px;
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-  color: transparent;
-  font-size: 0;
-  background: transparent url("assets/returnlife.png") center / contain no-repeat;
 }
 .death-scene::before {
   content: "";
@@ -2185,29 +2189,55 @@ html.ui-art-ready .bond-gift-sheet .bond-gift-close {
 
 /* 9. Gift code */
 #screen-giftcode {
-  background:
-    linear-gradient(180deg, rgba(6, 6, 24, .25), rgba(6, 6, 24, .6)),
+  background: linear-gradient(#06061840, #06061899),
     url("assets/dcd1b1fe-25a7-4547-a5a9-dc16e27e40d1.png") center / cover no-repeat,
     url("assets/UpdateBg.png") center / cover no-repeat;
 }
-#screen-giftcode .title-bar { text-shadow: 0 2px 8px #000; }
-#screen-giftcode .meta-panel {
-  background:
-    linear-gradient(180deg, rgba(22, 18, 42, .78), rgba(12, 10, 26, .84)),
-    url("assets/ActivationBg.png") center / 100% 100% no-repeat;
-  border-color: rgba(217, 180, 106, .55);
-  padding: 28px 22px;
+#screen-giftcode.active {
+  display: grid;
+  place-items: center;
+  padding: calc(58px + var(--safe-top)) max(16px, var(--safe-right))
+    calc(28px + var(--safe-bottom)) max(16px, var(--safe-left));
 }
-#gift-input {
-  height: 52px;
-  padding: 8px 16px;
-  border: 0;
-  text-align: center;
-  color: #fff;
-  background: url("assets/InputTextBg.png") center / 100% 100% no-repeat, #120d28;
+.gift-redeem {
+  position: relative;
+  width: min(100%, 420px);
+  padding: clamp(18px, 5vw, 32px);
+  border: 1px solid #d1af774f;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 0%, #3e2563 0%, #1c132f 63%);
+  box-shadow: 0 16px 48px #08041180;
 }
-html.ui-art-ready #btn-gift-send {
-  height: 52px;
+html.ui-art-ready .gift-redeem {
+  border: 18px solid transparent;
+  border-image: url("assets/ActivationBg.png") 33 stretch;
+  border-radius: 0;
+  background: #2f2637;
+}
+.gift-redeem-icon { display: block; width: 62px; height: 62px; margin: 4px auto 6px; object-fit: contain; }
+#gift-heading { margin: 0 0 23px; color: #fff0d4; font-size: 26px; text-align: center; }
+#gift-form { display: grid; gap: 9px; }
+#gift-form label { color: #e7d8f9; font-weight: 600; }
+#screen-giftcode #gift-input {
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 8px 13px;
+  border: 1px solid #9d83c8;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 16px;
+  color: #f9efff;
+  background: #161024;
+}
+#screen-giftcode #gift-input::placeholder { color: #b8aace; opacity: 1; }
+#gift-help { margin: 0 0 7px; color: #d0c1e1; font-size: 13px; }
+#screen-giftcode #btn-gift-send { width: 100%; margin: 0; }
+html.ui-art-ready #screen-giftcode #gift-input {
+  background: #4c4056 url("assets/InputTextBg.png") center / 100% 100% no-repeat;
+}
+html.ui-art-ready #screen-giftcode #btn-gift-send {
+  min-height: 52px;
   padding: 0;
   border: 0;
   box-shadow: none;
@@ -2215,13 +2245,24 @@ html.ui-art-ready #btn-gift-send {
   font-size: 0;
   background: transparent url("assets/GiftYesBtn.png") center / contain no-repeat;
 }
-#btn-gift-back {
-  background: rgba(20, 14, 42, .62) url("assets/ReturnUpBtn.png") 10px center / 26px 22px no-repeat;
-  border-color: rgba(217, 180, 106, .45);
-  padding-left: 44px;
+#screen-giftcode #btn-gift-back {
+  min-height: 44px;
+  margin: -8px 0 -7px;
+  padding: 0 5px;
+  color: #e1cba4;
+  background: none;
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+#gift-result:not(:empty) {
+  margin: 3px 0 0;
+  padding: 9px 11px;
+  border-inline-start: 2px solid currentColor;
+  background: #100a21;
   text-align: left;
 }
-#gift-input::placeholder { color: #4a3a2e; opacity: .82; }
+#gift-result[data-result="error"] { color: #ffc6d0; }
+#gift-result[data-result="success"] { color: #c9f4d6; }
 
 /* 10. Remaining scene/world sprites (world-specific HUD, xianxia clouds, bound badges) */
 #screen-play .age-line {
@@ -2475,8 +2516,8 @@ html.ui-art-ready .bond-heart[data-level="20"]::after { background-image: url("a
   text-shadow: 0 1px 4px #000;
 }
 #app.intro-mode .btn-mute { display: none; }
-body:has(#app.intro-mode) #isekai-plugin-toggle,
-body:has(#app.intro-mode) #isekai-plugin-panel { display: none !important; }
+body:has(#app.intro-mode) #isekai-extension-toggle,
+body:has(#app.intro-mode) #isekai-extension-panel { display: none !important; }
 .age-tips-btn {
   position: absolute;
   left: 16px;
@@ -3337,15 +3378,6 @@ html.ui-art-ready #screen-play .hud .cell b {
   line-height: 1;
   text-shadow: 0 1px 0 rgba(255, 255, 255, .4);
 }
-/* 修仙 HUD：蓝边米色 150×58 变体（xiu_str/wit/mag/fam/quality/lick/agi/charm） */
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-str { background-image: url("assets/xiu_str.png"); }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-wit { background-image: url("assets/xiu_wit.png"); }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-mag { background-image: url("assets/xiu_mag.png"); }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-fam { background-image: url("assets/xiu_fam.png"); }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-phy { background-image: url("assets/xiu_quality.png"); }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-lick { background-image: url("assets/xiu_lick.png"); }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-agi { background-image: url("assets/xiu_agi.png"); }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-charm { background-image: url("assets/xiu_charm.png"); }
 /* 魔幻 HUD：绿色飘带 155×66（str/wit/mag/fam/magicpower/lick/agi/charm） */
 html.ui-art-ready #app[data-world="magic"] #screen-play .hud .cell {
   aspect-ratio: 155 / 66;
@@ -3383,11 +3415,9 @@ html.ui-art-ready #screen-play .log {
   scrollbar-width: thin;
   scrollbar-color: rgba(125, 85, 45, .55) transparent;
 }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .log {
-  background: url("assets/xiuxian_content.png") center / 100% 100% no-repeat;
-  color: #947047;
-}
 html.ui-art-ready #app[data-world="magic"] #screen-play .log {
+  --scroll-frame-inset: clamp(12px, 2.4vw, 23px);
+  padding: var(--scroll-frame-inset) 5.25%;
   background: url("assets/fantasy_content.png") center / 100% 100% no-repeat;
   color: #73522b;
 }
@@ -3425,15 +3455,6 @@ html.ui-art-ready #screen-play .event-row.entry {
 html.ui-art-ready #screen-play .event-row.entry.is-current {
   border: 0;
   box-shadow: none;
-}
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .event-row.entry {
-  background: url("assets/boxbgnobtn.png") center / 100% 100% no-repeat;
-}
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .event-row.entry:has(.choices.in-row) {
-  background-image: url("assets/boxxiuxian.png");
-}
-html.ui-art-ready #app[data-world="magic"] #screen-play .event-row.entry {
-  background: url("assets/conmitbg.png") center / 100% 100% no-repeat;
 }
 html.ui-art-ready #screen-play .event-row .row-age,
 html.ui-art-ready #screen-play .event-row .row-age .age {
@@ -3590,11 +3611,6 @@ html.ui-art-ready #screen-play .choices.in-row button {
   box-shadow: none;
   background: url("assets/click_btn.png") center / 100% 100% no-repeat;
 }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .choices.in-row button {
-  background-image: url("assets/xiuxian_button.png");
-  color: #fff6e2;
-  text-shadow: 0 1px 3px rgba(60, 35, 12, .75);
-}
 
 /* 底部继续/重开 */
 html.ui-art-ready #screen-play .play-footer {
@@ -3605,11 +3621,10 @@ html.ui-art-ready #screen-play .play-footer {
   width: 88%;
   margin: 8px auto 0;
 }
-html.ui-art-ready #screen-play #btn-proceed {
-  flex: 1 1 58%;
+html.ui-art-ready #screen-play :is(#btn-proceed, #btn-exit-world) {
   min-height: 0;
   height: 46px;
-  padding: 0;
+  padding: 0 14px;
   border: 0;
   border-radius: 0;
   color: #fff;
@@ -3619,7 +3634,7 @@ html.ui-art-ready #screen-play #btn-proceed {
   box-shadow: none;
   background: url("assets/click_btn.png") center / 100% 100% no-repeat;
 }
-html.ui-art-ready #screen-play #btn-proceed:disabled { filter: grayscale(.4); opacity: .55; }
+html.ui-art-ready #screen-play :is(#btn-proceed, #btn-exit-world):disabled { filter: grayscale(.4); opacity: .55; }
 /* 原版 PlayingPage 无「重开」按钮（点击任意推进 / 死亡后再入轮回）：
    原版主题模式下隐藏网页附加的重开控件；e2e_run 通过 JS click 调试入口仍可用。 */
 html.ui-art-ready #screen-play #btn-giveup {
@@ -3649,19 +3664,190 @@ html.ui-art-ready body:has(#screen-play.active) #btn-mute {
   background: rgba(20, 14, 42, .82);
   color: #ffe2a6;
 }
-html.ui-art-ready body:has(#screen-play.active) #isekai-plugin-toggle {
-  top: auto;
-  bottom: 12px;
-  right: 56px;
-  padding: 5px 9px;
-  font-family: "Isekai PingFang", "PingFang SC", sans-serif;
-  background: rgba(20, 14, 42, .78);
-  border-color: rgba(217, 180, 106, .5);
+
+/* 修仙命书：保持滚动区和操作位置，原版贴图在资源可用时覆盖底色。 */
+#app[data-world="xiuxian"] #screen-play.active {
+  --book-paper: #f8f3e7;
+  --book-ink: #30373d;
+  --book-accent: #285e78;
+  display: flex;
+  flex-direction: column;
+  height: var(--stage-h);
+  min-height: var(--stage-h);
+  padding: calc(12px + var(--safe-top)) 0 calc(62px + var(--safe-bottom));
 }
-html.ui-art-ready body:has(#screen-play.active) #isekai-plugin-panel {
-  top: auto;
-  bottom: 52px;
-  max-height: calc(var(--stage-h) - 120px);
+#app[data-world="xiuxian"] #screen-play :is(.age-line, .hud, .log, .play-footer) {
+  width: min(calc(88% - var(--safe-left) - var(--safe-right)), 860px);
+  margin: 0 auto;
+}
+#app[data-world="xiuxian"] #screen-play .age-line {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #16374d;
+  color: #e7f2f8;
+  font-size: 13px;
+}
+#app[data-world="xiuxian"] #screen-play .age-line b { color: #fff4ca; font-size: 16px; }
+#app[data-world="xiuxian"] #screen-play .hud {
+  flex: none;
+  width: min(100%, 960px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 8px max(12px, var(--safe-right)) 10px max(12px, var(--safe-left));
+}
+#app[data-world="xiuxian"] #screen-play .hud .cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 4px;
+  aspect-ratio: auto;
+  min-height: 30px;
+  padding: 5px 6px;
+  border-radius: 5px;
+  background: #eaf4f8;
+  color: #254658;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#app[data-world="xiuxian"] #screen-play .hud .cell::before { display: none; }
+#app[data-world="xiuxian"] #screen-play .hud .cell b {
+  position: static;
+  display: inline;
+  margin: 0;
+  transform: none;
+  color: inherit;
+  font-size: 14px;
+  line-height: inherit;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+#app[data-world="xiuxian"] #screen-play .log {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  padding: 8px clamp(8px, 3vw, 24px);
+  border: 1px solid #b9c8ce;
+  border-radius: 12px;
+  background: var(--book-paper);
+  color: var(--book-ink);
+  box-shadow: 0 6px 22px #16374d26;
+}
+#app[data-world="xiuxian"] #screen-play .log .simplebar-track.simplebar-vertical { right: 2px; }
+#app[data-world="xiuxian"] #screen-play .event-row.entry {
+  grid-template-columns: 3.1em minmax(0, 1fr);
+  gap: 6px;
+  padding: 10px 8px;
+  border: 1px solid #d9d2c3;
+  border-radius: 7px;
+  background: #fffaf0;
+  box-shadow: none;
+}
+html #app[data-world="xiuxian"] #screen-play .event-row.entry.is-current {
+  border-color: var(--book-accent);
+  border-inline-start-width: 4px;
+  padding-inline-start: 5px;
+  background: #fffdf7;
+}
+#app[data-world="xiuxian"] #screen-play .event-row .row-age .age { color: #405c69; opacity: 1; }
+#app[data-world="xiuxian"] #screen-play .event-row .row-content {
+  color: var(--book-ink);
+  font-size: clamp(16px, 2.5vw, 18px);
+  line-height: 1.72;
+  overflow-wrap: anywhere;
+}
+#app[data-world="xiuxian"] #screen-play .event-row.is-current .row-content { font-weight: 650; }
+#app[data-world="xiuxian"] #screen-play .event-row .entry.delta {
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-inline-start: 3px solid;
+  border-radius: 0 5px 5px 0;
+  background: #edf2f4;
+  color: #304b59;
+  font-size: 13px;
+}
+#app[data-world="xiuxian"] #screen-play .row-chosen {
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+#app[data-world="xiuxian"] #screen-play .author-toggle { min-height: 44px; color: #55606a; }
+#app[data-world="xiuxian"] #screen-play .choices.in-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr));
+  gap: clamp(8px, 3vw, 48px);
+  margin: 8px 0 0;
+  animation: none;
+}
+html #app[data-world="xiuxian"] #screen-play .choices.in-row button { width: 100%; min-width: 0; }
+html #app[data-world="xiuxian"] #screen-play .choices.in-row button,
+#app[data-world="xiuxian"] #screen-play :is(#btn-proceed, #btn-exit-world) {
+  min-height: 46px;
+  height: auto;
+  padding: 8px 10px;
+  border: 1px solid #214f67;
+  border-radius: 8px;
+  background: var(--book-accent);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.45;
+  letter-spacing: 0;
+  text-shadow: none;
+  overflow-wrap: anywhere;
+}
+#app[data-world="xiuxian"] #screen-play :is(.choices.in-row button, #btn-proceed, #btn-exit-world):focus-visible {
+  outline: 2px solid #143b52;
+  outline-offset: 2px;
+}
+#app[data-world="xiuxian"] #screen-play .play-footer { flex: none; margin-top: 8px; }
+#app[data-world="xiuxian"] #screen-play #btn-proceed { max-width: 320px; }
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-str { --xiuxian-badge: url("assets/xiu_str.png"); }
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-wit { --xiuxian-badge: url("assets/xiu_wit.png"); }
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-mag { --xiuxian-badge: url("assets/xiu_mag.png"); }
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-fam { --xiuxian-badge: url("assets/xiu_fam.png"); }
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-phy { --xiuxian-badge: url("assets/xiu_quality.png"); }
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-lick { --xiuxian-badge: url("assets/xiu_lick.png"); }
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-agi { --xiuxian-badge: url("assets/xiu_agi.png"); }
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-charm { --xiuxian-badge: url("assets/xiu_charm.png"); }
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell:not(.is-generic) {
+  display: block;
+  aspect-ratio: 150 / 58;
+  padding: 0;
+  background: var(--xiuxian-badge) center / 100% 100% no-repeat;
+  font-size: 0;
+}
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell:not(.is-generic) b {
+  position: absolute;
+  transform: translateY(-50%);
+  text-align: right;
+  color: #713a23;
+}
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play #log.log {
+  background: url("assets/xiuxian_content.png") center / 100% 100% no-repeat, var(--book-paper);
+}
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play :is(.choices.in-row button, #btn-proceed, #btn-exit-world) {
+  border: 0;
+  background: url("assets/xiuxian_button.png") center / 100% 100% no-repeat;
+  text-shadow: 0 1px 3px #39240c;
+}
+@media (min-width: 760px) and (min-height: 540px) {
+  #app[data-world="xiuxian"] #screen-play.active { padding-bottom: calc(24px + var(--safe-bottom)); }
+  #app[data-world="xiuxian"] #screen-play .play-footer { width: min(520px, 78%); }
+}
+#screen-play:has(.choices.in-row) #btn-proceed { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  #screen-play .event-row.fresh,
+  #screen-play .choices.in-row { animation: none; }
+  #screen-play .choices.in-row button { transition: none; }
 }
 
 
@@ -3740,30 +3926,10 @@ html.ui-art-ready #screen-play .log { height: calc(var(--stage-h) - 300px - var(
   top: calc(12px + var(--safe-top));
   right: calc(var(--stage-left) + 12px + var(--safe-right));
 }
-html #isekai-plugin-toggle {
-  top: calc(12px + var(--safe-top));
-  right: calc(var(--stage-left) + 56px + var(--safe-right));
-}
-html #isekai-plugin-panel {
-  top: calc(56px + var(--safe-top));
-  right: calc(var(--stage-left) + 12px + var(--safe-right));
-  width: min(380px, calc(var(--stage-w) - 24px - var(--safe-left) - var(--safe-right)));
-  max-height: calc(var(--stage-h) - 72px - var(--safe-top) - var(--safe-bottom));
-}
 html.ui-art-ready body:has(#screen-play.active) #btn-mute {
   top: auto;
   bottom: calc(10px + var(--safe-bottom));
   right: calc(var(--stage-left) + 12px + var(--safe-right));
-}
-html.ui-art-ready body:has(#screen-play.active) #isekai-plugin-toggle {
-  top: auto;
-  bottom: calc(12px + var(--safe-bottom));
-  right: calc(var(--stage-left) + 56px + var(--safe-right));
-}
-html.ui-art-ready body:has(#screen-play.active) #isekai-plugin-panel {
-  top: auto;
-  bottom: calc(56px + var(--safe-bottom));
-  max-height: calc(var(--stage-h) - 120px - var(--safe-top) - var(--safe-bottom));
 }
 .age-tips-btn {
   left: calc(16px + var(--safe-left));
@@ -3977,16 +4143,14 @@ html:not(.ui-art-ready) .fallback-banner {
   #screen-home .btn.resume { margin-top: 14px; padding: 12px 14px; font-size: 16px; }
   #screen-home .version { margin-top: 14px; font-size: 12px; }
   #screen-home .storage { margin-top: 6px; font-size: 12px; }
-  /* 存档导入/导出 + 启用 v4 存档：放到右栏顶部，与主菜单同宽对齐 */
   .home-tools {
-    order: -1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 10px;
     width: 100%;
-    margin: 0 0 14px;
+    margin: 10px 0 0;
   }
   #screen-home .home-tools .store-mode-btn {
     flex: 1 1 0;
@@ -4019,7 +4183,6 @@ html:not(.ui-art-ready) .fallback-banner {
   }
   #screen-attrs .talents-preview .talent-chip { padding: 10px 12px; font-size: 14px; }
   #screen-attrs .play-footer { width: min(620px, 100%); margin: 16px auto 0; }
-  html.ui-art-ready #screen-attrs #btn-attrs-back { background-size: 100% 100%; }
 
   /* ---------- 天赋选择：桌面两列（原版单行稀有度卡） ---------- */
   #screen-talents.active { display: flex; flex-direction: column; align-items: center; }
@@ -4158,12 +4321,9 @@ html:not(.ui-art-ready) .fallback-banner {
   #screen-bond .bond-status { margin-top: 6px; }
   #screen-bond #btn-bd-back { margin-top: 4px; padding-top: 9px; padding-bottom: 9px; }
 
-  /* ---------- 礼包码 / 结算：居中单列 ---------- */
-  #screen-giftcode > *:not(.stars),
+  /* ---------- 结算：居中单列 ---------- */
   #screen-death > *:not(.stars) { width: min(680px, 100%); margin-left: auto; margin-right: auto; }
-  #screen-giftcode .title-bar,
   #screen-death .title-bar { width: auto; }
-  #screen-giftcode .btn.primary { width: min(520px, 100%); margin-left: auto; margin-right: auto; }
   #screen-death .death-actions { width: min(520px, 100%); }
 
   /* ---------- 健康游戏提示 / 加载页 ---------- */
@@ -4242,22 +4402,6 @@ html.ui-art-ready #screen-play .choices.in-row button {
     .037em -.039em 0 rgba(64, 62, 62, 1),
     -.037em -.039em 0 rgba(64, 62, 62, 1);
 }
-#app[data-world="xiuxian"] #screen-play .choices.in-row button,
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .choices.in-row button {
-  color: #fff;
-  text-shadow:
-    .077em .077em 0 rgba(139, 113, 79, 1),
-    -.077em .077em 0 rgba(139, 113, 79, 1),
-    .077em -.077em 0 rgba(139, 113, 79, 1),
-    -.077em -.077em 0 rgba(139, 113, 79, 1);
-}
-html:not(.ui-art-ready) #screen-death .death-actions .btn {
-  text-shadow:
-    .042em .042em 0 rgba(0, 0, 0, .8),
-    -.042em .042em 0 rgba(0, 0, 0, .8),
-    .042em -.042em 0 rgba(0, 0, 0, .8),
-    -.042em -.042em 0 rgba(0, 0, 0, .8);
-}
 
 /* M4.6 游玩日志可读性：保留原版羊皮纸/卡片，仅拉开正文与辅助信息层级。 */
 html.ui-art-ready #screen-play .event-row .row-age,
@@ -4326,16 +4470,6 @@ html.ui-art-ready #app[data-world="xiuxian"] #screen-play::after {
   background-image: url("assets/ai-hq/cloud.png"), url("assets/cloud.png");
 }
 
-/* 修仙 HUD：8 个 150×58 变体（AI 4× = 600×232）。 */
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-str { background-image: url("assets/ai-hq/xiu_str.png"), url("assets/xiu_str.png"); }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-wit { background-image: url("assets/ai-hq/xiu_wit.png"), url("assets/xiu_wit.png"); }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-mag { background-image: url("assets/ai-hq/xiu_mag.png"), url("assets/xiu_mag.png"); }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-fam { background-image: url("assets/ai-hq/xiu_fam.png"), url("assets/xiu_fam.png"); }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-phy { background-image: url("assets/ai-hq/xiu_quality.png"), url("assets/xiu_quality.png"); }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-lick { background-image: url("assets/ai-hq/xiu_lick.png"), url("assets/xiu_lick.png"); }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-agi { background-image: url("assets/ai-hq/xiu_agi.png"), url("assets/xiu_agi.png"); }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .hud .cell.attr-charm { background-image: url("assets/ai-hq/xiu_charm.png"), url("assets/xiu_charm.png"); }
-
 /* 魔幻 HUD：8 个 155×66 贴图（AI 4× = 620×264）。 */
 html.ui-art-ready #app[data-world="magic"] #screen-play .hud .cell.attr-str { background-image: url("assets/ai-hq/str.png"), url("assets/str.png"); }
 html.ui-art-ready #app[data-world="magic"] #screen-play .hud .cell.attr-wit { background-image: url("assets/ai-hq/wit.png"), url("assets/wit.png"); }
@@ -4346,45 +4480,24 @@ html.ui-art-ready #app[data-world="magic"] #screen-play .hud .cell.attr-lick { b
 html.ui-art-ready #app[data-world="magic"] #screen-play .hud .cell.attr-agi { background-image: url("assets/ai-hq/agi.png"), url("assets/agi.png"); }
 html.ui-art-ready #app[data-world="magic"] #screen-play .hud .cell.attr-charm { background-image: url("assets/ai-hq/charm.png"), url("assets/charm.png"); }
 
-/* 日志卷轴、事件行卡、行内选项与继续按钮。 */
-/* 修仙卷轴：与 APK 原版对照后只保留一层纸面框；背景使用原版宣纸暗纹裁切的无框纸面，外框由 CSS 单层细边描绘，
- * 不再叠加「灰绿外框 + 内嵌纸面框」造成两重框观感；清晰版缺失时回退原 xiuxian_content。 */
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play #log.log {
-  border: 2px solid rgba(174, 193, 181, .95);
-  border-radius: 14px;
-  background-color: #efe5c8;
-  background-image: url("assets/ai-hq/xiuxian_paper.webp"), url("assets/xiuxian_content.png");
-  background-position: center, center;
-  background-size: cover, 100% 100%;
-  background-repeat: no-repeat, no-repeat;
-  box-shadow:
-    0 10px 24px rgba(18, 47, 53, .22),
-    inset 0 1px 0 rgba(255, 255, 255, .5),
-    inset 0 0 0 1px rgba(255, 255, 255, .18);
-}
-html.ui-art-ready #app[data-world="magic"] #screen-play .log {
-  background-image: url("assets/ai-hq/fantasy_content.png"), url("assets/fantasy_content.png");
-}
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .event-row.entry {
-  background-image: url("assets/ai-hq/boxbgnobtn.png"), url("assets/boxbgnobtn.png");
-}
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .event-row.entry:has(.choices.in-row) {
-  background-image: url("assets/ai-hq/boxxiuxian.png"), url("assets/boxxiuxian.png");
-}
-html.ui-art-ready #app[data-world="magic"] #screen-play .event-row.entry {
-  background-image: url("assets/ai-hq/conmitbg.png"), url("assets/conmitbg.png");
-}
+/* 行内选项与继续按钮。 */
 html.ui-art-ready #screen-play .choices.in-row button {
   background-image: url("assets/ai-hq/click_btn.png"), url("assets/click_btn.png");
 }
-html.ui-art-ready #app[data-world="xiuxian"] #screen-play .choices.in-row button {
-  background-image: url("assets/ai-hq/xiuxian_button.png"), url("assets/xiuxian_button.png");
-}
-html.ui-art-ready #screen-play #btn-proceed {
+html.ui-art-ready #screen-play :is(#btn-proceed, #btn-exit-world) {
   background-image: url("assets/ai-hq/click_btn.png"), url("assets/click_btn.png");
 }
 
 /* 结算/死亡覆盖层。 */
+html.ui-art-ready #screen-death .death-actions :is(#btn-share, #btn-again) {
+  border: 0;
+  background-color: transparent;
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  color: transparent;
+  text-shadow: none;
+}
 html.ui-art-ready .death-actions #btn-share {
   background-image: url("assets/ai-hq/sharelife.png"), url("assets/sharelife.png");
 }
@@ -4425,6 +4538,112 @@ html.ui-art-ready #app[data-world="magic"] #screen-play .event-row.entry {
   --row-pad-left: 1.8%;
   --row-pad-right: 3%;
   --row-age-col: 13.5%;
+}
+/* Unity Image.Type.Sliced: Sprite.m_Border (L,B,R,T) → CSS (T,R,B,L).
+   Scale the border with the viewport, independently of the event's width and height. */
+html.ui-art-ready #app:is([data-world="xiuxian"], [data-world="magic"], [data-world="city"]) #screen-play .event-row.entry {
+  --slice-unit: clamp(.36px, .078vw, .8px);
+  border-image-source: var(--event-sprite);
+  border-image-slice: var(--event-slices) fill;
+  border-image-width: var(--event-border-widths);
+}
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .event-row.entry {
+  --event-sprite: url("assets/boxbgnobtn.png");
+  --event-slices: 33 150 35 60;
+  /* This sprite has 89.2 pixels per unit rather than 100. */
+  --event-border-widths: calc(37 * var(--slice-unit)) calc(168 * var(--slice-unit)) calc(39 * var(--slice-unit)) calc(67 * var(--slice-unit));
+}
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .event-row.entry:has(.choices.in-row, .row-chosen:not([hidden])) {
+  --event-sprite: url("assets/boxxiuxian.png");
+  --event-slices: 37 168 112 136;
+  --event-border-widths: calc(37 * var(--slice-unit)) calc(168 * var(--slice-unit)) calc(112 * var(--slice-unit)) calc(136 * var(--slice-unit));
+}
+html.ui-art-ready #app[data-world="magic"] #screen-play .event-row.entry {
+  --event-sprite: url("assets/conmitbg.png");
+  --event-slices: 29 120 39 114;
+  --event-border-widths: calc(29 * var(--slice-unit)) calc(120 * var(--slice-unit)) calc(39 * var(--slice-unit)) calc(114 * var(--slice-unit));
+}
+html.ui-art-ready #app[data-world="city"] #screen-play .event-row.entry {
+  --event-sprite: url("assets/c_box.png");
+  --event-slices: 22 234 31 243;
+  --event-border-widths: calc(22 * var(--slice-unit)) calc(234 * var(--slice-unit)) calc(31 * var(--slice-unit)) calc(243 * var(--slice-unit));
+}
+/* PlayingUI prefabs: four by two HUD, paper viewport and attribute bubbles. */
+html #app:is([data-world="xiuxian"], [data-world="magic"], [data-world="city"]) #screen-play .age-line {
+  display: none;
+}
+html #app:is([data-world="xiuxian"], [data-world="magic"], [data-world="city"]) #screen-play .hud {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  position: relative;
+  z-index: 3;
+}
+@media (min-width: 760px) {
+  html #app:is([data-world="xiuxian"], [data-world="magic"], [data-world="city"]) #screen-play .hud {
+    width: min(620px, calc(100% - var(--safe-left) - var(--safe-right)));
+    margin-inline: auto;
+  }
+}
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play #log.log {
+  --scroll-frame-inset: clamp(12px, 2.4vw, 23px);
+  padding: var(--scroll-frame-inset) 5.25%;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  color: #825e35;
+}
+/* Padding scrolls with SimpleBar's content; keep the parchment edges outside its mask. */
+html.ui-art-ready #app:is([data-world="xiuxian"], [data-world="magic"]) #screen-play #log :is(.simplebar-mask, .simplebar-track.simplebar-vertical) {
+  inset-block: var(--scroll-frame-inset);
+}
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play :is(.event-row.entry, .event-row.entry.is-current) {
+  grid-template-columns: minmax(15%, max-content) minmax(0, 1fr);
+  gap: 0;
+  padding: clamp(10px, 1.5vw, 19px) 4% clamp(8px, 1vw, 12px) 2.8%;
+  border-width: 0;
+  border-radius: 0;
+  background: transparent;
+}
+html.ui-art-ready #app[data-world="xiuxian"] #screen-play .event-row :is(.row-age .age, .row-content, .row-chosen) {
+  color: inherit;
+  font-weight: 500;
+}
+html.ui-art-ready #app:is([data-world="xiuxian"], [data-world="magic"], [data-world="city"]) #screen-play .event-row .entry.delta {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+#screen-play .hud-change { display: none; }
+html.ui-art-ready #app:is([data-world="xiuxian"], [data-world="magic"], [data-world="city"]) #screen-play .hud-change {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  left: 50%;
+  bottom: 65%;
+  width: 3em;
+  height: 2em;
+  pointer-events: none;
+  background: url("assets/lizi3.png") center / contain no-repeat;
+  color: #f9f2bd;
+  text-shadow: 0 1px 3px #20160a, 0 0 4px #20160a;
+  font: 700 14px/1 system-ui;
+  animation: hud-change-rise 850ms ease-out both;
+}
+#screen-play .hud-change.is-loss { color: #ffc2ae; }
+@keyframes hud-change-rise {
+  0% { opacity: 0; transform: translate(-50%, 4px); }
+  15%, 65% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -13px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #screen-play .hud-change { animation-name: hud-change-fade; transform: translateX(-50%); }
+  @keyframes hud-change-fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
 }
 html.ui-art-ready #screen-play .event-row .row-age {
   display: flex;
@@ -4704,8 +4923,8 @@ html.ui-art-ready #screen-strengthen::before { content: none; }
   border: 0;
   background: transparent;
   color: #e8ddff;
-  font-size: 0;
-  line-height: 0;
+  font-size: 14px;
+  line-height: 1;
   box-shadow: none;
   position: relative;
   z-index: 3;
@@ -4714,6 +4933,7 @@ html.ui-art-ready #screen-strengthen .st-back,
 html.ui-art-ready #screen-bond .bd-back {
   background: url("assets/l159/ReturnUpBtn.png") center / contain no-repeat;
   color: transparent;
+  font-size: 0;
 }
 #screen-strengthen .st-back:hover,
 #screen-bond .bd-back:hover { filter: brightness(1.16) drop-shadow(0 0 8px rgba(229, 183, 255, .45)); }
@@ -4848,31 +5068,22 @@ html.ui-art-ready #screen-strengthen .st-figure { display: block; }
 #screen-strengthen .st-level-row {
   position: absolute;
   left: 50%;
-  top: 73%;
+  top: 87%;
   z-index: 2;
-  width: clamp(96px, 16vw, 150px);
-  aspect-ratio: 173 / 176;
+  width: auto;
   margin: 0;
-  padding: 0;
-  border: 0;
-  background: rgba(24, 14, 58, .82);
-  border-radius: 50%;
+  padding: 6px 14px;
+  border: 1px solid #a98ecf;
+  background: #25163f;
+  border-radius: 999px;
   display: flex;
-  flex-direction: column;
+  gap: 8px;
   align-items: center;
   justify-content: center;
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
-html.ui-art-ready #screen-strengthen .st-level-row {
-  background: transparent url("assets/l159/Garde.png") center / contain no-repeat;
-}
-html.ui-art-ready #screen-strengthen .st-level-row > span { display: none; }
 #screen-strengthen .st-level-row b {
-  position: absolute;
-  left: 50%;
-  top: 43%;
-  transform: translate(-50%, -50%);
   padding: 0;
   min-width: 0;
   border-radius: 0;
@@ -4970,7 +5181,7 @@ html:not(.ui-art-ready) #screen-strengthen #st-attrs .st-attr-row .name { displa
 html.ui-art-ready #screen-strengthen #st-attrs .st-attr-row > button { border-color: rgba(255, 224, 151, .92); }
 #screen-strengthen #st-attrs .st-attr-row > button:hover:not(:disabled) { transform: scale(1.07); filter: brightness(1.1); }
 #screen-strengthen #st-attrs .st-attr-row > button:active:not(:disabled) { transform: scale(.95); }
-#screen-strengthen #st-attrs .st-attr-row > button:disabled { opacity: .34; filter: grayscale(.65); cursor: default; }
+#screen-strengthen #st-attrs .st-attr-row > button:disabled { visibility: hidden; }
 #screen-strengthen #st-attrs .st-attr-row .attr-plus {
   display: block;
   color: #fffdf5;
@@ -5641,7 +5852,6 @@ html.ui-art-ready #screen-bond .bond-gift-title { background-image: url("assets/
   #screen-strengthen .st-top-line { margin-top: 0; }
   #screen-strengthen .st-arena { height: clamp(266px, 34vh, 330px); }
   #screen-strengthen .st-figure { width: min(48%, 210px); top: 48%; }
-  #screen-strengthen .st-level-row { top: 73%; width: clamp(88px, 25vw, 108px); }
   #screen-strengthen .st-progress { padding: 11px 14px 10px; border-radius: 17px; }
   #screen-strengthen .st-reset-line { margin-top: 7px; padding-top: 7px; }
   #screen-strengthen .st-actions { gap: 8px; }
@@ -5655,7 +5865,7 @@ html.ui-art-ready #screen-bond .bond-gift-title { background-image: url("assets/
   #screen-bond .bd-heading .title-bar { text-align: center; }
   html.ui-art-ready #screen-bond .bd-heading .title-bar {
     background-position: center;
-    height: clamp(54px, 8.4vh, 72px);
+    height: clamp(48px, 6.5vh, 60px);
   }
   #screen-bond .bd-currency-row { justify-self: center; }
   #screen-bond .bond-tabs { gap: 16px; }
@@ -5664,10 +5874,10 @@ html.ui-art-ready #screen-bond .bond-gift-title { background-image: url("assets/
     grid-template-columns: minmax(0, 1fr);
     gap: 7px;
   }
-  #screen-bond .bond-stage { min-height: clamp(280px, 36vh, 320px); border-radius: 18px; }
+  #screen-bond .bond-stage { min-height: clamp(172px, 21vh, 206px); border-radius: 18px; }
   #screen-bond .bond-stage::before { background-position: center 96%; background-size: 76% auto; }
   #screen-bond .bond-stage .bond-rank { width: clamp(108px, 31vw, 142px); }
-  #screen-bond .bond-info { border-radius: 18px; padding: 11px 13px; gap: 7px; }
+  #screen-bond .bond-info { border-radius: 18px; padding: 8px 13px; gap: 4px; }
   #screen-bond .bond-info .meta-row { font-size: 12px; }
   #screen-bond .bd-stat-grid { gap: 6px 7px; }
   #screen-bond .bd-stat-grid .meta-row { padding: 6px 8px; border-radius: 9px; }
@@ -5675,7 +5885,7 @@ html.ui-art-ready #screen-bond .bond-gift-title { background-image: url("assets/
   #screen-bond .bd-talents-row b { font-size: 12px !important; }
   #screen-bond .bond-hearts { gap: clamp(18px, 7vw, 32px); padding-top: 5px; }
   html.ui-art-ready #screen-bond .bond-heart { width: clamp(55px, 16vw, 68px); }
-  #screen-bond #bd-talk-btn, #screen-bond #bd-gift-open { max-width: none; }
+  #screen-bond :is(#bd-talk-btn, #bd-gift-open) { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -5685,4 +5895,220 @@ html.ui-art-ready #screen-bond .bond-gift-title { background-image: url("assets/
   #screen-strengthen #btn-st-reset,
   #screen-bond #bd-talk-btn,
   #screen-bond #bd-gift-open { transition: none !important; }
+}
+
+/* 拉开白洛竹立绘与背后剪影的层次。 */
+#screen-bond .bond-stage::before { opacity: .22; }
+html #app :is(#screen-strengthen, #screen-bond, #screen-giftcode) :is(button, input):focus-visible {
+  outline: 2px solid #f4d08b;
+  outline-offset: 2px;
+}
+@media (min-width: 760px) and (min-height: 540px) {
+  #screen-bond .bond-talk-row { margin-top: auto; }
+  #screen-bond .bond-tabs { justify-content: flex-start; }
+}
+@media (max-width: 759px) {
+  #screen-strengthen .st-scene, #screen-bond .bd-scene { padding-top: calc(50px + var(--safe-top)); }
+}
+
+/* 轮回：紫色星海、发光标题和金边飘带。 */
+html #app #screen-home {
+  isolation: isolate;
+  background: linear-gradient(#10082226, #10082230),
+    url('assets/UpdateBg.png') center / cover no-repeat,
+    radial-gradient(ellipse at 42% 45%, #261444, #160e32 52%, #0b071b 95%);
+  color: #f5ecff;
+}
+html #app #screen-home::before { content: none; }
+html #app #screen-home .stars { position: absolute; z-index: -1; opacity: .85; }
+html #app #screen-home.has-starfield {
+  background: radial-gradient(ellipse at 37% 42%, #34205355, transparent 63%),
+    radial-gradient(ellipse at 72% 72%, #21123d, #0d081f 82%);
+}
+html #app #screen-home.has-starfield .stars { background-image: none; }
+#screen-home .stars canvas { display: none; width: 100%; height: 100%; }
+#screen-home.has-starfield .stars canvas { display: block; }
+#screen-home .home-hero { display: grid; justify-items: center; text-align: center; }
+.home-emblem {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  isolation: isolate;
+  width: min(100%, 540px);
+  height: clamp(158px, 29vh, 310px);
+}
+.home-emblem > * { grid-area: 1 / 1; }
+.home-orbits { position: relative; width: 100%; height: 100%; pointer-events: none; }
+.home-orbits::before {
+  content: '';
+  position: absolute;
+  inset: 7% 12%;
+  border: 1px solid #f2c78a50;
+  border-radius: 50%;
+  transform: rotate(-19deg) scaleY(.73);
+  box-shadow: 0 0 0 6px #b094ff24, 0 0 22px #b596ff36;
+}
+.orbit-tracing .home-orbits:not(.has-scene)::before { animation: cycle-glow 580ms ease; }
+@keyframes cycle-glow {
+  50% { border-color: #fff0ce; box-shadow: 0 0 0 6px #cdb5ff60, 0 0 32px #c5a1ffa0; }
+}
+.home-orbits.has-scene::before { display: none; }
+.home-orbits canvas { display: none; width: 100%; height: 100%; }
+.home-orbits.has-scene canvas { display: block; }
+.home-title {
+  position: relative;
+  width: min(84%, 440px);
+  height: 100%;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  font: 700 clamp(28px, 4.7vw, 52px)/1.12 'Songti SC', 'Noto Serif SC', SimSun, serif;
+  text-wrap: balance;
+  color: #faf4ff;
+  text-shadow: 0 0 12px #bb8fff, 0 0 29px #9255fa;
+}
+.home-illustration { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+#screen-home .home-title:has(.home-illustration) {
+  color: transparent;
+  text-shadow: none;
+}
+.home-tagline { margin: 3px 0 17px; color: #d3bfea; font-size: 14px; letter-spacing: .095em; }
+html #screen-home .menu { display: grid; gap: clamp(5px, 1vh, 10px); width: 100%; }
+html #screen-home .menu > :is(#btn-enter, #btn-strengthen, #btn-bond) {
+  position: relative;
+  width: 100%;
+  height: clamp(44px, 15vw, 76px);
+  padding: 0;
+  border: 1px solid #e8c581;
+  border-radius: 5px;
+  background: linear-gradient(164deg, #8261d7, #4a278c 64%, #331b63);
+  color: #fff6ff;
+  text-shadow: 0 1px 4px #2e155a;
+  font-size: clamp(17px, 2.2vw, 24px);
+  font-weight: 700;
+  letter-spacing: .10em;
+}
+html #screen-home .menu > :is(#btn-enter, #btn-strengthen, #btn-bond):has(.home-illustration) {
+  color: transparent;
+  text-shadow: none;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+#screen-home .menu .home-illustration { object-fit: fill; }
+html #screen-home .menu #btn-giftcode {
+  position: relative;
+  justify-self: start;
+  min-height: 44px;
+  height: auto;
+  width: auto;
+  padding: 6px 14px;
+  border-color: #9573bf70;
+  background: #24163a;
+  color: #e0c9f8;
+  font-size: 13px;
+}
+html #screen-home .menu #btn-giftcode:has(.home-illustration) {
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  color: transparent;
+  text-shadow: none;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+html #screen-home .menu .btn:hover { filter: brightness(1.14); }
+html #screen-home #btn-resume:not([hidden]) {
+  min-height: 44px;
+  width: 100%;
+  margin: 0 0 6px;
+  color: #fbecd0;
+  border: 1px solid #c6a46d;
+  background: #392458;
+}
+#screen-home .version, #screen-home .store-mode-btn { color: #c2b2da; }
+#screen-home .store-mode-btn { margin-top: 7px; border-color: #c7a1ed54; }
+body:has(#screen-home.active) :is(#isekai-extension-toggle, #btn-mute) {
+  border-color: #cfac746e;
+  background-color: #1b1131;
+  color: #f3e5cb;
+}
+@media (min-width: 760px) and (min-height: 540px) {
+  #screen-home .home-layout { gap: clamp(32px, 7vw, 108px); }
+  #screen-home .home-emblem { height: clamp(220px, 41vh, 375px); }
+  html #screen-home .menu > :is(#btn-enter, #btn-strengthen, #btn-bond) { height: clamp(49px, 9vh, 80px); }
+  #screen-home .home-tagline { margin-top: 14px; }
+}
+@media (max-height: 539px) {
+  #screen-home .home-emblem { height: clamp(95px, 28vh, 158px); }
+  #screen-home .home-tagline { margin-bottom: 8px; }
+  html #screen-home .menu > :is(#btn-enter, #btn-strengthen, #btn-bond) { height: 44px; }
+}
+#app :is(#screen-home, #screen-world, #screen-talents, #screen-attrs) button:focus-visible {
+  outline: 2px solid #ffdb90;
+  outline-offset: 2px;
+}
+#screen-world .world-card:disabled { filter: saturate(.45); }
+#screen-talents #talent-status {
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: #29203f;
+  color: #f7e8d0;
+  font-weight: 600;
+}
+html #screen-talents .talent-card:not(.selected) { filter: saturate(.65); }
+html #screen-talents .talent-card:not(.selected)::after { display: none; }
+html #screen-talents .talent-card.selected { outline: 2px solid #f5cb82; outline-offset: -3px; }
+html #screen-talents #btn-talent-submit:disabled { opacity: .48; }
+#screen-attrs .attr-head #points { font-variant-numeric: tabular-nums; color: #ffe0a4; }
+#screen-attrs .attr-list .attr-row .val { font-variant-numeric: tabular-nums; }
+@media (max-width: 759px) and (min-height: 540px) {
+  html #screen-talents.active,
+  html #screen-attrs.active {
+    display: flex;
+    flex-direction: column;
+    height: var(--stage-h);
+    min-height: 0;
+  }
+  html #screen-talents #talent-list,
+  html #screen-attrs #attr-list {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  html #screen-talents #talent-list > button { flex-shrink: 0; min-height: 44px; }
+  html #screen-attrs #talent-preview {
+    min-height: 0;
+    max-height: 14vh;
+    overflow-y: auto;
+  }
+  html :is(#screen-talents, #screen-attrs) > :is(.title-bar, .attr-head, .play-footer) { flex: none; }
+  html :is(#screen-talents, #screen-attrs) .play-footer { margin-top: auto; }
+  html :is(#screen-talents, #screen-attrs) .play-footer .btn { min-height: 44px; }
+}
+
+/* 缺图时沿用魔幻的暖纸配色；有图时使用原版卷轴、行卡与按钮。 */
+html:not(.ui-art-ready) #app[data-world="magic"] #screen-play .log { background: #f5ecd7; }
+html:not(.ui-art-ready) #app[data-world="magic"] #screen-play .event-row.entry {
+  border-color: #c8bfa3;
+  background: #fbf3e1;
+  box-shadow: none;
+}
+html:not(.ui-art-ready) #app[data-world="magic"] #screen-play .event-row.entry.is-current {
+  border-color: #57754b;
+  box-shadow: inset 3px 0 #57754b;
+  background: #fff9e9;
+}
+html #app[data-world="magic"] #screen-play .event-row :is(.row-age, .row-age .age, .row-content) { color: #3b3c28; }
+html #app[data-world="magic"] #screen-play .event-row .row-content { line-height: 1.72; overflow-wrap: anywhere; }
+html #app[data-world="magic"] #screen-play .choices.in-row { animation: none; }
+html #app[data-world="magic"] #screen-play :is(.choices.in-row button, #btn-proceed, #btn-exit-world) {
+  min-height: 44px;
+}
+html:not(.ui-art-ready) #app[data-world="magic"] #screen-play :is(.choices.in-row button, #btn-proceed, #btn-exit-world) {
+  border: 1px solid #405c35;
+  border-radius: 8px;
+  background: #405c35;
+  color: #fff9eb;
+  text-shadow: none;
 }

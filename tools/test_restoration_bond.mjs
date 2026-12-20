@@ -202,7 +202,7 @@ for (const id of ['btn-world-random', 'bd-tab-sr', 'bd-tab-ssr', 'bd-hearts', 'b
 assert.ok(/<p class="bond-talk" id="bd-talk" hidden><\/p>/.test(html), 'talk_root starts hidden (OnEnable)');
 assert.ok(/<div class="bond-gift-panel" id="bd-gift-panel"[^>]*\shidden\b/.test(html),
   'gift_panel starts hidden and is a dialog');
-assert.ok(html.includes('选择礼物拖到白洛竹身上'), 'gift panel prompt');
+assert.match(html, /点选礼物.*拖到/, 'gift panel prompt');
 assert.ok(/>×<\/button>/.test(html), 'gift close button uses the original × label');
 const playJs = fs.readFileSync(path.join(ROOT, 'web', 'app', 'play.js'), 'utf8');
 assert.ok(/function pickRandomWorld/.test(playJs), 'play.js missing pickRandomWorld');

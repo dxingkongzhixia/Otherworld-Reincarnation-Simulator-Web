@@ -16,3 +16,6 @@ Used incrementally: talent selection screen is rendered by web/app/ui/talent-scr
 htm 3.1.1 (Apache-2.0): https://github.com/developit/htm
 Bundled as web/vendor/htm/htm.umd.js (classic UMD script, JSX-like template literals without a build step).
 Vendored from npm tarball htm-3.1.1.tgz; License text in web/vendor/htm/LICENSE; sourceMappingURL comments stripped.
+
+Three.js 0.160.1 (MIT): https://github.com/mrdoob/three.js
+Classic build from npm tarball three-0.160.1.tgz, used for the homepage gateway. License: web/vendor/three/LICENSE.

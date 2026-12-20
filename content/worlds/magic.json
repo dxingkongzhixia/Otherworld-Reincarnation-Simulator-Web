@@ -8,12 +8,13 @@
   "randomSelectable": true,
   "defaultRootId": "1000001",
   "events": {
-    "base": "data/fdd8e736__blob0__0.json"
+    "base": "data/fdd8e736__blob0__0.json",
+    "overlays": ["content/events/magic-bellfall.json"]
   },
   "talents": "data/64ac595f__blob0__0.json",
   "cardClass": "w-magic",
   "cardAria": "魔法世界",
-  "cardDescription": "events_magic · 6188 条事件",
+  "cardDescription": "魔幻世界 · 钟停之后",
   "audio": { "bgmKey": "magic" },
   "theme": { "worldCut": "magic" }
 }

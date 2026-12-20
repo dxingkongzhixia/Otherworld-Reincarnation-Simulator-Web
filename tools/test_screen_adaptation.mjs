@@ -78,7 +78,7 @@ async function openPage(browser, cfg) {
       },
     });
   }
-  await page.goto(PAGE_URL, { waitUntil: 'load' });
+  await page.goto(cfg.normalSpeed ? PAGE_URL.replace('&fast=1', '') : PAGE_URL, { waitUntil: 'load' });
   await page.waitForFunction(() => document.documentElement.classList.contains('ui-art-ready'), { timeout: 20000 });
   await sleep(160);
   return { page, errors };
@@ -201,29 +201,19 @@ try {
         `hero=${home.hero.left.toFixed(1)}..${home.hero.right.toFixed(1)} side=${home.side.left.toFixed(1)}..${home.side.right.toFixed(1)}`);
       check('桌面菜单按钮在首屏内且足够宽', home.enter.bottom <= cfg.height + 1 && home.enter.width >= 260,
         `bottom=${home.enter.bottom.toFixed(1)} width=${home.enter.width.toFixed(1)}`);
-      check('存档导入放在菜单上方且与菜单左右对齐',
-        home.tools.top + home.tools.height <= home.enter.top + 1 &&
+      check('存档导入放在主要操作下方且与菜单左右对齐',
+        home.tools.top >= home.enter.top + home.enter.height - 1 &&
         near(home.tools.left, home.enter.left, 1.5) && near(home.tools.right, home.enter.right, 1.5) &&
         home.saveTransfer && near(home.saveTransfer.left, home.tools.left, 1.5) &&
         near(home.saveTransfer.right, home.tools.right, 1.5),
         `tools=${home.tools.left.toFixed(0)}..${home.tools.right.toFixed(0)} y=${home.tools.top.toFixed(0)} enterY=${home.enter.top.toFixed(0)} save=${home.saveTransfer.left.toFixed(0)}..${home.saveTransfer.right.toFixed(0)}`);
-      const menuLook = await page.evaluate(() => {
-        const cs = (sel) => getComputedStyle(document.querySelector(sel));
-        return {
-          enterBg: cs('#btn-enter').backgroundSize,
-          enterAspect: cs('#btn-enter').aspectRatio,
-          strengthBg: cs('#btn-strengthen').backgroundSize,
-          giftBg: cs('#btn-giftcode').backgroundSize,
-        };
-      });
-      check('主菜单飘带铺满右栏宽（与顶部工具/继续按钮左右齐平）',
-        menuLook.enterBg === '100% 100%' && menuLook.strengthBg === '100% 100%' &&
+      check('开始转生铺满右栏宽（与存档工具/继续按钮左右齐平）',
         near(home.enter.width, home.tools.width, 1.5) &&
         (home.resume.height === 0 || (near(home.resume.left, home.enter.left, 1.5) && near(home.resume.right, home.enter.right, 1.5))),
-        `enterAspect=${menuLook.enterAspect} enterW=${home.enter.width.toFixed(0)} toolsW=${home.tools.width.toFixed(0)}`);
-      check('礼包图标 1:1 完整显示（不被按钮盒裁切）',
-        home.gift.width >= 60 && near(home.gift.width, home.gift.height, 1.5) && menuLook.giftBg === '100% 100%',
-        `${home.gift.width.toFixed(0)}×${home.gift.height.toFixed(0)} bg=${menuLook.giftBg}`);
+        `enterW=${home.enter.width.toFixed(0)} toolsW=${home.tools.width.toFixed(0)}`);
+      check('礼包兑换有文字且触控高度至少 44px',
+        home.gift.height >= 44 && await page.$eval('#btn-giftcode', (button) => button.textContent.trim() === '礼包兑换'),
+        `${home.gift.width.toFixed(0)}×${home.gift.height.toFixed(0)}`);
 
       // 世界选择：原版 WorldSelectPanel（MohuBg 全屏模糊背景 + ChoseWorldBg 居中面板 + 2×2 原版卡片）
       await page.click('#btn-enter');
@@ -382,7 +372,12 @@ try {
           };
         });
         const ok = document.querySelector('#btn-attrs-ok');
-        return { rows, cards, okDisabled: !!(ok && ok.disabled) };
+        const back = document.querySelector('#btn-attrs-back');
+        const fonts = [ok, back].map((el) => {
+          const { fontFamily, fontSize, fontWeight, letterSpacing } = getComputedStyle(el);
+          return [fontFamily, fontSize, fontWeight, letterSpacing].join('|');
+        });
+        return { rows, cards, fonts, panelBg: getComputedStyle(document.querySelector('#attr-list')).backgroundImage, okDisabled: ok.disabled };
       });
       check('属性分配两列网格', attrs.rows.length >= 4 &&
         near(attrs.rows[0].top, attrs.rows[1].top, 2) && attrs.rows[0].right <= attrs.rows[1].left + 1,
@@ -396,6 +391,23 @@ try {
           near(c.height / c.width, 64 / 641, 0.03)),
         JSON.stringify(attrs.cards.map((c) => ({ rarity: c.rarity, tag: c.tag, top: Math.round(c.top), w: Math.round(c.width), h: Math.round(c.height) }))));
       check('属性点未分配完时禁止进入转生', attrs.okDisabled === true);
+      check('属性边框无叠加底图，底部两个按钮使用同一字体', attrs.panelBg === 'none' &&
+        attrs.fonts[0] === attrs.fonts[1] && !attrs.fonts[0].includes('|0px|'), JSON.stringify(attrs.fonts));
+
+      const budget = await page.$eval('#points', (el) => Number(el.textContent));
+      const rollWith = (value) => page.evaluate((value) => {
+        const random = Math.random;
+        Math.random = () => value;
+        try { document.querySelector('#btn-roll').click(); }
+        finally { Math.random = random; }
+        return [...document.querySelectorAll('#attr-list [data-val]')].map((el) => Number(el.textContent));
+      }, value);
+      const firstRoll = await rollWith(0.25);
+      const secondRoll = await rollWith(0.75);
+      check('属性点用完仍可重新随机，且总属性不变', budget > 1 &&
+        firstRoll.some((value, index) => value !== secondRoll[index]) &&
+        firstRoll.reduce((sum, value) => sum + value, 0) === secondRoll.reduce((sum, value) => sum + value, 0),
+        `${firstRoll.join(',')} → ${secondRoll.join(',')}`);
 
       await page.click('#btn-roll');
       await sleep(160);
@@ -411,15 +423,29 @@ try {
     }
 
     const play = await rects(page);
+    const playArt = await page.evaluate(() => ['.hud .attr-str', '#log', '.event-row.entry', '#btn-proceed'].map((selector) => {
+      const el = document.querySelector('#screen-play ' + selector);
+      if (!el) return '';
+      const style = getComputedStyle(el);
+      return el.matches('.event-row') ? style.borderImageSource : style.backgroundImage;
+    }));
+    check('修仙游玩保留原版属性牌、纸纹、行卡和按钮',
+      ['xiu_str.png', 'xiuxian_content.png', 'boxbgnobtn.png', 'xiuxian_button.png'].every((asset, i) => playArt[i].includes(asset)),
+      playArt.join(' | '));
+    const hudLayout = await page.evaluate(() => {
+      const hud = document.querySelector('#screen-play .hud');
+      return {
+        count: hud.querySelectorAll('.cell').length,
+        cols: getComputedStyle(hud).gridTemplateColumns.split(' ').length,
+        ageLine: getComputedStyle(document.querySelector('#screen-play .age-line')).display,
+      };
+    });
+    check('原版局内 HUD 两排四列、不显示额外统计条',
+      hudLayout.count === 8 && hudLayout.cols === 4 && hudLayout.ageLine === 'none', JSON.stringify(hudLayout));
     if (cfg.desktop) {
-      check('桌面 HUD 宽度使用桌面布局（≥ 860px）', play.hud.width >= 860, `hudW=${play.hud.width.toFixed(1)}`);
-      if (cfg.width >= 1040) {
-        const hudCols = await page.evaluate(() => {
-          const cells = [...document.querySelectorAll('#screen-play .hud .cell')].map((el) => el.getBoundingClientRect());
-          return { n: cells.length, sameRow: cells.every((r) => Math.abs(r.top - cells[0].top) <= 2), cols: getComputedStyle(document.querySelector('#screen-play .hud')).gridTemplateColumns.split(' ').length };
-        });
-        check('宽屏 HUD 单行 8 列', hudCols.n === 8 && hudCols.sameRow && hudCols.cols === 8, JSON.stringify(hudCols));
-      }
+      check('桌面 HUD 居中并限制宽度', play.hud.width <= 620 &&
+        near((play.hud.left + play.hud.right) / 2, (play.app.left + play.app.right) / 2, 2),
+        `hudW=${play.hud.width.toFixed(1)}`);
       check('桌面卷轴居中且够宽（≥ 780px）', play.log.width >= 780 && near((play.log.left + play.log.right) / 2, cfg.width / 2, 2),
         `w=${play.log.width.toFixed(1)} center=${((play.log.left + play.log.right) / 2).toFixed(1)}`);
       const playBottomGap = cfg.height - play.safe.bottom - play.proceed.bottom;
@@ -460,11 +486,14 @@ try {
           const c = document.querySelector('#bd-stage canvas.spine-canvas');
           const st = document.querySelector('#bd-stage').getBoundingClientRect();
           const panel = document.querySelector('#screen-bond .meta-panel').getBoundingClientRect();
+          const actions = ['#bd-talk-btn', '#bd-gift-open'].map((id) => document.querySelector(id).getBoundingClientRect());
           return {
             cw: c.width, ch: c.height, cssW: st.width, cssH: st.height,
             stage: { left: st.left, right: st.right, top: st.top, bottom: st.bottom, width: st.width, height: st.height },
             panel: { left: panel.left, right: panel.right, width: panel.width },
             sh: document.documentElement.scrollHeight,
+            actionBottom: Math.max(...actions.map((rect) => rect.bottom)),
+            actionHeight: Math.min(...actions.map((rect) => rect.height)),
             on: document.querySelector('#bd-stage').classList.contains('spine-on'),
           };
         });
@@ -476,7 +505,8 @@ try {
             `stage=${spine.stage.width.toFixed(0)}×${spine.stage.height.toFixed(0)} panelW=${spine.panel.width.toFixed(0)}`);
           check('桌面羁绊页一屏内', spine.sh <= cfg.height + 1, `sh=${spine.sh} vh=${cfg.height}`);
         } else {
-          check('手机羁绊立绘区域加高', spine.stage.height >= 280, `stageH=${spine.stage.height.toFixed(0)}`);
+          check('手机羁绊动作首屏可触达且保留立绘', spine.stage.height >= 170 && spine.actionHeight >= 44 && spine.actionBottom <= cfg.height + 1,
+            `stageH=${spine.stage.height.toFixed(0)} actionH=${spine.actionHeight.toFixed(0)} actionBottom=${spine.actionBottom.toFixed(0)}`);
         }
         if (cfg.checkAnim) {
           const a = await stageShot(bp.page, '#bd-stage');
@@ -525,6 +555,38 @@ try {
     check('侧边安全区收窄卷轴', near(pl.log.left, wantLogLeft, 2) && near(pl.log.right, wantLogRight, 2),
       `log=${pl.log.left.toFixed(1)}..${pl.log.right.toFixed(1)} want=${wantLogLeft.toFixed(1)}..${wantLogRight.toFixed(1)}`);
     check('无横向溢出', pl.sw <= pl.cw + 1, `sw=${pl.sw} cw=${pl.cw}`);
+    await page.close();
+  }
+
+  {
+    const { page } = await openPage(browser, { width: 360, height: 800, normalSpeed: true });
+    const home = await rects(page);
+    check('轮回标题和进入转生适配 360×800', home.sw <= home.cw + 1 && home.enter.bottom <= 800);
+    const stars = '#screen-home .stars canvas';
+    await page.waitForSelector(stars, { visible: true });
+    const firstFrame = await page.$eval(stars, (canvas) => canvas.toDataURL());
+    await sleep(150);
+    check('星海粒子随时间移动', firstFrame !== await page.$eval(stars, (canvas) => canvas.toDataURL()));
+    const opening = await page.$eval('#btn-enter', (button) => {
+      button.focus();
+      button.click();
+      return !!document.querySelector('#screen-home.active.orbit-tracing');
+    });
+    check('进入转生先播放轮回环轨', opening);
+    await page.waitForSelector('#screen-world.active');
+    await sleep(70);
+    const pausedFrame = await page.$eval(stars, (canvas) => canvas.toDataURL());
+    await sleep(100);
+    check('离开首页时停止更新星海', pausedFrame === await page.$eval(stars, (canvas) => canvas.toDataURL()));
+    await page.click('#screen-world [data-back="home"]');
+    check('返回主页时轮回环轨已复位', !(await page.$('#screen-home.orbit-tracing')));
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await page.waitForSelector(stars, { hidden: true });
+    check('减少动态效果时回退到静态星海', !(await page.$('#screen-home.has-starfield')));
+    check('减少动态效果时立即打开世界选择', await page.$eval('#btn-enter', (button) => {
+      button.click();
+      return !!document.querySelector('#screen-world.active');
+    }));
     await page.close();
   }
 

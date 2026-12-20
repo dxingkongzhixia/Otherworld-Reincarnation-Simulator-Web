@@ -5,7 +5,14 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
-> **最新交接（2026-12-20 凌晨：按 1.5.9 美术重做灵魂强化 / 灵魂羁绊，ADR-0134）**
+## 2026-12-21 交接：魔幻剧情第一批，暂停扩写
+
+- 《钟停之后》已接入「魔幻世界」：新增 39 条、改写 17 条。四地等概率出生；学院与航海加入轻松插曲；原 59 岁王宫病案接留守／奔港、欧若拉坠落和去留尾声。魔王的封印没有解除。设定、原版依据和扩写边界见[剧情大纲](MAGIC-WORLD-STORY-OUTLINE.md)与[原版剧情整理](MAGIC-STORY-AND-CHARACTERS.md)。
+- 修改 [事件 overlay](../content/events/magic-bellfall.json) 后用 `python tools/build_web_data.py data web/data` 重建。原始表和引擎未改。`node tools/test_magic_bellfall.mjs` 验证四个出生地、带存档恢复的 16 种晚年选择组合，以及固定种子完整一世；`node tools/e2e_local.mjs magic` 验证浏览器结算与 SQLite 入账。内容重建、运行时及核心回归也已通过。
+- 用户要求当前先暂停。恢复扩写时从四地独立童年与旧友回访开始；当前籍贯只影响开场，尚无独立的籍贯取证路线。涉及前史的对白要按该世经历区分，旧档保留中立入口。
+- 此轮同时归档[首页与局内美术调整](VISUAL-DIRECTION-2026-12-20.md)和 [APK 版式证据](LATEST-APK-1.5.9-REVERSE.md)。网页缓存版本 `20261221-1`。本地预览 `http://127.0.0.1:8787/?intro=0`；本轮仅归档到 GitHub，没有部署到线上站点。APK、贴图、存档仍留本机。
+
+> **此前交接（2026-12-20 凌晨：按 1.5.9 美术重做灵魂强化 / 灵魂羁绊，ADR-0134）**
 >
 > - 从 `_staging/isekai-official-1.5.9-reverse/unpacked/assets/bin/Data/data.unity3d` 解析出 259 张 Texture2D 与 344 个 Sprite（`textures159/`、`sprites159/`，只在暂存区）；`level1` 场景确认强化 `Experience` 页与羁绊 `FriendShip` 页的 720×1280 布局/节点。
 > - `web/app/ui/strengthen-screen.js` 重排为 1.5.9 星盘式强化：顶部 `JiyuanTips/ReturnUpBtn/UnderLine`，中央 `BodyIm/BodyUnder/Garde` + 四个圆徽属性按钮（`Power/Wisdom/Physique/Family`），右侧 `ProgressBarBg/ProgressBar` 与 `UndateExpUi_1` / 无广告 `UndateExpUi_3` 按钮；保留全部 `#st-*` id、`#st-attrs .attr-row`、长按与经验球飞行契约。

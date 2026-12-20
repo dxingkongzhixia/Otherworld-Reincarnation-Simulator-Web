@@ -824,13 +824,14 @@
      *   - unExperience < 1 直接返回（不播 absorb / fly）；
      *   - UpgradeButton.onPress == 0（单点，非长按连发）才 play_absorb()；
      *   - play_fly() 每次成功吸收都播（长按连发同样每 0.04s 一颗）。
+     *   - 减少动态效果时，只更新等级与进度。
      * 返回是否仍有经验可继续长按连发。
      */
     function upgradeTick(isHold) {
       const before = Number(Meta.data && Meta.data.unExperience) || 0;
       Meta.upgradeOnce();
       const after = Number(Meta.data && Meta.data.unExperience) || 0;
-      if (FX && before - after > 0) {
+      if (FX && before - after > 0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         if (!isHold) FX.playAbsorb();
         FX.playFly();
       }
@@ -1019,18 +1020,25 @@
       $('#btn-giftcode').addEventListener('click', () => {
         if (giftCloseTimer) { window.clearTimeout(giftCloseTimer); giftCloseTimer = null; }
         const box = $('#gift-result');
-        if (box) box.textContent = '';
+        if (box) {
+          box.textContent = '';
+          delete box.dataset.result;
+        }
         show('giftcode');
       });
       $('#btn-gift-back').addEventListener('click', () => {
         if (giftCloseTimer) { window.clearTimeout(giftCloseTimer); giftCloseTimer = null; }
         show('home');
       });
-      $('#btn-gift-send').addEventListener('click', () => {
+      $('#gift-form').addEventListener('submit', (event) => {
+        event.preventDefault();
         const input = $('#gift-input');
         const r = Meta.redeemCode(input.value);
         const box = $('#gift-result');
-        if (box) box.textContent = r.msg;
+        if (box) {
+          box.dataset.result = r.ok ? 'success' : 'error';
+          box.textContent = r.msg;
+        }
         if (r.ok) {
           input.value = '';
           renderStrengthen();

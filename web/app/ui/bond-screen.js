@@ -116,7 +116,7 @@
         <div class="bond-gift-sheet">
           <div class="bond-gift-head">
             <div class="bond-gift-heading">
-              <h3 class="bond-gift-title" id="bd-gift-title">选择礼物拖到白洛竹身上</h3>
+              <h3 class="bond-gift-title" id="bd-gift-title">点选礼物送给白洛竹，也可拖到她身上</h3>
               <p class="bond-gift-count" id="bd-gift-count">${String(props.giftCountText || '')}</p>
             </div>
             <button class="btn small ghost bond-gift-close" id="bd-gift-close" type="button"

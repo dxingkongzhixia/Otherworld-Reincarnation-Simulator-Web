@@ -34,9 +34,9 @@
   const PROPERTY_REPEAT_MS = 70;     // PropertyController.REPEAT_INTERVAL = 0.07f
   const TALENT_ROLL_COUNT = 10;      // TalentController.roll_talents: roll(10)
   const TALENT_MAX_CHOICE = 3;       // TalentController.MAX_CHOICE = 3
-  // PlayingController.advance / choose_in_row: next_advance_time = unscaledTime + 0.4f
-  // (float const at libil2cpp 0x3770a0 = 0.4). ?fast=1 is a browser-test hook only.
-  const PLAY_ADVANCE_DELAY_MS = 400;
+  // APK 1.5.9 PlayingUI.OnPointCdTime checks 0.5s. Keep the extension runtime's existing pacing.
+  const CORE_ADVANCE_DELAY_MS = 500;
+  const PLUGIN_ADVANCE_DELAY_MS = 400;
   const PLAY_FAST = /[?&]fast=1(?:&|$)/.test((window.location && window.location.search) || '');
   // PlayingController.trim_rows_soon: active rows >= 40, scroll near bottom, remove up to 20.
   const ROW_TRIM_THRESHOLD = 40;
@@ -114,6 +114,8 @@
     let playView = null;
     let deathView = null;
     let playProceedDisabled = false;
+    let hudChangeSeq = 0;
+    let hudChanges = {};
     let deathShareStatus = '';
     let logView = null;
     let logRows = [];
@@ -653,6 +655,18 @@
     function applyRuntimeResult(runtime, result) {
       if (!result || !result.view || !runtime) return false;
       if (state.runtime && state.runtime !== runtime) return false;
+      const before = state.runtime === runtime && state.view && state.view.attrs;
+      if (before && !isPluginRuntime(runtime)) {
+        const previous = new Map(before.map((attr) => [attr.key, Number(attr.value)]));
+        hudChanges = {};
+        for (const attr of result.view.attrs || []) {
+          const change = Number(attr.value) - previous.get(attr.key);
+          if (Number.isFinite(change) && change !== 0) hudChanges[attr.key] = change;
+        }
+        hudChangeSeq += 1;
+      } else {
+        hudChanges = {};
+      }
       state.runtime = runtime;
       state.runtimeKind = runtime.kind || 'local';
       state.session = runtime.session || null;
@@ -753,7 +767,8 @@
     }
 
     function armAdvanceDelay() {
-      state.nextAdvanceAt = nowMs() + (PLAY_FAST ? 0 : PLAY_ADVANCE_DELAY_MS);
+      const delay = isPluginRuntime(state.runtime) ? PLUGIN_ADVANCE_DELAY_MS : CORE_ADVANCE_DELAY_MS;
+      state.nextAdvanceAt = nowMs() + (PLAY_FAST ? 0 : delay);
     }
 
     function advanceAllowed() {
@@ -872,6 +887,7 @@
     }
 
     function clearLog() {
+      hudChanges = {};
       detachChoices();
       if (LogViewFactory) {
         logRows = [];
@@ -1321,10 +1337,9 @@
 
     function talentStatusText() {
       const chosen = state.chosenTalents.length;
-      const shown = (state.shownTalents || []).length;
       return state.allMode
         ? `全都要：已选 ${chosen} 个`
-        : `已选 ${chosen} / ${TALENT_MAX_CHOICE}（可选 ${shown} 个天赋；重抽不消耗资源）`;
+        : `已选 ${chosen} / ${TALENT_MAX_CHOICE} · ${chosen < TALENT_MAX_CHOICE ? `还可选 ${TALENT_MAX_CHOICE - chosen} 个` : '可以确认选择'}`;
     }
 
     function talentRarity(t) {
@@ -1518,14 +1533,14 @@
       // PropertyController.random_points：依次 Random.Range(0, remaining) 给前 n-1 行，
       // 剩余全部给最后一行；默认四行时与原版 3 次随机 + 家境拿剩余完全一致。
       const slots = propertySlots();
-      let remaining = state.available;
+      let remaining = slots.reduce((total, slot) => total + state.propAdd[slot.key], state.available);
       if (remaining < 1 || !slots.length) return;
       for (let i = 0; i < slots.length - 1; i++) {
         const r = Math.floor(Math.random() * remaining);
         remaining -= r;
-        state.propAdd[slots[i].key] += r;
+        state.propAdd[slots[i].key] = r;
       }
-      state.propAdd[slots[slots.length - 1].key] += remaining;
+      state.propAdd[slots[slots.length - 1].key] = remaining;
       state.available = 0;
       renderProperty();
     }
@@ -1836,6 +1851,9 @@
           worldName,
           attrs: cells.attrs,
           resources: cells.resources,
+          hudChanges,
+          hudChangeSeq,
+          tapToProceed: !!state.runtime && !isPluginRuntime(state.runtime),
           proceedDisabled: playProceedDisabled,
         });
         return;
@@ -1966,18 +1984,19 @@
     function persistRun() {
       const runtime = state.runtime;
       const view = state.view;
-      if (!runtime || !view || view.finished || view.phase === 'ended' || !Store) return;
+      if (!runtime || !view || view.finished || view.phase === 'ended' || !Store) return false;
       // Sandbox runtimes checkpoint asynchronously through commitPluginResult / run.checkpoint.
-      if (isPluginRuntime(runtime)) return;
-      if (!checkpoint && !Store.saveRun) return;
+      if (isPluginRuntime(runtime)) return false;
+      if (!checkpoint && !Store.saveRun) return false;
       const run = runtime.snapshotSync ? runtime.snapshotSync() : null;
-      if (!run) return;
+      if (!run) return false;
       state.runSave = run;
       if (checkpoint) {
         checkpoint.markRun(state.runSave, 'app-run');
       } else {
-        Store.saveRun(state.runSave);
+        return Store.saveRun(state.runSave);
       }
+      return true;
     }
 
     /** 主菜单的「继续上一世」按钮：有存档才显示 */
@@ -2139,6 +2158,8 @@
       if (!anim) return;
       if (anim.timer) clearTimeout(anim.timer);
       if (anim.el && anim.el.parentNode) anim.el.parentNode.removeChild(anim.el);
+      anim.screen.classList.remove('is-transitioning');
+      anim.screen.inert = false;
       state.deathAnim = null;
     }
 
@@ -2166,7 +2187,8 @@
      * 点击可跳过，动画结束回调 show_end。
      */
     function playDeathAnimation(win, year) {
-      const duration = win ? 2800 : 4200;
+      const duration = win ? 2000 : 1600;
+      const screen = $('#screen-death');
       const overlay = document.createElement('div');
       overlay.id = 'death-anim';
       overlay.className = 'death-anim ' + (win ? 'death-win' : 'death-lose');
@@ -2182,13 +2204,19 @@
           <div class="death-age">${win ? '' : `享年<br><b>${escapeHtml(String(year))}</b>岁`}</div>
         </div>
         <div class="death-hint">点击继续</div>`;
-      const dismiss = () => removeDeathAnim();
+      const dismiss = () => {
+        removeDeathAnim();
+        if (screen.classList.contains('active')) screen.querySelector('h2')?.focus({ preventScroll: true });
+      };
       overlay.addEventListener('click', dismiss);
       overlay.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); dismiss(); }
+        if (['Enter', ' ', 'Escape'].includes(ev.key)) { ev.preventDefault(); dismiss(); }
       });
+      screen.classList.add('is-transitioning');
+      screen.inert = true;
       document.body.appendChild(overlay);
-      state.deathAnim = { el: overlay, timer: setTimeout(dismiss, duration) };
+      state.deathAnim = { el: overlay, screen, timer: setTimeout(dismiss, duration) };
+      overlay.focus({ preventScroll: true });
     }
 
     function renderDeathScreen(view, terminal, opts) {
@@ -2231,8 +2259,8 @@
         });
       } else {
         $('#death-summary').innerHTML = `
-          <p>${escapeHtml(lastContent)}</p>
-          <p>享年 <b>${year}</b> 岁（${escapeHtml(reason)}）</p>
+          <p class="death-age-summary">享年 <b>${year}</b> 岁（${escapeHtml(reason)}）</p>
+          <p class="death-last-event">${escapeHtml(lastContent)}</p>
           <p>${escapeHtml(attrText)}</p>
           <p>天赋：<b>${escapeHtml(talents)}</b></p>
           <p>经历事件 <b>${eventsPlayed}</b> 条 · 种子 ${escapeHtml(String(seed))}</p>`;
@@ -2245,7 +2273,11 @@
       if (window.GameAudio) window.GameAudio.sfx('back');
       show('death');
       removeDeathAnim();
-      if (options.animate) playDeathAnimation(!!state.lastDeathWin, year);
+      if (options.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        playDeathAnimation(!!state.lastDeathWin, year);
+      } else {
+        $('#screen-death h2')?.focus({ preventScroll: true });
+      }
     }
 
     async function endLife(options) {
@@ -2508,6 +2540,34 @@
       renderCurrent(false, historyFrom);
     }
 
+    async function handleExitWorldClick() {
+      const runtime = state.runtime;
+      const view = state.view;
+      if (!runtime || !view || view.finished || view.phase === 'ended' || state.commandPending || state.ending) return;
+      const button = $('#btn-exit-world');
+      state.commandPending = true;
+      if (button) button.disabled = true;
+      try {
+        if (isPluginRuntime(runtime)) {
+          if (!await commitPluginResult(runtime)) throw new Error('存档未确认');
+          leavePluginToHome();
+        } else {
+          const saved = await persistRun();
+          if (saved === false) throw new Error('存档未确认');
+          const flushed = checkpoint ? await checkpoint.flush() : await Store.flush?.();
+          if (flushed === false) throw new Error('存档未确认');
+          if (state.runtime !== runtime) return;
+          returnToHome();
+          paintResume();
+        }
+      } catch (error) {
+        showHostNotice('保存退出失败，请重试：' + runtimeErrorText(error));
+      } finally {
+        state.commandPending = false;
+        if (button) button.disabled = false;
+      }
+    }
+
     async function handleGiveUpClick() {
       const runtime = state.runtime;
       const view = state.view;
@@ -2557,6 +2617,10 @@
           Promise.resolve(checkpoint && checkpoint.critical ? checkpoint.critical('deferred-clear', () => Store.clearRun()) : Store.clearRun()).catch(() => {});
         }
       }
+      returnToHome();
+    }
+
+    function returnToHome() {
       removeDeathAnim();
       detachChoices();
       const oldRuntime = state.runtime;
@@ -2615,6 +2679,7 @@
       if (playSection && PlayScreenFactory) {
         playView = PlayScreenFactory(playSection, {
           onProceed: handleProceedClick,
+          onExit: handleExitWorldClick,
           onGiveUp: handleGiveUpClick,
         }, {
           year: 0,
@@ -2679,6 +2744,7 @@
 
       if (!playView) {
         $('#btn-proceed').addEventListener('click', handleProceedClick);
+        $('#btn-exit-world').addEventListener('click', handleExitWorldClick);
         $('#btn-giveup').addEventListener('click', handleGiveUpClick);
       }
       if (!deathView) {

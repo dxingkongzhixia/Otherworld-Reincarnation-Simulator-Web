@@ -163,7 +163,13 @@
       return timer;
     }
 
+    let cycleTimer;
     function show(id) {
+      if (cycleTimer !== undefined) {
+        window.clearTimeout(cycleTimer);
+        cycleTimer = undefined;
+        $('#screen-home').classList.remove('orbit-tracing');
+      }
       allScreens().forEach((s) => s.classList.toggle('active', s.id === 'screen-' + id));
       const app = document.getElementById('app');
       if (app) {
@@ -181,7 +187,16 @@
 
     /** 主菜单「进入转生」与通用返回按钮（data-back） */
     function bindNavigation() {
-      $('#btn-enter').addEventListener('click', () => show('world'));
+      $('#btn-enter').addEventListener('click', () => {
+        if (cycleTimer !== undefined) return;
+        if (new URLSearchParams(window.location.search).get('fast') === '1' ||
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          show('world');
+          return;
+        }
+        $('#screen-home').classList.add('orbit-tracing');
+        cycleTimer = window.setTimeout(() => show('world'), 660);
+      });
       document.querySelectorAll('[data-back]').forEach((b) => {
         b.addEventListener('click', () => show(b.dataset.back));
       });
@@ -191,6 +206,7 @@
     function init() {
       initAudio();
       bindNavigation();
+      if (window.IsekaiHomeCycle) window.IsekaiHomeCycle.mount($('#screen-home'));
     }
 
     return {

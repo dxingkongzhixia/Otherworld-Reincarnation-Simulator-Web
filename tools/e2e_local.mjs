@@ -60,7 +60,7 @@ try {
     args: ['--allow-file-access-from-files', '--no-sandbox', '--disable-gpu'],
   });
   const page = await browser.newPage();
-  await page.setViewport({ width: 480, height: 900, deviceScaleFactor: 1 });
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => {
@@ -93,6 +93,8 @@ try {
   await page.click('#btn-enter');
   await page.click(`.world-card[data-world="${world}"]`);
   await sleep(250);
+  assert.match(await page.$eval('#talent-status', (el) => el.innerText), /还可选 3 个/);
+  assert.ok(await page.$eval('#btn-talent-submit', (el) => el.getBoundingClientRect().bottom <= innerHeight));
   for (let i = 0; i < 3; i++) {
     const card = await page.$('#talent-list .talent-card:not(.selected)');
     if (!card) break;
@@ -101,12 +103,24 @@ try {
   }
   await page.click('#btn-talent-submit');
   await sleep(250);
+  assert.ok(await page.$eval('#btn-attrs-ok', (el) => el.getBoundingClientRect().bottom <= innerHeight));
   await page.click('#btn-roll');
   await sleep(100);
   await page.click('#btn-attrs-ok');
   await sleep(300);
   const startBalance = await page.evaluate(() => window.Meta.data.unExperience);
   assert.equal(startBalance, 100, 'entering the first life tops up a zero balance to 100 (PropertyController.enter_life)');
+
+  const playArt = await page.evaluate(() => {
+    const log = document.querySelector('#log');
+    const mask = log.querySelector('.simplebar-mask');
+    const bounds = log.getBoundingClientRect();
+    const clip = mask.getBoundingClientRect();
+    const art = (id) => getComputedStyle(document.getElementById(id)).backgroundImage;
+    return { framed: clip.top > bounds.top && clip.bottom < bounds.bottom, proceed: art('btn-proceed'), exit: art('btn-exit-world') };
+  });
+  if (world === 'xiuxian' || world === 'magic') assert.ok(playArt.framed, 'scroll mask must sit inside the frame');
+  assert.equal(playArt.exit, playArt.proceed, 'save and exit should use the same button art as proceed');
 
   const deadline = Date.now() + 90000;
   let clicks = 0;
@@ -136,6 +150,7 @@ try {
     const el = document.getElementById('death-reward');
     return el && /已入账/.test(el.textContent || '');
   }, { timeout: 15000 });
+  await page.waitForSelector('#death-anim', { hidden: true });
   const settled = await page.evaluate(async () => {
     const snap = await window.__localStore.loadSnapshot();
     const lives = await window.__localStore.listLives();
@@ -159,6 +174,12 @@ try {
   assert.equal(settled.lifeExpGain, settled.events, 'life history expGain records the same reward');
   assert.equal(settled.lifeEventsPlayed, settled.events);
   assert.equal(settled.activeRun, null);
+
+  await page.click('#btn-again');
+  await page.waitForSelector('#screen-home.active');
+  await page.click('#btn-strengthen');
+  await page.waitForSelector('#screen-strengthen.active');
+  assert.equal(await page.$eval('#st-level', (el) => Number(el.textContent)), 1);
 
   // The reward must make soul strengthening progress: hold/click absorbs 1 per call at Lv1;
   // reaching Lv2 grants one permanent attribute point and it can be allocated and saved.
@@ -229,7 +250,7 @@ try {
   assert.equal(result.backend, 'sqlite');
   assert.equal(result.formatVersion, 6);
   assert.equal(result.activeRun, null);
-  assert.ok(result.lives >= 1, 'life history missing from the v5 database');
+  assert.equal(result.lives, 1, 'returning to the gate must not record the same life twice');
   assert.equal(result.lifeWorld, world);
   assert.ok(result.awardRain, 'award rain missing from the v5 database');
   assert.equal(result.awardRain.status, 'pending');
@@ -237,6 +258,10 @@ try {
   assert.equal(result.legacyRun, null, 'v1 legacy run localStorage must not be written');
   assert.equal(result.v1SaveStatus, 404, 'removed v1 /api/save endpoint must be 404');
   assert.equal(result.v1RunStatus, 404, 'removed v1 /api/run endpoint must be 404');
+  await page.click('#btn-st-back');
+  await page.waitForSelector('#screen-home.active');
+  await page.click('#btn-enter');
+  await page.waitForSelector('#screen-world.active');
   assert.equal(errors.length, 0, errors.join(' | '));
 
   console.log(`events=${clicks} choices=${choices} lives=${result.lives} reward=${settled.events} soulLevel=${soul.after.level} powerAtt=${soul.after.powerAtt}`);

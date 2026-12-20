@@ -214,7 +214,7 @@ async function main() {
   const magicPayload = ctx.window.__WORLD_MAGIC__;
   const setupRuntime = new WR.LocalCoreRuntime({ worldKey: 'magic', payload: magicPayload, talents: [] });
   const setupWorld = await setupRuntime.ensureWorld();
-  assert.equal(setupWorld.events.size, 6188);
+  assert.equal(setupWorld.events.size, 6227);
   assert.equal(typeof setupRuntime.snapshotSync, 'function');
   assert.equal(setupRuntime.snapshotSync(), null, 'snapshotSync must be null before start');
   const setupResult = await setupRuntime.start({

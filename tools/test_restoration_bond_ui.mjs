@@ -98,7 +98,7 @@ try {
   assert.ok(talk.text.length > 0, 'refresh prefilled talk_text before showing');
   let panel = await panelState();
   assert.equal(panel.hidden, true, 'gift_panel hidden on OnEnable');
-  assert.equal(panel.title, '选择礼物拖到白洛竹身上', 'original gift panel prompt');
+  assert.match(panel.title, /点选礼物.*拖到/, 'gift prompt introduces both input paths');
   assert.equal(panel.count, '礼物次数：5/10', 'gift count is prefilled while hidden');
   assert.equal(panel.cards, 0, 'gift grid is built on open, not on entering the page');
 
@@ -144,7 +144,7 @@ try {
   await sleep(80);
   panel = await panelState();
   assert.equal(panel.hidden, false, 'GiftButton opens the gift panel');
-  assert.equal(panel.title, '选择礼物拖到白洛竹身上', 'gift panel title stays original');
+  assert.match(panel.title, /点选礼物.*拖到/, 'gift prompt stays visible after use');
   assert.equal(panel.count, '礼物次数：5/10', 'gift count shown in the panel');
   assert.equal(panel.cards, await page.evaluate(() => window.Meta.GIFTS.length), 'open_gift_panel rebuilds the grid');
   assert.equal(panel.locked, true, 'background scroll is locked while the panel is open');

@@ -145,36 +145,28 @@ try {
   await page.waitForFunction(() => !!document.querySelector('#log .simplebar-content-wrapper'), { timeout: 5000 });
   await sleep(150);
 
-  /* Mobile portrait keeps APK MsgChoice geometry (1440×2560 screenshot measurement):
-     centered in the row card with symmetric ~4.1% margins, each button ~35.3% card width,
-     center gap ~21.1% card width. */
+  /* The reading layout keeps choices with the story text and leaves room for touch targets. */
   const mobileChoiceAlign = await page.evaluate(() => {
     const row = document.querySelector('#log .event-row');
+    const content = row?.querySelector('.row-content');
     const choices = row && row.querySelector('.choices.in-row');
     const buttons = choices ? Array.from(choices.querySelectorAll('button')).slice(0, 2) : [];
-    if (!row || !choices || buttons.length < 2) return null;
-    const rr = row.getBoundingClientRect();
+    if (!content || !choices || buttons.length < 2) return null;
+    const cr = content.getBoundingClientRect();
     const ch = choices.getBoundingClientRect();
     const b0 = buttons[0].getBoundingClientRect();
     const b1 = buttons[1].getBoundingClientRect();
     return {
-      leftMargin: (ch.left - rr.left) / rr.width,
-      rightMargin: (rr.right - ch.right) / rr.width,
-      buttonWidth: b0.width / rr.width,
-      gap: (b1.left - b0.right) / rr.width,
-      symmetric: Math.abs((ch.left - rr.left) - (rr.right - ch.right)) <= 2,
+      aligned: Math.abs(ch.left - cr.left) <= 1.5 && Math.abs(ch.right - cr.right) <= 1.5,
+      buttonHeights: [b0.height, b1.height],
+      proceedVisible: getComputedStyle(document.getElementById('btn-proceed')).visibility !== 'hidden',
     };
   });
   assert.ok(mobileChoiceAlign, 'mobile choices should exist');
-  assert.ok(mobileChoiceAlign.symmetric,
-    'mobile choices should be centered in the row card per APK: ' + JSON.stringify(mobileChoiceAlign));
-  assert.ok(mobileChoiceAlign.leftMargin > 0.03 && mobileChoiceAlign.leftMargin < 0.055 &&
-    mobileChoiceAlign.rightMargin > 0.03 && mobileChoiceAlign.rightMargin < 0.055,
-    'mobile choice margins should be ~4.1% of row width per APK: ' + JSON.stringify(mobileChoiceAlign));
-  assert.ok(mobileChoiceAlign.buttonWidth > 0.33 && mobileChoiceAlign.buttonWidth < 0.38,
-    'mobile choice buttons should be ~35.3% of row width per APK: ' + JSON.stringify(mobileChoiceAlign));
-  assert.ok(mobileChoiceAlign.gap > 0.19 && mobileChoiceAlign.gap < 0.23,
-    'mobile choice gap should be ~21.1% of row width per APK: ' + JSON.stringify(mobileChoiceAlign));
+  assert.ok(mobileChoiceAlign.aligned, 'mobile choices should align with the event text');
+  assert.ok(mobileChoiceAlign.buttonHeights.every((height) => height >= 44),
+    'each choice needs a 44px touch target: ' + JSON.stringify(mobileChoiceAlign));
+  assert.equal(mobileChoiceAlign.proceedVisible, false, 'the continue button should yield to choices');
 
   /* Desktop wide layout: choices align with the row content column (compact gap),
      avoiding the awkward far-apart buttons of the portrait APK layout on wide cards. */
@@ -243,11 +235,19 @@ try {
     if (log) window.AppScrollbars.refresh(log);
   });
 
+  const choiceFrame = () => page.$eval('.event-row:has(.choices.in-row)', (el) => {
+    const style = getComputedStyle(el);
+    return [style.borderImageSource, style.borderImageSlice, style.borderImageWidth];
+  });
+  const frameBefore = await choiceFrame();
+  assert.match(frameBefore[0], /boxxiuxian\.png/);
+  assert.equal(frameBefore[1], '37 168 112 136 fill');
   const panelBefore = await page.$eval('.row-author-panel', (el) => el.hidden);
   assert.equal(panelBefore, true);
   const triangleBefore = await page.$eval('.author-toggle .row-triangle', (el) => getComputedStyle(el).transform);
   assert.equal(triangleBefore, 'none', 'closed triangle should point down');
   await page.click('.author-toggle');
+  assert.deepEqual(await choiceFrame(), frameBefore, 'expanding the author panel must preserve the frame slices');
   const panel = await page.$eval('.row-author-panel', (el) => ({ hidden: el.hidden, text: el.textContent }));
   assert.equal(panel.hidden, false);
   assert.ok(panel.text.includes('作者：' + choiceEvent.author), panel.text);
@@ -323,17 +323,26 @@ try {
   );
 
   const firstChoiceText = await page.$eval('#choices button', (b) => b.textContent);
+  await page.click('#btn-exit-world');
+  await page.waitForSelector('#screen-home.active');
+  await page.waitForSelector('#btn-resume', { visible: true });
+  await openResume(page);
+  assert.equal(await page.$eval('#choices button', (b) => b.textContent), firstChoiceText,
+    'saving and exiting must preserve the unanswered choice across reload');
   await page.click('#choices button');
   const answered = await waitFor(() => page.evaluate((picked) => {
     const oldRow = Array.from(document.querySelectorAll('#log .event-row'))
       .find((r) => r.querySelector('.row-chosen')?.textContent === picked);
     const rows = document.querySelectorAll('#log .event-row');
-    return oldRow && rows.length > 1
-      ? { chosen: oldRow.querySelector('.row-chosen').textContent, rows: rows.length }
-      : null;
+    if (!oldRow || rows.length <= 1) return null;
+    const chosen = oldRow.querySelector('.row-chosen');
+    const style = getComputedStyle(chosen);
+    return { chosen: chosen.textContent, background: style.backgroundColor, border: style.borderInlineStartWidth };
   }, firstChoiceText), 5000);
   assert.ok(answered, 'chosen option should be shown in-row and the next event appended');
   assert.equal(answered.chosen, firstChoiceText);
+  assert.equal(answered.background, 'rgba(0, 0, 0, 0)', 'picked text should sit directly on the event card');
+  assert.equal(answered.border, '0px', 'picked text should have no separate border');
 
   /* 2. end_view：死亡动画、分享、重生 */
   const endEvent = await pickEvent(page, (row, F) =>
@@ -342,16 +351,23 @@ try {
   assert.ok(endEvent, 'xiuxian should have a non-choice type=1 end event');
   await seedRun(page, endEvent);
   await openResume(page);
-  await page.click('#btn-proceed');
+  await page.click('#log');
   const dying = await waitFor(() => page.evaluate(() => {
     const screen = document.querySelector('.screen.active')?.id;
     const anim = document.getElementById('death-anim');
-    return screen === 'screen-death' && anim ? { cls: anim.className } : null;
+    return screen === 'screen-death' && anim ? {
+      cls: anim.className,
+      summaryVisibility: getComputedStyle(document.querySelector('#death-summary')).visibility,
+      focused: document.activeElement === anim,
+    } : null;
   }), 5000);
-  assert.ok(dying, 'natural end should show end screen and the death animation');
+  assert.ok(dying, 'tapping the log should advance a non-choice event and show the death animation');
   assert.match(dying.cls, /death-lose/);
-  await page.click('#death-anim');
-  assert.equal(await page.$('#death-anim'), null, 'clicking the death animation should skip it');
+  assert.equal(dying.summaryVisibility, 'hidden', 'settlement must not compete with the transition');
+  assert.equal(dying.focused, true, 'the transition must accept keyboard input');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.$('#death-anim'), null, 'Escape should skip the death animation');
+  assert.equal(await page.$eval('#screen-death h2', (el) => el === document.activeElement), true);
 
   const summary = await page.$eval('#death-summary', (el) => el.innerText);
   assert.ok(summary.includes('享年'), summary);
@@ -375,6 +391,14 @@ try {
   await page.waitForFunction(() => document.querySelector('.screen.active')?.id === 'screen-home', { timeout: 5000 });
   assert.equal(await page.$eval('.screen.active', (el) => el.id), 'screen-home');
   assert.equal(await page.$('#death-anim'), null, 'rebirth should clear the death animation');
+
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  await seedRun(page, endEvent);
+  await openResume(page);
+  await page.click('#btn-proceed');
+  await page.waitForSelector('#screen-death.active');
+  assert.equal(await page.$('#death-anim'), null, 'reduced motion should show settlement directly');
+  assert.equal(await page.$eval('#death-summary', (el) => getComputedStyle(el).visibility), 'visible');
   assert.equal(errors.length, 0, errors.join(' | '));
 
   console.log('RESTORATION PLAY UI TEST PASS');

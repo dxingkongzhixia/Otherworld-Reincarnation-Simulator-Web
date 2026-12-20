@@ -16,6 +16,7 @@
 | **服务器部署 / 运维** | [deploy/README.md](../deploy/README.md)、[server/README.md](../server/README.md)、[CI.md](../deploy/CI.md) |
 | **美术/UI 优化** | [HANDOVER-ART.md](HANDOVER-ART.md) → [UI-SPEC.md](UI-SPEC.md) |
 | **新增内容型新世界 / 事件 overlay** | [CONTENT-WORLDS.md](CONTENT-WORLDS.md)（world pack / overlay / 注册表 / 步骤） |
+| **魔幻剧情《钟停之后》 / 原版对照** | [剧情大纲与接入状态](MAGIC-WORLD-STORY-OUTLINE.md) → [原版剧情与人物](MAGIC-STORY-AND-CHARACTERS.md) → [通用事件模板](EVENT-AUTHORING-AND-RUNTIME-REVIEW.md) |
 | **改造引擎 / 机制钩子（E1）** | [ENGINE-MECHANICS.md](ENGINE-MECHANICS.md)（Mechanics 注册表 / 世界 `mechanics` / 钩子契约 / E2–E3 与扩展平台去向） |
 | **自定义属性 / 资源 / HUD（E2）** | [ENGINE-ATTRIBUTES.md](ENGINE-ATTRIBUTES.md)（世界包 attributes/resources/property/hud、事件通用字段、存档与页面适配） |
 | **机制脚本加载 / 版本与权限边界（E3）** | [ENGINE-SCRIPTS.md](ENGINE-SCRIPTS.md)（mechanics.script 白名单、加载器 API/错误码、应用/模拟器集成、可信脚本边界） |
@@ -36,7 +37,7 @@
 |---|---|---|
 | `../README.md` | 项目门面：是什么、怎么跑、快速命令 | 人工 |
 | `../AGENTS.md` | **项目规则**：目录职责、改动禁令、测试命令、已知偏差 | 人工 |
-| `HANDOVER.md` | **交接单**：最新交接在顶部（2026-12-19 ADR-0125 M5 完成）；下方旧会话记录为历史 | 人工（每轮结束更新顶部） |
+| `HANDOVER.md` | **交接单**：最新进度在顶部；下方旧会话记录为历史 | 人工（每轮结束更新顶部） |
 | `HANDOVER-V2.md` | v2 架构重构史（顶部有最新口径；§4 起为阶段记录） | 人工 |
 | `ENGINE-REMEDIATION-2026-12-18.md` | 引擎整改报告（ADR-0122）：性能热点、schema 一致性门禁、Rec 解析视图、运行态收口与验证结果 | 人工 |
 | `HANDOVER-ART.md` | 美术优化交接：分层、资源工具链、各屏可优化项、红线与门禁 | 人工 |

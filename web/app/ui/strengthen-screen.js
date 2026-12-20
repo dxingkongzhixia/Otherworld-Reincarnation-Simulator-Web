@@ -85,7 +85,7 @@
       onPointerLeave=${cancelPress}
       onPointerCancel=${cancelPress}
       onClick=${onClick}
-    >吸收经验（升级）</button>`;
+    >升级灵魂</button>`;
   }
 
   function StrengthenScreen(props) {
@@ -110,7 +110,7 @@
           <div class="st-figure" aria-hidden="true">
             <img src="assets/l159/BodyIm.png" alt="" />
           </div>
-          <div class="st-level-row meta-row">
+          <div class="st-level-row meta-row" aria-live="polite" aria-atomic="true">
             <span>等级</span><b id="st-level">${String(props.level == null ? 0 : props.level)}</b>
           </div>
           <div class="attr-list" id="st-attrs">

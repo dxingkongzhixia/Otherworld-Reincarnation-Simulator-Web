@@ -173,3 +173,35 @@ Pop-Location
   - 羁绊：`Title/UpBg`、`RoleIm/BaiLuoZhu`（SkeletonGraphic）与 `RoleShadow`、`RoleContent/BaiLuozhu_SR|SSR` 信息区、`LevelHeart/ProgressLevel1..3`（Level5/15/20 心形）、`UnderGround` 角色圆徽 `BaiLuozhu_SRGrode/BaiLuozhu_SSRGrode/LockRole`、`TalkBtn/GiftBtn`（图集裁切）。
 - 1.5.9 仍使用 Spine/SkeletonGraphic 作为主立绘，`bailuozu` / `bailuozhu_dian` 为图集贴图；本次没有移植新骨架与动画，继续使用网页已有的 0.1.0 `SpineView` 骨架，仅替换舞台背景、角色选择、信息卡、心形、聊天/送礼按钮与礼物图标。
 - 网页侧把选用/裁出的 1.5.9 贴图放在本地 `web/assets/l159/`（不入库，不改旧 manifest 资源），实际接线与取舍见 `docs/decisions/ADR-0134-apk-1.5.9-strengthen-and-bond-art.md`。
+## 9. 游玩事件卡：九宫格切片
+
+`sharedassets1.assets` 同时持有事件卡 prefab 和 Sprite。对照 prefab 的 `Image.m_Sprite` 和 `Image.m_Type`，下列四个组件均为 `Sliced`（值 `1`）：
+
+| 1.5.9 prefab | Sprite（path ID） | `Sprite.m_Border`（左、下、右、上，纹素） |
+|---|---|---|
+| `MsgClass_XiuXian` | `boxbgnobtn` (491) | 59.76、34.92、149.85、33.13 |
+| `MsgClass_Btn_XiuXian` | `BoxXiuxian_0` (635) | 136、112、168、37 |
+| `MsgClass` / `MsgClass_Btn` | `ConmitBg_0` (650) | 114、39、120、29 |
+
+0.1.0 `level0` 的修仙和魔幻 `MsgRow` / `MsgChoice` 也是 `Sliced`，对应尺寸和切片一致。都市的两个模板共用 `c_box`（左 243、下 31、右 234、上 22），1.5.9 的 `C_Box_0` 保留同一组边距。0.1.0 修仙卷轴外底 `xiuxian_content` 是 `Simple`（值 `0`），Sprite 无切片；不要把事件卡的规则套到卷轴上。
+
+网页使用现有原版 PNG 与 `border-image`；切片按纹素取整，边角尺寸随视口统一缩放，事件正文、分支和作者区域仍由 DOM 布局。已选的修仙分支保留分支专用外框。这里从 APK 确认的是资源选择与切片方式，网页不直接使用 Unity 的画布像素作为 CSS 像素。
+
+后续逐页还原以 1.5.9 为基准：先核对 prefab、Sprite、布局和可见状态，再核对事件数据及触发条件。已有页面的证据登记在 `RESTORATION-MATRIX.md`；只在 0.1.0 样本中看见的行为单独注明。优先走完整转生流程（主页 → 选世界 → 天赋 → 属性 → 游玩 → 结算），随后核对强化、羁绊和礼包。
+
+## 10. 局内界面：预制体、交互与版本差异
+
+1.5.9 的三套局内页是 `sharedassets1.assets` 中动态加载的预制体，不能用 `level1` 的菜单 Canvas 推断。以下尺寸为 Unity 参考画布单位：
+
+| 世界 | 根 GameObject path ID | 顶栏尺寸 | 属性格 / 间距 | EndView path ID |
+|---|---:|---|---|---:|
+| 修仙 `XiuxianPage` | 920 | 720×269 | 146×58 / 14×12 | 959 |
+| 魔幻 `FantasyWorld` | 818 | 720×256 | 150×60 / 12.5×12 | 757 |
+| 都市 `CityPage` | 770 | 720×220 | 157×64 / 2×16 | 850 |
+
+- 三套 `Title` 都是八个属性格，`GridLayoutGroup` 固定两行；每格包含 `Num` 与初始隐藏的 `Bubble`。没有独立年龄栏，也没有卡片底部的属性变化条。修仙 `Bubble` 引用 `lizi3`（Sprite 534）。
+- 修仙 `ScrollView`（968）两侧各留 46，宽 628，以 `xiuxian_content`（520）作底；内层 `Viewport`（936）再各留 33，宽 562，带 Mask。事件列表间距为 15。普通卡（946）与分支卡（842）都用左侧年龄和右侧正文，正文宽 442、字号 24、色值约 `#937047`。分支按钮 198×63；另有初始隐藏的 `Clicked_Text`（841，字号 22）。
+- 两种修仙卡共用 `dropdown`（Sprite 424，32×21），作者区初始隐藏；赞/踩各有普通态与选中态贴图（571/414、596/575）。修仙 `EndView` 整体初始隐藏；其内部返回按钮 291×80，分享按钮也初始隐藏。仅靠序列化初始状态不能定出分享按钮的显示时机。
+- `Clcik_bg`（678）位于底部，默认隐藏，文本为“点击屏幕开始转生”。`libil2cpp.so` 的 `PlayingUI.OnPointerClick`（RVA `0x129C93C`）检查 `_isTouch` 和 `_CdFlag` 后调用 `GetData`，并清除计时标志；`OnPointCdTime`（`0x12994F0`）比较 `0.5f`。0.1.0 样本里记录的 `0.4s` 属于早期 `PlayingController`，不能当作 1.5.9 的点击间隔。
+
+网页据此恢复三世界的两行属性栏、局内点按推进和 500ms 防连点；属性变化提示回到属性格，修仙卷轴和事件卡恢复原贴图层次。网页保留明确的“继续”按钮供键盘操作，桌面卷轴做可读性适配；气泡时长、作者控件贴图以及结束页的具体出场顺序仍需逐帧与 1.5.9 对照。
