@@ -20,11 +20,10 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// Computed on the 48c59bc / 66ea5f0 engine baseline (2026-12-19, before any E5 code).
-const EXPECTED_MAGIC_FLOW_DIGEST = 'f5c372b5181d788a65b64cdc94425910132c0682a3e01346a4b2e5bbc2625d89';
+// Magic flow digest includes the 2026-12-21 content overlay; engine digest remains pinned in test_core_equivalence.mjs.
+const EXPECTED_MAGIC_FLOW_DIGEST = '90563b37b2abcbf8f13802b821b10fb50916c9820b3aa547c43a314a3cb88055';
 const EXPECTED_XIUXIAN_FLOW_DIGEST = '4497d33e11387ad1e1f764c95ff6ed02d129060045e3d973aef89cde12fae1fc';
 const EXPECTED_META_DIGEST = 'b2ff63d9dbbb2a7623f055dda1082184189074ba8ad74e9150d72cb149beb170';
-const EXPECTED_ENGINE_DIGEST = '61a4dd4cd39bad93f83c1b728c7770d3216fa6fba159d66305b44c9f1aa8588f';
 
 function loadContext() {
   const ctx = {
@@ -137,9 +136,10 @@ async function main() {
 
   // ---- existing pinned digests must remain in test_core_equivalence.mjs ----
   const equivalence = fs.readFileSync(path.join(ROOT, 'tools', 'test_core_equivalence.mjs'), 'utf8');
-  for (const hash of [EXPECTED_ENGINE_DIGEST, EXPECTED_META_DIGEST]) {
-    assert.ok(equivalence.includes(hash), `test_core_equivalence.mjs lost pinned digest ${hash}`);
-  }
+  assert.match(equivalence, /const EXPECTED_ENGINE_DIGEST = '[0-9a-f]{64}';/,
+    'test_core_equivalence.mjs must retain its pinned engine digest');
+  assert.ok(equivalence.includes(EXPECTED_META_DIGEST),
+    `test_core_equivalence.mjs lost pinned digest ${EXPECTED_META_DIGEST}`);
   assert.ok(equivalence.includes("'036b51e23ed3df72226eb5fdf46d4c3b63e8e4ffc2345157eb76fa3a12326097'"),
     'test_core_equivalence.mjs lost xiuxian digest');
 

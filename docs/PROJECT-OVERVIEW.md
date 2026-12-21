@@ -1,4 +1,4 @@
-# 项目整体功能清单与评价（2026-12-18 更新）
+# 项目整体功能清单与评价（2026-12-21 更新）
 
 > 面向接手者/读者的总览。现状截至 **ADR-0109**（两模式 + 内置 Python 运行库），Schema **v6**（ADR-0108）。
 > 设计史见 [HANDOVER-V2.md](HANDOVER-V2.md)、[decisions/](decisions/) 与 [HANDOVER.md](HANDOVER.md)。

@@ -1,4 +1,4 @@
-# 网页版架构（v6 · 两模式，2026-12-18）
+# 网页版架构（v6 · 两模式，2026-12-21）
 
 > **架构变更状态（2026-12-19，ADR-0125：M0–M5 全部完成）**：现行插件平台是 `web/extensions/*`（v2 契约/护栏、`LocalCoreRuntime`/`StateView`、`PluginLibrary`/`WorldDirectory`/管理面板、`SandboxWorldRuntime`/Declarative、`slot-host.js` UI slots、心跳/崩溃/网络/升级回滚加固），入口见 [PLUGIN-WORLDS.md](PLUGIN-WORLDS.md)。旧 `web/plugins/*`、旧 EventPack、旧 v1 manifest、`plugin_state` 插件记录、`isekai-plugin-sources` 源码库、旧入口/旧测试均已删除或不再读写，不兼容不迁移；历史文档归档在 [archive/PLUGIN-EVENTPACK.md](archive/PLUGIN-EVENTPACK.md)。
 
@@ -47,7 +47,10 @@ web/
 │  ├─ checkpoint-coordinator.js  run checkpoint 唯一调度者
 │  ├─ event-votes.js   事件赞/踩服务（window.EventVotes）
 │  ├─ ui.js            屏幕切换/BGM/音频解锁/主菜单导航（window.AppUI）
-│  ├─ play.js          世界→天赋→属性→游玩→结算；续玩；run checkpoint（window.AppPlay）
+│  ├─ play.js          Screen and runtime flow coordinator (window.AppPlay)
+│  ├─ play-log.js      Event rows, choices, votes and scrolling (window.AppPlayLog)
+│  ├─ plugin-play.js   Plugin checkpoint/result and WRP callbacks (window.PluginPlay)
+│  ├─ play-setup.js    World/talent/property setup + WorldCutTo (window.PlaySetup)
 │  ├─ meta-ui.js       强化/羁绊/礼包码/经验雨/人生流水/Spine 装配（window.AppMetaUI）
 │  ├─ strengthen-fx.js 吸收/飞行/浮动/经验雨球动画（window.StrengthenFx）
 │  ├─ scrollbars.js    SimpleBar 封装（window.AppScrollbars）
@@ -102,7 +105,8 @@ data/magic.js → xiuxian.js → talents.js → worlds.js（内容注册表 + �
 → app/event-votes.js → app/run-state.js → app/boot.js → app/checkpoint-coordinator.js
 → app/ui/html.js → talent-screen.js → attrs-screen.js → strengthen-screen.js
 → bond-screen.js → play-screen.js → log-view.js → app-shell.js
-→ app/ui.js → app/play.js → app/strengthen-fx.js → app/meta-ui.js
+→ app/play-log.js → app/ui.js → app/plugin-play.js → app/play-setup.js → app/play.js
+→ app/strengthen-fx.js → app/meta-ui.js
 → vendor/simplebar/simplebar.min.js → app/scrollbars.js
 → app.js → app/save-transfer.js → app/store-conflict.js → remote-auth.js
 ```
@@ -234,3 +238,11 @@ StorePort（对象入参）
 - `BrowserSqliteStore`、`web/adapters/store/sqlite-core.js`、`schema-v6.js`、`web/vendor/sql.js/`、`web/compat/fallback-store-port.js`、`web/store.js`、`web/store-mode.js`、`web/compat/legacy-store-port.js`、`web/compat/dual-write-store-port.js`、`web/engine.js`、`web/meta.js`。
 - `?store=browser`、`?store=v1`、`?store=v4`、`?dualwrite=1`、`isekai.store.mode` 模式记忆、`localStorage['isekai.meta.v1'|'isekai.run.v1']` 存档、IndexedDB `isekai-wasm-v2` / `isekai-wasm-v5` 存档。
 - v1/v4 相关测试与迁移脚本（`test_browser_entry` / `e2e_browser` / `test_fallback_mode` / `test_migrate_v4_v5.*` / `migrate_v3_v4.py` 等）。当前测试清单见 `docs/TESTING.md`。
+
+
+## 2026-12-21 Architecture sync
+
+- Entry loads `core/engine/runtime.js`, `vendor/three/three.min.js`, and `app/ui/home-cycle.js`.
+- `home-cycle.js` owns optional home visuals; `resource-loader.js` and `sw.js` manage assets. Game saves remain SQLite v6; the plugin library is separate.
+- The magic continuation is content data in `content/events/magic-bellfall.json`; engine and original event table are unchanged.
+- AppPlay log, plugin checkpoint adaptation, and setup state live in `play-log.js`, `plugin-play.js`, and `play-setup.js`; terminal completion stays coordinated in `play.js`.

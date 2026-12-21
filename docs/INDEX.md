@@ -43,6 +43,7 @@
 | `HANDOVER-ART.md` | 美术优化交接：分层、资源工具链、各屏可优化项、红线与门禁 | 人工 |
 | `INDEX.md` | 本文件，导航 | 人工 |
 | `PROJECT-OVERVIEW.md` | 整体功能清单与评价（总览） | 人工 |
+| `APP-PLAY-MODULARIZATION-PLAN.md` | AppPlay P1-P3 extraction and P4 assessment | Maintained |
 | `ARCHITECTURE.md` | **网页版现行架构**：两模式、目录职责、加载顺序、引擎/元进度、Preact 边界、v6 存储链路、插件、hosted | 人工 |
 | `SAVE-FORMAT.md` | **存档格式**：原版三文件实证 + 网页 v6 Schema、`save_state.data_json`、local RPC / hosted API、迁移 | 人工 |
 | `CONTENT-WORLDS.md` | 内容型新世界：World Pack manifest、Overlay、id 保留段、构建/模拟/浏览器测试 | 人工 |

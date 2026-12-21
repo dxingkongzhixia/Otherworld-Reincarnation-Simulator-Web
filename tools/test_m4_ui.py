@@ -123,21 +123,29 @@ def main():
     check('style gates art mode', 'html.ui-art-ready' in css)
     check('resource-loader probes UI art flag', 'installUiArtFlag' in read('web/resource-loader.js'))
     check('resource-loader sets ui-art-ready', "classList.add('ui-art-ready')" in read('web/resource-loader.js'))
-    for sel in ['#screen-attrs #btn-roll', '#screen-attrs #btn-attrs-back', '#btn-upgrade', '#btn-st-reset', '.death-actions #btn-share', '.death-actions #btn-again', '#btn-gift-send']:
-        # hidden-text/art button rules must be prefixed by html.ui-art-ready
-        prefixed = ('html.ui-art-ready ' + sel + ' {') in css
-        check('art rule scoped: ' + sel, prefixed)
+    art_rules = [
+        ('#screen-attrs #btn-roll', 'html.ui-art-ready #screen-attrs #btn-roll {'),
+        ('#screen-attrs #btn-attrs-back', 'html.ui-art-ready #screen-attrs .play-footer :is(#btn-attrs-ok, #btn-attrs-back) {'),
+        ('#btn-upgrade', 'html.ui-art-ready #btn-upgrade {'),
+        ('#btn-st-reset', 'html.ui-art-ready #btn-st-reset {'),
+        ('.death-actions #btn-share', 'html.ui-art-ready .death-actions #btn-share {'),
+        ('.death-actions #btn-again', 'html.ui-art-ready .death-actions #btn-again {'),
+        ('#btn-gift-send', 'html.ui-art-ready #screen-giftcode #btn-gift-send {'),
+    ]
+    for sel, rule in art_rules:
+        check('art rule scoped: ' + sel, rule in css)
 
     play_js = read('web/app/play.js')
-    check('WorldCutTo transition wired (rAF exact geometry / smoothstep)',
-          'playWorldCutTo' in play_js and 'WORLD_CUT_HOLD_MS' in play_js and
-          'WORLD_CUT_GEOM' in play_js and 'diskH: 1021.5' in play_js and
-          'cloudLeftDelta: -1938' in play_js and 'cloudRightDelta: 2187' in play_js and
-          'requestAnimationFrame' in play_js and 'world-cut-to' in css and
-          'world-cut-disk-spin' not in css and 'world-cut-left-out' not in css)
+    play_setup_js = read('web/app/play-setup.js')
+    check('WorldCutTo transition wired in PlaySetup (rAF exact geometry / smoothstep)',
+          'playWorldCutTo' in play_js and 'playWorldCutTo' in play_setup_js and
+          'WORLD_CUT_HOLD_MS' in play_setup_js and 'WORLD_CUT_GEOM' in play_setup_js and
+          'diskH: 1021.5' in play_setup_js and 'cloudLeftDelta: -1938' in play_setup_js and
+          'cloudRightDelta: 2187' in play_setup_js and 'requestAnimationFrame' in play_setup_js and
+          'world-cut-to' in css and 'world-cut-disk-spin' not in css and 'world-cut-left-out' not in css)
     check('original uGUI Text Outline components mapped to 4-way CSS text-shadow',
-          'ADR-0100' in css and 'rgba(139, 113, 79, 1)' in css and 'rgba(64, 62, 62, 1)' in css and
-          '.057em' in css and 'rgba(0, 0, 0, .9)' in css and 'rgba(0, 0, 0, .8)' in css and
+          'ADR-0100' in css and 'rgba(64, 62, 62, 1)' in css and
+          '.057em' in css and '.037em .039em' in css and 'rgba(0, 0, 0, .9)' in css and
           '.bond-heart-tip' in css and 'transition: color .2s ease' not in css)
     check('award_exp_flow segmented credit wired (wait 1s / 5 steps / remainder)',
           'tickAwardFlow' in read('web/core/meta/meta-core.js') and
@@ -211,10 +219,22 @@ def main():
           'handleProceedClick' in play_js and 'setProceedDisabled' in play_js and
           'data-scrollbar-enhance="life-log"' in play_ui_js and 'id="log"' in play_ui_js and
           'death-summary' in play_ui_js)
-    check('LogView component uses Preact hooks/htm with play.js fallback in SimpleBar content',
+    play_log_js = read('web/app/play-log.js')
+    check('LogView component uses Preact hooks/htm with extracted PlayLog in SimpleBar content',
           'Preact.render(' in log_ui_js and 'createLogView' in log_ui_js and 'useState' in log_ui_js and
-          'logView' in play_js and 'ensureLogView' in play_js and 'makeLogRow' in play_js and
-          'handleLogChoice' in play_js and 'row-choice-slot' in log_ui_js and 'choices in-row' in log_ui_js)
+          'AppPlayLog' in play_log_js and 'ensureView' in play_log_js and 'makeRow' in play_log_js and
+          'playLog' in play_js and 'handleLogChoice' in play_js and 'row-choice-slot' in log_ui_js and 'choices in-row' in log_ui_js)
+    plugin_play_js = read('web/app/plugin-play.js')
+    check('PluginPlay owns plugin checkpoint and callback adaptation',
+          'window.PluginPlay' in plugin_play_js and 'handleCheckpoint' in plugin_play_js and
+          'clearRunForGiveUp' in plugin_play_js and 'pluginPlay.callbacks' in play_js and
+          'pluginPlay.handleCheckpoint' in play_js and 'persistPluginRun' not in play_js)
+    play_setup_js = read('web/app/play-setup.js')
+    check('PlaySetup owns talent and property transitions',
+          'window.PlaySetup' in play_setup_js and 'rollShownTalents' in play_setup_js and
+          'randomPropertyPoints' in play_setup_js and 'attrBonuses' in play_setup_js and
+          'playSetup.enterProperty' in play_js and 'playSetup.changeProperty' in play_js and
+          'playSetup.rollShownTalents' in play_js)
     check('AppShell components cover home/world/advice/loading/modals and mount before app init',
           'mountInto(' in shell_ui_js and 'HomeScreen' in shell_ui_js and 'WorldScreen' in shell_ui_js and
           'AdviceScreen' in shell_ui_js and 'LoadingScreen' in shell_ui_js and
