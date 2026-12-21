@@ -206,7 +206,8 @@ assert.match(html, /点选礼物.*拖到/, 'gift panel prompt');
 assert.ok(/>×<\/button>/.test(html), 'gift close button uses the original × label');
 const playJs = fs.readFileSync(path.join(ROOT, 'web', 'app', 'play.js'), 'utf8');
 assert.ok(/function pickRandomWorld/.test(playJs), 'play.js missing pickRandomWorld');
-assert.ok(/'magic' : 'xiuxian'/.test(playJs), 'pick_random maps Random.Range(0,2) to magic/xiuxian');
+const setupJs = fs.readFileSync(path.join(ROOT, 'web', 'app', 'play-setup.js'), 'utf8');
+assert.ok(/'magic' : 'xiuxian'/.test(setupJs), 'PlaySetup maps Random.Range(0,2) to magic/xiuxian');
 const metaUi = fs.readFileSync(path.join(ROOT, 'web', 'app', 'meta-ui.js'), 'utf8');
 assert.ok(/talkFor\(bondRole, role\.level, weekday, dayOffset\)/.test(metaUi), 'meta-ui talkFor call');
 assert.ok(/setBondTalkText\(role, new Date\(\)\.getDay\(\), talkCycle\)/.test(metaUi),

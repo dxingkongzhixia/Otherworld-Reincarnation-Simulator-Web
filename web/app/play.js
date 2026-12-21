@@ -28,6 +28,9 @@
   const DeathScreenFactory = (window.IsekaiUI && window.IsekaiUI.createDeathScreen) || null;
   // ADR-0096 / Phase P4b：事件日志行卡与行内选项组件；缺失时保留手写 DOM 回退。
   const LogViewFactory = (window.IsekaiUI && window.IsekaiUI.createLogView) || null;
+  const PlayLogFactory = window.AppPlayLog;
+  const PluginPlayFactory = window.PluginPlay;
+  const PlaySetupFactory = window.PlaySetup;
 
   const PROPERTY_START_POINT = 20;   // PropertyController.START_POINT (const)
   const PROPERTY_HOLD_MS = 600;      // ButtonLongPress.holdTime ctor = 0.6f
@@ -39,8 +42,6 @@
   const PLUGIN_ADVANCE_DELAY_MS = 400;
   const PLAY_FAST = /[?&]fast=1(?:&|$)/.test((window.location && window.location.search) || '');
   // PlayingController.trim_rows_soon: active rows >= 40, scroll near bottom, remove up to 20.
-  const ROW_TRIM_THRESHOLD = 40;
-  const ROW_TRIM_COUNT = 20;
   const WORLD_ART_WAIT_MS = 8000;
 
   // 游玩页的背景/HUD/卷轴贴图只在 play 屏显示时才由 CSS 请求。选世界后先预热，
@@ -71,20 +72,6 @@
   // smoothstep(3t^2-2t^3)，CanvasGroup alpha=1-t 线性淡出，magic 旋转 Disk -360°，
   // xiuxian 左右云层向外滑出（参考分辨率 1080×1920，CanvasScaler Expand）。
   // ADR-0099：改为 rAF 逐帧复现原版坐标/曲线；?fast=1 仅测试钩子跳过过渡层。
-  const WORLD_CUT_HOLD_MS = 120;
-  const WORLD_CUT_TOTAL_MS = { magic: 1000, xiuxian: 1150 };
-  const WORLD_CUT_GEOM = {
-    refW: 1080,
-    refH: 1920,
-    diskW: 1044,          // add_image sizeDelta (0x37704c=1044, 0x377108=1021.5)
-    diskH: 1021.5,
-    cloudW: 5476.5,       // 0x3770c0
-    cloudH: 1920,
-    cloudLeftX: -1368,    // Left.anchoredPosition.x 初值
-    cloudLeftDelta: -1938, // 0x37710c
-    cloudRightX: 1125,    // 0x376f98
-    cloudRightDelta: 2187, // 0x377090
-  };
   // ADR-0113 E2：属性页/HUD 按世界声明读取；未声明时回退原版四维分配与八维 HUD。
   const LEGACY_PROPERTY_SLOTS = [
     { key: 'powerAtt', attr: 'str', metaKey: 'powerAtt', label: '力量' },
@@ -108,7 +95,6 @@
     const $ = ui.$;
     const escapeHtml = ui.escapeHtml;
     const show = ui.show;
-    let choicesEl = null;
     let talentView = null;
     let attrsView = null;
     let playView = null;
@@ -117,13 +103,8 @@
     let hudChangeSeq = 0;
     let hudChanges = {};
     let deathShareStatus = '';
-    let logView = null;
-    let logRows = [];
-    let logRowSeq = 0;
-    let logCurrentKey = null;
-    let logChoices = null;
-    let worldCutState = null;
-    let selectionSeq = 0;
+
+
     let lifeSeq = 0;
     let pluginNotifyTimer = 0;
     let pluginRetryAction = null;
@@ -137,13 +118,35 @@
       getTalents: () => TALENTS,
     }) : null;
 
-    function isPluginRuntime(runtime) {
-      return !!(runtime && runtime.kind === 'sandbox');
+    if (!PlayLogFactory) throw new Error("play-log.js must load before AppPlay.create()");
+    const playLog = PlayLogFactory.create({
+      state, $, escapeHtml, eventVotes: window.EventVotes, logViewFactory: LogViewFactory,
+      getWorld: () => state.world,
+      getWorldKey: () => state.worldKey || '',
+      onChoose: handleLogChoice,
+    });
+
+    if (!PluginPlayFactory) throw new Error("plugin-play.js must load before AppPlay.create()");
+    const pluginPlay = PluginPlayFactory.create({ state, store: Store, checkpoint, appRunState: AppRunState, runtimeErrorText });
+    const isPluginRuntime = pluginPlay.isPluginRuntime;
+    const pluginSummaryFor = pluginPlay.summaryFor;
+    const commitPluginResult = pluginPlay.commitResult;
+    const clearPluginRunForGiveUp = pluginPlay.clearRunForGiveUp;
+
+    if (!PlaySetupFactory) throw new Error("play-setup.js must load before AppPlay.create()");
+    const playSetup = PlaySetupFactory.create({
+      state, talents: TALENTS, rollTalents, worldRuntime: WorldRuntime,
+      legacyPropertySlots: LEGACY_PROPERTY_SLOTS, legacyPropertySlotKeys: LEGACY_PROPERTY_SLOT_KEYS,
+      propertyStartPoint: PROPERTY_START_POINT, talentRollCount: TALENT_ROLL_COUNT, talentMaxChoice: TALENT_MAX_CHOICE, fast: PLAY_FAST,
+    });
+
+    function runtimeErrorText(error) {
+      return (error && (error.code || error.message)) || String(error);
     }
 
     function pluginErrorText(error) {
-      if (!error) return '未知错误';
-      return (error.code ? error.code + '：' : '') + (error.message || String(error));
+      if (!error) return '\u672a\u77e5\u9519\u8bef';
+      return (error.code ? error.code + '\uff1a' : '') + (error.message || String(error));
     }
 
     function showHostNotice(text) {
@@ -241,80 +244,6 @@
       title.textContent = name + year;
     }
 
-    function pluginSummaryFor(runtime, view, explicit) {
-      const prev = state.pluginSummary || null;
-      if (explicit !== undefined && explicit !== null) {
-        return AppRunState && AppRunState.normalizeCheckpointSummary
-          ? AppRunState.normalizeCheckpointSummary(explicit, view, prev)
-          : explicit;
-      }
-      if (AppRunState && AppRunState.checkpointSummaryFromView) {
-        return AppRunState.checkpointSummaryFromView(view || state.view, prev);
-      }
-      const v = view || state.view || {};
-      return { year: Math.max(0, Math.trunc(Number(v.year) || 0)), eventsPlayed: Math.max(0, Math.trunc(Number(v.eventsPlayed) || 0)), reason: String(v.reason || '').slice(0, 200) };
-    }
-
-    function buildPluginActiveRun(runtime, snapshot, summary, previousSummary) {
-      if (!runtime || !AppRunState || !AppRunState.buildPluginRun) return null;
-      const info = runtime.readyInfo || {};
-      return AppRunState.buildPluginRun({
-        worldId: runtime.worldId, pluginId: runtime.pluginId, pluginVersion: runtime.pluginVersion,
-        runtimeVersion: info.runtimeVersion || '1.0.0',
-        snapshotVersion: Number.isInteger(info.saveSchemaVersion) ? info.saveSchemaVersion : 0,
-        snapshot, summary, previousSummary: previousSummary || state.pluginSummary,
-        seed: Number.isFinite(Number(state.pluginSeed)) ? Number(state.pluginSeed) : 0,
-        view: state.view,
-      });
-    }
-
-    function persistPluginRun(runtime, snapshot, summary) {
-      if (!isPluginRuntime(runtime) || runtime.disposed) return Promise.resolve(false);
-      const run = buildPluginActiveRun(runtime, snapshot, summary);
-      if (!run) return Promise.resolve(false);
-      state.runSave = run;
-      if (!Store) return Promise.resolve(false);
-      let commit;
-      if (checkpoint && typeof checkpoint.markRun === 'function') {
-        checkpoint.markRun(run, 'plugin-run');
-        commit = typeof checkpoint.flush === 'function' ? checkpoint.flush() : Promise.resolve(true);
-      } else if (typeof Store.saveRun === 'function') {
-        commit = Promise.resolve(Store.saveRun(run)).then(() => (Store.flush ? Store.flush() : true));
-      } else {
-        return Promise.resolve(false);
-      }
-      return Promise.resolve(commit).then((res) => res !== false).catch((error) => {
-        if (window.console && console.warn) console.warn('[app] plugin checkpoint failed:', runtimeErrorText(error));
-        return false;
-      });
-    }
-
-    async function snapshotFromPluginResult(runtime, result) {
-      if (result && result.snapshot && typeof result.snapshot === 'object') return result.snapshot;
-      return runtime.serialize();
-    }
-
-    /**
-     * Commit the latest snapshot for a plugin standard result. Ended views are never
-     * checkpointed: the life record clears activeRun atomically.
-     */
-    async function commitPluginResult(runtime, result) {
-      if (!isPluginRuntime(runtime)) return true;
-      const view = (result && result.view) || state.view;
-      if (view && (view.finished || view.phase === 'ended')) return true;
-      try {
-        const snapshot = await snapshotFromPluginResult(runtime, result);
-        const summary = pluginSummaryFor(runtime, view, result && result.summary);
-        state.pluginSummary = summary;
-        return await persistPluginRun(runtime, snapshot, summary);
-      } catch (error) {
-        if (window.console && console.warn) console.warn('[app] plugin snapshot failed:', runtimeErrorText(error));
-        return false;
-      }
-    }
-
-    /* ---------------- 插件世界（ADR-0125 M3：SandboxWorldRuntime + WRP） ---------------- */
-
     function renderPluginHostView(runtime) {
       if (!isPluginRuntime(runtime) || state.runtime !== runtime) return;
       if (runtime.uiMode !== 'host') { updatePluginStageTitle(runtime, state.view); return; }
@@ -322,14 +251,14 @@
       clearLog();
       renderHistory(0);
       renderHud();
-      renderCurrent(false, nextLogSeq());
-      scrollLogToBottom();
+      renderCurrent(false, playLog.nextSeq());
+      playLog.scrollToBottom();
     }
 
     function handlePluginUpdate(runtime, payload) {
       if (!isPluginRuntime(runtime) || state.runtime !== runtime || !payload) return;
       if (payload.summary !== undefined) {
-        try { state.pluginSummary = pluginSummaryFor(runtime, state.view, payload.summary); } catch (e) { /* ignore malformed summary */ }
+        try { state.pluginSummary = pluginSummaryFor(state.view, payload.summary); } catch (e) { /* ignore malformed summary */ }
       }
       if (payload.snapshot !== undefined) state.pluginSnapshot = payload.snapshot;
       if (payload.view !== undefined) {
@@ -341,25 +270,13 @@
     }
 
     async function handlePluginCheckpoint(runtime, payload) {
-      if (!isPluginRuntime(runtime) || state.runtime !== runtime) {
-        const err = new Error('checkpoint belongs to a stale plugin runtime');
-        err.code = 'CHECKPOINT_REJECTED'; err.retryable = true;
-        throw err;
-      }
-      const summary = pluginSummaryFor(runtime, state.view, payload.summary);
-      state.pluginSummary = summary;
-      const ok = await persistPluginRun(runtime, payload.snapshot, summary);
-      if (!ok) {
-        const err = new Error('checkpoint was not persisted by the host');
-        err.code = 'CHECKPOINT_REJECTED'; err.retryable = true;
-        throw err;
-      }
+      const saved = await pluginPlay.handleCheckpoint(runtime, payload, () => state.runtime === runtime);
       if (runtime.uiMode === 'custom') {
         const status = document.getElementById('plugin-stage-status');
-        if (status) status.textContent = '存档已确认';
+        if (status) status.textContent = '\u5b58\u6863\u5df2\u786e\u8ba4';
       }
       paintResume();
-      return { saved: true };
+      return saved;
     }
 
     async function handlePluginFinish(runtime, summary) {
@@ -409,14 +326,6 @@
       return { recorded: true };
     }
 
-    async function clearPluginRunForGiveUp() {
-      const clear = async () => { if (Store && typeof Store.clearRun === 'function') await Store.clearRun(); };
-      if (checkpoint && typeof checkpoint.critical === 'function') await checkpoint.critical('plugin-give-up', clear);
-      else await clear();
-      state.runSave = null;
-      state.pluginSummary = null;
-    }
-
     async function handlePluginExit(runtime, info) {
       if (!isPluginRuntime(runtime) || state.runtime !== runtime) return { ignored: true };
       const reason = info && info.reason;
@@ -436,20 +345,17 @@
     }
 
     function makePluginCallbacks(box) {
-      return {
+      return pluginPlay.callbacks({
         onUpdate: (payload) => handlePluginUpdate(box.runtime, payload),
         onCheckpoint: (payload) => handlePluginCheckpoint(box.runtime, payload),
         onFinish: (summary) => handlePluginFinish(box.runtime, summary),
         onExit: (info) => handlePluginExit(box.runtime, info),
         confirmGiveUp: (info) => hostConfirmGiveUp(info && info.message),
-        onGiveUpClear: () => clearPluginRunForGiveUp(),
         onNotification: (text) => showHostNotice(text),
         onError: (error) => {
-          // Non-fatal protocol errors stay on runtime.errors. A heartbeat crash needs
-          // a visible host-owned error with a retry path; the saved run is preserved.
           if (error && error.code === 'RUNTIME_CRASHED') showPluginError(error, box.retry);
         },
-      };
+      });
     }
 
     /**
@@ -526,7 +432,7 @@
         state.lastDeathWin = false;
         state.ending = false;
         state.nextAdvanceAt = 0;
-        state.pluginSummary = pluginSummaryFor(runtime, result.view, result.summary);
+        state.pluginSummary = pluginSummaryFor(result.view, result.summary);
         if (!restoreRun && info.worldMode === 'declarative' && result.view && result.view.phase === 'setup') {
           state.pendingPluginRuntime = runtime;
           state.pendingPluginSetup = true;
@@ -554,8 +460,8 @@
           clearLog();
           renderHistory(0);
           renderHud();
-          renderCurrent(false, nextLogSeq());
-          scrollLogToBottom();
+          renderCurrent(false, playLog.nextSeq());
+          playLog.scrollToBottom();
         }
         if (!restoreRun) {
           const saved = await commitPluginResult(runtime, result);
@@ -648,10 +554,6 @@
       }
     }
 
-    function runtimeErrorText(error) {
-      return (error && (error.code || error.message)) || String(error);
-    }
-
     function applyRuntimeResult(runtime, result) {
       if (!result || !result.view || !runtime) return false;
       if (state.runtime && state.runtime !== runtime) return false;
@@ -678,57 +580,8 @@
     }
 
 
-    function currentViewLog() {
-      return (state.view && Array.isArray(state.view.log)) ? state.view.log : [];
-    }
-
-    /** Absolute history index for the next event (StateView.log seq is the absolute history index). */
-    function nextLogSeq() {
-      const log = currentViewLog();
-      if (!log.length) return 0;
-      const last = log[log.length - 1];
-      const seq = Number(last.seq);
-      return Number.isFinite(seq) ? seq + 1 : log.length;
-    }
-
-    /** StateView.log → legacy renderer row shape (keeps existing row/vote helpers untouched). */
-    function viewLogEntries() {
-      return currentViewLog().map((entry) => ({
-        seq: entry.seq,
-        id: entry.eventId,
-        year: entry.year,
-        content: entry.content == null ? '' : entry.content,
-        delta: entry.delta == null ? '' : entry.delta,
-        current: !!entry.current,
-      }));
-    }
-
-    function currentViewEntry() {
-      const entries = viewLogEntries();
-      if (!entries.length) return null;
-      const hit = entries.find((entry) => entry.current);
-      return hit || entries[entries.length - 1];
-    }
-
-    function worldProperty() {
-      const w = state.world;
-      if (w && w.property && Array.isArray(w.property.slots) && w.property.slots.length) {
-        return { points: Number(w.property.points) || 0, slots: w.property.slots };
-      }
-      return { points: PROPERTY_START_POINT, slots: LEGACY_PROPERTY_SLOTS };
-    }
-
-    function propertySlots() { return worldProperty().slots; }
-
-    function attrInitialFor(attrKey) {
-      const defs = (state.world && state.world.attributes) || [];
-      const def = defs.find((a) => a.key === attrKey);
-      return def ? (Number(def.initial) || 0) : 0;
-    }
-
-    function slotInitial(slot) {
-      return attrInitialFor(slot.attr || slot.key);
-    }
+    const worldProperty = playSetup.worldProperty;
+    const propertySlots = playSetup.propertySlots;
 
     function hudListsFromView(view) {
       const attrItems = (view && view.attrs) || [];
@@ -776,101 +629,16 @@
       return nowMs() >= (Number(state.nextAdvanceAt) || 0);
     }
 
-    function logScroller() {
-      const log = $('#log');
-      if (!log) return null;
-      const bar = log.__simpleBar;
-      if (bar && typeof bar.getScrollElement === 'function') return bar.getScrollElement();
-      return log;
-    }
-
-    function logNearBottom() {
-      const scroller = logScroller();
-      if (!scroller) return true;
-      const gap = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
-      return gap <= Math.max(64, scroller.clientHeight * 0.1);
-    }
-
-    function scrollLogToBottom() {
-      const log = $('#log');
-      if (!log) return;
-      if (window.AppScrollbars) window.AppScrollbars.scrollToBottom(log);
-      else log.scrollTop = log.scrollHeight;
-      if (window.AppScrollbars) window.AppScrollbars.refresh(log);
-    }
-
-    function appendToLog(node) {
-      const log = $('#log');
-      if (!log) return;
-      if (window.AppScrollbars) window.AppScrollbars.append(log, node);
-      else log.appendChild(node);
-    }
-
-    function ensureLogView() {
-      if (!LogViewFactory) return null;
-      const log = $('#log');
-      if (!log) return null;
-      const content = (window.AppScrollbars && window.AppScrollbars.contentElement)
-        ? window.AppScrollbars.contentElement(log) : log;
-      if (!content) return null;
-      if (logView && logView.root === content && content.isConnected) return logView;
-      if (logView) {
-        try { logView.unmount(); } catch (e) { /* root replaced */ }
-        logView = null;
-      }
-      logView = LogViewFactory(content, { onChoose: handleLogChoice });
-      return logView;
-    }
-
-    function renderLog() {
-      if (!LogViewFactory) return false;
-      const view = ensureLogView();
-      if (!view) return false;
-      view.update({ rows: logRows, currentKey: logCurrentKey, choices: logChoices });
-      if (window.AppScrollbars) {
-        const log = $('#log');
-        if (log) window.AppScrollbars.refresh(log);
-      }
-      return true;
-    }
-
-    function makeLogRow(h) {
-      const rec = state.world && state.world.get ? state.world.get(String(h.id)) : null;
-      const delta = h.delta || '';
-      const authorName = rec && rec.author ? String(rec.author).trim() : '';
-      return {
-        key: 'r' + (++logRowSeq),
-        eventId: String(h.id),
-        worldKey: state.worldKey || '',
-        year: h.year !== undefined && h.year !== null ? h.year : null,
-        content: h.content == null ? '' : String(h.content),
-        author: authorName,
-        authorName,
-        baseLike: rec ? Math.max(0, Math.trunc(Number(rec.like) || 0)) : 0,
-        baseDislike: rec ? Math.max(0, Math.trunc(Number(rec.dislike) || 0)) : 0,
-        delta: delta || '',
-        chosen: '',
-      };
-    }
-
     async function handleLogChoice(rowKey, yes, text) {
       const runtime = state.runtime;
       if (!runtime || !state.view || state.view.finished || state.commandPending) return;
-      const row = logRows.find((r) => r.key === rowKey) || null;
-      if (row) row.chosen = text;
-      logChoices = null;
-      const chosenDom = document.querySelector('#log .event-row.is-current .row-chosen');
-      if (chosenDom) {
-        chosenDom.textContent = text || '';
-        chosenDom.hidden = false;
-      }
-      const from = nextLogSeq();
+      const from = playLog.nextSeq();
       state.commandPending = true;
       let result;
       try {
         result = await runtime.dispatch({ type: 'choose', yes: !!yes });
       } catch (error) {
-        if (isPluginRuntime(runtime)) showHostNotice('选择失败：' + runtimeErrorText(error));
+        if (isPluginRuntime(runtime)) showHostNotice('\u9009\u62e9\u5931\u8d25\uff1a' + runtimeErrorText(error));
         else if (window.console && console.error) console.error('[app] choose failed:', runtimeErrorText(error));
         return;
       } finally {
@@ -881,356 +649,59 @@
       renderCurrent(false, from);
       if (isPluginRuntime(runtime)) {
         const saved = await commitPluginResult(runtime, result);
-        if (!saved) showHostNotice('选择已生效，但存档尚未确认');
+        if (!saved) showHostNotice('\u9009\u62e9\u5df2\u751f\u6548\uff0c\u4f46\u5b58\u6863\u5c1a\u672a\u786e\u8ba4');
         paintResume();
       }
     }
 
     function clearLog() {
       hudChanges = {};
-      detachChoices();
-      if (LogViewFactory) {
-        logRows = [];
-        logCurrentKey = null;
-        logChoices = null;
-        state.lastRow = null;
-        renderLog();
-        return;
-      }
-      const log = $('#log');
-      if (!log) return;
-      if (window.AppScrollbars) window.AppScrollbars.clear(log);
-      else log.innerHTML = '';
-      state.lastRow = null;
+      playLog.reset();
     }
 
-    function choicesBox() {
-      if (!choicesEl) {
-        choicesEl = document.getElementById('choices') || document.createElement('div');
-        choicesEl.id = 'choices';
-        choicesEl.className = 'choices';
-      }
-      return choicesEl;
-    }
-
-    function detachChoices() {
-      if (LogViewFactory) {
-        logChoices = null;
-        if (logView) {
-          logView.update({ choices: null });
-          if (window.AppScrollbars) {
-            const log = $('#log');
-            if (log) window.AppScrollbars.refresh(log);
-          }
-        }
-        return null;
-      }
-      const el = choicesBox();
-      if (el.parentNode) el.parentNode.removeChild(el);
-      el.innerHTML = '';
-      return el;
-    }
-
-    function eventRows() {
-      return Array.from(document.querySelectorAll('#log .event-row'));
-    }
-
-    function markCurrentRow(entry) {
-      const cur = entry || currentViewEntry();
-      if (LogViewFactory) {
-        let row = null;
-        if (cur) {
-          for (let i = logRows.length - 1; i >= 0; i--) {
-            if (logRows[i].eventId === String(cur.id)) { row = logRows[i]; break; }
-          }
-        }
-        if (!row) row = logRows[logRows.length - 1] || null;
-        logCurrentKey = row ? row.key : null;
-        state.lastRow = row;
-        renderLog();
-        return row;
-      }
-      const rows = eventRows();
-      rows.forEach((row) => row.classList.remove('is-current'));
-      let row = null;
-      if (cur) {
-        for (let i = rows.length - 1; i >= 0; i--) {
-          if (rows[i].dataset.eventId === String(cur.id)) { row = rows[i]; break; }
-        }
-      }
-      if (!row) row = rows[rows.length - 1] || null;
-      if (row) row.classList.add('is-current');
-      state.lastRow = row;
-      return row;
-    }
-
-    function trimRowsSoon() {
-      const cur = currentViewEntry();
-      const currentId = cur ? String(cur.id) : null;
-      if (LogViewFactory) {
-        if (logRows.length < ROW_TRIM_THRESHOLD) return;
-        if (!logNearBottom()) return;
-        let trimmed = 0;
-        while (logRows.length > 1 && trimmed < ROW_TRIM_COUNT) {
-          if (currentId !== null && logRows[0].eventId === currentId) break;
-          logRows.shift();
-          trimmed += 1;
-        }
-        if (trimmed) renderLog();
-        return;
-      }
-      const rows = eventRows();
-      if (rows.length < ROW_TRIM_THRESHOLD) return;
-      if (!logNearBottom()) return;
-      for (let i = 0; i < ROW_TRIM_COUNT && rows.length > 1; i++) {
-        const row = rows[0];
-        if (currentId !== null && row.dataset.eventId === currentId) break;
-        row.remove();
-        rows.shift();
-      }
-    }
-
-    function authorPanelText(rec) {
-      // PlayingController.create_author_panel: "作者：" + (author or "佚名")
-      // + "    赞 " + like + "    踩 " + dislike
-      return '作者：' + (rec.author || '佚名') +
-        '    赞 ' + rec.like + '    踩 ' + rec.dislike;
-    }
-
-    function appendEventRow(h) {
-      if (LogViewFactory) {
-        const row = makeLogRow(h);
-        logRows.push(row);
-        state.lastRow = row;
-        renderLog();
-        scrollLogToBottom();
-        return row;
-      }
-      const card = document.createElement('article');
-      card.className = 'entry event-row fresh';
-      card.dataset.eventId = String(h.id);
-
-      const age = document.createElement('div');
-      age.className = 'row-age';
-      age.innerHTML = h.year !== undefined && h.year !== null
-        ? `<span class="age">${escapeHtml(String(h.year))}岁：</span>` : '';
-
-      const body = document.createElement('div');
-      body.className = 'row-body';
-
-      const content = document.createElement('div');
-      content.className = 'row-content';
-      content.textContent = h.content == null ? '' : String(h.content);
-      body.appendChild(content);
-
-      if (h.delta) {
-        const delta = document.createElement('div');
-        delta.className = 'entry delta';
-        delta.textContent = h.delta;
-        body.appendChild(delta);
-      }
-
-      const slot = document.createElement('div');
-      slot.className = 'row-choice-slot';
-      body.appendChild(slot);
-
-      const chosen = document.createElement('div');
-      chosen.className = 'row-chosen';
-      chosen.hidden = true;
-      body.appendChild(chosen);
-
-      const rec = state.world && state.world.get ? state.world.get(String(h.id)) : null;
-      let authorBar = null;
-      if (rec && rec.author && String(rec.author).trim()) {
-        authorBar = document.createElement('div');
-        authorBar.className = 'row-author-bar';
-        const toggle = document.createElement('button');
-        toggle.type = 'button';
-        toggle.className = 'author-toggle';
-        toggle.setAttribute('aria-expanded', 'false');
-        toggle.setAttribute('aria-label', '作者信息');
-        toggle.title = '作者信息';
-        const triangle = document.createElement('span');
-        triangle.className = 'row-triangle';
-        triangle.setAttribute('aria-hidden', 'true');
-        toggle.appendChild(triangle);
-        const panel = document.createElement('div');
-        panel.className = 'row-author-panel';
-        panel.hidden = true;
-
-        const worldKey = state.worldKey || '';
-        const eventId = String(h.id);
-        const svc = window.EventVotes;
-        const baseLike = Math.max(0, Math.trunc(Number(rec.like) || 0));
-        const baseDislike = Math.max(0, Math.trunc(Number(rec.dislike) || 0));
-
-        const nameSpan = document.createElement('span');
-        nameSpan.className = 'author-name';
-        nameSpan.textContent = '作者：' + (String(rec.author).trim() || '佚名');
-        const gap = () => {
-          const s = document.createElement('span');
-          s.className = 'author-gap';
-          s.setAttribute('aria-hidden', 'true');
-          s.textContent = '    ';
-          return s;
-        };
-        const makeVoteButton = (kind, label, title) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'event-vote ' + (kind === 'like' ? 'vote-like' : 'vote-dislike');
-          btn.dataset.vote = kind;
-          btn.title = title;
-          btn.appendChild(document.createTextNode(label + ' '));
-          const count = document.createElement('span');
-          count.className = 'vote-count';
-          btn.appendChild(count);
-          return { btn, count };
-        };
-        const like = makeVoteButton('like', '赞', '点赞');
-        const dislike = makeVoteButton('dislike', '踩', '点踩');
-        const syncVotes = (stats) => {
-          const st = stats || { likeDelta: 0, dislikeDelta: 0, myVote: 0 };
-          const myVote = st.myVote === 1 || st.myVote === -1 ? st.myVote : 0;
-          like.count.textContent = String(baseLike + Math.max(0, Math.trunc(Number(st.likeDelta) || 0)));
-          dislike.count.textContent = String(baseDislike + Math.max(0, Math.trunc(Number(st.dislikeDelta) || 0)));
-          like.btn.classList.toggle('is-active', myVote === 1);
-          dislike.btn.classList.toggle('is-active', myVote === -1);
-          like.btn.setAttribute('aria-pressed', myVote === 1 ? 'true' : 'false');
-          dislike.btn.setAttribute('aria-pressed', myVote === -1 ? 'true' : 'false');
-        };
-        const castVote = (kind, ev) => {
-          if (ev) ev.stopPropagation();
-          if (svc && svc.toggle) {
-            svc.toggle(worldKey, eventId, kind).catch((error) => {
-              if (typeof console !== 'undefined' && console.warn) console.warn('[event-vote] failed:', error && (error.message || error));
-            });
-          }
-        };
-        like.btn.addEventListener('click', (ev) => castVote('like', ev));
-        dislike.btn.addEventListener('click', (ev) => castVote('dislike', ev));
-        if (svc && svc.get) {
-          syncVotes(svc.get(worldKey, eventId));
-          if (svc.subscribe) {
-            const unsubscribe = svc.subscribe(worldKey, eventId, (stats) => {
-              if (!like.btn.isConnected && !dislike.btn.isConnected) {
-                if (unsubscribe) unsubscribe();
-                return;
-              }
-              syncVotes(stats);
-            });
-          }
-          if (svc.ensure) svc.ensure(worldKey, eventId);
-        } else {
-          syncVotes(null);
-        }
-        panel.appendChild(nameSpan);
-        panel.appendChild(gap());
-        panel.appendChild(like.btn);
-        panel.appendChild(gap());
-        panel.appendChild(dislike.btn);
-
-        toggle.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          panel.hidden = !panel.hidden;
-          toggle.setAttribute('aria-expanded', String(!panel.hidden));
-        });
-        authorBar.appendChild(toggle);
-        authorBar.appendChild(panel);
-      }
-
-      card.appendChild(age);
-      card.appendChild(body);
-      if (authorBar) card.appendChild(authorBar);
-      appendToLog(card);
-      state.lastRow = card;
-      scrollLogToBottom();
-      return card;
-    }
-
-    function talentPool() {
-      return TALENTS[state.worldKey] || [];
-    }
-
-    function rootIdForWorld(key) {
-      // 内容世界默认根来自 world pack（defaultRootId）；内置世界缺省回退原版常量：
-      //   XIUXIAN = 2000001 (0x1E8481), MAGIC = 1000001 (0x0F4241)
-      const Content = window.IsekaiContent;
-      if (Content && Content.defaultRootId) {
-        const id = Content.defaultRootId(key);
-        if (id) return id;
-      }
-      if (key === 'xiuxian') return 2000001;
-      if (key === 'magic') return 1000001;
-      const roots = state.world && WorldRuntime ? WorldRuntime.playableRoots(state.world) : [];
-      return roots.length ? Number(roots[0].root.id) : 0;
-    }
-
-    /* ---------------- 世界选择 ---------------- */
+    const rootIdForWorld = playSetup.rootIdForWorld;
+    const talentPool = playSetup.talentPool;
 
     function selectWorld(key) {
       return selectWorldNow(key);
     }
 
     function selectWorldNow(key) {
-      const directory = window.IsekaiWorldDirectory;
-      const dentry = directory && typeof directory.get === 'function' ? directory.get(key) : null;
-      if (dentry && dentry.kind === 'plugin') {
-        if (!dentry.playable || !dentry.available) return Promise.resolve(false);
-        selectionSeq += 1; // cancel any in-flight core-world ensureWorld
-        return launchPluginWorld(dentry);
-      }
-      if (dentry && dentry.kind === 'core' && dentry.playable === false) return Promise.resolve(false);
-      const entry = WORLD_DATA[key] || null;
-      const Content = window.IsekaiContent;
-      const payload = entry ? entry.payload() : (Content && Content.payload ? Content.payload(key) : null);
-      if (!payload) return Promise.resolve(false);
-      if (!LocalCoreRuntime) return Promise.resolve(false);
-      lifeSeq += 1; // cancel any in-flight plugin launch
-      if (isPluginRuntime(state.runtime)) {
-        disposeActivePluginRuntime();
-        state.runtime = null;
-        state.view = null;
-        state.terminal = null;
-        state.session = null;
-        state.ending = false;
-        state.commandPending = false;
-      }
-      const seq = ++selectionSeq;
-      const runtime = new LocalCoreRuntime({ worldKey: key, payload });
-      return runtime.ensureWorld().then((world) => {
-        if (seq !== selectionSeq) { runtime.dispose(); return false; }
-        state.runtime = runtime;
-        state.worldKey = key;
-        state.world = world;
-        preloadWorldArt(key);
-        state.worldPayload = payload;
-        state.session = null;
-        state.view = null;
-        state.terminal = null;
-        state.rootId = rootIdForWorld(key);
-        beginTalentSelection();
-        return true;
-      }).catch((error) => {
-        if (window.console && console.error) {
-          console.error('[app] mechanics load failed:', (error && (error.code || error.message)) || error);
-        }
-        return false;
+      return playSetup.selectWorld(key, {
+        directory: window.IsekaiWorldDirectory,
+        content: window.IsekaiContent,
+        worldData: WORLD_DATA,
+        createRuntime: (worldKey, payload) => new LocalCoreRuntime({ worldKey, payload }),
+        onPlugin: (entry, cancelPendingCore) => {
+          cancelPendingCore();
+          lifeSeq += 1;
+          return launchPluginWorld(entry);
+        },
+        onCoreBeforeStart: () => {
+          lifeSeq += 1;
+          if (isPluginRuntime(state.runtime)) {
+            disposeActivePluginRuntime();
+            state.runtime = null;
+            state.view = null;
+            state.terminal = null;
+            state.session = null;
+            state.ending = false;
+            state.commandPending = false;
+          }
+        },
+        onCoreSelected: ({ key: worldKey }) => {
+          preloadWorldArt(worldKey);
+          beginTalentSelection();
+        },
+        onError: (error) => {
+          if (window.console && console.error) console.error('[app] mechanics load failed:', runtimeErrorText(error));
+        },
       });
     }
 
     /** WorldSelectController.pick_random（VA 0xA9C7F4）：从可随机内容世界里等概率选择 */
     function pickRandomWorld() {
-      const Content = window.IsekaiContent;
-      let key = '';
-      const directory = window.IsekaiWorldDirectory;
-      if (directory && typeof directory.randomCandidates === 'function') {
-        const cands = directory.randomCandidates();
-        if (cands.length) key = cands[Math.floor(Math.random() * cands.length)].id;
-      } else if (Content && Content.randomCandidates) {
-        const cands = Content.randomCandidates();
-        if (cands.length) key = cands[Math.floor(Math.random() * cands.length)].id;
-      }
-      if (!key) key = Math.floor(Math.random() * 2) === 0 ? 'magic' : 'xiuxian';
+      const key = playSetup.pickRandomWorld(window.IsekaiWorldDirectory, window.IsekaiContent);
       return selectWorld(key);
     }
 
@@ -1260,78 +731,41 @@
     /* ---------------- 天赋选择（TalentRepository/TalentController） ---------------- */
 
     function beginTalentSelection() {
-      state.needsRoll = true;
-      state.shownTalents = [];
-      state.chosenTalents = [];
-      state.allMode = false;
+      playSetup.beginTalentSelection();
       show('talents');
       rollShownTalents();
     }
 
     function rollShownTalents() {
-      const pendingSetupTalents = state.pendingPluginSetup && state.view && state.view.setup && state.view.setup.talents;
-      const pool = pendingSetupTalents && Array.isArray(pendingSetupTalents.shown) ? pendingSetupTalents.shown :
-        (state.pendingPluginSetup && state.world && Array.isArray(state.world.talents) ? state.world.talents : talentPool());
-      state.shownTalents = rollTalents(pool, TALENT_ROLL_COUNT);
-      state.chosenTalents = [];
-      state.allMode = false;
-      state.needsRoll = false;
+      playSetup.rollShownTalents();
       renderTalents();
     }
 
-    function canSubmitTalents() {
-      // TalentController.can_submit:
-      //   all_mode -> chosen.Count > 0
-      //   shown.Count < 10 -> true (pool 不够 10 条时避免死锁)
-      //   else -> chosen.Count == 3
-      if (state.allMode) return state.chosenTalents.length > 0;
-      if (state.shownTalents.length < TALENT_ROLL_COUNT) return true;
-      return state.chosenTalents.length === TALENT_MAX_CHOICE;
-    }
+    const canSubmitTalents = playSetup.canSubmitTalents;
 
     function isTalentChosen(t) {
       return state.chosenTalents.some((x) => Number(x.id) === Number(t.id));
     }
 
     function toggleTalent(t) {
-      // TalentController.toggle:
-      //   all_mode 时先清空 chosen/all_mode；
-      //   chosen 已包含 -> Remove；
-      //   否则 chosen.Count <= 2 时 Add（最多 3 个）。
-      if (state.allMode) {
-        state.chosenTalents = [];
-        state.allMode = false;
-      }
-      const idx = state.chosenTalents.findIndex((x) => Number(x.id) === Number(t.id));
-      if (idx >= 0) state.chosenTalents.splice(idx, 1);
-      else if (state.chosenTalents.length <= TALENT_MAX_CHOICE - 1) {
-        const original = (state.shownTalents || []).find((x) => Number(x.id) === Number(t.id));
-        state.chosenTalents.push(original || t);
-      }
+      playSetup.toggleTalent(t);
       renderTalents();
     }
 
     function selectAllTalents() {
-      // TalentController.select_all: chosen = shown, all_mode = 1, 然后立即 submit。
-      if (!state.shownTalents.length) return;
-      state.chosenTalents = state.shownTalents.slice();
-      state.allMode = true;
+      if (!playSetup.selectAllTalents()) return;
       renderTalents();
       submitTalents();
     }
 
     function submitTalents() {
-      if (!canSubmitTalents()) return false;
-      state.needsRoll = false;
+      if (!playSetup.submitTalents()) return false;
       enterProperty();
       return true;
     }
 
     function talentBackToStart() {
-      // TalentController.back_to_start -> GameStates.Start (主菜单)
-      state.chosenTalents = [];
-      state.allMode = false;
-      state.needsRoll = true;
+      playSetup.resetTalentSelectionForBack();
       show('home');
     }
 
@@ -1428,15 +862,7 @@
     /* ---------------- 属性分配（PropertyController） ---------------- */
 
     function enterProperty() {
-      const d = Meta.data || {};
-      const slots = propertySlots();
-      state.propBase = {};
-      state.propAdd = {};
-      for (const slot of slots) {
-        state.propBase[slot.key] = slot.metaKey ? (Number(d[slot.metaKey]) || 0) : 0;
-        state.propAdd[slot.key] = 0;
-      }
-      state.available = worldProperty().points;
+      playSetup.enterProperty(Meta.data || {});
       if (!attrsView) {
         const list = $('#attr-list');
         if (list) list.dataset.built = '';
@@ -1446,19 +872,7 @@
       show('attrs');
     }
 
-    function propertyRows(base, add) {
-      const b = base || {};
-      const a = add || {};
-      return propertySlots().map((slot) => ({
-        key: slot.key,
-        attr: slot.attr || slot.key,
-        label: slot.label,
-        generic: LEGACY_PROPERTY_SLOT_KEYS.indexOf(slot.key) < 0,
-        value: slotInitial(slot) + (Number(b[slot.key]) || 0) + (Number(a[slot.key]) || 0),
-        minusDisabled: (Number(a[slot.key]) || 0) < 1,
-        plusDisabled: (Number(state.available) || 0) < 1,
-      }));
-    }
+    const propertyRows = playSetup.propertyRows;
 
     function ensurePropertyRows() {
       if (attrsView) return; // Preact 组件负责渲染属性行
@@ -1514,35 +928,11 @@
     }
 
     function changeProperty(key, delta) {
-      if (!(key in state.propAdd)) return;
-      if (delta >= 1) {
-        if (state.available < 1) return;
-        state.available -= 1;
-        state.propAdd[key] += 1;
-      } else if (delta < 0) {
-        if (state.propAdd[key] < 1) return;
-        state.propAdd[key] -= 1;
-        state.available += 1;
-      } else {
-        return;
-      }
-      renderProperty();
+      if (playSetup.changeProperty(key, delta)) renderProperty();
     }
 
     function randomPropertyPoints() {
-      // PropertyController.random_points：依次 Random.Range(0, remaining) 给前 n-1 行，
-      // 剩余全部给最后一行；默认四行时与原版 3 次随机 + 家境拿剩余完全一致。
-      const slots = propertySlots();
-      let remaining = slots.reduce((total, slot) => total + state.propAdd[slot.key], state.available);
-      if (remaining < 1 || !slots.length) return;
-      for (let i = 0; i < slots.length - 1; i++) {
-        const r = Math.floor(Math.random() * remaining);
-        remaining -= r;
-        state.propAdd[slots[i].key] = r;
-      }
-      state.propAdd[slots[slots.length - 1].key] = remaining;
-      state.available = 0;
-      renderProperty();
+      if (playSetup.randomPropertyPoints()) renderProperty();
     }
 
     function renderProperty() {
@@ -1622,140 +1012,17 @@
     }
 
     function backToTalent() {
-      // PropertyController.back_to_talent: clear_choice + needs_roll=1 -> Talent 页重抽。
-      state.chosenTalents = [];
-      state.allMode = false;
-      state.needsRoll = true;
+      playSetup.resetTalentSelectionForBack();
       show('talents');
       rollShownTalents();
     }
 
-    /**
-     * WorldCutTo.play(world, callback)（VA 0xA8C258）的网页等价物（ADR-0099）：
-     * 原版在进入 Playing 前立即调用 callback（切到游玩页），同时创建全屏黑底过渡层，
-     * hold 0.12s 后按 world 播放 1.0s 旋转 Disk（魔幻，-360°*smooth）/1.15s 左右云层滑出（修仙），
-     * 整层 CanvasGroup.alpha = 1-t 线性淡出并销毁。CanvasScaler 为 1080×1920 Expand
-     * （scale=min(vw/1080,vh/1920)），坐标/尺寸已按参考单位换算为视口像素。
-     * 原版过渡期间 blocksRaycasts=true；网页保留 pointer-events:none 以免阻塞自动化/快速点击。
-     */
-    function cancelWorldCutTo() {
-      const st = worldCutState;
-      worldCutState = null;
-      if (!st) return;
-      if (st.holdTimer) { window.clearTimeout(st.holdTimer); st.holdTimer = 0; }
-      if (st.raf && st.cancelRaf) st.cancelRaf(st.raf);
-      st.raf = 0;
-      if (st.el && st.el.parentNode) st.el.parentNode.removeChild(st.el);
-    }
-
-    function playWorldCutTo(worldKey) {
-      if (PLAY_FAST || typeof document === 'undefined' || !document.body) return;
-      const Content = window.IsekaiContent;
-      const cut = Content && Content.worldCut
-        ? Content.worldCut(worldKey)
-        : (worldKey === 'xiuxian' ? 'xiuxian' : (worldKey === 'magic' ? 'magic' : 'none'));
-      if (cut === 'none') return;
-      cancelWorldCutTo();
-      const old = document.getElementById('world-cut-to');
-      if (old && old.parentNode) old.parentNode.removeChild(old);
-      const isXiuxian = cut === 'xiuxian';
-      const totalMs = isXiuxian ? WORLD_CUT_TOTAL_MS.xiuxian : WORLD_CUT_TOTAL_MS.magic;
-      const geom = WORLD_CUT_GEOM;
-      const el = document.createElement('div');
-      el.id = 'world-cut-to';
-      el.className = 'world-cut-to ' + (isXiuxian ? 'is-xiuxian' : 'is-magic');
-      el.setAttribute('aria-hidden', 'true');
-      el.style.setProperty('--wct-total', totalMs + 'ms');
-      el.innerHTML = isXiuxian
-        ? '<div class="wct-black"></div><div class="wct-cloud wct-left"></div><div class="wct-cloud wct-right"></div>'
-        : '<div class="wct-black"></div><div class="wct-disk"></div>';
-      document.body.appendChild(el);
-      const state = {
-        el, isXiuxian, totalMs, total: totalMs / 1000, holdTimer: 0, raf: 0, startedAt: 0,
-        lastT: 0, lastSmooth: 0, done: false, scale: 0,
-        cancelRaf: window.cancelAnimationFrame
-          ? (id) => window.cancelAnimationFrame(id)
-          : (id) => window.clearTimeout(id),
-        requestFrame: window.requestAnimationFrame
-          ? (cb) => window.requestAnimationFrame(cb)
-          : (cb) => window.setTimeout(cb, 16),
-      };
-      const apply = (progress) => {
-        const t = Math.max(0, Math.min(1, Number(progress) || 0));
-        const smooth = 3 * t * t - 2 * t * t * t;
-        const vw = window.innerWidth || document.documentElement.clientWidth || geom.refW;
-        const vh = window.innerHeight || document.documentElement.clientHeight || geom.refH;
-        // CanvasScaler: ScaleWithScreenSize + ScreenMatchMode.Expand → min(w/1080, h/1920)
-        const scale = Math.min(vw / geom.refW, vh / geom.refH);
-        state.scale = scale;
-        state.lastT = t;
-        state.lastSmooth = smooth;
-        el.style.opacity = String(1 - t);
-        if (!isXiuxian) {
-          const disk = el.querySelector('.wct-disk');
-          if (disk) {
-            disk.style.width = (geom.diskW * scale) + 'px';
-            disk.style.height = (geom.diskH * scale) + 'px';
-            disk.style.transform = 'translate(-50%, -50%) rotate(' + (-360 * smooth) + 'deg)';
-          }
-        } else {
-          const left = el.querySelector('.wct-cloud.wct-left');
-          const right = el.querySelector('.wct-cloud.wct-right');
-          if (left) {
-            left.style.width = (geom.cloudW * scale) + 'px';
-            left.style.height = (geom.cloudH * scale) + 'px';
-            const lx = geom.cloudLeftX + geom.cloudLeftDelta * smooth;
-            left.style.transform = 'translate(-50%, -50%) translateX(' + (lx * scale) + 'px)';
-          }
-          if (right) {
-            right.style.width = (geom.cloudW * scale) + 'px';
-            right.style.height = (geom.cloudH * scale) + 'px';
-            const rx = geom.cloudRightX + geom.cloudRightDelta * smooth;
-            right.style.transform = 'translate(-50%, -50%) translateX(' + (rx * scale) + 'px)';
-          }
-        }
-      };
-      state.apply = apply;
-      apply(0);
-      el._wctState = state;
-      worldCutState = state;
-      state.holdTimer = window.setTimeout(() => {
-        state.holdTimer = 0;
-        if (worldCutState !== state) return;
-        el.classList.add('wct-run');
-        state.startedAt = nowMs();
-        const step = () => {
-          if (worldCutState !== state) return;
-          const elapsed = Math.max(0, (nowMs() - state.startedAt) / 1000);
-          const t = Math.min(1, elapsed / state.total);
-          apply(t);
-          if (t >= 1) {
-            el.style.opacity = '0';
-            state.done = true;
-            state.raf = 0;
-            if (el.parentNode) el.parentNode.removeChild(el);
-            if (worldCutState === state) worldCutState = null;
-            return;
-          }
-          state.raf = state.requestFrame(step);
-        };
-        state.raf = state.requestFrame(step);
-      }, WORLD_CUT_HOLD_MS);
-    }
+    const playWorldCutTo = playSetup.playWorldCutTo;
 
     async function enterLifeFromProperty() {
       if (Number(state.available) > 0) return;
-      const base = state.propBase || {};
-      const add = state.propAdd || {};
       const pendingPlugin = state.pendingPluginSetup && isPluginRuntime(state.pendingPluginRuntime) ? state.pendingPluginRuntime : null;
-      if (!pendingPlugin && !LocalCoreRuntime) return;
-      // Session 已按世界属性声明写入 initial；属性页分配的槽位再叠加到对应属性上（经运行时 start 注入）。
-      const attrBonuses = {};
-      for (const slot of propertySlots()) {
-        const attr = slot.attr || slot.key;
-        const bonus = (Number(base[slot.key]) || 0) + (Number(add[slot.key]) || 0);
-        attrBonuses[attr] = (attrBonuses[attr] || 0) + bonus;
-      }
+      const attrBonuses = playSetup.attrBonuses();
       const talentIds = state.chosenTalents.map((t) => Number(t.id));
       // 羁绊天赋 89–93：friendship_store.apply_talents 在开局前并进本局天赋 id 列表
       for (const id of Meta.bondTalentIds()) if (talentIds.indexOf(Number(id)) < 0) talentIds.push(Number(id));
@@ -1796,13 +1063,13 @@
         state.runtimeKind = 'sandbox';
         state.terminal = result.terminal || null;
         state.view = result.view;
-        state.pluginSummary = pluginSummaryFor(runtime, result.view, result.summary);
+        state.pluginSummary = pluginSummaryFor(result.view, result.summary);
         show('play');
         clearLog();
         renderHistory(0);
         renderHud();
-        renderCurrent(false, nextLogSeq());
-        scrollLogToBottom();
+        renderCurrent(false, playLog.nextSeq());
+        playLog.scrollToBottom();
         const saved = await commitPluginResult(runtime, result);
         if (!saved) showHostNotice('自动保存尚未确认，请检查存档服务');
         paintResume();
@@ -1829,7 +1096,7 @@
       renderCurrent(true, 0);
       await waitForWorldArt(state.worldKey);
       show('play');
-      scrollLogToBottom();
+      playLog.scrollToBottom();
       // PropertyController.enter_life 在 PlayerMod/PlayerDataStore 初始化后调用
       // WorldCutTo.play(world, () => GameFlow.SetState(5))；网页 show('play') 等价 State=5。
       playWorldCutTo(state.worldKey);
@@ -1885,46 +1152,32 @@
 
     function renderHistory(from) {
       const startSeq = Number(from) || 0;
-      const entries = viewLogEntries().filter((h) => {
-        const seq = Number(h.seq);
+      const entries = playLog.entries(state.view).filter((entry) => {
+        const seq = Number(entry.seq);
         return !Number.isFinite(seq) || seq >= startSeq;
       });
-      if (LogViewFactory) {
-        if (!entries.length) return;
-        for (const h of entries) {
-          const row = makeLogRow(h);
-          logRows.push(row);
-          state.lastRow = row;
-        }
-        renderLog();
-        scrollLogToBottom();
-        return;
-      }
-      entries.forEach((h) => {
-        appendEventRow(h);
-      });
+      playLog.appendEntries(entries);
     }
 
     function renderCurrent(initial, historyFrom) {
       const view = state.view;
       if (!view) return;
       renderHud();
-      detachChoices();
-      const curEntry = currentViewEntry();
+      playLog.clearChoices();
+      const currentEntry = playLog.currentEntry(view);
       if (historyFrom === undefined) {
-        const last = state.lastRow;
+        const last = playLog.getLastRow();
         const lastEventId = last && (last.dataset ? last.dataset.eventId : String(last.eventId));
-        if (curEntry && (!last || lastEventId !== String(curEntry.id))) appendEventRow(curEntry);
+        if (currentEntry && (!last || lastEventId !== String(currentEntry.id))) playLog.append(currentEntry);
       } else {
         renderHistory(historyFrom);
       }
-      const row = markCurrentRow(curEntry);
-
+      playLog.markCurrent(currentEntry);
       if (view.finished || view.phase === 'ended') {
         setProceedDisabled(true);
         setTimeout(() => {
           Promise.resolve(endLife({ animate: true })).catch((error) => {
-            if (isPluginRuntime(state.runtime)) showHostNotice('结算保存失败：' + runtimeErrorText(error));
+            if (isPluginRuntime(state.runtime)) showHostNotice('\u7ed3\u7b97\u4fdd\u5b58\u5931\u8d25\uff1a' + runtimeErrorText(error));
           });
         }, 500);
         return;
@@ -1932,54 +1185,13 @@
       const choiceList = (view.controls && Array.isArray(view.controls.choices)) ? view.controls.choices : [];
       if (choiceList.length) {
         setProceedDisabled(true);
-        if (LogViewFactory) {
-          const options = choiceList.map((c) => ({
-            yes: c.yes !== false,
-            text: c.label || (c.yes === false ? '否' : '是'),
-          }));
-          logChoices = { rowKey: row ? row.key : null, options };
-          renderLog();
-          scrollLogToBottom();
-        } else {
-          const choices = choicesBox();
-          choices.innerHTML = '';
-          const mk = (c) => {
-            const yes = c.yes !== false;
-            const b = document.createElement('button');
-            b.className = 'btn';
-            b.textContent = c.label || (yes ? '是' : '否');
-            b.addEventListener('click', (ev) => {
-              ev.stopPropagation();
-              if (!state.runtime || state.view !== view) return;
-              const answeredRow = row || state.lastRow;
-              if (answeredRow) {
-                const chosen = answeredRow.querySelector('.row-chosen');
-                if (chosen) {
-                  chosen.textContent = b.textContent;
-                  chosen.hidden = false;
-                }
-                answeredRow.classList.remove('is-current');
-              }
-              detachChoices();
-              handleLogChoice(row ? row.key : null, yes, b.textContent);
-            });
-            return b;
-          };
-          for (const c of choiceList) choices.appendChild(mk(c));
-          choices.className = 'choices in-row';
-          const slot = row && row.querySelector('.row-choice-slot');
-          if (slot) slot.appendChild(choices);
-          else $('#screen-play').appendChild(choices);
-        }
+        playLog.showChoices(currentEntry, choiceList);
       } else {
-        logChoices = null;
         setProceedDisabled(false);
       }
       persistRun();
-      trimRowsSoon();
+      playLog.trimSoon(view);
     }
-
-    /* ---------------- 进行中的一世（原版 isekai_save.json） ---------------- */
 
     function persistRun() {
       const runtime = state.runtime;
@@ -2117,9 +1329,9 @@
           clearLog();
           renderHistory(0);
           renderHud();
-          renderCurrent(false, nextLogSeq());
+          renderCurrent(false, playLog.nextSeq());
           show('play');
-          scrollLogToBottom();
+          playLog.scrollToBottom();
         }
         return true;
       }).catch((error) => {
@@ -2501,7 +1713,7 @@
       // PlayingController.advance: current.has_choice / next_advance_time 闸门。
       if (!view.controls || !view.controls.canProceed) return;
       if (!advanceAllowed()) return;
-      const historyFrom = nextLogSeq();
+      const historyFrom = playLog.nextSeq();
       state.commandPending = true;
       let result;
       try {
@@ -2622,7 +1834,7 @@
 
     function returnToHome() {
       removeDeathAnim();
-      detachChoices();
+      playLog.clearChoices();
       const oldRuntime = state.runtime;
       disposeRuntime(oldRuntime);
       if (isPluginRuntime(oldRuntime)) clearPluginStage();
@@ -2633,15 +1845,15 @@
       state.ending = false;
       terminalFinishFailed = false;
       state.nextAdvanceAt = 0;
-      state.lastRow = null;
+      playLog.forgetLastRow();
       state.session = null;
       state.runtime = null;
       state.view = null;
       state.terminal = null;
       state.lastDeathWin = false;
+      playSetup.cancelWorldCutTo();
+      playSetup.resetTalentSelectionForBack();
       state.shownTalents = [];
-      state.chosenTalents = [];
-      state.needsRoll = true;
       show('home');
     }
 

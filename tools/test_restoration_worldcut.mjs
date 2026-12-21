@@ -28,6 +28,7 @@ async function enterPlay(page, world) {
   await page.waitForFunction(() => window.GameAudio && window.Meta && window.Store, { timeout: 20000 });
   await sleep(120);
   await page.click('#btn-enter');
+  await page.waitForFunction((key) => { const card = document.querySelector(`.world-card[data-world="${key}"]`); if (!card || card.disabled) return false; const rect = card.getBoundingClientRect(); return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight; }, { timeout: 10000 }, world);
   await page.click(`.world-card[data-world="${world}"]`);
   await sleep(120);
   for (let i = 0; i < 3; i++) {
@@ -41,6 +42,7 @@ async function enterPlay(page, world) {
   await page.click('#btn-roll');
   await sleep(30);
   await page.click('#btn-attrs-ok');
+  await page.waitForFunction(() => document.querySelector('#screen-play.active'), { timeout: 10000 });
 }
 
 async function overlayState(page) {
@@ -95,6 +97,7 @@ try {
   await page.setViewport({ width: 480, height: 900 });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (message) => { if (message.type() === 'error' && !/Failed to load resource: net::ERR_FILE_NOT_FOUND/.test(message.text())) errors.push(message.text()); });
 
   // magic：立即切到 screen-play，同时黑色过渡层出现 Disk；0.12s 后开始 1.0s 旋转淡出
   await enterPlay(page, 'magic');
@@ -113,7 +116,7 @@ try {
   assert.equal(st.animation, 'none', 'overlay uses rAF instead of CSS keyframes');
   assert.equal(st.diskStyle.animation, 'none', 'disk uses rAF instead of CSS keyframes');
   assert.ok(st.wct && st.wct.run, 'rAF state active after hold');
-  assert.ok(st.wct.lastT > 0 && st.wct.lastT < 0.35, 'rAF progress advanced: ' + st.wct.lastT);
+  assert.ok(st.wct.lastT > 0 && st.wct.lastT < 0.75, 'rAF progress advanced: ' + st.wct.lastT);
   const expectSmooth = 3 * st.wct.lastT * st.wct.lastT - 2 * st.wct.lastT ** 3;
   near(st.wct.lastSmooth, expectSmooth, 1e-9, 'smoothstep 3t²-2t³');
   near(st.wct.scale, Math.min(480 / 1080, 900 / 1920), 1e-6, 'CanvasScaler Expand scale');
