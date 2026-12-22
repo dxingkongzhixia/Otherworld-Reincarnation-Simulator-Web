@@ -47,7 +47,7 @@ python tools/restore_assets.py --verify
 | 架构 | ✅ 两模式（local 一键启动 + hosted 服务器）、v6 单一 Schema、事件投票跨用户统计、Preact 渐进组件化、插件正式入口、reverse-kit/运维模板（详见 `docs/HANDOVER.md` 与 `docs/ARCHITECTURE.md`） |
 | 存档 | ✅ SQLite v6（local/hosted）；browser/IndexedDB、v1 localStorage 与 v4 存档已废弃，v5 自动迁移到 v6 |
 | 插件 | ✅ 页面右上角插件面板：导入 manifest+js、权限确认、启用/禁用/卸载、刷新恢复 |
-| 真实浏览器 E2E | ✅ `tools/check.mjs --all` 65 步本地全绿（2026-12-19 M4实测） |
+| Automated gates | Current fast/full inventory is generated at `docs/knowledge/CODE-MAP.md`; results are recorded per run. |
 
 ## 目录
 
@@ -124,8 +124,8 @@ isekai-rebirth-simulator\
 ## 快速命令
 
 ```powershell
-node tools/check.mjs --json          # fast 总门禁（选中 41 步：36 pass / 5 skip；2026-12-19 M0–M5 完成实测 ok=true）
-node tools/check.mjs --all --json    # 全量门禁（选中 66 步：61 pass / 5 skip，含浏览器/hosted；实测 ok=true）
+node tools/check.mjs --json          # fast gate; see generated docs/knowledge/CODE-MAP.md and current report
+node tools/check.mjs --all --json    # full gate (browser/hosted); see the current report
 node tools/simulate.mjs 60           # 引擎无头模拟（120 世）
 node tools/e2e.mjs xiuxian           # 主流程 E2E（真实 Chrome）
 node tools/e2e_meta.mjs              # 灵魂强化 / 灵魂羁绊
@@ -197,3 +197,5 @@ python tools/serve.py --port 9000 --no-open --db saves/test.db
 ## 版权
 
 素材版权归原作者。本仓库仅本地研究，不对外分发。
+
+Project status and unfinished work: [`docs/PROJECT-STATUS.md`](docs/PROJECT-STATUS.md). License: [`LICENSE`](LICENSE) (GPL-3.0-only for original project code; see [`NOTICE.md`](NOTICE.md) for scope and third-party notices).

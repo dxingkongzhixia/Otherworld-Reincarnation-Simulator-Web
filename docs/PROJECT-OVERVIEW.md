@@ -1,6 +1,6 @@
-# 项目整体功能清单与评价（2026-12-21 更新）
+# 项目整体功能清单与评价（2026-12-22 更新）
 
-> 面向接手者/读者的总览。现状截至 **ADR-0109**（两模式 + 内置 Python 运行库），Schema **v6**（ADR-0108）。
+> Audience overview of the current project. As of 2026-12-22; see ADR-0109 and ADR-0126 for storage modes and ADR-0108 for the v6 vote schema.
 > 设计史见 [HANDOVER-V2.md](HANDOVER-V2.md)、[decisions/](decisions/) 与 [HANDOVER.md](HANDOVER.md)。
 >
 > **定位**：同人向 APK 逆向复刻 + v2 架构重构。玩法、本地一键启动、hosted 服务器、插件、AI 预留与工程门禁已落地；
@@ -8,7 +8,7 @@
 
 ## 1. 核心玩法
 
-- 双世界：魔幻（6188 事件）、修仙（4554 事件）；都市世界按原版禁用。
+- Worlds: current playable payloads contain 6,227 magic events (6,188 in the base source pack, plus overlays) and 4,554 xiuxian events; the city world remains disabled as in the original.
 - 一生流程：选世界 → 天赋（10 抽 / 3 选 / 重抽 / 全都要）→ 属性分配（20 点 / 长按 / 随机）→ 事件推进（分支/行内选项/属性变化）→ 结算 → 分享/再次转生。
 - 八维属性与天赋池；羁绊天赋 89–93 按 SR 5/15/20、SSR 5/15 阈值解锁（只进本局天赋 id 集合）。
 - 中途续玩：进行中的一世存 v6 `save_state.data_json.activeRun`，主菜单「继续上一世」。
@@ -20,12 +20,12 @@
 
 ## 2. 数据与逆向还原规模
 
-- 事件库：魔幻 6188 条 / 修仙 4554 条；反汇编方法地址表 55,832 个；`API-MAP.md` 覆盖 434 个业务类。
+- Event data: the same source and playable payload counts are documented above. The reverse API map currently indexes 434 business types; RVA and event data counts retain their source provenance.
 - 元数据：礼物 14、对话 10 等级 × 7 天、兑换码 3。
-- 美术/音频：218 个原始纹理导出（`assets/textures`）；`resource-manifest.json` 共 **204** 条：157 张 UI/WorldCutTo/xiu_hud 原版贴图（含天赋稀有度边框 `Border_1..4`）+ 34 个 AI 超分变体（`web/assets/ai-hq/`，仅 relay）+ 1 原版字体 `pingfang_bold` + 8 段音频 + 3 个 Spine 文件 + `web/data/spine.js`。
+- Resource manifest: 204 entries: 157 mapped original UI/world/HUD textures, 34 relay-only AI-upscaled variants, one font, eight audio clips, three Spine files, and generated `web/data/spine.js`. The 218 exported source textures are local research inputs; they are not all runtime assets.
 - `source/` APK 永不修改；生成数据可由脚本重跑；文字数据（`data/`、`web/data/*.js` 除 spine）可提交，素材不入库。
 
-## 3. 存档与运行模式（只有两种，ADR-0109）
+## 3. Save data and runtime modes (two modes; default selection updated by ADR-0126)
 
 - **local（默认，一键启动）**：`start-local.bat`（Windows）/ `start-local.sh`（Linux/macOS）优先系统 Python 3.8+ 且可 `import sqlite3`；否则自动解压 `vendor/python/` 内置运行库（Windows x64 Python 3.12.10 / Linux x64 3.12.16，含 sqlite3 + argon2-cffi）→ `tools/serve.py`（默认 `127.0.0.1:8787`，端口占用明确报错退出；`--port`/`--db`/`--no-open`）→ `LocalSqliteStore` 同源 `POST /api/v1/store/rpc` → `saves/isekai-v5.db`（文件名沿用，schema v6）。断连显示 `#boot-error` 重试层，不静默回退。
 - **remote（服务器模式）**：`server/api_v1.py` + Caddy（`/` 302 到 `/index.html?store=remote`）→ `RemoteSqliteStore` + 登录/绑定浮层。会话凭证为服务端下发 `HttpOnly` cookie（页面读不到、localStorage 不存 token）；未登录停在 `RemoteSqliteStore`(closed) + 登录浮层（零 401、不写本地 guest 存档）；登录后主页常驻「云端 · 名字 · 退出云端」。
@@ -62,25 +62,22 @@
 - 证据体系：pipeline 声明与执行器、evidence 报告、claim registry、method VA/offset evidence。
 - 本机含 `source/` 时 5 个 reverse 步骤真实执行；干净 clone 无源时测试明确 SKIP 不崩溃；仓库不提交 APK/素材/存档。
 
-## 8. 质量门禁与测试（2026-12-18 实测）
+## 8. Quality gates and tests
 
-- fast gate：`node tools/check.mjs --json` **选中 41 步：36 pass / 5 skip**（5 skip 为缺 `source/*.apk` 的 reverse 步骤）。
-- full gate：`node tools/check.mjs --all --json` **选中 66 步：61 pass / 5 skip**（含 Chrome 浏览器 E2E、hosted API/投票、插件、备份恢复、部署模板等）。
-- 契约门禁：`contract-check`（schema 语法/meta/`$ref`/valid-invalid 样例/业务规则/敏感字段）。
-- 浏览器回归：`e2e`、`screen-adaptation`、`restoration-play-ui/intro-ui/audio-triggers/worldcut/strengthen/bond-ui`、`e2e-meta`、`e2e-gift`、`e2e-local`、`resource-chain`、`resource-cache-protocols`、`local-entry`、`remote-entry`、`hosted-browser`、`extensions-browser`、`plugin-world-browser`、`declarative-world-browser`。
-- 其他：`core-equivalence` 行为摘要、`embedded-python`、`backup-restore`、`resource-guard`、`deploy-templates`、`hosted-policy`、AI 策略/服务、reverse-kit 等。
-- CI：push/PR 跑 `fast-gate`（ubuntu）+ `embedded-python-windows`（windows）；`full-gate` 手动 `workflow_dispatch`。详见 `docs/TESTING.md` 与 `deploy/CI.md`。
+- Fast/full step definitions come from `tools/check.mjs`; see the generated [gate inventory](knowledge/CODE-MAP.md#-automatic-gate-inventory).
+- Run `node tools/check.mjs --json` for the fast gate or `node tools/check.mjs --all --json` for the full gate. Each run reports pass/fail/skip results and reasons.
+- CI runs the fast gate on Ubuntu and validates the embedded Windows runtime on Windows. The full gate is manually dispatched. See `docs/TESTING.md` and `deploy/CI.md`.
 
 ## 9. 文档体系
 
 - `AGENTS.md`（项目规则/红线）、`docs/HANDOVER.md`（最新交接在顶部）、`docs/HANDOVER-V2.md`（架构史与阶段结论）、`docs/INDEX.md`（导航）。
 - 权威活文档：`ARCHITECTURE.md`、`SAVE-FORMAT.md`、`TESTING.md`、`OPEN-SOURCE-ASSETS.md`、`RESTORATION-MATRIX.md`、`UI-SPEC.md`、`REVERSE.md`、`PIPELINE.md`、`ASSETS.md`、`ANALYSIS.md`、`DATA-MODEL.md`、`API-MAP.md`、`HANDOVER-ART.md`。
-- `docs/decisions/ADR-0001`～`ADR-0109` 连续编号；`docs/human/V2-*` 与早期交接段落为历史设计记录（已加历史提示）。
+- ADRs document accepted decisions and rationale; current implementation status is described in the relevant domain guide and verified against code.
 
 ## 10. 开源与资源边界
 
 - `repo_guard` + `.gitignore`：APK、解包物、`reverse/`、`assets/`、`web/assets/`、`web/data/spine.js`、存档、截图、`_tmp/`、`vendor/pylibs/` 不入库；文字数据与 `vendor/python/` 运行库压缩包允许提交。
-- `restore_assets.py`：本地/relay/APK/fallback 资源链；relay `https://relay.strongholdprotocolcsym.top:51695` 由项目开发者 d星空之下长期提供，已镜像全部 204 文件（含 2026-12-18 补传的 `Border_2.png` / `Border_4.png` 与更新后的 `resource-manifest.json`）；缺资源自动进入程序化简易模式，不白屏。
+- `restore_assets.py` restores manifest-listed files from local inputs, relay, or APK. Missing resources use the procedural fallback. The relay contents can change independently of this repository; see `docs/OPEN-SOURCE-ASSETS.md` for recovery policy and manifest scope.
 
 ---
 
@@ -96,7 +93,7 @@
 2. **上手门槛低、无构建**：一条 `start-local.bat/.sh` 即可玩，无 Node/npm/Python 预装要求（内置运行库），无打包器；缺资源自动简易模式。
 3. **架构收敛**：两种存储模式 + v6 单一 Schema + StorePort/StoreCompat 分层，v1/v4/browser 多套遗留已清理，复杂度显著下降。
 4. **安全边界认真**：HttpOnly cookie 会话、会话绑定 CSRF、Origin/Referer/Content-Type 三重闸、限速与退避锁定持久化、投票每 IP 一票与 XFF 信任边界、导出不含敏感信息、插件沙箱。
-5. **测试与门禁可复用**：fast 41 步 + full 66 步（5 个 reverse skip）本地全绿；契约、策略单测、浏览器 E2E、备份恢复、部署模板、Windows 运行库 CI job 均有覆盖。
+5. **Tests are reusable**: contract checks, policy unit tests, browser E2E, backup/restore, deployment templates, and Windows runtime CI are covered by automated checks.
 6. **AI 预留干净**：契约把「Key 只在服务端、客户端不能传 system prompt/存档/revision、AI 不进存档、拒绝不泄露枚举」写成门禁。
 7. **合规意识**：素材/APK/存档不入库，资源恢复走独立链，公开仓库只留代码、文字数据与运行库压缩包。
 

@@ -2,6 +2,7 @@
 
 > 本项目是「异世界转生模拟器」APK 的逆向工程 + 网页复刻。
 > **任何新会话 / 接手的人，先读这份，再读 `docs/HANDOVER.md`（现状 + 下一步），最后按需查 `docs/INDEX.md`。**
+> **Code facts:** `docs/knowledge/CODE-MAP.md` is generated from `web/index.html`, app module exports, and `tools/check.mjs`; the fast gate verifies it with `node tools/build_knowledge.mjs --check`.
 
 > **2026-12-19 插件平台路线（ADR-0125：M0–M5 全部完成）**：旧插件平台（`web/plugins/*`、EventPack、v1 manifest、旧 `plugin_state`/源码库与旧测试）**已整体删除/退役**——全部放弃、不兼容、不迁移、不双轨。M0 契约/限制/错误码/退役清单/行为护栏；M1 `LocalCoreRuntime`/`StateView`、`play.js`/setup 接入与 SDK 同源内核 bundle（`web/extensions/sdk/`，改动固定四内核源文件后必须重跑 `node tools/build_sdk_kernel.mjs`）；M2 `zip.js`/`package-loader.js`/`library.js`（IndexedDB `isekai-plugin-library-v2`）/`directory.js`/`panel.js`，旧 `web/plugins/*` 与旧标签已删；M3 `protocol.js`/`world-runtime-host.js`/`launch-service.js`/SDK/standard+custom 舞台/pluginRun 续玩结算；M4 `declarative-world.schema.json`、无 JS ZIP 语义校验、`sdk.flow.createEventFlow()`/`defineDeclarativeWorld()` 与“潮汐港”；**M5 已完成** `slot-host.js` 与四个宿主锚点（`ui/*.html` 独立沙箱子部件、权限门、降级、心跳）、世界与槽位心跳/崩溃 `RUNTIME_CRASHED`、网络严格拒绝重定向、升级/回滚权限矩阵、终局 checkpoint 失败可重试、旧 EventPack 文档归档到 `docs/archive/`。**先读 `docs/PLUGIN-WORLDS.md`**（再读 `docs/decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md`）。M0–M5 均已完成；后续不再沿用旧插件路线。
 

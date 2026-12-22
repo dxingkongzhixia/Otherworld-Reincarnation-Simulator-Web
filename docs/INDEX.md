@@ -1,7 +1,14 @@
 # 文档索引
 
+> Current code facts and generated test inventory: [knowledge base](knowledge/README.md) -> [code map](knowledge/CODE-MAP.md).
+
 > 🔁 **新会话 / 刚接手 → 先读 [HANDOVER.md](HANDOVER.md) 顶部（最新交接）与 `AGENTS.md`（规则/红线）**。
 > 当前口径：**ADR-0109（local 一键启动 + remote 服务器两模式，内置 Python 运行库）**、**ADR-0108（Schema v6）**。下面是按目的分流的导航。
+
+| **Current code facts / script order / gate inventory** | [Knowledge base](knowledge/README.md) -> [Code map](knowledge/CODE-MAP.md) |
+| **Documentation drift findings** | [Audit](knowledge/DOCUMENTATION-AUDIT.md) |
+| **Unfinished work and deferred items** | [Project status](PROJECT-STATUS.md) |
+| **Project license and third-party notices** | [LICENSE](../LICENSE) ? [NOTICE](../NOTICE.md) |
 
 ## 我想……
 
@@ -54,7 +61,7 @@
 | `archive/PLUGIN-EVENTPACK.md` | **已归档退役**：旧插件 E4 EventPack（仅历史参考，不迁移） |
 | `decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md` | **已接受；M0–M5 已实施**：插件世界包/自定义玩法与界面方案（E5 + 沙箱世界运行时 + 新插件库）；实现进度以 `PLUGIN-WORLDS.md` 为准 |
 | `EVENT-DESIGNER.md` | 事件设计器：designer.html 使用、节点图/检查器/校验/试玩、草稿与 overlay 导出导入、服务器管理员 Key（ISEKAI_DESIGNER_KEY） | 人工 |
-| `TESTING.md` | **现行测试矩阵**：fast 41 步（36 pass / 5 skip）/ full 66 步（61 pass / 5 skip；M5 新增 `slot-host` 并扩展插件世界浏览器 E2E）逐项说明、测试钩子、依赖、CI、常见问题 | 人工 |
+| `TESTING.md` | Test meanings, dependencies, usage and CI; current fast/full steps are defined in `tools/check.mjs` and listed in the generated code map | Manual guide + automated check |
 | `OPEN-SOURCE-ASSETS.md` | 开源仓库资源边界、repo_guard、relay 恢复、资源加载链 | 人工 |
 | `RESTORATION-MATRIX.md` | 玩法/界面/资源复原矩阵与里程碑（2026-12-15 基线；顶部有后续 ADR 状态更新） | 人工 |
 | `UI-SPEC.md` | 原版 `level0` UI 规格：1080×1920 页面坐标/尺寸/贴图/文案、模板与 M4 贴图实现映射 | `tools/ui_spec.py` 生成（ADR-0077） |

@@ -1,4 +1,4 @@
-# 网页版架构（v6 · 两模式，2026-12-21）
+# 网页版架构（v6 · 两模式，2026-12-22）
 
 > **架构变更状态（2026-12-19，ADR-0125：M0–M5 全部完成）**：现行插件平台是 `web/extensions/*`（v2 契约/护栏、`LocalCoreRuntime`/`StateView`、`PluginLibrary`/`WorldDirectory`/管理面板、`SandboxWorldRuntime`/Declarative、`slot-host.js` UI slots、心跳/崩溃/网络/升级回滚加固），入口见 [PLUGIN-WORLDS.md](PLUGIN-WORLDS.md)。旧 `web/plugins/*`、旧 EventPack、旧 v1 manifest、`plugin_state` 插件记录、`isekai-plugin-sources` 源码库、旧入口/旧测试均已删除或不再读写，不兼容不迁移；历史文档归档在 [archive/PLUGIN-EVENTPACK.md](archive/PLUGIN-EVENTPACK.md)。
 
@@ -86,7 +86,7 @@ deploy/                Caddy / systemd / 备份恢复 / 健康巡检 / 告警模
 vendor/python/         内置 Windows/Linux x64 Python 运行库压缩包 + manifest
 ```
 
-## 2. 脚本加载顺序（`web/index.html` 末尾，不可调换）
+## 2. Script loading order (full list in generated [code map](knowledge/CODE-MAP.md))
 
 ```text
 data/magic.js → xiuxian.js → talents.js → worlds.js（内容注册表 + 新世界 payload）→ meta-data.js → spine.js
@@ -105,7 +105,7 @@ data/magic.js → xiuxian.js → talents.js → worlds.js（内容注册表 + �
 → app/event-votes.js → app/run-state.js → app/boot.js → app/checkpoint-coordinator.js
 → app/ui/html.js → talent-screen.js → attrs-screen.js → strengthen-screen.js
 → bond-screen.js → play-screen.js → log-view.js → app-shell.js
-→ app/play-log.js → app/ui.js → app/plugin-play.js → app/play-setup.js → app/play.js
+→ app/play-log.js → app/ui.js → app/plugin-play.js → app/play-setup.js → app/play-death.js → app/play.js
 → app/strengthen-fx.js → app/meta-ui.js
 → vendor/simplebar/simplebar.min.js → app/scrollbars.js
 → app.js → app/save-transfer.js → app/store-conflict.js → remote-auth.js
@@ -146,7 +146,7 @@ talent_id, istalent_id, deltalent, branchyears, str..charm, lessstr..lesscharm, 
 
 ## 5. 元进度（`core/meta/meta-core.js`）
 
-- `Meta.load()` / `Meta.save()`（经 `Store` facade 走 v6 checkpoint）、`upgradeOnce`、`addPoint`、`resetPoints`、`sendGift`、`redeemCode`、`onEnterLife`、`awardLifeExp`、`beginAwardRain`/`debugTriggerRain`/`spawnAwardBall`/`startAwardRain`/`tickAwardRain`/`collectAward`（入队与 `tickAwardFlow` 分步入账，ADR-0101）、`adoptAwardRain`/`awardRainState`。
+- `Meta.load()` / `Meta.save()`（经 `Store` facade 走 v6 checkpoint）、`upgradeOnce`、`addPoint`、`resetPoints`、`sendGift`、`redeemCode`、`onEnterLife`、`awardLifeExp`、`beginAwardRain`/`debugTriggerRain`/`spawnAwardBall`/`startAwardRain`/`tickAwardRain`/`collectAward`（入队与 `tickAwardFlow` 分步入账，ADR-0101）、`adoptAwardRain`/`awardRainState`。 Home visuals are isolated in `app/ui/home-cycle.js`; Three.js is loaded before that module, and `web/sw.js` handles same-origin asset caching. Home visuals are owned by `app/ui/home-cycle.js`; its Three.js dependency loads first, and `web/sw.js` caches same-origin assets.
 - 羁绊：`ssrUnlocked`、`bondTalents`、`bondTalentIds`（SR 5/15/20 → 89/90/91；SSR 5/15 → 92/93）、`giftExp`、`bonusToday`、`bonusGifts`、`bonusText`、`talkStage`、`talkFor`、`refreshDaily`。
 - 数据结构见 `blank()`：`level / unExperience / useProgressExp / attribute / resetUnmber / powerAtt / wisdomAtt / physiqueAtt / familyAtt / usedCodes / giftTalents / giftDay / unUsedTime / roles[]`。`eventVotes` 已迁出到关系表，**没有 `currency`**（灵元 = 未使用经验 = `unExperience`）。
 
@@ -238,11 +238,3 @@ StorePort（对象入参）
 - `BrowserSqliteStore`、`web/adapters/store/sqlite-core.js`、`schema-v6.js`、`web/vendor/sql.js/`、`web/compat/fallback-store-port.js`、`web/store.js`、`web/store-mode.js`、`web/compat/legacy-store-port.js`、`web/compat/dual-write-store-port.js`、`web/engine.js`、`web/meta.js`。
 - `?store=browser`、`?store=v1`、`?store=v4`、`?dualwrite=1`、`isekai.store.mode` 模式记忆、`localStorage['isekai.meta.v1'|'isekai.run.v1']` 存档、IndexedDB `isekai-wasm-v2` / `isekai-wasm-v5` 存档。
 - v1/v4 相关测试与迁移脚本（`test_browser_entry` / `e2e_browser` / `test_fallback_mode` / `test_migrate_v4_v5.*` / `migrate_v3_v4.py` 等）。当前测试清单见 `docs/TESTING.md`。
-
-
-## 2026-12-21 Architecture sync
-
-- Entry loads `core/engine/runtime.js`, `vendor/three/three.min.js`, and `app/ui/home-cycle.js`.
-- `home-cycle.js` owns optional home visuals; `resource-loader.js` and `sw.js` manage assets. Game saves remain SQLite v6; the plugin library is separate.
-- The magic continuation is content data in `content/events/magic-bellfall.json`; engine and original event table are unchanged.
-- AppPlay log, plugin checkpoint adaptation, and setup state live in `play-log.js`, `plugin-play.js`, and `play-setup.js`; terminal completion stays coordinated in `play.js`.

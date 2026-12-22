@@ -4,6 +4,7 @@
 from __future__ import print_function
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -136,6 +137,12 @@ def main():
         check('art rule scoped: ' + sel, rule in css)
 
     play_js = read('web/app/play.js')
+    app_readme = read('web/app/README.md')
+    app_index = read('web/index.html')
+    documented_app_modules = re.findall(r"\| `([^/|]+\.js)` \|", app_readme)
+    loaded_app_modules = set(re.findall(r"<script src=\"app/([^\"]+\.js)", app_index))
+    check('App module inventory matches scripts loaded by the app entry',
+          bool(documented_app_modules) and all(module in loaded_app_modules for module in documented_app_modules))
     play_setup_js = read('web/app/play-setup.js')
     check('WorldCutTo transition wired in PlaySetup (rAF exact geometry / smoothstep)',
           'playWorldCutTo' in play_js and 'playWorldCutTo' in play_setup_js and
