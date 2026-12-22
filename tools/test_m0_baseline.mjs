@@ -20,8 +20,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// Magic flow digest includes the 2026-12-21 content overlay; engine digest remains pinned in test_core_equivalence.mjs.
-const EXPECTED_MAGIC_FLOW_DIGEST = '90563b37b2abcbf8f13802b821b10fb50916c9820b3aa547c43a314a3cb88055';
+// Magic flow includes the five-discipline overlay and exact-age checkpoints for the 330-year story.
+const EXPECTED_MAGIC_FLOW_DIGEST = 'faba548a3eb661ae8d3423765d02febb6b2710006d6640baa8bfc85acb2f69e6';
 const EXPECTED_XIUXIAN_FLOW_DIGEST = '4497d33e11387ad1e1f764c95ff6ed02d129060045e3d973aef89cde12fae1fc';
 const EXPECTED_META_DIGEST = 'b2ff63d9dbbb2a7623f055dda1082184189074ba8ad74e9150d72cb149beb170';
 
@@ -118,8 +118,14 @@ async function main() {
     assert.equal(restoredRun.seed, legacyRun.seed);
     assert.deepEqual(restoredRun.extras, legacyRun.extras, `${spec.name}: restored extras changed`);
     assert.equal(restoredRun.save.eventId, legacyRun.save.eventId, `${spec.name}: restored current event changed`);
-    // Existing restore semantics: save_data.year is the saved year; restore resumes at year+1 with ended=false.
-    assert.equal(restoredRun.save.year, legacyRun.save.year + 1, `${spec.name}: restore year semantics changed`);
+    const exactYear = spec.key === 'magic';
+    assert.equal(legacyRun.extras.exactYear === true, exactYear);
+    assert.equal(restoredRun.save.year, legacyRun.save.year + (exactYear ? 0 : 1), `${spec.name}: restore year semantics changed`);
+    if (exactYear) {
+      delete legacyRun.extras.exactYear;
+      assert.equal(AppRunState.restoreSession(restored, legacyRun), true);
+      assert.equal(restored.year, legacyRun.save.year + 1, 'unmarked checkpoints still follow the original convention');
+    }
     assert.equal(restoredRun.save.ended, false, `${spec.name}: restore ended semantics changed`);
     assert.equal(restored.finished, false);
     assert.deepEqual(normalize(restored.attrs), normalize(result.session.attrs), `${spec.name}: restored attrs differ`);

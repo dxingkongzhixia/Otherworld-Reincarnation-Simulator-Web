@@ -1225,6 +1225,8 @@ class Session {
       eventsPlayed: this.eventsPlayed,
       history: this.history.slice(-80),
     };
+    // Magic's multi-decade jumps must resume at the age from which they were saved.
+    if (worldKey === 'magic') extras.exactYear = true;
     // ADR-0125 M5 terminal checkpoint: only a caller that explicitly asks for a finished
     // snapshot (LocalCoreRuntime.serializeTerminal / SDK declarative serialize after an
     // ended event) gets extras.reason recorded. Normal in-progress saves never see it —
@@ -1262,6 +1264,7 @@ class Session {
       eventsPlayed: extras.eventsPlayed || 0,
     };
     if (extras.finished === true) next.finished = true;
+    if (extras.exactYear === true) next.exactYear = true;
     if (typeof extras.reason === 'string') next.reason = extras.reason;
     if (extras.mechanicsState && typeof extras.mechanicsState === 'object' && !Array.isArray(extras.mechanicsState)) {
       next.mechanicsState = extras.mechanicsState;
@@ -1350,8 +1353,8 @@ class Session {
     this.consumed = new Set((extras.consumed || []).map(String));
     this.current = this.world.get(save.eventId);
     if (!this.current) { this.finish('存档事件已不存在'); return false; }
-    // restore 里 life_year = state.year + 1，下一条事件按这个年龄推进
-    this.year = toInt(save.year, 0) + 1;
+    // Old checkpoints use the original life_year = state.year + 1 convention.
+    this.year = toInt(save.year, 0) + (extras.exactYear ? 0 : 1);
     const restoredSeed = toInt(extras.seed, this.seed) | 0;
     this.seed = restoredSeed !== 0 ? restoredSeed : (this.seed !== 0 ? this.seed : generateSeed());
     this.rng = systemRandom(this.seed);

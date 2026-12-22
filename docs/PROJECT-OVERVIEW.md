@@ -20,7 +20,7 @@
 
 ## 2. 数据与逆向还原规模
 
-- 事件库：魔幻原表 6,188 条，叠加《钟停之后》后当前为 6,227 条；修仙 4,554 条。运行数据可用 [内容构建脚本](../tools/build_web_data.py) 重建验证。反汇编方法地址表 55,832 个；`API-MAP.md` 覆盖 434 个业务类。
+- 事件库：魔幻原表 6,188 条，叠加《钟停之后》后当前为 6,308 条；修仙 4,554 条。运行数据可用 [内容构建脚本](../tools/build_web_data.py) 重建验证。反汇编方法地址表 55,832 个；`API-MAP.md` 覆盖 434 个业务类。
 - 元数据：礼物 14、对话 10 等级 × 7 天、兑换码 3。
 - 美术/音频：218 个原始纹理导出（`assets/textures`）；`resource-manifest.json` 共 **204** 条：157 张 UI/WorldCutTo/xiu_hud 原版贴图（含天赋稀有度边框 `Border_1..4`）+ 34 个 AI 超分变体（`web/assets/ai-hq/`，仅 relay）+ 1 原版字体 `pingfang_bold` + 8 段音频 + 3 个 Spine 文件 + `web/data/spine.js`。
 - `source/` APK 永不修改；生成数据可由脚本重跑；文字数据（`data/`、`web/data/*.js` 除 spine）可提交，素材不入库。

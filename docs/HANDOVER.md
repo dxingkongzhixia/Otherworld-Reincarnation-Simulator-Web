@@ -5,6 +5,11 @@
 >
 > 项目已经处于**可玩、可测、文档齐**的状态，下面是「现在在哪」和「接下来做什么」。
 
+## 2026-12-22 交接：魔幻剧情第二批
+
+- 《钟停之后》新增四地童年和欧若拉病案的四条取证支线；[五条主修](MAGIC-WORLD-STORY-OUTLINE.md#第三批五条主修与-330-岁终章) 接入成年、传承、延寿与 330 岁坠城。再玩一世时可走法师、教会、巫师、力宗或气宗；110 岁也可交棒结束。
+- [病案](../content/events/magic-bellfall.json)与[主修](../content/events/magic-disciplines.json) overlay 构建后，魔幻共 6,308 条。`node tools/test_magic_bellfall.mjs` 覆盖八种童年选择、32 套终章路径、五条主修、交棒及可走完 330 年的新一世。
+
 ## 2026-12-22 交接：AppPlay 模块化与知识库
 
 - 资源中继已补传 350 张 `l159` 贴图，清单共 554 项。服务器端逐图 SHA-256、本地完整清单校验和公网关键贴图抽查均通过。资源说明见 [OPEN-SOURCE-ASSETS.md](OPEN-SOURCE-ASSETS.md)。

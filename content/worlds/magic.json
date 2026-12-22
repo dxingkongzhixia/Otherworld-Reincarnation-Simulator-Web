@@ -9,7 +9,7 @@
   "defaultRootId": "1000001",
   "events": {
     "base": "data/fdd8e736__blob0__0.json",
-    "overlays": ["content/events/magic-bellfall.json"]
+    "overlays": ["content/events/magic-bellfall.json", "content/events/magic-disciplines.json"]
   },
   "talents": "data/64ac595f__blob0__0.json",
   "cardClass": "w-magic",
