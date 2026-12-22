@@ -213,12 +213,13 @@ def main():
           'bondView' in meta_ui_js and 'mountBondView' in meta_ui_js and
           'giftPanelOpen' in meta_ui_js and 'bondSpineOn' in meta_ui_js and
           'spine-on' in bond_ui_js and 'bd-gifts' in bond_ui_js and 'bd-heart-tips' in bond_ui_js)
-    check('PlayScreen/DeathScreen components use Preact/htm with play.js fallback and unmanaged #log',
+    play_death_js = read('web/app/play-death.js')
+    check('PlayScreen and extracted PlayDeath use Preact with command-DOM log fallback',
           'Preact.render(' in play_ui_js and 'createPlayScreen' in play_ui_js and
-          'createDeathScreen' in play_ui_js and 'playView' in play_js and 'deathView' in play_js and
+          'createDeathScreen' in play_ui_js and 'playView' in play_js and 'playDeath.render' in play_js and
           'handleProceedClick' in play_js and 'setProceedDisabled' in play_js and
           'data-scrollbar-enhance="life-log"' in play_ui_js and 'id="log"' in play_ui_js and
-          'death-summary' in play_ui_js)
+          'death-summary' in play_death_js and 'deathView' not in play_js)
     play_log_js = read('web/app/play-log.js')
     check('LogView component uses Preact hooks/htm with extracted PlayLog in SimpleBar content',
           'Preact.render(' in log_ui_js and 'createLogView' in log_ui_js and 'useState' in log_ui_js and
@@ -230,6 +231,10 @@ def main():
           'clearRunForGiveUp' in plugin_play_js and 'pluginPlay.callbacks' in play_js and
           'pluginPlay.handleCheckpoint' in play_js and 'persistPluginRun' not in play_js)
     play_setup_js = read('web/app/play-setup.js')
+    check('PlayDeath owns death UI, animation and share status',
+          'window.AppPlayDeath' in play_death_js and 'renderDeathScreen' in play_death_js and
+          'playDeath.render' in play_js and 'playDeath.setRewardStatus' in play_js and
+          'recordLife' not in play_death_js and 'checkpoint' not in play_death_js)
     check('PlaySetup owns talent and property transitions',
           'window.PlaySetup' in play_setup_js and 'rollShownTalents' in play_setup_js and
           'randomPropertyPoints' in play_setup_js and 'attrBonuses' in play_setup_js and

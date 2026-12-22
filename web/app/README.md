@@ -12,6 +12,7 @@ P5 应用层模块。`web/app.js` 现在只是装配入口；屏幕切换、渲�
 | `plugin-play.js` | connected | Sandbox checkpoint/result persistence and WRP callback adapter (`window.PluginPlay`) |
 | `play-setup.js` | connected | World roots and selection routing, talent/property setup transitions, WorldCutTo animation lifecycle (`window.PlaySetup`) |
 | `play-log.js` | connected | Event rows, inline choices, author votes, scrolling and trimming (`window.AppPlayLog`) |
+| `play-death.js` | connected | Death summary, reward/share status and death animation (`window.AppPlayDeath`) |
 | `meta-ui.js` | 已接入 | 灵魂强化 / 灵魂羁绊 / 礼包码 / 经验雨 / 人生流水 / Spine 立绘 |
 | `event-votes.js` | 已接入 | 事件赞/踩服务（`window.EventVotes`）：批量拉 stats、乐观更新、按 key 串行提交、失败回滚 |
 | `strengthen-fx.js` | 已接入 | 强化页吸收/飞行/浮动/经验雨球动画（`window.StrengthenFx`） |

@@ -20,7 +20,8 @@ Goals:
 | Event rows, inline choices, author panel/votes, scroll and row trimming | `web/app/play-log.js` (`AppPlayLog`) | P1 |
 | Plugin launch/resume, WRP callbacks, plugin checkpoints, exit/give-up, iframe disposal and retry | `web/app/plugin-play.js` (`PluginPlay`) | P2 |
 | World selection, talent selection, property allocation, WorldCutTo and standard/declarative setup | `web/app/play-setup.js` (`PlaySetup`) | P3 |
-| Core runtime progression, resume orchestration, terminal completion and share | Keep in `play.js` initially; evaluate `play-finish.js` only after P1-P3 | P4 |
+| Death screen summary, reward/share status, and animation | `web/app/play-death.js` (`AppPlayDeath`) | P4a |
+| Core runtime progression, resume orchestration and terminal completion | Keep transaction orchestration in `play.js`; reassess separately | P4b |
 
 ## Dependency direction
 
@@ -102,9 +103,15 @@ Regression coverage: `test_restoration_m1.mjs`, `test_restoration_m2.mjs`, `test
 
 Done when setup can be created and tested independently and core/content/declarative start paths remain unchanged.
 
-### P4 - Reassess PlayFinish (assessed; deferred)
+### P4a - Extract PlayDeath (implemented)
 
-P1-P3 are stable. Keep terminal completion in `play.js` for now. `endLife()` coordinates core and plugin runtimes, the `lifeSeq` stale-operation guard, critical checkpoint ordering, atomic `recordLife` reward credit, durable terminal-run retention after failure, retry state, death-screen status, and sharing. Extracting it now would require passing a broad set of mutable state and callbacks, recreating much of the AppPlay closure as a module API. Reassess only if a narrower boundary can be demonstrated without moving reward or retry ownership.
+`play-death.js` owns the death summary, reward/share status copy, death animation lifecycle, share/clipboard fallback, and DeathScreen Preact/DOM fallback. `play.js` passes state and callbacks, requests rendering, and continues to own `recordLife`, terminal checkpoint ordering, reward credit, and retry orchestration.
+
+Regression coverage: `test_restoration_m3.mjs`, `test_restoration_play_ui.mjs`, `test_app_flow.mjs`, `test_m4_ui.py`.
+
+### P4b - Reassess PlayFinish (assessed; deferred)
+
+P1-P3 and P4a are implemented. Keep terminal completion in `play.js` for now. `endLife()` coordinates core and plugin runtimes, the `lifeSeq` stale-operation guard, critical checkpoint ordering, atomic `recordLife` reward credit, durable terminal-run retention after failure, retry state, death-screen status, and sharing. Extracting it now would require passing a broad set of mutable state and callbacks, recreating much of the AppPlay closure as a module API. Reassess only if a narrower boundary can be demonstrated without moving reward or retry ownership.
 
 Preserve these guarantees: reward is applied only after successful `recordLife`; critical writes flush first; failure keeps the death screen and terminal run; retry never duplicates reward; a new life starts only after completion succeeds.
 
@@ -128,7 +135,7 @@ Run the focused tests listed for that phase, then `node tools/check.mjs --json`.
 - Rewards are credited once only.
 - `git diff --check` passes and no unrelated generated data/assets/saves change.
 
-P1-P3 verification on 2026-12-21: focused setup, plugin-world, WorldCut and app-flow regressions passed; fast gate passed (`ok=true`, 5 APK-dependent reverse checks skipped). Full browser UI checks that require local `web/assets/l159` remain limited by absent assets. Use test counts reported at execution time; do not freeze pass/skip counts in this plan.
+P1-P3/P4a verification on 2026-12-22: focused setup, plugin-world, WorldCut and app-flow regressions passed; fast gate passed (`ok=true`, 5 APK-dependent reverse checks skipped). Full browser UI checks that require local `web/assets/l159` remain limited by absent assets. Use test counts reported at execution time; do not freeze pass/skip counts in this plan.
 
 ## Out of scope
 

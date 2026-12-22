@@ -31,6 +31,7 @@
   const PlayLogFactory = window.AppPlayLog;
   const PluginPlayFactory = window.PluginPlay;
   const PlaySetupFactory = window.PlaySetup;
+  const PlayDeathFactory = window.AppPlayDeath;
 
   const PROPERTY_START_POINT = 20;   // PropertyController.START_POINT (const)
   const PROPERTY_HOLD_MS = 600;      // ButtonLongPress.holdTime ctor = 0.6f
@@ -98,11 +99,9 @@
     let talentView = null;
     let attrsView = null;
     let playView = null;
-    let deathView = null;
     let playProceedDisabled = false;
     let hudChangeSeq = 0;
     let hudChanges = {};
-    let deathShareStatus = '';
 
 
     let lifeSeq = 0;
@@ -138,6 +137,11 @@
       state, talents: TALENTS, rollTalents, worldRuntime: WorldRuntime,
       legacyPropertySlots: LEGACY_PROPERTY_SLOTS, legacyPropertySlotKeys: LEGACY_PROPERTY_SLOT_KEYS,
       propertyStartPoint: PROPERTY_START_POINT, talentRollCount: TALENT_ROLL_COUNT, talentMaxChoice: TALENT_MAX_CHOICE, fast: PLAY_FAST,
+    });
+    if (!PlayDeathFactory) throw new Error("play-death.js must load before AppPlay.create()");
+    const playDeath = PlayDeathFactory.create({
+      state, $, escapeHtml, show, meta: Meta, isPluginRuntime, deathScreenFactory: DeathScreenFactory,
+      onAgain: () => playAgain(),
     });
 
     function runtimeErrorText(error) {
@@ -1088,7 +1092,7 @@
       state.pendingTalents = state.chosenTalents.slice();
       state.ending = false;
       state.nextAdvanceAt = 0;
-      removeDeathAnim();
+      playDeath.removeAnimation();
       clearLog();
       renderHud();
       // start() can autoplay an entire ismain==2 chain.  Render every newly
@@ -1315,14 +1319,15 @@
         if (!applyRuntimeResult(runtime, result)) return false;
         state.ending = false;
         state.nextAdvanceAt = 0;
-        removeDeathAnim();
+        playDeath.removeAnimation();
         if (state.view && (state.view.finished || state.view.phase === 'ended')) {
           // M5 deferred finish: this run was checkpointed already ended (recordLife
           // had failed before a refresh/switch), because extras.finished restored an
           // ended Session with its reason. Show the death screen instead of the play
           // page and re-attempt recordLife so the life lands in the history.
           state.lastDeathWin = !!runtime.session && runtime.session.current && runtime.session.current.type === 2;
-          renderDeathScreen(state.view, state.terminal, { animate: false });
+          paintResume();
+          playDeath.render(state.view, state.terminal, { animate: false });
           Promise.resolve(endLife({ animate: false })).catch(() => {});
         } else {
           await waitForWorldArt(run.world);
@@ -1355,141 +1360,6 @@
         }
         return false;
       });
-    }
-
-    function attrTextFromView(view) {
-      const attrs = (view && view.attrs) || [];
-      const resources = (view && view.resources) || [];
-      let text = attrs.map((a) => `${a.label} ${a.value}`).join('　');
-      if (resources.length) text += '　' + resources.map((r) => `${r.label} ${r.value}`).join('　');
-      return text;
-    }
-
-    function removeDeathAnim() {
-      const anim = state.deathAnim;
-      if (!anim) return;
-      if (anim.timer) clearTimeout(anim.timer);
-      if (anim.el && anim.el.parentNode) anim.el.parentNode.removeChild(anim.el);
-      anim.screen.classList.remove('is-transitioning');
-      anim.screen.inert = false;
-      state.deathAnim = null;
-    }
-
-    function deathRewardText(amount, status) {
-      const n = Math.max(0, Math.trunc(Number(amount) || 0));
-      if (!n) return '';
-      return status === 'credited'
-        ? `获得灵元 +${n}（已入账）`
-        : `本局灵元 +${n}（结算保存后入账）`;
-    }
-
-    function setDeathRewardStatus(amount, status) {
-      const text = deathRewardText(amount, status);
-      if (deathView) {
-        deathView.update({ rewardText: text });
-        return;
-      }
-      const el = $('#death-reward');
-      if (el) el.textContent = text;
-    }
-
-    /**
-     * PlayingController.finish_life -> DeathAnimator.play(age, win, callback)。
-     * 反汇编：win = 当前事件 type == 2；lose 2.8s / win 4.2s（0x377510 两档），
-     * 点击可跳过，动画结束回调 show_end。
-     */
-    function playDeathAnimation(win, year) {
-      const duration = win ? 2000 : 1600;
-      const screen = $('#screen-death');
-      const overlay = document.createElement('div');
-      overlay.id = 'death-anim';
-      overlay.className = 'death-anim ' + (win ? 'death-win' : 'death-lose');
-      overlay.style.setProperty('--death-duration', duration + 'ms');
-      overlay.setAttribute('role', 'button');
-      overlay.setAttribute('tabindex', '0');
-      overlay.setAttribute('aria-label', '点击继续');
-      overlay.innerHTML = `
-        <div class="death-scene" aria-hidden="true">
-          <div class="death-aura"></div>
-          <div class="death-human"></div>
-          <div class="death-stele"></div>
-          <div class="death-age">${win ? '' : `享年<br><b>${escapeHtml(String(year))}</b>岁`}</div>
-        </div>
-        <div class="death-hint">点击继续</div>`;
-      const dismiss = () => {
-        removeDeathAnim();
-        if (screen.classList.contains('active')) screen.querySelector('h2')?.focus({ preventScroll: true });
-      };
-      overlay.addEventListener('click', dismiss);
-      overlay.addEventListener('keydown', (ev) => {
-        if (['Enter', ' ', 'Escape'].includes(ev.key)) { ev.preventDefault(); dismiss(); }
-      });
-      screen.classList.add('is-transitioning');
-      screen.inert = true;
-      document.body.appendChild(overlay);
-      state.deathAnim = { el: overlay, screen, timer: setTimeout(dismiss, duration) };
-      overlay.focus({ preventScroll: true });
-    }
-
-    function renderDeathScreen(view, terminal, opts) {
-      const options = opts || {};
-      paintResume();
-      const talentNames = terminal && Array.isArray(terminal.talents) ? terminal.talents : [];
-      const talents = talentNames.length ? talentNames.join('、') : '无';
-      const attrText = attrTextFromView(view);
-      const log = Array.isArray(view.log) ? view.log : [];
-      const lastContent = log.length ? String(log[log.length - 1].content || '') : '';
-      const reason = view.reason || (terminal && terminal.reason) || '终';
-      const year = Number(view.year) || 0;
-      const eventsPlayed = Number(view.eventsPlayed) || 0;
-      const seed = terminal && terminal.seed !== undefined ? terminal.seed : '';
-      // 正式版结算的灵元回馈（按本局经历事件数）；插件世界保留 expGain=0，不套核心奖励。
-      const reward = !isPluginRuntime(state.runtime) && Meta && Meta.data && typeof Meta.lifeReward === 'function'
-        ? Meta.lifeReward(eventsPlayed) : 0;
-      const rewardText = deathRewardText(reward, 'pending');
-      const summaryText = (terminal && terminal.summaryText) || [
-        lastContent,
-        `享年 ${year} 岁（${reason}）`,
-        attrText,
-        `天赋：${talents}`,
-        `经历事件 ${eventsPlayed} 条 · 种子 ${seed}`,
-      ].filter((line) => line !== '').join('\n');
-      state.lastSummary = summaryText;
-      deathShareStatus = '';
-      if (deathView) {
-        // 组件模式：结算页整屏更新（app/ui/play-screen.js DeathScreen）。
-        deathView.update({
-          lastContent,
-          year,
-          reason,
-          attrText,
-          talents,
-          eventsPlayed,
-          seed,
-          rewardText,
-          shareStatus: '',
-        });
-      } else {
-        $('#death-summary').innerHTML = `
-          <p class="death-age-summary">享年 <b>${year}</b> 岁（${escapeHtml(reason)}）</p>
-          <p class="death-last-event">${escapeHtml(lastContent)}</p>
-          <p>${escapeHtml(attrText)}</p>
-          <p>天赋：<b>${escapeHtml(talents)}</b></p>
-          <p>经历事件 <b>${eventsPlayed}</b> 条 · 种子 ${escapeHtml(String(seed))}</p>`;
-        const rewardEl = $('#death-reward');
-        if (rewardEl) rewardEl.textContent = rewardText;
-        const shareStatus = $('#death-share-status');
-        if (shareStatus) shareStatus.textContent = '';
-      }
-      // PlayingController.show_end（0xA887EC +0x3C）先播 AudioManager.back 再显示 EndView。
-      if (window.GameAudio) window.GameAudio.sfx('back');
-      show('death');
-      removeDeathAnim();
-      if (options.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        playDeathAnimation(!!state.lastDeathWin, year);
-      } else {
-        $('#screen-death h2')?.focus({ preventScroll: true });
-      }
     }
 
     async function endLife(options) {
@@ -1581,7 +1451,7 @@
         // copy too so the home "continue" button does not point at a finished run.
         state.runSave = null;
         paintResume();
-        renderDeathScreen(view, terminal, opts);
+        playDeath.render(view, terminal, opts);
         return true;
       }
       // ADR-0125 M5 deferred finish: keep the ended run persisted until recordLife
@@ -1590,7 +1460,8 @@
       // re-clicking 再次转生 / resuming retries the write first.
       // Show the death screen synchronously: the player must never see or click the
       // ended play screen while the terminal checkpoint / recordLife write is pending.
-      renderDeathScreen(view, terminal, opts);
+      paintResume();
+      playDeath.render(view, terminal, opts);
       const attempt = (async () => {
         const persistTerminalRun = async () => {
           try {
@@ -1629,8 +1500,7 @@
           if (typeof console !== 'undefined' && console.warn) {
             console.warn('[app] end-of-life commit failed (run kept for retry):', finishError && (finishError.code || finishError.message));
           }
-          const status = $('#death-share-status');
-          if (status) status.textContent = '结算保存未确认，请稍后点击「再次转生」重试';
+          playDeath.setShareStatus('\u7ed3\u7b97\u4fdd\u5b58\u672a\u786e\u8ba4\uff0c\u8bf7\u7a0d\u540e\u70b9\u51fb\u300c\u518d\u6b21\u8f6c\u751f\u300d\u91cd\u8bd5');
           paintResume();
         }
         if (settledOk) {
@@ -1639,7 +1509,7 @@
           state.runSave = null;
           deferredTerminalRun = null;
           terminalFinishFailed = false;
-          if (rewardCredit) setDeathRewardStatus(rewardCredit.reward, 'credited');
+          if (rewardCredit) playDeath.setRewardStatus(rewardCredit.reward, 'credited');
           paintResume();
         }
       })();
@@ -1674,36 +1544,6 @@
       };
       if (base.extras.history) base.extras.history = base.extras.history.slice(-80);
       return base;
-    }
-
-    function setDeathShareStatus(text) {
-      deathShareStatus = text || '';
-      if (deathView) {
-        deathView.update({ shareStatus: deathShareStatus });
-        return;
-      }
-      const status = $('#death-share-status');
-      if (status) status.textContent = deathShareStatus;
-    }
-
-    async function shareLife() {
-      const text = state.lastSummary || '';
-      if (!text) return;
-      try {
-        if (navigator.share) {
-          await navigator.share({ title: '异世界转生模拟器', text });
-          setDeathShareStatus('已分享');
-          return;
-        }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(text);
-          setDeathShareStatus('已复制到剪贴板');
-          return;
-        }
-        setDeathShareStatus('当前环境不支持分享');
-      } catch (error) {
-        setDeathShareStatus('分享失败');
-      }
     }
 
     async function handleProceedClick() {
@@ -1811,8 +1651,7 @@
       if (coreEnded && (pendingFinishPromise || terminalFinishFailed)) {
         Promise.resolve(retryPendingFinish()).then((done) => {
           if (!done) {
-            const status = $('#death-share-status');
-            if (status) status.textContent = '结算仍未保存，请检查存档服务后重试';
+            playDeath.setShareStatus('\u7ed3\u7b97\u4ecd\u672a\u4fdd\u5b58\uff0c\u8bf7\u68c0\u67e5\u5b58\u6863\u670d\u52a1\u540e\u91cd\u8bd5');
           } else {
             show('home');
             paintResume();
@@ -1833,7 +1672,7 @@
     }
 
     function returnToHome() {
-      removeDeathAnim();
+      playDeath.removeAnimation();
       playLog.clearChoices();
       const oldRuntime = state.runtime;
       disposeRuntime(oldRuntime);
@@ -1902,15 +1741,8 @@
           proceedDisabled: false,
         });
       }
-      const deathSection = $('#screen-death');
-      if (deathSection && DeathScreenFactory) {
-        deathView = DeathScreenFactory(deathSection, {
-          onShare: shareLife,
-          onAgain: playAgain,
-        }, {});
-      }
+      const deathMounted = playDeath.init();
 
-      // 属性分配页：优先挂载 Preact 组件（app/ui/attrs-screen.js）；无 Preact/hooks 时走静态 DOM 回退绑定。
       const attrsSection = $('#screen-attrs');
       if (attrsSection && AttrsScreenFactory) {
         attrsView = AttrsScreenFactory(attrsSection, {
@@ -1959,10 +1791,11 @@
         $('#btn-exit-world').addEventListener('click', handleExitWorldClick);
         $('#btn-giveup').addEventListener('click', handleGiveUpClick);
       }
-      if (!deathView) {
-        $('#btn-again').addEventListener('click', playAgain);
+      if (!deathMounted) {
+        const again = $('#btn-again');
+        if (again) again.addEventListener('click', playAgain);
         const shareBtn = $('#btn-share');
-        if (shareBtn) shareBtn.addEventListener('click', shareLife);
+        if (shareBtn) shareBtn.addEventListener('click', playDeath.share);
       }
       $('#btn-resume').addEventListener('click', () => { resumeRun(); });
     }
