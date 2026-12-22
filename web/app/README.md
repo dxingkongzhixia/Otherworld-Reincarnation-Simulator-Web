@@ -8,7 +8,7 @@ P5 应用层模块。`web/app.js` 现在只是装配入口；屏幕切换、渲�
 | `boot.js` | 已接入 | 启动/存档探测：bootPersistence |
 | `checkpoint-coordinator.js` | 已接入 | app 级 run checkpoint 调度：后端感知 debounce、pagehide/visibilitychange flush、critical |
 | `ui.js` | 已接入 | 屏幕切换 `show`、BGM/音频解锁、DOM 工具、主菜单导航 |
-| `play.js` | 已接入 | 世界选择 → 属性 → 天赋 → 游玩 → 结算；续玩；run checkpoint / 清 run 顺序 |
+| `play.js` | 已接入 | 选世界 → 选天赋 → 分配属性 → 游玩 → 结算；协调续玩、插件生命周期、终局存档与重试 |
 | `plugin-play.js` | connected | Sandbox checkpoint/result persistence and WRP callback adapter (`window.PluginPlay`) |
 | `play-setup.js` | connected | World roots and selection routing, talent/property setup transitions, WorldCutTo animation lifecycle (`window.PlaySetup`) |
 | `play-log.js` | connected | Event rows, inline choices, author votes, scrolling and trimming (`window.AppPlayLog`) |
@@ -21,7 +21,7 @@ P5 应用层模块。`web/app.js` 现在只是装配入口；屏幕切换、渲�
 | `store-conflict.js` | 已接入 | revision 冲突提示、重新载入、下载本地快照 |
 | `ui/*.js` | 已接入 | Preact 组件：`html.js` / `talent-screen.js` / `attrs-screen.js` / `strengthen-screen.js` / `bond-screen.js` / `play-screen.js` / `log-view.js` / `app-shell.js`（无 Preact 时保留手写 DOM 回退） |
 
-装载顺序（`web/index.html`）：`event-votes.js → run-state.js → boot.js → checkpoint-coordinator.js → ui/html.js → talent/attrs/strengthen/bond/play-screen/log-view/app-shell → play-log.js → plugin-play.js → play-setup.js → ui.js → play.js → strengthen-fx.js → meta-ui.js → simplebar → scrollbars.js → app.js → save-transfer.js → store-conflict.js → remote-auth.js`；
+装载顺序以 [web/index.html](../index.html) 为准；模块依赖见[架构说明](../../docs/ARCHITECTURE.md#2-脚本加载顺序)。
 全部是经典脚本 IIFE（不用 `import`；无构建）。`app.js` 创建共享 state 与 Coordinator（基于 `Store.adapter`），
 先调用 `IsekaiUI.mountAppShell()` 首次渲染静态壳，把 `ui/play/meta-ui` 装配起来，然后按原顺序初始化：`play.init() → metaUi.init()（Meta.load + refreshDaily + 绑定）→ ui.init()（initAudio + 导航）→ ui.show('home') → window.__isekai → boot()`。入口为 local 一键启动（`serve.py`）或 `?store=remote`；直接 `file://` 只显示静态指引。
 

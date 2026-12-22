@@ -48,5 +48,5 @@
 ## 已知限制
 
 - 1.5.9 的 `bailuozu` / `bailuozhu_dian` 新 Spine 图集与骨架没有移植；当前仍使用原 0.1.0 骨架/动画。立绘舞台背景与角色选择、信息卡、礼物图标已换 1.5.9。
-- 新素材未上传 relay，资源恢复链仍只认识旧 manifest；仓库 clone/CI 缺 `web/assets/l159/` 时不能完整显示本次美术，线上部署同样需要额外同步素材。后续若要进 CI/relay，须先把 `web/assets/l159/` 上传并按 ADR-0080 的约定重建 manifest。
+- 交付时未上传 relay；2026-12-22 已补传 350 张 `web/assets/l159/` 贴图并纳入清单。干净克隆可用 relay 恢复；独立线上站点仍从自己的静态根目录提供资源。详见[资源说明](../OPEN-SOURCE-ASSETS.md)。
 - 旧 `ui_textures.py` 的 157 张映射保持原样未扩展；本次新增文件以 `docs/LATEST-APK-1.5.9-REVERSE.md §8` 的说明和本地 `web/assets/l159/` 为准。

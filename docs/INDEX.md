@@ -1,7 +1,17 @@
-# 文档索引
+# 项目知识库
 
-> 🔁 **新会话 / 刚接手 → 先读 [HANDOVER.md](HANDOVER.md) 顶部（最新交接）与 `AGENTS.md`（规则/红线）**。
-> 当前口径：**ADR-0109（local 一键启动 + remote 服务器两模式，内置 Python 运行库）**、**ADR-0108（Schema v6）**。下面是按目的分流的导航。
+> 新会话先读 [项目规则](../AGENTS.md) 与 [最新交接](HANDOVER.md) 顶部，再按任务查对应主题。
+
+## 查证与维护
+
+| 要确认什么 | 以哪里为准 |
+|---|---|
+| 当前行为、脚本顺序、接口 | [架构](ARCHITECTURE.md)指向实现；顺序看 [页面入口](../web/index.html)，存档结构看 [Schema](../db/schema-v6.sql)，插件边界看 [插件契约](PLUGIN-WORLDS.md) |
+| 测试选中项、资源可用性 | [测试指南](TESTING.md)说明如何运行；项目以 [`check.mjs`](../tools/check.mjs) 和实际报告为准；可恢复文件以[资源清单](../resource-manifest.json)为准 |
+| 为什么这样设计、原版具体怎样 | 查 [ADR](decisions/) 与[原版证据](REVERSE.md)；[历史交接](HANDOVER-V2.md)和[退役文档](archive/)保留当时的判断 |
+| 剧情设定、已接入剧情 | 查[当前大纲](MAGIC-WORLD-STORY-OUTLINE.md)与 [事件 overlay](../content/events/magic-bellfall.json)；[早期侦察](MAGIC-CONTINUATION-RECON.md)记录假设和取材过程 |
+
+变更行为时，在同一改动里同步对应主题文档；其它文档链接过去。交接只记这轮完成项、验证边界和下次接手点。测试数字写在带日期的记录里；部署结论注明环境和验证日期，不能用 Git 提交代替部署记录。
 
 ## 我想……
 
@@ -10,11 +20,12 @@
 | **直接玩网页版** | Windows 双击 `start-local.bat`，Linux/macOS 运行 `./start-local.sh`（自动开浏览器，默认 `http://127.0.0.1:8787/`）。不要直接双击 `web/index.html`（`file://` 只显示静态指引） |
 | **看项目全貌 / 功能清单与评价** | [PROJECT-OVERVIEW.md](PROJECT-OVERVIEW.md) |
 | **改网页版 / 加功能** | [ARCHITECTURE.md](ARCHITECTURE.md) → [TESTING.md](TESTING.md) → `AGENTS.md` |
+| **改开局、游玩、插件生命周期、结算** | [AppPlay 模块边界](APP-PLAY-MODULARIZATION-PLAN.md) → [应用层入口](../web/app/README.md) |
 | **存档 / 数据模型 / 迁移** | [SAVE-FORMAT.md](SAVE-FORMAT.md)（原版三文件 + 网页 v6 SQLite 表结构/接口/迁移） |
 | **跑测试 / 门禁 / 依赖** | [TESTING.md](TESTING.md)、[CI.md](../deploy/CI.md) |
 | **开源资源边界 / 恢复素材** | [OPEN-SOURCE-ASSETS.md](OPEN-SOURCE-ASSETS.md)、`tools/restore_assets.py` |
 | **服务器部署 / 运维** | [deploy/README.md](../deploy/README.md)、[server/README.md](../server/README.md)、[CI.md](../deploy/CI.md) |
-| **美术/UI 优化** | [HANDOVER-ART.md](HANDOVER-ART.md) → [UI-SPEC.md](UI-SPEC.md) |
+| **美术/UI 优化** | [近期视觉调整](VISUAL-DIRECTION-2026-12-20.md) → [1.5.9 版式证据](LATEST-APK-1.5.9-REVERSE.md)；早期规格见 [UI-SPEC.md](UI-SPEC.md) |
 | **新增内容型新世界 / 事件 overlay** | [CONTENT-WORLDS.md](CONTENT-WORLDS.md)（world pack / overlay / 注册表 / 步骤） |
 | **魔幻剧情《钟停之后》 / 原版对照** | [剧情大纲与接入状态](MAGIC-WORLD-STORY-OUTLINE.md) → [原版剧情与人物](MAGIC-STORY-AND-CHARACTERS.md) → [通用事件模板](EVENT-AUTHORING-AND-RUNTIME-REVIEW.md) |
 | **改造引擎 / 机制钩子（E1）** | [ENGINE-MECHANICS.md](ENGINE-MECHANICS.md)（Mechanics 注册表 / 世界 `mechanics` / 钩子契约 / E2–E3 与扩展平台去向） |
@@ -43,7 +54,7 @@
 | `HANDOVER-ART.md` | 美术优化交接：分层、资源工具链、各屏可优化项、红线与门禁 | 人工 |
 | `INDEX.md` | 本文件，导航 | 人工 |
 | `PROJECT-OVERVIEW.md` | 整体功能清单与评价（总览） | 人工 |
-| `APP-PLAY-MODULARIZATION-PLAN.md` | AppPlay P1-P3 extraction and P4 assessment | Maintained |
+| `APP-PLAY-MODULARIZATION-PLAN.md` | AppPlay 实际拆分边界与延期事项 | 人工 |
 | `ARCHITECTURE.md` | **网页版现行架构**：两模式、目录职责、加载顺序、引擎/元进度、Preact 边界、v6 存储链路、插件、hosted | 人工 |
 | `SAVE-FORMAT.md` | **存档格式**：原版三文件实证 + 网页 v6 Schema、`save_state.data_json`、local RPC / hosted API、迁移 | 人工 |
 | `CONTENT-WORLDS.md` | 内容型新世界：World Pack manifest、Overlay、id 保留段、构建/模拟/浏览器测试 | 人工 |
@@ -54,7 +65,7 @@
 | `archive/PLUGIN-EVENTPACK.md` | **已归档退役**：旧插件 E4 EventPack（仅历史参考，不迁移） |
 | `decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md` | **已接受；M0–M5 已实施**：插件世界包/自定义玩法与界面方案（E5 + 沙箱世界运行时 + 新插件库）；实现进度以 `PLUGIN-WORLDS.md` 为准 |
 | `EVENT-DESIGNER.md` | 事件设计器：designer.html 使用、节点图/检查器/校验/试玩、草稿与 overlay 导出导入、服务器管理员 Key（ISEKAI_DESIGNER_KEY） | 人工 |
-| `TESTING.md` | **现行测试矩阵**：fast 41 步（36 pass / 5 skip）/ full 66 步（61 pass / 5 skip；M5 新增 `slot-host` 并扩展插件世界浏览器 E2E）逐项说明、测试钩子、依赖、CI、常见问题 | 人工 |
+| `TESTING.md` | **测试入口和依赖**：fast/full、浏览器与 CI、兜底和原版美术验收条件 | 人工 |
 | `OPEN-SOURCE-ASSETS.md` | 开源仓库资源边界、repo_guard、relay 恢复、资源加载链 | 人工 |
 | `RESTORATION-MATRIX.md` | 玩法/界面/资源复原矩阵与里程碑（2026-12-15 基线；顶部有后续 ADR 状态更新） | 人工 |
 | `UI-SPEC.md` | 原版 `level0` UI 规格：1080×1920 页面坐标/尺寸/贴图/文案、模板与 M4 贴图实现映射 | `tools/ui_spec.py` 生成（ADR-0077） |

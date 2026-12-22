@@ -1,4 +1,4 @@
-# 项目整体功能清单与评价（2026-12-21 更新）
+# 项目整体功能清单与评价
 
 > 面向接手者/读者的总览。现状截至 **ADR-0109**（两模式 + 内置 Python 运行库），Schema **v6**（ADR-0108）。
 > 设计史见 [HANDOVER-V2.md](HANDOVER-V2.md)、[decisions/](decisions/) 与 [HANDOVER.md](HANDOVER.md)。
@@ -8,11 +8,11 @@
 
 ## 1. 核心玩法
 
-- 双世界：魔幻（6188 事件）、修仙（4554 事件）；都市世界按原版禁用。
+- 双世界：魔幻含[《钟停之后》扩写](MAGIC-WORLD-STORY-OUTLINE.md)，修仙沿用原表；都市世界按原版禁用。
 - 一生流程：选世界 → 天赋（10 抽 / 3 选 / 重抽 / 全都要）→ 属性分配（20 点 / 长按 / 随机）→ 事件推进（分支/行内选项/属性变化）→ 结算 → 分享/再次转生。
 - 八维属性与天赋池；羁绊天赋 89–93 按 SR 5/15/20、SSR 5/15 阈值解锁（只进本局天赋 id 集合）。
 - 中途续玩：进行中的一世存 v6 `save_state.data_json.activeRun`，主菜单「继续上一世」。
-- 经验雨：结算/调试球 20–29 颗，逐球点击、入队分步入账、幂等；可跨刷新继续。
+- 结算灵元：核心世界按本局经历事件数计算，在人生记录保存成功时一并入账。经验雨是独立的调试或已有存档恢复流程，普通结算不会自动生成经验雨。
 - 元进度：灵魂强化（升级/加点/重置，长按 600ms+40ms）、灵魂羁绊（SR/SSR、礼物/对话/好感/升级/心形里程碑）、礼包码。
 - 人生流水：每世结局与逐条事件历史（`lives` / `life_events`）。
 - 事件点赞/点踩：`event_votes` / `event_stats` 关系表；local 按档案、hosted 按 IP 哈希每设备一票并跨账号聚合；展示 = 静态基数 + 增量。
@@ -20,7 +20,7 @@
 
 ## 2. 数据与逆向还原规模
 
-- 事件库：魔幻 6188 条 / 修仙 4554 条；反汇编方法地址表 55,832 个；`API-MAP.md` 覆盖 434 个业务类。
+- 事件库：魔幻原表 6,188 条，叠加《钟停之后》后当前为 6,227 条；修仙 4,554 条。运行数据可用 [内容构建脚本](../tools/build_web_data.py) 重建验证。反汇编方法地址表 55,832 个；`API-MAP.md` 覆盖 434 个业务类。
 - 元数据：礼物 14、对话 10 等级 × 7 天、兑换码 3。
 - 美术/音频：218 个原始纹理导出（`assets/textures`）；`resource-manifest.json` 共 **204** 条：157 张 UI/WorldCutTo/xiu_hud 原版贴图（含天赋稀有度边框 `Border_1..4`）+ 34 个 AI 超分变体（`web/assets/ai-hq/`，仅 relay）+ 1 原版字体 `pingfang_bold` + 8 段音频 + 3 个 Spine 文件 + `web/data/spine.js`。
 - `source/` APK 永不修改；生成数据可由脚本重跑；文字数据（`data/`、`web/data/*.js` 除 spine）可提交，素材不入库。
@@ -62,10 +62,9 @@
 - 证据体系：pipeline 声明与执行器、evidence 报告、claim registry、method VA/offset evidence。
 - 本机含 `source/` 时 5 个 reverse 步骤真实执行；干净 clone 无源时测试明确 SKIP 不崩溃；仓库不提交 APK/素材/存档。
 
-## 8. 质量门禁与测试（2026-12-18 实测）
+## 8. 质量门禁与测试
 
-- fast gate：`node tools/check.mjs --json` **选中 41 步：36 pass / 5 skip**（5 skip 为缺 `source/*.apk` 的 reverse 步骤）。
-- full gate：`node tools/check.mjs --all --json` **选中 66 步：61 pass / 5 skip**（含 Chrome 浏览器 E2E、hosted API/投票、插件、备份恢复、部署模板等）。
+- `node tools/check.mjs --json` 跑 fast gate；加 `--all` 包含浏览器 E2E、hosted API、插件、备份与部署验证等。执行条件与历史结果见[测试指南](TESTING.md)。
 - 契约门禁：`contract-check`（schema 语法/meta/`$ref`/valid-invalid 样例/业务规则/敏感字段）。
 - 浏览器回归：`e2e`、`screen-adaptation`、`restoration-play-ui/intro-ui/audio-triggers/worldcut/strengthen/bond-ui`、`e2e-meta`、`e2e-gift`、`e2e-local`、`resource-chain`、`resource-cache-protocols`、`local-entry`、`remote-entry`、`hosted-browser`、`extensions-browser`、`plugin-world-browser`、`declarative-world-browser`。
 - 其他：`core-equivalence` 行为摘要、`embedded-python`、`backup-restore`、`resource-guard`、`deploy-templates`、`hosted-policy`、AI 策略/服务、reverse-kit 等。
@@ -75,7 +74,7 @@
 
 - `AGENTS.md`（项目规则/红线）、`docs/HANDOVER.md`（最新交接在顶部）、`docs/HANDOVER-V2.md`（架构史与阶段结论）、`docs/INDEX.md`（导航）。
 - 权威活文档：`ARCHITECTURE.md`、`SAVE-FORMAT.md`、`TESTING.md`、`OPEN-SOURCE-ASSETS.md`、`RESTORATION-MATRIX.md`、`UI-SPEC.md`、`REVERSE.md`、`PIPELINE.md`、`ASSETS.md`、`ANALYSIS.md`、`DATA-MODEL.md`、`API-MAP.md`、`HANDOVER-ART.md`。
-- `docs/decisions/ADR-0001`～`ADR-0109` 连续编号；`docs/human/V2-*` 与早期交接段落为历史设计记录（已加历史提示）。
+- [ADR 目录](decisions/) 和早期交接保留设计依据；查现行行为从[知识库索引](INDEX.md)进入。
 
 ## 10. 开源与资源边界
 
@@ -96,7 +95,7 @@
 2. **上手门槛低、无构建**：一条 `start-local.bat/.sh` 即可玩，无 Node/npm/Python 预装要求（内置运行库），无打包器；缺资源自动简易模式。
 3. **架构收敛**：两种存储模式 + v6 单一 Schema + StorePort/StoreCompat 分层，v1/v4/browser 多套遗留已清理，复杂度显著下降。
 4. **安全边界认真**：HttpOnly cookie 会话、会话绑定 CSRF、Origin/Referer/Content-Type 三重闸、限速与退避锁定持久化、投票每 IP 一票与 XFF 信任边界、导出不含敏感信息、插件沙箱。
-5. **测试与门禁可复用**：fast 41 步 + full 66 步（5 个 reverse skip）本地全绿；契约、策略单测、浏览器 E2E、备份恢复、部署模板、Windows 运行库 CI job 均有覆盖。
+5. **测试与门禁可复用**：契约、策略单测、浏览器 E2E、备份恢复、部署模板、Windows 运行库 CI job 均有覆盖。
 6. **AI 预留干净**：契约把「Key 只在服务端、客户端不能传 system prompt/存档/revision、AI 不进存档、拒绝不泄露枚举」写成门禁。
 7. **合规意识**：素材/APK/存档不入库，资源恢复走独立链，公开仓库只留代码、文字数据与运行库压缩包。
 

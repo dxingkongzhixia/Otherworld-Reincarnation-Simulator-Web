@@ -2,14 +2,14 @@
 
 > 当前架构：**local 一键启动 + remote 服务器两模式**、**v6 单一 Schema**（ADR-0108 / ADR-0109）。browser/IndexedDB、v1/v4 存档与旧测试（`test_browser_entry` / `e2e_browser` / `test_fallback_mode` / `e2e_v4` / `e2e_run` / `e2e_award` / `e2e_media` 等）已删除，不要按它们写新测试。
 >
-> 所有门禁入口是 `tools/check.mjs`；默认（fast）选中 41 步（36 pass / 5 skip），`--all` 选中 66 步（61 pass / 5 skip）。skip = 缺 `source/*.apk` 的 reverse 步骤。
+> 门禁入口是 `tools/check.mjs`；用 `--dry-run` 查看当前选中项，用实际报告确认通过、失败和跳过原因。
 > 2026-12-19 本机实测（M0–M5 完成）：`node tools/check.mjs --all --json` → **ok=true，61 pass / 5 skip**；fast 子集 **36 pass / 5 skip**。
 
 ## 1. 运行方式
 
 ```powershell
-node tools/check.mjs --json                 # fast gate（选中 41 步：36 pass / 5 skip）
-node tools/check.mjs --all --json           # 全量门禁（选中 66 步：61 pass / 5 skip，含 Chrome 浏览器 / hosted API）
+node tools/check.mjs --json                 # fast gate
+node tools/check.mjs --all --json           # 全量门禁，含 Chrome 浏览器 / hosted API
 node tools/check.mjs --only <step-id>       # 只跑某一项（可重复 --only）
 node tools/check.mjs --category browser     # 或 --contracts/--logic/--storage/--api/--plugins/--reverse/--browser/--ops
 node tools/check.mjs --all --dry-run        # 只列出会跑的步骤
@@ -173,6 +173,12 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 - `full-gate`（仅 `workflow_dispatch` + `inputs.full=true`，ubuntu-latest + Chrome）：恢复资源（relay secret）→ `--verify` → 安装依赖 → `node tools/check.mjs --all --json` → 上传报告/截图。
 
 `deploy/CI.md` 记录工作流细节与本地等价命令。
+
+### 程序化界面与原版美术分别验收
+
+- **程序化兜底**：干净克隆未恢复资源，或缺少 `ui-art-ready` 所探测的关键贴图时，按程序化样式验收。
+- **1.5.9 原版美术**：从 relay 恢复新版[资源清单](../resource-manifest.json)，运行 `python tools/restore_assets.py --verify`，打开页面确认 `<html>` 有 `ui-art-ready`，再核对强化、羁绊及受全局主题影响的页面。测试可用 `node tools/check.mjs --only restoration-strengthen --only restoration-bond-ui --only screen-adaptation`。
+- **魔幻剧情**：改动《钟停之后》时单独运行 `node tools/test_magic_bellfall.mjs`；固定种子覆盖四个出生地、带存档恢复的晚年分支和完整一世。该脚本目前未注册在 `check.mjs`，门禁报告不能代替这项验证。
 
 ## 7. 常见问题
 

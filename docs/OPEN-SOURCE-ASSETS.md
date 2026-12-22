@@ -73,7 +73,7 @@ python tools/repo_guard.py
 path / bytes / sha256 / source
 ```
 
-当前 204 个文件（2026-12-18 天赋页还原新增 `Border_2.png` / `Border_4.png` 后由 `--write-manifest` 生成；relay 已全量镜像 204 个文件）：
+实际恢复范围以 [`resource-manifest.json`](../resource-manifest.json) 为准。2026-12-22 补传 `web/assets/l159/` 的 350 张 1.5.9 强化、羁绊贴图，清单由 204 项增至 554 项。标准 `--from-apk` 不生成这套独立贴图；需要从 relay 恢复。清单校验通过后仍需在浏览器确认[原版美术验收条件](TESTING.md#程序化界面与原版美术分别验收)。
 
 - `web/data/spine.js`（1）
 - `web/assets/*.png`（157：原 15 张 + M4 场景/礼物/动态新贴图 129 张 + WorldCutTo 3 张 + 原版

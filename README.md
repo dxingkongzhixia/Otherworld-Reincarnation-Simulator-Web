@@ -9,7 +9,7 @@
 **开源仓库 clone 后**：事件文字可直接提交；如果 `web/assets` 或 `web/data/spine.js` 缺失，页面会进入程序化「简易模式」（占位图、静音、简易事件），不会白屏。恢复完整资源：
 
 ```powershell
-# 方式 A：从项目长期 relay 恢复（204 个文件，已全量镜像）
+# 方式 A：从项目 relay 恢复清单内的资源（含 1.5.9 强化、羁绊贴图）
 $env:ISEKAI_ASSET_RELAY = "https://relay.strongholdprotocolcsym.top:51695"
 python tools/restore_assets.py --auto --relay-base $env:ISEKAI_ASSET_RELAY
 
@@ -41,13 +41,13 @@ python tools/restore_assets.py --verify
 | 网页版元进度（强化 / 羁绊 / 礼包 / 经验雨） | ✅ 公式与数据均来自 APK |
 | 羁绊天赋 89–93 | ✅ `apply_talents` 阈值已还原：SR 5/15/20、SSR 5/15 |
 | 属性变化文案 | ✅ 结构还原（前缀/分隔符两个字面量待确认） |
-| 美术 | ✅ 157 张原版 UI 贴图接入主题层（含天赋稀有度边框 Border_1..4）+ 34 个 AI 超分游玩/结算变体（可回退原图）+ 程序化兜底主题；`resource-manifest.json` 共 204 条 |
+| 美术 | 原版贴图主题及程序化兜底；relay 支持恢复 1.5.9 强化、羁绊贴图。见[资源说明](docs/OPEN-SOURCE-ASSETS.md) |
 | 音频 | ✅ 8 段已导出并接入：3 首 BGM + 5 类音效 + 静音开关，触发点按反汇编对齐 |
 | Spine 立绘 | ✅ 3.8.99 骨架（78 骨 / 5 段动画）用 pixi-spine 跑起来，超采样 + 一次性动画回待机 |
 | 架构 | ✅ 两模式（local 一键启动 + hosted 服务器）、v6 单一 Schema、事件投票跨用户统计、Preact 渐进组件化、插件正式入口、reverse-kit/运维模板（详见 `docs/HANDOVER.md` 与 `docs/ARCHITECTURE.md`） |
 | 存档 | ✅ SQLite v6（local/hosted）；browser/IndexedDB、v1 localStorage 与 v4 存档已废弃，v5 自动迁移到 v6 |
 | 插件 | ✅ 页面右上角插件面板：导入 manifest+js、权限确认、启用/禁用/卸载、刷新恢复 |
-| 真实浏览器 E2E | ✅ `tools/check.mjs --all` 65 步本地全绿（2026-12-19 M4实测） |
+| 真实浏览器 E2E | `node tools/check.mjs --all`；环境和美术验收条件见[测试指南](docs/TESTING.md) |
 
 ## 目录
 
@@ -100,7 +100,7 @@ isekai-rebirth-simulator\
 
 ## 文档怎么读
 
-**先看 [docs/INDEX.md](docs/INDEX.md)**，按目的分流：
+**先看 [项目知识库](docs/INDEX.md)**，按目的分流：
 
 | 目的 | 文档 |
 |---|---|
@@ -124,8 +124,8 @@ isekai-rebirth-simulator\
 ## 快速命令
 
 ```powershell
-node tools/check.mjs --json          # fast 总门禁（选中 41 步：36 pass / 5 skip；2026-12-19 M0–M5 完成实测 ok=true）
-node tools/check.mjs --all --json    # 全量门禁（选中 66 步：61 pass / 5 skip，含浏览器/hosted；实测 ok=true）
+node tools/check.mjs --json          # fast 总门禁
+node tools/check.mjs --all --json    # 全量门禁，含浏览器/hosted
 node tools/simulate.mjs 60           # 引擎无头模拟（120 世）
 node tools/e2e.mjs xiuxian           # 主流程 E2E（真实 Chrome）
 node tools/e2e_meta.mjs              # 灵魂强化 / 灵魂羁绊

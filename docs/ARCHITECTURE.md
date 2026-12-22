@@ -51,6 +51,7 @@ web/
 │  ├─ play-log.js      Event rows, choices, votes and scrolling (window.AppPlayLog)
 │  ├─ plugin-play.js   Plugin checkpoint/result and WRP callbacks (window.PluginPlay)
 │  ├─ play-setup.js    World/talent/property setup + WorldCutTo (window.PlaySetup)
+│  ├─ play-death.js    结算展示、奖励/分享状态和死亡动画（window.AppPlayDeath）
 │  ├─ meta-ui.js       强化/羁绊/礼包码/经验雨/人生流水/Spine 装配（window.AppMetaUI）
 │  ├─ strengthen-fx.js 吸收/飞行/浮动/经验雨球动画（window.StrengthenFx）
 │  ├─ scrollbars.js    SimpleBar 封装（window.AppScrollbars）
@@ -62,7 +63,7 @@ web/
 │                      directory / protocol / world-runtime-host / slot-host / launch-service / panel；sdk/ 为沙箱同源内核与 SDK
 ├─ ai/                 ai-service.js（预留客户端门面，index.html 不加载）
 ├─ vendor/             pixi 7.4.2 + pixi-spine 4.0.6（MIT）、Preact 10.29.8 + hooks（MIT）、
-│                      htm 3.1.1（Apache-2.0）、SimpleBar 6.3.3（MIT）
+│                      htm 3.1.1（Apache-2.0）、SimpleBar 6.3.3（MIT）、Three.js 0.160.1（MIT）
 ├─ data/               magic.js / xiuxian.js / talents.js / worlds.js / meta-data.js / spine.js（生成物；spine.js 不入库）
 └─ assets/             运行时游戏资源（本地生成/恢复，不入库）
 
@@ -86,30 +87,13 @@ deploy/                Caddy / systemd / 备份恢复 / 健康巡检 / 告警模
 vendor/python/         内置 Windows/Linux x64 Python 运行库压缩包 + manifest
 ```
 
-## 2. 脚本加载顺序（`web/index.html` 末尾，不可调换）
+## 2. 脚本加载顺序
 
-```text
-data/magic.js → xiuxian.js → talents.js → worlds.js（内容注册表 + 新世界 payload）→ meta-data.js → spine.js
-→ vendor/preact/preact.min.umd.js → hooks.umd.js → vendor/htm/htm.umd.js
-→ resource-loader.js → fallback.js → core/content/registry.js
-→ core/engine/engine-core.js → engine-entry.js → core/engine/mechanics-loader.js → core/engine/runtime-contract.js
-→ audio.js
-→ runtime/store-default.js
-→ adapters/store/local-sqlite-store.js → remote-sqlite-store.js
-→ spine.js
-→ compat/store-compat.js
-→ runtime/runtime-context.js → runtime/runtime-boot.js
-→ extensions/contract.js → zip.js → package-loader.js → library.js → directory.js
-→ extensions/protocol.js → world-runtime-host.js → slot-host.js → launch-service.js → panel.js
-→ core/meta/meta-core.js → meta-entry.js
-→ app/event-votes.js → app/run-state.js → app/boot.js → app/checkpoint-coordinator.js
-→ app/ui/html.js → talent-screen.js → attrs-screen.js → strengthen-screen.js
-→ bond-screen.js → play-screen.js → log-view.js → app-shell.js
-→ app/play-log.js → app/ui.js → app/plugin-play.js → app/play-setup.js → app/play.js
-→ app/strengthen-fx.js → app/meta-ui.js
-→ vendor/simplebar/simplebar.min.js → app/scrollbars.js
-→ app.js → app/save-transfer.js → app/store-conflict.js → remote-auth.js
-```
+完整顺序以 [web/index.html](../web/index.html) 底部的 `<script>` 标签为准。关键依赖：
+
+- 世界数据与注册表先装载，然后是引擎核心、入口、机制加载器、运行时契约和 `runtime.js`。
+- Preact 组件先于依赖它们的应用模块；Three.js 先于 `home-cycle.js`，SimpleBar 先于 `scrollbars.js`。
+- `play-log.js`、`plugin-play.js`、`play-setup.js`、`play-death.js` 在 `play.js` 前装载；这些模块和存储、UI 门面再由 `app.js` 装配。
 
 - 所有文件都包在 `(() => { ... })()` 中，通过 `window.Xxx` 暴露接口；保持经典脚本，不引入 `import/export` 或打包器。
 - 全局：`__WORLD_MAGIC__` / `__WORLD_XIUXIAN__` / `__WORLD_<ID>__` / `__TALENTS__` / `__WORLDS__` / `__META_DATA__` / `__SPINE__`、`window.Isekai`、`window.IsekaiContent`、`window.Meta`、`window.GameAudio`、`window.SpineView`、`window.IsekaiResources`、`window.IsekaiStoreMode`、`window.StoreCompat`、`window.IsekaiRuntime`、`window.IsekaiRuntimeContract`、`window.IsekaiWorldRuntime`、`window.Store`（StoreCompat facade）、`window.App*`、`window.IsekaiUI`（Preact 组件桥）、`window.IsekaiPluginLibrary` / `IsekaiWorldDirectory` / `IsekaiSlotHost` 等扩展平台全局。旧 `window.Plugin*` 已删除。
@@ -245,4 +229,4 @@ StorePort（对象入参）
 - Entry loads `core/engine/runtime.js`, `vendor/three/three.min.js`, and `app/ui/home-cycle.js`.
 - `home-cycle.js` owns optional home visuals; `resource-loader.js` and `sw.js` manage assets. Game saves remain SQLite v6; the plugin library is separate.
 - The magic continuation is content data in `content/events/magic-bellfall.json`; engine and original event table are unchanged.
-- AppPlay log, plugin checkpoint adaptation, and setup state live in `play-log.js`, `plugin-play.js`, and `play-setup.js`; terminal completion stays coordinated in `play.js`.
+- 日志、插件存档与回调适配、开局准备、结算展示分别在 `play-log.js`、`plugin-play.js`、`play-setup.js`、`play-death.js`。`play.js` 继续协调插件生命周期、终局入账、清档顺序和失败重试。详见 [AppPlay 拆分记录](APP-PLAY-MODULARIZATION-PLAN.md)。
