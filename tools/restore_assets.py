@@ -57,6 +57,9 @@ def infer_source(rel):
     if rel.startswith('web/assets/ai-hq/'):
         # Local AI-upscaled variants (relay-only; optional, CSS falls back to apk textures).
         return 'generated:ai-hq-upscale'
+    if rel.startswith('web/assets/l159/'):
+        # Exported separately from 1.5.9; the standard APK restore does not recreate this set.
+        return 'apk:1.5.9:l159'
     if rel.startswith('web/assets/'):
         return 'apk:textures:' + Path(rel).name
     return 'generated:unknown'

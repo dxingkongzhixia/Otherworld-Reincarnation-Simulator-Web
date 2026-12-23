@@ -8,11 +8,11 @@
 
 ## 1. 核心玩法
 
-- Worlds: current playable payloads contain 6,227 magic events (6,188 in the base source pack, plus overlays) and 4,554 xiuxian events; the city world remains disabled as in the original.
+- Worlds: current playable payloads contain 6,308 magic events (6,188 in the base source pack, plus overlays) and 4,554 xiuxian events; the city world remains disabled as in the original.
 - 一生流程：选世界 → 天赋（10 抽 / 3 选 / 重抽 / 全都要）→ 属性分配（20 点 / 长按 / 随机）→ 事件推进（分支/行内选项/属性变化）→ 结算 → 分享/再次转生。
 - 八维属性与天赋池；羁绊天赋 89–93 按 SR 5/15/20、SSR 5/15 阈值解锁（只进本局天赋 id 集合）。
 - 中途续玩：进行中的一世存 v6 `save_state.data_json.activeRun`，主菜单「继续上一世」。
-- 经验雨：结算/调试球 20–29 颗，逐球点击、入队分步入账、幂等；可跨刷新继续。
+- 结算灵元：核心世界按本局经历事件数计算，在人生记录保存成功时一并入账。经验雨是独立的调试或已有存档恢复流程，普通结算不会自动生成经验雨。
 - 元进度：灵魂强化（升级/加点/重置，长按 600ms+40ms）、灵魂羁绊（SR/SSR、礼物/对话/好感/升级/心形里程碑）、礼包码。
 - 人生流水：每世结局与逐条事件历史（`lives` / `life_events`）。
 - 事件点赞/点踩：`event_votes` / `event_stats` 关系表；local 按档案、hosted 按 IP 哈希每设备一票并跨账号聚合；展示 = 静态基数 + 增量。
@@ -20,7 +20,7 @@
 
 ## 2. 数据与逆向还原规模
 
-- Event data: the same source and playable payload counts are documented above. The reverse API map currently indexes 434 business types; RVA and event data counts retain their source provenance.
+- Event data: the same source and playable payload counts are documented above. The generated API map indexes 434 business types; native RVA totals are historical dump-derived figures.
 - 元数据：礼物 14、对话 10 等级 × 7 天、兑换码 3。
 - Resource manifest: 204 entries: 157 mapped original UI/world/HUD textures, 34 relay-only AI-upscaled variants, one font, eight audio clips, three Spine files, and generated `web/data/spine.js`. The 218 exported source textures are local research inputs; they are not all runtime assets.
 - `source/` APK 永不修改；生成数据可由脚本重跑；文字数据（`data/`、`web/data/*.js` 除 spine）可提交，素材不入库。

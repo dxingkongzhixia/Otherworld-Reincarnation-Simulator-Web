@@ -2,17 +2,24 @@
 
 The documentation-system rebuild has a verified first pass and the test/CI inventory audit is complete: generated code facts and gate inventory are in `docs/knowledge/CODE-MAP.md`; findings and remaining audit work are in `docs/knowledge/DOCUMENTATION-AUDIT.md`.
 
+## Latest remote update (2026-12-23)
+
+- Remote commit `4c55487` adds four regional childhood evidence branches and five magic disciplines through Aurora's fall; generated magic payload is now 6,308 events.
+- Magic checkpoints now preserve exact age across multi-decade jumps; legacy snapshots retain their previous restore convention.
+- Run `node tools/test_magic_bellfall.mjs` for the added story routes, and rebuild web data after edits to the magic overlays.
+
 ## Verified current state
 
 - HEAD is `e2d1c9da02f756311409deafb65dfc6fe4256f16` (`2026-12-22`, death-screen extraction).
 - AppPlay has separate log, plugin, setup, and death presentation modules.
 - Storage uses local/remote modes with Schema v6; extension platform ADR-0125 M0-M5 is implemented.
-- Magic source pack has 6,188 events; current generated playable payload has 6,227 after overlays. Xiuxian payload has 4,554.
+- Magic source pack has 6,188 events; current generated playable payload has 6,308 after overlays. Xiuxian payload has 4,554.
 - `web/data/meta-data.js` has a pre-existing working-tree change and is outside this documentation task.
 
-## Verification on 2026-12-22
+## Verification through 2026-12-23
 
-- `node tools/check.mjs --json`: passed; all runnable fast checks passed and five APK-dependent reverse checks skipped because `source/*.apk` is absent. Current gate inventory is 67 steps: 42 fast and 25 full-only.
+- `node tools/check.mjs --json`: latest completed fast-gate run passed before the remote update; five APK-dependent reverse checks skip because `source/*.apk` is absent. Rerun after merge. Current inventory is 67 steps: 42 fast and 25 full-only.
+- `node tools/test_magic_bellfall.mjs`: passed against remote commit `4c55487`; five full 330-year lives, eight childhood choices, 32 late paths and retirement.
 - `node tools/build_knowledge.mjs --check`: passed as part of the fast gate.
 - `python tools/test_m4_ui.py`: passed, including the app module inventory and extracted death UI assertions.
 - The archived handover remains a byte-for-byte copy of the tracked original.

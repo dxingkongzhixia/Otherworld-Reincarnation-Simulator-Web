@@ -2,7 +2,7 @@
  * ADR-0125 M1 same-source engine kernel bundle for sandbox iframes.
  * Rebuild after changing any fixed source file: node tools/build_sdk_kernel.mjs
  */
-/* ---- web/core/engine/engine-core.js (sha256 af4b87c16464b5eda6ff0f955de3645741b4b013b66b4dfaba2d6760c1cfa224) ---- */
+/* ---- web/core/engine/engine-core.js (sha256 948baae1abf80d61b50e888433c57e146ef5992f07dd806b002135f46b2f3c20) ---- */
 /**
  * P5 extracted engine core: the single engine implementation.
  *
@@ -1230,6 +1230,8 @@ class Session {
       eventsPlayed: this.eventsPlayed,
       history: this.history.slice(-80),
     };
+    // Magic's multi-decade jumps must resume at the age from which they were saved.
+    if (worldKey === 'magic') extras.exactYear = true;
     // ADR-0125 M5 terminal checkpoint: only a caller that explicitly asks for a finished
     // snapshot (LocalCoreRuntime.serializeTerminal / SDK declarative serialize after an
     // ended event) gets extras.reason recorded. Normal in-progress saves never see it —
@@ -1267,6 +1269,7 @@ class Session {
       eventsPlayed: extras.eventsPlayed || 0,
     };
     if (extras.finished === true) next.finished = true;
+    if (extras.exactYear === true) next.exactYear = true;
     if (typeof extras.reason === 'string') next.reason = extras.reason;
     if (extras.mechanicsState && typeof extras.mechanicsState === 'object' && !Array.isArray(extras.mechanicsState)) {
       next.mechanicsState = extras.mechanicsState;
@@ -1355,8 +1358,8 @@ class Session {
     this.consumed = new Set((extras.consumed || []).map(String));
     this.current = this.world.get(save.eventId);
     if (!this.current) { this.finish('存档事件已不存在'); return false; }
-    // restore 里 life_year = state.year + 1，下一条事件按这个年龄推进
-    this.year = toInt(save.year, 0) + 1;
+    // Old checkpoints use the original life_year = state.year + 1 convention.
+    this.year = toInt(save.year, 0) + (extras.exactYear ? 0 : 1);
     const restoredSeed = toInt(extras.seed, this.seed) | 0;
     this.seed = restoredSeed !== 0 ? restoredSeed : (this.seed !== 0 ? this.seed : generateSeed());
     this.rng = systemRandom(this.seed);

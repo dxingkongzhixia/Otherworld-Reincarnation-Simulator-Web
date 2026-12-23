@@ -59,7 +59,14 @@ assert.equal(run.extras.eventsPlayed, session.eventsPlayed);
 const restored = new api.Session(world, { talents: [] }, 1);
 assert.equal(AppRunState.restoreSession(restored, run), true);
 assert.deepEqual(Object.assign({}, restored.attrs), Object.assign({}, session.attrs));
-assert.equal(restored.year, session.year + 1);
+assert.equal(restored.year, session.year, 'new magic checkpoints resume at the exact saved age');
+assert.equal(run.extras.exactYear, true);
+
+const legacyRun = JSON.parse(JSON.stringify(run));
+delete legacyRun.extras.exactYear;
+const restoredLegacyYear = new api.Session(world, { talents: [] }, 1);
+assert.equal(AppRunState.restoreSession(restoredLegacyYear, legacyRun), true);
+assert.equal(restoredLegacyYear.year, session.year + 1, 'legacy checkpoints keep the previous restore convention');
 assert.equal(restored.eventsPlayed, session.eventsPlayed);
 assert.deepEqual(Array.from(restored.talentIds).sort((a, b) => a - b), Array.from(session.talentIds).sort((a, b) => a - b));
 assert.deepEqual(Array.from(restored.consumed).sort(), Array.from(session.consumed).sort());

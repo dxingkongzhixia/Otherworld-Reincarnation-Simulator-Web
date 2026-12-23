@@ -20,12 +20,12 @@ These items are intentionally not active milestones unless the project owner reo
 ## Documentation audit still in progress
 
 - Audit hosted authentication and resource-recovery statements in `docs/ARCHITECTURE.md` against implementation and focused tests.
-- Finish source verification for historical reverse counts in `docs/PROJECT-OVERVIEW.md` when source inputs are available.
+- Finish source verification for historical native reverse counts in `docs/PROJECT-OVERVIEW.md` when APK/dump inputs are available.
 - Review large historical handovers and remaining domain guides for dated snapshots that are presented as current. Preserve historical evidence and decisions while making current status explicit.
 
 ## Completed checks
 
-- The gate inventory is generated from `tools/check.mjs` and currently contains 67 steps (42 fast, 25 full-only).
+- The gate inventory is generated from `tools/check.mjs` and currently contains 67 steps (42 fast, 25 full-only). The generated magic payload is now 6,308 events (6,188 base events plus overlays); `node tools/test_magic_bellfall.mjs` validates the new story paths.
 - The latest fast gate passed; five APK-dependent reverse steps skipped because `source/*.apk` is absent.
 - Knowledge-map freshness, M4 UI static checks, and documentation UTF-8 checks passed in the current workspace.
 

@@ -1,10 +1,10 @@
 # AppPlay Modularization Plan
 
-Status: P1-P3 implemented and verified; P4 assessed and deferred. This plan targets `web/app/play.js` while preserving the classic-script/IIFE runtime, existing save and plugin contracts, and current gameplay behavior.
+Status: P1 and P3 implemented; P2 delivered the persistence and callback adapter; P4a implemented; P4b deferred. The classic-script/IIFE runtime, save format and plugin protocol stay in place.
 
 ## Why split
 
-`web/app/play.js` is about 2,767 lines. `AppPlay.create()` currently owns world selection, setup, plugin runtime lifecycle, event log rendering, run checkpoints, resume, and life completion. The main concern is overlapping ownership and closure state, not line count alone. Moving code into files while every module still shares all mutable state would not solve that coupling.
+Before extraction, `AppPlay.create()` owned setup, plugin lifecycle, event log rendering, run checkpoints, resume, and life completion. The goal was to give the extracted responsibilities clear interfaces and reduce shared mutable state.
 
 Goals:
 
@@ -15,10 +15,11 @@ Goals:
 
 ## Target responsibilities
 
-| Current responsibility | Target | Priority |
+| Responsibility | Current owner | Phase |
 |---|---|---|
 | Event rows, inline choices, author panel/votes, scroll and row trimming | `web/app/play-log.js` (`AppPlayLog`) | P1 |
-| Plugin launch/resume, WRP callbacks, plugin checkpoints, exit/give-up, iframe disposal and retry | `web/app/plugin-play.js` (`PluginPlay`) | P2 |
+| Plugin snapshot/summary persistence, checkpoint acknowledgements, give-up save clearing, WRP callback assembly | `web/app/plugin-play.js` (`PluginPlay`) | P2 |
+| Plugin launch/resume, exit UI, disposing runtime instances and retry orchestration | `web/app/play.js` using `WorldLaunchService` and the sandbox host | P2 (retained) |
 | World selection, talent selection, property allocation, WorldCutTo and standard/declarative setup | `web/app/play-setup.js` (`PlaySetup`) | P3 |
 | Death screen summary, reward/share status, and animation | `web/app/play-death.js` (`AppPlayDeath`) | P4a |
 | Core runtime progression, resume orchestration and terminal completion | Keep transaction orchestration in `play.js`; reassess separately | P4b |
@@ -31,12 +32,13 @@ app.js
        -> PlaySetup
        -> AppPlayLog
        -> PluginPlay
+       -> AppPlayDeath
        -> AppPlay flow coordinator
             -> AppRunState
             -> CheckpointCoordinator
 ```
 
-Modules expose classic IIFE factories as `window.AppPlayLog`, `window.PluginPlay`, and `window.PlaySetup`. Pass only needed services and callbacks. Do not pass the whole AppPlay controller, read other modules' closure variables, or add a global state manager/event bus.
+Modules expose classic IIFE factories as `window.AppPlayLog`, `window.PluginPlay`, `window.PlaySetup`, and `window.AppPlayDeath`. Pass only the services and callbacks a module needs.
 
 ## Phases
 
@@ -69,29 +71,28 @@ Regression coverage: `test_restoration_play_ui.mjs`, `test_restoration_audio_tri
 
 Done when `play.js` no longer creates or trims event rows, a row choice dispatches exactly once, and both Preact and static fallback paths work.
 
-### P2 - Extract PluginPlay
+### P2 - Extract the plugin persistence and callback adapter
 
-Move plugin error/notice/confirmation UI wiring, sandbox creation/disposal, plugin summary and activeRun construction, checkpoint/finish/exit/give-up handling, retry, and terminal recovery.
+The [implemented adapter](../web/app/plugin-play.js) builds plugin summaries and `activeRun`, persists snapshots, acknowledges checkpoints, clears the saved run on confirmed give-up, and assembles WRP callbacks. `play.js` still runs launch/resume through `WorldLaunchService`, supplies the lifecycle handlers, guards stale operations, handles errors and confirms exit, disposes runtime instances, and coordinates completion and retries.
 
-Candidate API:
+Main entry points:
 
 ```text
-PluginPlay.create({ state, launchService, store, checkpoint, appRunState, ui, onView, onFinish })
-  .launch(entry, restoreRun?)
-  .dispatch(command)
-  .resume(run)
-  .giveUp()
-  .dispose(reason)
-  .isActive()
+PluginPlay.create({ state, store, checkpoint, appRunState, runtimeErrorText })
+  .persistRun(runtime, snapshot, summary)
+  .commitResult(runtime, result)
+  .handleCheckpoint(runtime, payload, isCurrent)
+  .clearRunForGiveUp()
+  .callbacks(handlers)
 ```
 
-PluginPlay owns plugin transient state and iframe lifecycle. The coordinator receives normalized results (`view`, `terminal`, `summary`, `finished`, `error`) and owns screen transitions. All writes continue through the same CheckpointCoordinator. Life completion must still atomically clear activeRun via `recordLife`; a failed checkpoint keeps the last confirmed run.
+The coordinator continues to own screen transitions. Plugin writes use the shared `CheckpointCoordinator` in the application; standalone use can fall back to the store. Life completion atomically clears `activeRun` via `recordLife`; a failed checkpoint keeps the last confirmed durable run available for recovery.
 
 Concurrency and retry requirements: validate runtime identity on every callback; ignore stale messages; make launch failure and repeated dispose safe; retain the last confirmed snapshot for retry.
 
 Regression coverage: `test_plugin_world_runtime.mjs`, `test_plugin_world_browser.mjs`, `test_declarative_world.mjs`, `test_declarative_world_browser.mjs`, `test_slot_host.mjs`, and `test_app_flow.mjs`.
 
-Done when `play.js` does not construct SandboxWorldRuntime, handle WRP callbacks, or directly own plugin error/confirmation behavior.
+P2 is complete at the adapter boundary. Moving lifecycle control would be a separate change.
 
 ### P3 - Extract PlaySetup
 
@@ -111,7 +112,7 @@ Regression coverage: `test_restoration_m3.mjs`, `test_restoration_play_ui.mjs`, 
 
 ### P4b - Reassess PlayFinish (assessed; deferred)
 
-P1-P3 and P4a are implemented. Keep terminal completion in `play.js` for now. `endLife()` coordinates core and plugin runtimes, the `lifeSeq` stale-operation guard, critical checkpoint ordering, atomic `recordLife` reward credit, durable terminal-run retention after failure, retry state, death-screen status, and sharing. Extracting it now would require passing a broad set of mutable state and callbacks, recreating much of the AppPlay closure as a module API. Reassess only if a narrower boundary can be demonstrated without moving reward or retry ownership.
+Keep terminal completion in `play.js` for now. `endLife()` coordinates core and plugin runtimes, the `lifeSeq` stale-operation guard, critical checkpoint ordering, atomic `recordLife` reward credit, durable terminal-run retention after failure, and retry state. Sharing and status rendering belong to P4a. Reassess only if a narrower boundary can be demonstrated without moving reward or retry ownership.
 
 Preserve these guarantees: reward is applied only after successful `recordLife`; critical writes flush first; failure keeps the death screen and terminal run; retry never duplicates reward; a new life starts only after completion succeeds.
 

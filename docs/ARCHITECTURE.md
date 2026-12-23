@@ -51,6 +51,7 @@ web/
 │  ├─ play-log.js      Event rows, choices, votes and scrolling (window.AppPlayLog)
 │  ├─ plugin-play.js   Plugin checkpoint/result and WRP callbacks (window.PluginPlay)
 │  ├─ play-setup.js    World/talent/property setup + WorldCutTo (window.PlaySetup)
+│  ├─ play-death.js    结算展示、奖励/分享状态和死亡动画（window.AppPlayDeath）
 │  ├─ meta-ui.js       强化/羁绊/礼包码/经验雨/人生流水/Spine 装配（window.AppMetaUI）
 │  ├─ strengthen-fx.js 吸收/飞行/浮动/经验雨球动画（window.StrengthenFx）
 │  ├─ scrollbars.js    SimpleBar 封装（window.AppScrollbars）
@@ -62,7 +63,7 @@ web/
 │                      directory / protocol / world-runtime-host / slot-host / launch-service / panel；sdk/ 为沙箱同源内核与 SDK
 ├─ ai/                 ai-service.js（预留客户端门面，index.html 不加载）
 ├─ vendor/             pixi 7.4.2 + pixi-spine 4.0.6（MIT）、Preact 10.29.8 + hooks（MIT）、
-│                      htm 3.1.1（Apache-2.0）、SimpleBar 6.3.3（MIT）
+│                      htm 3.1.1（Apache-2.0）、SimpleBar 6.3.3（MIT）、Three.js 0.160.1（MIT）
 ├─ data/               magic.js / xiuxian.js / talents.js / worlds.js / meta-data.js / spine.js（生成物；spine.js 不入库）
 └─ assets/             运行时游戏资源（本地生成/恢复，不入库）
 

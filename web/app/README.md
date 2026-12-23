@@ -8,7 +8,7 @@ P5 应用层模块。`web/app.js` 现在只是装配入口；屏幕切换、渲�
 | `boot.js` | 已接入 | 启动/存档探测：bootPersistence |
 | `checkpoint-coordinator.js` | 已接入 | app 级 run checkpoint 调度：后端感知 debounce、pagehide/visibilitychange flush、critical |
 | `ui.js` | 已接入 | 屏幕切换 `show`、BGM/音频解锁、DOM 工具、主菜单导航 |
-| `play.js` | connected | Runtime and flow coordination, resume, terminal persistence, reward and retry order |
+| `play.js` | connected | Runtime/flow coordination, resume, plugin lifecycle, terminal persistence, reward and retry order |
 | `plugin-play.js` | connected | Sandbox checkpoint/result persistence and WRP callback adapter (`window.PluginPlay`) |
 | `play-setup.js` | connected | World roots and selection routing, talent/property setup transitions, WorldCutTo animation lifecycle (`window.PlaySetup`) |
 | `play-log.js` | connected | Event rows, inline choices, author votes, scrolling and trimming (`window.AppPlayLog`) |

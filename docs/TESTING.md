@@ -108,6 +108,12 @@ Historical milestone notes and old results remain in their dated ADRs and archiv
 
 `deploy/CI.md` 记录工作流细节与本地等价命令。
 
+## 7. Procedural fallback and original-art acceptance
+
+- Clean checkouts without restored UI resources are evaluated in the procedural fallback mode.
+- To verify original art, restore the current manifest resources, run `python tools/restore_assets.py --verify`, and confirm the page has `html.ui-art-ready`. Relevant browser checks include `restoration-strengthen`, `restoration-bond-ui`, and `screen-adaptation`.
+- For magic-story changes, also run `node tools/test_magic_bellfall.mjs`; this focused route test is not part of `tools/check.mjs`.
+
 ## 7. Troubleshooting
 
 | 现象 | 处理 |
