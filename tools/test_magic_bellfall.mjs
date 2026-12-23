@@ -9,6 +9,80 @@ for (const path of ['data/magic.js', 'core/engine/engine-core.js']) {
 const { World, Session } = ctx.window.IsekaiCore;
 const world = new World(ctx.window.__WORLD_MAGIC__);
 const rootId = 1000001;
+const disciplineOverlay = JSON.parse(fs.readFileSync(new URL('../content/events/magic-disciplines.json', import.meta.url), 'utf8'));
+const bellfallOverlay = JSON.parse(fs.readFileSync(new URL('../content/events/magic-bellfall.json', import.meta.url), 'utf8'));
+const disciplineEvents = new Map([...disciplineOverlay.add, ...bellfallOverlay.add].map((event) => [event.id, event]));
+for (const [marker, stageIds] of [
+  [9901, [9020105, 9020106, 9020107]],
+  [9902, [9020207, 9020208, 9020209]],
+  [9903, [9020305, 9020306, 9020307]],
+  [9904, [9020407, 9020408, 9020409]],
+  [9905, [9020507, 9020508, 9020509]],
+]) {
+  for (const id of stageIds) {
+    const event = disciplineEvents.get(id);
+    assert.ok(event, `missing discipline growth event ${id}`);
+    assert.equal(event.talent_id, marker, `growth event ${id} must belong to its discipline`);
+    assert.ok(['str', 'wit', 'phy', 'fam', 'mag', 'charm', 'agi', 'luck'].some((key) => Number(event[key]) > 0), `growth event ${id} must grant attribute points`);
+    assert.ok(!event.content.includes('?'), `growth event ${id} must have readable story text`);
+  }
+}
+const sideStoryEntries = [9020800, 9020810, 9020820];
+for (const id of sideStoryEntries) {
+  const event = disciplineEvents.get(id);
+  assert.ok(event, `missing side-story entry ${id}`);
+  assert.ok([1050011, 1050038].includes(event.pid), `side-story entry ${id} must use an existing adult event pool`);
+  assert.equal(event.talent_id, 9901, `side-story entry ${id} is for the magic discipline`);
+  assert.ok(event.yes && event.no, `side-story entry ${id} must offer a player choice`);
+  for (const choice of [event.yes, event.no]) {
+    const target = Number(choice.slice(choice.lastIndexOf('-') + 1));
+    assert.ok(disciplineEvents.has(target), `side-story entry ${id} has missing choice target ${target}`);
+    const outcome = disciplineEvents.get(target);
+    assert.equal(outcome.pid, id, `side-story outcome ${target} must belong to entry ${id}`);
+    assert.ok(['str', 'wit', 'phy', 'fam', 'mag', 'charm', 'agi', 'luck']
+      .some((key) => Number(outcome[key]) > 0), `side-story outcome ${target} must grant attribute points`);
+    assert.ok(outcome.jump && Number(outcome.jump) < 9000000, `side-story outcome ${target} must return to the regular pool`);
+    assert.ok(!outcome.content.includes('?'), `side-story outcome ${target} must have readable story text`);
+  }
+}
+const connectedArcs = [
+  [9020900, [9020901, 9020902], 9901],
+  [9020910, [9020911, 9020912], 9901],
+  [9020920, [9020921, 9020922], 0],
+  [9020930, [9020931, 9020932], 9902],
+  [9020940, [9020941, 9020942], 9904],
+  [9020950, [9020951, 9020952], 9905],
+];
+for (const [entryId, resultIds, marker] of connectedArcs) {
+  const entry = disciplineEvents.get(entryId);
+  assert.ok(entry, `missing connected story entry ${entryId}`);
+  assert.ok([1050011, 1050033, 1050035, 1050038].includes(entry.pid), `entry ${entryId} must use a regular event pool`);
+  if (marker) assert.equal(entry.talent_id, marker, `entry ${entryId} must be bound to its discipline`);
+  for (const resultId of resultIds) {
+    const result = disciplineEvents.get(resultId);
+    assert.ok(result, `missing story result ${resultId}`);
+    assert.equal(result.pid, entryId);
+    assert.ok(result.jump && Number(result.jump) < 9000000, `result ${resultId} must return to the regular event pool`);
+    assert.ok(['str', 'wit', 'phy', 'fam', 'mag', 'charm', 'agi', 'luck']
+      .some((key) => Number(result[key]) > 0), `result ${resultId} must grant a route-appropriate attribute`);
+  }
+}
+const factionArcs = [
+  [9020960, [9020961, 9020962]],
+  [9020963, [9020964, 9020965]],
+];
+for (const [entryId, results] of factionArcs) {
+  const entry = disciplineEvents.get(entryId);
+  assert.ok(entry, `missing faction-bargaining entry ${entryId}`);
+  for (const resultId of results) {
+    const result = disciplineEvents.get(resultId);
+    assert.ok(result, `missing faction-bargaining result ${resultId}`);
+    assert.equal(result.pid, entryId);
+    assert.ok(result.jump && Number(result.jump) < 9000000);
+    assert.ok(['str', 'wit', 'phy', 'fam', 'mag', 'charm', 'agi', 'luck']
+      .some((key) => Number(result[key]) > 0));
+  }
+}
 const currentId = (session) => Number(session.current.id);
 
 function resume(run) {
@@ -194,4 +268,4 @@ function testLateDiscipline(marker, trial, finale) {
   assert.equal(session.year, 330);
 }
 
-console.log('PASS magic Bellfall: five full 330-year lives, eight childhood choices, 32 late paths and retirement');
+console.log('PASS magic Bellfall: five discipline paths, three wizard side stories and six world arcs, eight childhood choices, 32 late paths and retirement');

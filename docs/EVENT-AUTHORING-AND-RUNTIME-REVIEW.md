@@ -10,6 +10,8 @@
 
 依据：[ADR-0125](decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md) 已打通标准/自定义运行时、宿主、SDK 和结算检查点（M0–M5）。引擎与插件改动会影响种子行为、活跃存档和第三方包。修改引擎时核对 `test_core_equivalence.mjs`、`test_m0_baseline.mjs`，同步构建并验证 SDK（`build_sdk_kernel.mjs`、`test_sdk_kernel.mjs`）；插件边界走 `test_extension_contracts.mjs`、`test_plugin_world_runtime.mjs`、`test_plugin_world_browser.mjs`、`test_slot_host.mjs`。这些是将来发生对应改动时的门槛。
 
+> Full production lessons and the anti-regression checklist: [fiction-content-production-lessons.md](fiction-content-production-lessons.md).
+
 ## 两个世界的原始事件有什么不同
 
 按 [修仙](../content/worlds/xiuxian.json) 和 [魔法（配置 ID `magic`）](../content/worlds/magic.json) 指向的原始事件表统计。双选指 `yes`、`no` 都有内容；跳转指 `jump` 非空且不等于 `0`，不代表所有目标均有效。

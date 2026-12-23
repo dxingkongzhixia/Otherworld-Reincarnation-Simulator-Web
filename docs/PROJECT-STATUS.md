@@ -23,9 +23,13 @@ These items are intentionally not active milestones unless the project owner reo
 - Finish source verification for historical native reverse counts in `docs/PROJECT-OVERVIEW.md` when APK/dump inputs are available.
 - Review large historical handovers and remaining domain guides for dated snapshots that are presented as current. Preserve historical evidence and decisions while making current status explicit.
 
+## Next fiction-content work
+
+- North Kingdom political chain remains unfinished: science academy, cathedral power limits, Kingdom Knight/Empire border tension, confirmed practical-technology theft, hidden wizard incident at the academy, local church fallout, and the church calling Caesar IV ambitious.
+
 ## Completed checks
 
-- The gate inventory is generated from `tools/check.mjs` and currently contains 67 steps (42 fast, 25 full-only). The generated magic payload is now 6,308 events (6,188 base events plus overlays); `node tools/test_magic_bellfall.mjs` validates the new story paths.
+- The gate inventory is generated from `tools/check.mjs` and currently contains 67 steps (42 fast, 25 full-only). The generated magic payload is 6,347 events (6,188 base events plus overlays). Magic discipline growth events grant route-specific attribute effects at the adult, longevity-trial, and final-preparation stages; new arcs add northern magic-machinery industrialization, a five-extinction lecture, independent monster groups, the southern crusade, Qi/Strength knight field work, and faction-bargaining evidence. The standing rule is that the Demon King is sealed and cannot command; the Demon Army is a local-creature flag coalition, while dark-world wizards are politically bound to the Demon King's release goal but do not directly command that coalition. The TapTap topics were reviewed; no specific submission was adopted, so all new side-story text is original; `node tools/test_magic_bellfall.mjs` checks route ownership, readable content, and full story paths.
 - The latest fast gate passed; five APK-dependent reverse steps skipped because `source/*.apk` is absent.
 - Knowledge-map freshness, M4 UI static checks, and documentation UTF-8 checks passed in the current workspace.
 
