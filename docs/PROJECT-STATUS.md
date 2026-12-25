@@ -25,7 +25,7 @@ These items are intentionally not active milestones unless the project owner reo
 
 ## Next fiction-content work
 
-- North and South regional arcs are long-running, low-frequency stories gated by route markers and broad age windows beyond 60; North includes magic-powered industrialization and its labor/environment effects, while South follows grain transport, city-state debt, relief routes, and resettlement. See [MAGIC-STORY-TRACKER.md](MAGIC-STORY-TRACKER.md).
+- 北陆与南陆地区长线已接入，跨多年低频推进，不限于 60 岁前。北陆以中央大陆飞地对峙、技术剽窃查证、魔力提水、魔导铁路和魔导工业城市推进，并追踪劳动、健康、泄漏、污染与治理代价；南陆追踪粮运、城邦债务、救济航次与灰旗安置。五条主修标记已按事件校正，事件正文中的坏 Unicode 片段、问号覆盖与旧称已清理。详见 [MAGIC-STORY-TRACKER.md](MAGIC-STORY-TRACKER.md)。
 
 ## Completed checks
 

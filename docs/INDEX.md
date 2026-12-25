@@ -22,6 +22,7 @@
 | **服务器部署 / 运维** | [deploy/README.md](../deploy/README.md)、[server/README.md](../server/README.md)、[CI.md](../deploy/CI.md) |
 | **美术/UI 优化** | [近期视觉调整](VISUAL-DIRECTION-2026-12-20.md) → [1.5.9 版式证据](LATEST-APK-1.5.9-REVERSE.md)；早期规格见 [UI-SPEC.md](UI-SPEC.md) |
 | **新增内容型新世界 / 事件 overlay** | [CONTENT-WORLDS.md](CONTENT-WORLDS.md)（world pack / overlay / 注册表 / 步骤） |
+| **魔幻剧情《钟停之后》现行设定** | [剧情总纲](MAGIC-WORLD-STORY-OUTLINE.md) → [接入台账](MAGIC-STORY-TRACKER.md) → [原版素材参考](MAGIC-STORY-AND-CHARACTERS.md) → [制作复盘](fiction-content-production-lessons.md) → [通用事件规则](EVENT-AUTHORING-AND-RUNTIME-REVIEW.md) |
 | **改造引擎 / 机制钩子（E1）** | [ENGINE-MECHANICS.md](ENGINE-MECHANICS.md)（Mechanics 注册表 / 世界 `mechanics` / 钩子契约 / E2–E3 与扩展平台去向） |
 | **自定义属性 / 资源 / HUD（E2）** | [ENGINE-ATTRIBUTES.md](ENGINE-ATTRIBUTES.md)（世界包 attributes/resources/property/hud、事件通用字段、存档与页面适配） |
 | **机制脚本加载 / 版本与权限边界（E3）** | [ENGINE-SCRIPTS.md](ENGINE-SCRIPTS.md)（mechanics.script 白名单、加载器 API/错误码、应用/模拟器集成、可信脚本边界） |

@@ -8,7 +8,7 @@
 
 ## 1. 核心玩法
 
-- Worlds: current playable payloads contain 6,308 magic events (6,188 in the base source pack, plus overlays) and 4,554 xiuxian events; the city world remains disabled as in the original.
+- Worlds: current playable payloads contain 6,381 magic events (6,188 in the base source pack, plus overlays) and 4,554 xiuxian events; the city world remains disabled as in the original.
 - 一生流程：选世界 → 天赋（10 抽 / 3 选 / 重抽 / 全都要）→ 属性分配（20 点 / 长按 / 随机）→ 事件推进（分支/行内选项/属性变化）→ 结算 → 分享/再次转生。
 - 八维属性与天赋池；羁绊天赋 89–93 按 SR 5/15/20、SSR 5/15 阈值解锁（只进本局天赋 id 集合）。
 - 中途续玩：进行中的一世存 v6 `save_state.data_json.activeRun`，主菜单「继续上一世」。

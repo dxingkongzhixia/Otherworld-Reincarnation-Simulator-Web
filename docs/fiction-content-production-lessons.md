@@ -1,45 +1,51 @@
-# Fiction Content Production Lessons and Checklist
+# 魔幻世界剧情制作复盘与检查清单
 
-This guide records reusable workflow rules for magic-world overlays. Current canon is in MAGIC-WORLD-STORY-OUTLINE.md; integration status is in MAGIC-STORY-TRACKER.md. Dated counts and superseded proposals belong in history, not evergreen instructions.
+本文记录魔幻世界事件 overlay 的可复用制作规则。现行设定见 [魔法世界剧情总纲](MAGIC-WORLD-STORY-OUTLINE.md)，接入状态见 [剧情链路台账](MAGIC-STORY-TRACKER.md)。日期化的 payload 数字和已废弃方案留在交接历史里，不写进长期规则。
 
-## Event graph
+## 事件图
+
+写正文前先画清分支：
 
 ```text
-normal age pool -> entry -> yes/no
-                         -> result A -> normal age pool
-                         -> result B -> normal age pool
+常规年龄池 -> 入口 -> 是／否
+                       -> 结果 A -> 常规年龄池
+                       -> 结果 B -> 常规年龄池
 ```
 
-Check every `pid`, `yes`, `no`, and `jump` target. Ordinary results must explicitly return to a normal event pool. Route markers gate later scenes without requiring adjacent-year triggers.
+核对每个 `pid`、`yes`、`no` 和 `jump` 目标都存在。普通结果必须显式回到常规事件池，不能停在私有分支池里。地区长线用路线标记控制后续，不要求相邻年份连续触发。
 
-## Age progression
+## 年龄与长期线
 
-Before changing `years`, inspect `baseYearChange()`, `enter()`, and `proceed()` in `web/core/engine/engine-core.js`. Verify fixed checkpoints and `history.year` values. Avoid double-counting, skipped milestones, or broken long-run endings. Long regional arcs use broad age windows, route markers, and low trigger rates.
+修改 `years` 前，先检查 `web/core/engine/engine-core.js` 的 `baseYearChange()`、`enter()` 和 `proceed()`；用固定检查点核对 `history.year`，避免重复加岁、跳过里程碑或破坏 330 岁终章。长期地区事件使用宽年龄窗口、低触发率和本世路线标记；每段短场景结束后回常规池。
 
-## Event data and rewards
+## 事件数据与奖励
 
-Edit `content/events/*.json`; do not hand-edit generated `web/data/magic.js` or `web/data/worlds.js`. Ordinary stat rewards use native fields:
+只编辑 `content/events/*.json`，不要手改生成的 `web/data/magic.js` 或 `web/data/worlds.js`。普通属性奖励使用引擎原生字段：
 
 ```json
 {"str":1,"wit":1,"phy":1,"fam":1,"mag":1,"charm":1,"agi":1,"luck":1}
 ```
 
-Do not use an unhandled `effects` field for ordinary stat growth. Keep rewards relevant to the selected route.
+不要用未处理的 `effects` 字段做普通属性成长。奖励要与路线相关：王国魔法偏智慧／魔力，教会神术偏智慧／体质／魅力，力宗偏力量／体质，气宗偏敏捷／智慧。
 
-## UTF-8 and source integrity
+## UTF-8 与文本完整性
 
-Use UTF-8 explicitly for reads and writes. Check actual saved files for literal question-mark placeholder runs, replacement characters, malformed escapes, and invalid JSON. Verify readback after writing; a successful command or console preview does not prove valid text. Avoid shell pipelines that recode non-ASCII source text.
+- 读写文件时显式使用 UTF-8；不要信任 PowerShell 控制台回显，也不要用会转码中文的管道。
+- 写入后必须读回实际文件，检查整段问号占位、替换字符 `U+FFFD`、坏掉的 Unicode 转义片段、非法 JSON 转义和已废弃的旧政权名。
+- 不要只改生成文件；先修源 JSON，再重新构建。
+- 事件正文若出现“u 加四位十六进制”的字面片段，说明 Unicode 转义在写入时丢了反斜杠；必须修源文件并重新生成，不能留在游戏里。
 
-## Current canon rules
+## 设定与角色一致性
 
-- The Demon King is sealed and cannot speak, command, or answer summons.
-- Southern city-states and frontier forces issue their own orders. Wizards do not directly command the coalition.
-- The Central Continent polity has no proper name: locally the Empire; elsewhere the Central Empire. The Church almost directly owns and completely controls it.
-- Angels belong to Aurora and originate from transformed Church members; there is no separate Central Continent angel polity.
-- Northern industrialization is magic-powered and accounts for labor injury, leakage, pollution, resource use, and governance.
-- Character names and roles must match the current story outline. Search old names and pronouns after a rename.
+- 魔王始终被封印，不能说话、传讯、回应召唤或下令。南陆城邦和边境军各自掌兵、各自签发命令；巫师不直接统领联盟。
+- 中央大陆政权本地正式称“帝国”，没有专名；其他大陆称“中央帝国”。它几乎直接隶属教会并受教会完全控制；使者和边境力量依教会授权行事。
+- 天使只属于欧若拉教会体系，由教会成员转化而来；不要恢复独立天使政权或中央大陆天使天空之城。
+- 北陆工业化由魔力驱动，必须同时呈现劳动伤害、魔力泄漏、污染、矿物消耗和治理责任。
+- 新人物先登记进总纲，写清姓名、性别、职业、路线、初登场和后续落点。改名后搜索旧名和旧代词；历史素材与现行人物线分开。
 
-## Build and review
+## 构建与验收
+
+源文件修改后运行：
 
 ```powershell
 python tools/build_web_data.py data web/data
@@ -48,15 +54,15 @@ node tools/build_knowledge.mjs --check
 git diff --check
 ```
 
-Review `git status` before and after the build. Preserve unrelated user changes, especially `web/data/meta-data.js`; do not stage or overwrite it as part of story work.
+构建前后都检查 `git status`。保留无关用户改动，尤其是 `web/data/meta-data.js`；不要把它混进剧情提交。构建输出以实际结果为准，不把历史快照数字写死进测试或文档。
 
-## Acceptance checklist
+## 检查清单
 
-- [ ] Entry pools, prerequisites, route markers, and profession conditions are correct.
-- [ ] Every choice and jump target exists; each short scene returns to a normal pool.
-- [ ] Age windows and cadence fit the long-running story.
-- [ ] Rewards use supported native fields.
-- [ ] Canon and character details match the story outline.
-- [ ] New text contains no encoding damage or stale setting names.
-- [ ] Generated output was rebuilt without overwriting unrelated changes.
-- [ ] Focused story checks, knowledge-map check, and diff check pass.
+- [ ] 入口池、前置标记、路线标记和职业条件正确。
+- [ ] 每个选择和跳转目标都存在；每段短场景都回常规池。
+- [ ] 年龄窗口、低频权重和长期线节奏符合设计。
+- [ ] 奖励使用受支持的原生字段。
+- [ ] 设定、角色姓名、性别、职业和路线与现行总纲一致。
+- [ ] 新文本没有乱码、问号占位、坏转义或旧政权名。
+- [ ] 生成文件已由源文件重建，且没有覆盖无关改动。
+- [ ] 剧情专项测试、知识地图检查和差异检查通过。

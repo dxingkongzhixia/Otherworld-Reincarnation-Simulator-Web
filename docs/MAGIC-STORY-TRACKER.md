@@ -1,66 +1,96 @@
-# Magic World Story Integration Tracker
+# 魔法世界剧情链路台账
 
-> This document records event integration status only. Canon is defined in [MAGIC-WORLD-STORY-OUTLINE.md](MAGIC-WORLD-STORY-OUTLINE.md). Runtime rules are in [fiction-content-production-lessons.md](fiction-content-production-lessons.md) and [EVENT-AUTHORING-AND-RUNTIME-REVIEW.md](EVENT-AUTHORING-AND-RUNTIME-REVIEW.md).
+> 本文只记录事件系统中的实际接入状态，不承担世界观解释。现行设定以 [魔法世界剧情总纲](MAGIC-WORLD-STORY-OUTLINE.md) 为准；事件制作规则见 [剧情制作复盘](fiction-content-production-lessons.md) 和 [事件门槛与跳转规则](EVENT-AUTHORING-AND-RUNTIME-REVIEW.md)。
 
-## Counting rules
+## 统计口径
 
-- Track the main plot, five discipline routes, standalone side chains, and regional arcs separately.
-- Count standalone chains by reachable entry event. Regional arcs are tracked by region and stage.
-- Integrated means the overlay contains reachable content with focused validation; it does not mean every player must encounter it.
+- 主线、五条修行路线、独立短支线和地区长线分别登记，不合并成单一“剧情总数”。
+- 独立短支线按可达入口计数；地区长线按地区和事件阶段登记。
+- “已接入”指 overlay 中存在可达内容并有专项验收覆盖，不表示每位玩家必然遇到。
+- 事件总数以重新构建的实际输出为准，不在本台账复制易过期快照。
 
-## Overview
+## 当前概览
 
-| Category | Status | Notes |
-|---|---|---|
-| Main story | Main stages integrated | Character revisits, some middle events, and failure branches remain open to expansion. |
-| Discipline routes | Five integrated | Kingdom Magic, Qi Knight, Strength Knight, Church miracles, Dark-world wizardry. |
-| Standalone side/faction chains | 13 existing entries integrated | Does not include the North and South regional arcs. |
-| North regional arc | Integrated | Enclave standoff, verified technology theft, and magic-industrial follow-up. |
-| South regional arc | Integrated | Grain, city-state debt, relief routes, and grey-flag resettlement. |
+| 类别 | 状态 | 说明 |
+| --- | --- | --- |
+| 主线骨架 | 主要阶段已接入 | 出生、四地童年、学院与骑士分宗、航海插曲、59 岁病案、62–65 岁坠城与去留、长寿主线与 330 岁终章。 |
+| 修行成长路线 | 5 条已接入 | 王国魔法、教会神术、黑暗世界巫术、力宗骑士、气宗骑士。 |
+| 独立短支线／派系链 | 13 条原有入口已接入 | 不含北陆、南陆地区长线。 |
+| 北陆地区长线 | 已接入 | 飞地对峙、技术剽窃查证、教会授权使者与赔偿、魔力提水、魔导铁路、魔导工业城市。 |
+| 南陆地区长线 | 已接入 | 粮仓与黑印、粮运与救济、城邦债务与通行规则、灰旗安置。 |
 
-## Standalone side and faction chains
+## 独立短支线与派系链
 
-| Chain | Entry | Overlay | Status |
-|---|---:|---|---|
-| Copper goose calibration | 9020800 | magic-disciplines.json | Integrated |
-| Black Cliff tower expedition | 9020810 | magic-disciplines.json | Integrated |
-| Night spell class | 9020820 | magic-disciplines.json | Integrated |
-| Southern border war and local factions | 9020900 | magic-disciplines.json | Integrated |
-| Magic history and local research | 9020910 | magic-disciplines.json | Integrated |
-| Grey-flag native monsters | 9020920 | magic-disciplines.json | Integrated |
-| Church crusade in the South | 9020930 | magic-disciplines.json | Integrated |
-| Knight field operations | 9020940 | magic-disciplines.json | Integrated |
-| Holy seal and border-pass investigation | 9020950 | magic-disciplines.json | Integrated |
-| Southern envoys, Church, and grey-flag talks | 9020960 | magic-bellfall.json | Integrated |
-| Black seal, orders, trade accounts, and passes | 9020963 | magic-bellfall.json | Integrated |
-| Border officers and wizard trade | 9020970 | magic-bellfall.json | Integrated |
-| Outpost clerk investigates seals and honors | 9020973 | magic-bellfall.json | Integrated |
+| 链路 | 入口 ID | Overlay | 前置／说明 | 状态 |
+| --- | ---: | --- | --- | --- |
+| 铜鹅校准事故 | `9020800` | `magic-disciplines.json` | 需王国魔法 `9901`；两个结果回常规池。 | 已接入 |
+| 黑崖古塔副本 | `9020810` | `magic-disciplines.json` | 需王国魔法 `9901`；限时探索与撤退判断。 | 已接入 |
+| 夜间术式小班 | `9020820` | `magic-disciplines.json` | 需王国魔法 `9901`；低功率对照。 | 已接入 |
+| 北陆魔导机车与铁道检查 | `9020900` | `magic-disciplines.json` | 需王国魔法 `9901`；轮速校准或可换制动杆。 | 已接入 |
+| 魔物史与五次大灭绝 | `9020910` | `magic-disciplines.json` | 需王国魔法 `9901`；区分研究失误与故意造成。 | 已接入 |
+| 灰旗本土魔物 | `9020920` | `magic-disciplines.json` | 无主修前置；灰旗群落不是魔王军。 | 已接入 |
+| 教会十字军南征 | `9020930` | `magic-disciplines.json` | 需教会神术 `9902`；先安置难民或先清障护送。 | 已接入 |
+| 力宗魔导机械厂工伤救援 | `9020940` | `magic-disciplines.json` | 需力宗骑士 `9904`；轮换支撑或先撤伤者。 | 已接入 |
+| 气宗南陆勘察与灰旗通行 | `9020950` | `magic-disciplines.json` | 需气宗骑士 `9905`；按足迹找群落或先保医药车。 | 已接入 |
+| 南陆使团、教会与灰旗谈判 | `9020960` | `magic-bellfall.json` | 无主修前置；区分本土魔物、军官与巫师中间人。 | 已接入 |
+| 黑印在军令、交易账和通行牌间流转 | `9020963` | `magic-bellfall.json` | 需王国魔法 `9901`；公开复验或封存原件。 | 已接入 |
+| 边境军官与巫师交易关系 | `9020970` | `magic-bellfall.json` | 无主修前置；呈现敌视与交易依赖并存。 | 已接入 |
+| 前哨记录员追查黑印与军功 | `9020973` | `magic-bellfall.json` | 无主修前置；分开军功、交易和受骗证词。 | 已接入 |
 
-## Discipline routes
+## 五条修行成长路线
 
-| Route | Marker | Status |
-|---|---:|---|
-| Kingdom Magic | 9901 | Adult growth, longevity trial, and finale action integrated |
-| Qi Knight | 9902 | Adult growth, longevity trial, and finale action integrated |
-| Strength Knight | 9903 | Adult growth, longevity trial, and finale action integrated |
-| Church miracles | 9904 | Adult growth, longevity trial, and finale action integrated |
-| Dark-world wizardry | 9905 | Adult growth, longevity trial, and finale action integrated |
+> 标记对应以实际事件为准：`9902` 是教会神术，`9903` 是黑暗世界巫术，`9904` 是力宗，`9905` 是气宗。此前文档把它们写反，已按事件重新校正。
 
-## Regional arcs
+| 路线 | 本世标记 | 入门事件 | 成长／试炼／终章事件 | 状态 |
+| --- | ---: | --- | --- | --- |
+| 王国魔法 | `9901` | `9020100` | 成年 `9020101`；中段 `9020105`；延寿 `9020106`；终章 `9020107` | 已接入 |
+| 教会神术 | `9902` | `1100114` 见习牌授予标记；`9020200` → `9020201`／`9020202` | 成年 `9020203`；中段 `9020207`；延寿 `9020208`；终章 `9020209` | 已接入 |
+| 黑暗世界巫术 | `9903` | `9020300` → `9020302`（接受契约）或 `9020303`（拒绝） | 中段 `9020305`；延寿 `9020306`；终章 `9020307` | 已接入；转修时清除旧主修标记 |
+| 力宗骑士 | `9904` | `9020400` → `9020401` | 成年 `9020403`；中段 `9020407`；延寿 `9020408`；终章 `9020409` | 已接入 |
+| 气宗骑士 | `9905` | `9020400` → `9020501` | 成年 `9020503`；中段 `9020507`；延寿 `9020508`；终章 `9020509` | 已接入 |
 
-| Region | Entry | Integrated stages | Follow-up |
-|---|---:|---|---|
-| North | 9021000 | Academy founded and Church power restricted; standoff at the North Kingdom enclave on the Central Continent; technology theft verified across independent records; hidden wizard exposed; local Church branch ends cooperation; Church publicly condemns Caesar IV. | 9021010-9021042: Church-authorized envoy and compensation; magic waterworks; magic rail; automaton workshops and industrial cities. Broad age window: 66-329. |
-| South | 9021100 | City-states independently requisition grain and troops; grey-flag groups and crusaders intervene; black seals and trade accounts are checked; no unified command is found. | Grain routes, city-state debt, relief voyages, and grey-flag resettlement. Broad age window: 66-329. |
+## 地区长线
 
-## Acceptance criteria
+### 北陆
 
-- Long-run events use broad age windows, low frequency, and route markers; each short scene returns to the normal pool.
-- The North Kingdom enclave is on the Central Continent. Empire envoys and border forces act under Church authorization, direction, or approval.
-- Northern technology theft is confirmed by multiple records. Exposing the academy's hidden wizard ends cooperation with the local Church branch.
-- Southern city-state officers issue their own orders and command their own forces. Wizards do not command the coalition. The sealed Demon King cannot communicate or command.
-- Industrialization includes labor, health, leakage, pollution, resource, and governance consequences.
+| 阶段 | 入口 | 路线标记 | 年龄窗口／权重 | 关键结果 |
+| --- | ---: | ---: | --- | --- |
+| 研究院、飞地对峙与剽窃查证 | `9021000` | `9910` | 常规池 | `9021000`–`9021006`；技术剽窃由中央帝国工坊底稿、研究院账目和飞地封存记录交叉确认；学院藏匿巫师曝光；本地教会分支停止合作；教会公开称凯撒四世“野心勃勃”。 |
+| 教会授权使者与赔偿 | `9021010` | `9910` → `9912` | `66–329`，权重 `25` | `9021010`–`9021013`；赔偿标准由圣城枢机处定，帝国无独立外交决定权；两种协议都保留飞地防卫驻军、北陆剽窃责任和教会不重获研究院行政控制。 |
+| 魔力提水 | `9021020` | `9912` → `9913` | `72–329`，权重 `30` | `9021020`–`9021022`；先修污水道与工人设施，或先扩建提水站；同时呈现收成、晶核消耗、工伤和救济缺口。 |
+| 魔导铁路 | `9021030` | `9913` → `9914` | `105–329`，权重 `28` | `9021030`–`9021032`；民用走廊或边防运输线；站点学校、诊所、魔力泄漏检查和货单检查。 |
+| 魔导工业城市 | `9021040` | `9914` | `180–329`，权重 `24` | `9021040`–`9021042`；先保护工人与河道，或先保工厂与铁路产量；魔力泄漏、矿石残渣、童工、工伤和夜班停工。 |
 
-## Maintenance
+### 南陆
 
-For each new or revised chain, record entry ID, overlay, prerequisite markers, branches, return target, age window, and focused validation. Treat the generated payload count as a build result, not a permanent tracker fact.
+| 阶段 | 入口 | 路线标记 | 年龄窗口／权重 | 关键结果 |
+| --- | ---: | ---: | --- | --- |
+| 粮仓、黑印与分散指挥 | `9021100` | `9911` | 常规池 | `9021100`–`9021106`；城邦军官各自签发命令、各自掌兵；灰旗群落与十字军介入；复验确认城邦、魔物、巫师中间人三方交易但没有统一指挥链；魔王仍被封印。 |
+| 粮运与救济 | `9021110` | `9911` → `9915` | `66–329`，权重 `24` | `9021110`–`9021113`；外港粮运表由各港口分簿、分别签字；没有建立南陆统一政府，但阻止任何一方借魔王旗号征走所有粮道。 |
+| 城邦债务与通行规则 | `9021120` | `9915` | `90–329`，权重 `28` | `9021120`–`9021122`；中转港轮换承办或教会医护航次单独排表；灰旗保留备用船道，城邦无法把临时合作变成兼并借口。 |
+
+## 主线事件登记
+
+| 区块 | 事件 ID | 说明 |
+| --- | --- | --- |
+| 出生与四地童年 | `9011001`–`9011004`、`9011200`–`9011232` | 四个出生地各有两个童年选择，之后回常规池。 |
+| 学院、遗物课与骑士分宗 | `9011010`–`9011030`、`9020100`、`9020400` | 遗物课、图书馆研究史、王国魔法科、力宗／气宗选师。 |
+| 航海与罗本岛插曲 | `9011040`–`9011063` | 引航人、罗本岛两本账、要塞旧件、教区复发记录、码头工牌。 |
+| 59 岁病案 | `1050041`、`1050042`、`9011071`–`9011082` | 原始日志、遗物对照、北陆领粮簿、学馆借据、雁潮工牌、帝国双钟与密磐旧档。 |
+| 62–65 岁坠城与去留 | `9011090`–`9011122` | 停钟、撤离、档案与证人、欧若拉坠入外湾、留下或再出海。 |
+| 长寿主线 | `9020000`–`9020016` | 病案后的传承、独立监测、地面救济、重开旧档与 330 岁终章。 |
+
+## 验收口径
+
+- 长期节点使用宽年龄窗口、低触发率和本世路线标记；不强制连续出现，每段短场景后回常规事件池。
+- 北陆王国飞地位于中央大陆；中央帝国使者与边境力量受教会授权、调度或审批。
+- 北陆技术剽窃有多类记录交叉确认；学院藏匿巫师导致本地教会分支撤回驻院牧师并停止合作。
+- 南陆城邦军官各自签发命令、各自掌兵；巫师不直接统领联盟；魔王被封印，不能传话或下令。
+- 工业化剧情同时追踪劳动、健康、魔力泄漏、污染、资源与治理责任。
+- 事件正文不得出现坏掉的 Unicode 片段、整段问号占位或已废弃的旧政权名。
+- 事件源文件只改 `content/events/*.json`；生成数据由 `python tools/build_web_data.py data web/data` 重建。
+- 每次内容变更后运行 `node tools/test_magic_bellfall.mjs`、`node tools/build_knowledge.mjs --check`、`git diff --check`。
+
+## 维护约定
+
+新增或重构链路时，核对入口 ID、所属 overlay、前置标记、分支目标、常规池回接、年龄窗口和专项测试；只登记可达并有验证的内容。若重构导致入口或状态变化，先核对事件图和专项测试，再改本台账与总纲。

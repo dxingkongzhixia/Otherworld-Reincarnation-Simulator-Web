@@ -47,7 +47,7 @@ python tools/restore_assets.py --verify
 | 架构 | ✅ 两模式（local 一键启动 + hosted 服务器）、v6 单一 Schema、事件投票跨用户统计、Preact 渐进组件化、插件正式入口、reverse-kit/运维模板（详见 `docs/HANDOVER.md` 与 `docs/ARCHITECTURE.md`） |
 | 存档 | ✅ SQLite v6（local/hosted）；browser/IndexedDB、v1 localStorage 与 v4 存档已废弃，v5 自动迁移到 v6 |
 | 插件 | ✅ 页面右上角插件面板：导入 manifest+js、权限确认、启用/禁用/卸载、刷新恢复 |
-| ????? E2E | `node tools/check.mjs --all`???????? `docs/knowledge/CODE-MAP.md`?????????[????](docs/TESTING.md) |
+| 自动化门禁 E2E | `node tools/check.mjs --all` 会运行全部浏览器与 hosted 检查；当前步骤清单见 [CODE-MAP.md](docs/knowledge/CODE-MAP.md)，依赖与排障见 [TESTING.md](docs/TESTING.md)。 |
 
 ## 目录
 

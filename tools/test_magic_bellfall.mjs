@@ -12,6 +12,18 @@ const rootId = 1000001;
 const disciplineOverlay = JSON.parse(fs.readFileSync(new URL('../content/events/magic-disciplines.json', import.meta.url), 'utf8'));
 const bellfallOverlay = JSON.parse(fs.readFileSync(new URL('../content/events/magic-bellfall.json', import.meta.url), 'utf8'));
 const disciplineEvents = new Map([...disciplineOverlay.add, ...bellfallOverlay.add].map((event) => [event.id, event]));
+for (const [source, events] of [
+  ['magic-disciplines add', disciplineOverlay.add],
+  ['magic-bellfall add', bellfallOverlay.add],
+  ['magic-bellfall patch', bellfallOverlay.patch.map((patch) => ({ id: patch.id, content: patch.set?.content || '' }))],
+]) {
+  for (const event of events) {
+    const content = String(event.content || '');
+    assert.ok(!/u[0-9a-fA-F]{4}/.test(content), `${source} event ${event.id} has malformed Unicode fragment`);
+    assert.ok(!content.includes('\u66dc\u5c96'), `${source} event ${event.id} uses retired polity name`);
+    assert.ok(!/\?{3,}/.test(content), `${source} event ${event.id} has question-mark placeholder text`);
+  }
+}
 for (const [marker, stageIds] of [
   [9901, [9020105, 9020106, 9020107]],
   [9902, [9020207, 9020208, 9020209]],

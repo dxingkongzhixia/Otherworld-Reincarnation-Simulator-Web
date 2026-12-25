@@ -1,74 +1,200 @@
-# Magic World Story Canon: After the Bell Stops
+# 魔法世界剧情总纲：钟停之后
 
-> Current canon is maintained here. See [MAGIC-STORY-TRACKER.md](MAGIC-STORY-TRACKER.md) for implementation status. [MAGIC-STORY-AND-CHARACTERS.md](MAGIC-STORY-AND-CHARACTERS.md) and [MAGIC-CONTINUATION-RECON.md](MAGIC-CONTINUATION-RECON.md) are historical references and do not override this outline.
+> 本文是魔法世界现行设定与剧情方向的唯一入口。事件接入状态见 [剧情链路台账](MAGIC-STORY-TRACKER.md)；[原版剧情与人物](MAGIC-STORY-AND-CHARACTERS.md)只作原始素材参考，[续写侦察记录](MAGIC-CONTINUATION-RECON.md)只保留早期方案，两者都不能覆盖本总纲。
 
-## Story premise
+## 一、故事主线
 
-Every life begins with the protagonist reincarnated from Earth into the magic world. Birthplace, family, talent, and experience affect contacts and evidence, but do not lock profession, allegiance, or ending. After Lilika returns from a ruin and falls ill, similar cases appear at several ports. The protagonist investigates devices, bells, shipping records, and treatment logs, gradually uncovering the history and instability of the Church sanctuary Aurora.
+玩家每一世都从地球转生到魔法世界。出生地、家庭、天赋与经历会改变能接触的人和证据，但不会锁死职业、阵营或结局。
 
-The age-59 palace case is a turning point, not the ending. Regional arcs span years and appear at low frequency across broad age windows, gated by route markers. Aurora's fall at age 330 is the shared finale for long-lived routes. Characters whose lives ended earlier are not written as witnesses to it.
+年轻时，主角把这个世界的力量当成回地球的线索。多年后，莉莉卡从遗迹归来并病倒，各港又出现症状相同的病人。主角从治疗记录、器物来源、船单、工坊账目和独立复验入手，逐渐查清：密磐战争要塞首次坠落后被教会修复、改名并升空，成为圣城欧若拉；如今维持它升空的校准系统正在失稳。
 
-## Geography
+59 岁王宫病案是故事的转折点，不是终点。病案收束后，主角可以建立学馆、诊所、工坊和传承网络，也可以继续航海或寻找回乡之路。北陆与南陆的地区长线跨越多年，在宽年龄窗口内由路线标记和低频权重推进，不要求连续触发。330 岁欧若拉坠落是长寿路线的共同终章；早亡或提前结束人生的角色不会被写成亲历者。
 
-- The world has five continents: Central, North, South, West, and East. Their seas, straits, islands, and ports are internal waters connected by navigable routes.
-- An impassable wall encloses the five continents and internal waters. Land travel, ships, and flight cannot leave the world; no route leads outside it.
-- An outer bay may be a named internal bay and does not imply waters beyond the world boundary.
+## 二、世界地理
 
-## Powers and authority
+- 世界只有五块大陆：中央大陆、北大陆、南大陆、西大陆和东大陆。
+- 大陆之间的海洋、海峡、岛屿和港口都属于世界内部，可以沿内海航路往来。
+- 五块大陆及其内部海域之外是不可逾越之壁。陆路、海路和飞行都不能离开本世界，不存在通往外界的航线。
+- “外湾”可以作为内部海湾的名称，不表示世界边界之外的海域。
 
-| Power | Current canon |
-|---|---|
-| North Kingdom | Located on the North Continent. Caesar IV and the crown seek domestic control over taxation, courts, and military affairs. The kingdom has an enclave on the Central Continent; this enclave is the main location of the northern standoff. |
-| Victoria court | Located on the East Continent and controls the palace, academy funding, and ruin permits. Lilika, the queen, and Aelora retain their original identities. |
-| Yanchao Kingdom | Island ports in the inner-sea strait between the East and Central continents. Pilots, merchants, and port workers provide shipping records and civilian testimony. |
-| Empire | Located on the Central Continent. Its formal name is simply the Empire; it has no proper name. Other continents call it the Central Empire. It is almost directly subordinate to the Church and completely controlled by it, including its court, offices, army, customs, workshops, and academy. Envoys and border forces act under Church authorization. |
-| Church and Aurora | Local dioceses provide care and rites; the Church center controls cross-border resources. Aurora is the former Mi-pan war fortress, repaired, renamed, and raised after its first fall. It is not Bright Summit on the North Continent or an independent angel polity. Aurora's angels are transformed Church members. |
-| Southern city-states and outposts | Each city-state and outpost commands its own troops and issues its own orders. Demon Army is a reused banner and coalition label, not a unified command structure. |
-| Grey-flag communities | Native monster groups have varied motives: self-defense, migration, trade, or fighting. They are not one army. |
-| Dark-world wizards | Remnants of the Demon King's followers formed this organization. They seek to break his seal and obtain outside power through sacrifice or deception. They may trade with local forces but do not command the southern coalition. |
-| Other powers | Western elves and the World Tree have their own agendas. The Adventurers' Guild spans the routes; individual adventurers choose their own side. |
+## 三、势力与权力关系
 
-## Ancient history and power systems
+| 势力 | 现行设定 |
+| --- | --- |
+| **北陆王国** | 位于北大陆。凯撒四世与王室、军队争取本国税收、司法和军务自主；战后收回部分教会地产，也要填补教区撤退留下的医疗与救济缺口。北陆王国在中央大陆拥有飞地，北陆地区线的主要对峙发生在那里。 |
+| **维多利亚王廷** | 位于东大陆，掌握王宫、学院资助和遗迹调查许可。莉莉卡、母后与艾洛儿沿用原有人物身份。王廷既要查明病因，也要决定何时公开王室调查记录。 |
+| **雁潮王国** | 位于东大陆与中央大陆之间的内海海峡岛屿。港口、引航人、商船和冒险者协会分会是运输记录与民间证词的重要来源。 |
+| **帝国** | 位于中央大陆。正式国名只有“帝国”，没有专名；其他大陆称它为“中央帝国”。帝国几乎是教会直属，皇庭、官署、军队、海关、工坊和学馆都受教会完全控制。帝国使者和边境力量依教会授权行事。 |
+| **教会与圣城欧若拉** | 地方教区负责照护与仪式，教会中枢调度跨境资源。欧若拉是密磐战争要塞首次坠落后修复、改名并升空形成的教会圣城；它不是北大陆已毁的光明顶，也不是独立于教会之外的天使政权。圣城内的天使由教会成员转化而来。 |
+| **南陆城邦与前哨** | 各城邦和前哨各自掌兵、各自签发命令并争夺粮道。“魔王军”是沿用的旗号和联盟称呼，不代表存在单一中央指挥链。 |
+| **灰旗群落** | 由本土魔物群落组成，动机包括自保、迁徙、交易和参战，不能写成统一军队。 |
+| **黑暗世界巫师** | 魔王旧部流散后形成的组织，外界称其成员为“巫师”。他们谋求解开魔王封印，借献祭或欺骗取得外力；可以与地方军队交易，但不直接统领南陆联盟。 |
+| **其他势力** | 西大陆精灵与世界之树有各自议程；冒险者协会遍布航路，个人冒险者可自行站队。 |
 
-The Demon King and the figure later called the Light God were companions from a warrior world who traveled aboard the Mi-pan war fortress. After its accidental fall into this world, local rules suppressed their martial power. The future Light God rebuilt power through faith; the future Demon King pursued human potential. Their conflict became a war, and the Demon King was completely sealed.
+### 帝国与教会的边界
 
-While sealed, the Demon King cannot speak, send messages, answer summons, or issue commands. The Light God's followers founded the Church around the fortress; it was renamed Aurora and later raised again. Wizards' claims about how to release the Demon King may be wrong and never represent messages from him.
+- 帝国没有独立于教会之外的外交决定权。赔偿标准、边境巡逻安排和使者行动由教会授权、调度或枢机审批。
+- 帝国使者和边境力量可以有自己的利益诉求，但不能写成脱离教会控制的独立强国。
+- 出生在帝国不等于加入教会；帝国境内的普通工人、工匠、医师和记录员也可以成为证人。
+- 叙事中本地正式称“帝国”，其他大陆称“中央帝国”；不要恢复已废弃的旧政权名。
 
-| Route | Source and boundary |
-|---|---|
-| Kingdom Magic | Developed by local scholars through study, experiments, and reproducible results; it was not taught by wizards. |
-| Kingdom Knights | Descend from the Demon King's early human-potential practice. Qi school preserves the warrior-world tradition; Strength school augments the body through Nine-Dragon Force and carries its costs. |
-| Church miracles | Draw power from the faith system. Holy knights belong to the Church, not the Kingdom knight schools. |
-| Dark-world wizardry | Wizards obtain external power from powerful beings or evil gods through sacrifice or deception. Their power does not come from the sealed Demon King. |
+## 四、古史与力量体系
 
-## Main timeline
+魔王与后来被称为光明神的远征者原是武者世界的同伴，曾搭乘**密磐战争要塞**远征其他世界。要塞意外坠入本世界后，这里的规则压制了他们原有的武道根基。光明神一方选择以信仰为依托重新取得力量；魔王坚持发掘人体潜力，从受压制后的身体重新探索本世界能成立的武学。
 
-| Age | Story direction |
-|---|---|
-| 0-14 | Preserve the original family, childhood, and monster events. Whether the protagonist meets White Luozhu or Aelora depends on location and existing conditions. Birthplaces expose different effects of war: conscription, closed routes, refugees, or shortages. |
-| 15-19 | Profession choice, academy, and guild rating. The player chooses one of five disciplines; birthplace does not determine it. Guild rating is reputation, not a universal power threshold or guarantee of longevity. |
-| 20-58 | Continue voyages, the World Tree, Lilika, northern conflict, Robben Island, and the Stone of Fate branches. Local officers and organizations issue orders. Early death and missed character routes remain possible. |
-| 59-65 | Lilika's case leads to cases across ports. Treatment records, device origins, manifests, and independent replication establish the cause and confirm that Mi-pan and Aurora are the same fortress. The case resolves separately from the later fall. |
-| 66-329 | Long-lived characters build academies, relief stations, workshops, or teaching lineages. Regional arcs advance infrequently while the player builds ground-based care, transport, and archive backups to reduce reliance on Aurora. |
-| 330 | Aurora can no longer return safely and falls into the outer bay. Preparation and final choices determine whether people or records are prioritized. The Demon King's seal remains intact. Earlier lives leave influence through records, students, and descendants. |
+两条路线的争执最终演成战争。魔王战败，被完全封印；光明神一方依托战争要塞建立教会。要塞改名**欧若拉**，后来修复升空。追随魔王的武者流散，形成后世的黑暗世界；他们无法恢复旧武道的力量，转而借献祭或欺骗获取外力，谋求解封。
 
-All five disciplines can take part in the finale, each offering different rescue, evidence, and preparation options. The player may retire, hand work to a successor, or fail a longevity trial. Not every character lives to 330, and returning to Earth is not guaranteed.
+**封印规则：**魔王全程不能说话、传讯、回应召唤或下令。南陆所谓“魔王军”只是沿用的旗号，现实中的军令由城邦军官和前哨将领签发；巫师对解封方式的判断可能有误，其说法不等于魔王本人意志。罗本岛则是巫师借军方关押设施推进的独立计划，巫师想利用命运之石寻找解封机会，军方要的是地盘和俘虏，双方可以交易但目的不同。
 
-## Northern regional arc: enclave and magic industry
+### 四种力量体系
 
-The North Kingdom enclave on the Central Continent is the location of the border standoff. Workshop drafts, academy ledgers, and sealed records jointly confirm that the northern academy stole the Central Empire's water-lifting technology. Empire envoys, patrols, and compensation terms are authorized by the Church and approved by its cardinals; the North Kingdom's knights defend the enclave.
+| 体系 | 力量来源 | 在剧情中的区别 |
+| --- | --- | --- |
+| **王国魔法** | 本地学者通过实验、学识和复验发展出的体系。 | 早期巫师公开示威促使学者追问“凭什么做到”，但巫师没有传授王国魔法。魔法师用可复验的术式回答问题。 |
+| **王国骑士** | 源自魔王早年探索的人体潜力路线。 | 力量来自修行者自身。骑士继承魔王早年的修行方法；巫师则走上了借取外力的路。 |
+| **教会神术** | 依托信仰体系取得力量。 | 圣骑士属于教会组织，称号里的“骑士”不能归入王国骑士学派。 |
+| **黑暗世界巫术** | 靠献祭或欺骗，从强大生物、邪神等处取得外力。 | “巫师”是外界对魔王旧部的蔑称；所借力量不来自被封印的魔王。 |
 
-When the academy's concealment of a wizard becomes public, the local northern Church branch withdraws its resident priests and ends cooperation. A Church representative publicly calls Caesar IV ambitious. After the immediate crisis, magic-powered industrialization proceeds through waterworks, magic rail, automaton workshops, and industrial cities. Later events must also show workplace injuries, magic leakage, pollution, mineral consumption, and responsibility for governance.
+### 骑士学派：气宗与力宗
 
-## Southern regional arc: divided command and grain routes
+| 分宗 | 传承与练法 | 剧情面貌 |
+| --- | --- | --- |
+| **气宗** | 功法传自魔王的母世界，经他早年的适应性尝试传入本地骑士学派。乌砚代表这条路线。 | 在王国不占主流，但门中老手多；强调呼吸、运力、步法与站位，也强调把路教给站不稳的人。 |
+| **力宗** | 用“九龙之力”直接增强肉身，裴满斗代表这条路线。 | 像王国的健美圈，爱比块头、谈练法，也拿彼此的尖脑袋开玩笑；高阶代价落在体型、耐力、装备和工伤上。 |
 
-City-state officers issue orders and command their own forces. Native monster groups make different choices. Wizards may trade or deceive but do not command the coalition. Black seals, grain records, passes, and testimony distinguish responsibility. Follow-up events cover grain transport, city-state debt, Church relief voyages, and resettlement of grey-flag communities. The Demon King remains sealed and cannot direct events.
+## 五、出生地与开局
 
-## Writing and event rules
+新一世由原版根事件进入出生抽取：`1000002` 的跳转接到 `9011001`–`9011004`，四个出生地等权。出生地一世只抽一次，和家庭、天赋分别决定；续档、迁居、入学和改变立场不会改写籍贯。已有存档沿用原开局，不在半途补抽。
 
-- Gate long-running events with route markers, broad age ranges, and low trigger rates. Each short scene returns to the normal event pool.
-- Give important claims evidence and a source. Political statements and rumors do not replace independent verification.
-- Players without a particular birthplace, profession, or prior route can learn the necessary facts through another channel. Distinguish a first meeting from knowing a name or being an old friend.
-- Identify who issued every order. City-states, the Church, grey-flag communities, and wizards contain internal differences.
-- Angels belong only to the Church's Aurora system. Do not restore an independent angel polity or a Central Continent angel sky-city.
-- Keep canon in this outline and implementation status in the tracker.
+| 出生地 | 童年入口 | 开局能看到什么 | 后续可回收什么 |
+| --- | --- | --- | --- |
+| **北陆王国** | `9011001` → `9011200` | 首都、教会孤儿院、军队与地方教区并存；头一场雪封山时，教区名册漏掉两个湿透的孩子。 | 北陆领粮簿、教区旧账、军方器物接收记录；理解“教会撤离”与“当地人无处就医”之间的缺口。 |
+| **维多利亚** | `9011002` → `9011210` | 家窗对着学馆，儿童活动中可认识艾洛儿；学馆借据和实验记录从小就在眼前。 | 病案有患者和行程记录；学馆借据能追查器材流转。 |
+| **雁潮王国** | `9011003` → `9011220` | 出门买盐也看潮汐；码头点工、工牌、花名和门牌构成日常秩序。 | 报关清单、被漏报的搬运工、工牌班号和旧航线。 |
+| **帝国** | `9011004` → `9011230` | 圣城悬在海上，港口有岸钟与吊篮报时两套时刻；本地称“帝国”，其他大陆称“中央帝国”。 | 钟楼维修、配给、吊篮到岸戳和停运记录；可查海关、工坊与圣城之间的调拨。 |
+
+**人物兼容原则：**在会碰面的地区或交流路线里沿用原童年桥段。成年重逢、私人称呼、旧约或婚约话题需要对应前史；从未见过、只听过名号、真正结识，三种台词不能互用。四地共用原职业、属性、天赋和航海池，不写四张互相隔离的世界地图。出生地只提供第一条证据的不同入口，任何出身都能通过其他渠道取得主线所需证据。
+
+## 六、主线年表
+
+| 年龄 | 剧情方向 |
+| --- | --- |
+| **0–14 岁** | 保留原版家庭、童年与魔物事件。白洛竹、艾洛儿是否相识由地区和原有条件决定；不同出生地看到征兵、封航、收容或断粮等不同后果。 |
+| **15–19 岁** | 职业鉴定、超凡学院和冒险者协会评级。玩家可选择五条主修之一；出生地不决定主修。协会评级是综合声望，不是统一战力门槛或寿命保证。 |
+| **20–58 岁** | 延续多地航海、世界之树、莉莉卡、北陆冲突、罗本岛和命运之石等分支。当地将领与组织执行行动；保留早死与错过人物线的可能。 |
+| **59–65 岁** | 莉莉卡病案引出跨港病例。玩家通过治疗记录、器物来源、船单与独立复验调查病因，并确认密磐与欧若拉是同一要塞。病案收束与圣城坠落分开。 |
+| **66–329 岁** | 长寿者经营学馆、救济点、工坊或传承网络。北陆与南陆地区线在宽年龄窗口中低频推进；玩家逐步建立地面医疗、运输与档案备份，降低各地对欧若拉的依赖。 |
+| **330 岁** | 欧若拉失去安全回落能力并坠入外湾。玩家按前期准备和终章选择撤离人员或保全记录；魔王封印仍完整。早亡或已结束人生的角色通过记录、学生和后代留下影响。 |
+
+### 病案与坠城的关键节点
+
+- **59 岁：**`1050041` 改为病案调查入口，`9011071`–`9011076` 写莉莉卡公开原始日志、遗物对照与跨港病例。
+- **60–61 岁：**`9011080`–`9011082` 确认密磐与欧若拉同名；`1050042` 与 `9020000`–`9020016` 支撑后续长寿主线。
+- **62–65 岁：**`9011090`–`9011122` 写圣城裂缝、停钟、撤离和去留尾声。此前选择决定能带走哪些证人与记录，但不改变“魔王仍被封印”的事实。
+- **330 岁：**终章按证据、准备和撤离结果分流；不要求主角当场死亡，也不保证回到地球。
+
+### 当前已接入的主线骨架
+
+| 阶段 | 事件 ID 范围 | 说明 |
+| --- | --- | --- |
+| 出生与四地童年 | `1000002`、`9011001`–`9011004`、`9011200`–`9011232` | 四个出生地各有独立童年场景和两个选择，之后回常规年龄池。 |
+| 学院与骑士分宗 | `9011010`–`9011030`、`9020100`、`9020400` | 遗物课、图书馆研究史、王国魔法科、力宗与气宗选师。 |
+| 航海与罗本岛插曲 | `9011040`–`9011063` | 引航人、罗本岛两本账、要塞旧件、教区复发记录与码头工牌。 |
+| 王宫病案与坠城 | `9011071`–`9011122`、`9020000`–`9020016` | 调查、停钟、撤离、去留尾声与长寿路线。 |
+
+## 七、五条修行路线
+
+一世一条主修。沿用原版“15 岁职业鉴定 → 16–18 岁入学和专精 → 19 岁协会评级 → 成年实战”。出生地只影响遇见谁、先从哪里接触某门本事；玩家自己选修什么。原版鉴定实际上只开放法师和战士，游侠、刺客、牧师都是建议职业，选了仍回到法师；改编保留已经写好的法师、战士技能选择，把新路线接在相应阶段。
+
+| 主修路线 | 本世标记 | 入门与成长 | 成年后能做什么 |
+| --- | ---: | --- | --- |
+| **王国魔法** | `9901` | 学院遗物课后正式进入王国魔法科（`9020100`）；火、冰、雷三选二；随后进入鱼舱术式、民用阵图和独立复验。 | 用冰系隔离发热遗物、雷系寻找设备响应、火系做加热对照；建立学馆、编写可复现教材、在终章给外港分发停钟监测术式。 |
+| **教会神术** | `9902` | 教区见习与受印（`9020200` → `9020201`/`9020202`）；在诊船、教区诊所和夜班中成长。 | 缓解症状、记录疗效与复发、建立无户籍病簿和转诊表；终章把各地接诊点联到不依赖欧若拉授时的灯下。 |
+| **黑暗世界巫术** | `9903` | 成年航海时贺迭给出借力契约（`9020300`）；接受后以巫术为主修，旧门派凭证仍保留但不能继续领取原路线资源；也可拒绝并继续原主修。 | 识别借力契约和被做手脚的记录，替受牵连的码头工读借据；终章防止假文书混进维修档。所借力量不来自已封印的魔王。 |
+| **力宗骑士** | `9904` | 在裴满斗与乌砚之间选择力宗（`9020401`）；以沙袋、栈桥、魔导机械厂工伤救援练“九龙之力”。 | 撑住变形梁柱、轮换背负伤员、在终章指挥几代学徒分守横梁；强调受伤也算代价，必须有人接手。 |
+| **气宗骑士** | `9905` | 在裴满斗与乌砚之间选择气宗（`9020501`）；以松砖、诊船搭板、潮口教场练呼吸、运力、步法与站位。 | 在摇晃的船、栈桥和吊篮上稳住队形，教船员和抬工按节拍接力；终章让多队人按随船学过的节拍撤离。 |
+
+**转修规则：**只有明确接受贺迭契约才会转修巫术；只查档、救人或跟巫师交易不会自动改投。确认转修时清除原主修标记，保留已经发生的师友关系。没有走到试炼的玩家，可以通过医师、工务官、引航人等既有角色继续主线；任一主修都可以选择救人或保全记录。
+
+**评级与寿命：**原版协会的黑铁 → 山铜 → 白银 → 黄金 → 铂金 → 大师 → 史诗 → 传说是综合评级，用于接委托和写外界评价；修行进展由本系专精和试炼体现。原版 19 岁评级把黄金及以上写成作者直接送回轮回，改编保留评级名称，把毕业时的越级结果改成复测或暂缓认证。330 岁是本篇写到的岁数，普通寿数的一世也有自己的结局。
+
+## 八、北陆地区长线：飞地、技术剽窃与魔法工业化
+
+**主线位置：**北陆王国在中央大陆的飞地。主要对峙双方是北陆王国骑士团与受教会控制的中央帝国巡边队；帝国使者、赔偿与巡边安排由教会枢机审批。该线由 `9021000` 进入，使用宽年龄窗口和本世路线标记低频推进。
+
+| 阶段 | 事件 ID | 内容与选择 |
+| --- | --- | --- |
+| **研究院与限权** | `9021000`–`9021006` | 凯撒四世成立科学研究院，首都大教堂要求保留器材登记与授课审查权；王室宣布教区救济照常，但大教堂不得再替王国征税、扣押研究记录。研究院接收从中央大陆飞地传来的提水装置，与中央帝国巡边队隔着界碑列阵。独立调查用中央帝国工坊底稿、北陆研究院采购账和飞地封存记录确认北陆确实剽窃提水技术；学院还藏匿过一名巫师，用黑印覆盖图纸来源。事件公开后，本地教会分支撤回驻院牧师并停止合作；教会代表公开称凯撒四世“野心勃勃”。 |
+| **使者与赔偿** | `9021010`–`9021013`（窗口 `66–329`） | 教会派中央帝国使者抵达研究院；赔偿标准由圣城枢机处定，帝国没有独立外交决定权。玩家可在“先定赔偿和技术归还”与“先保留驻军与救济调度权”之间选择；两种结果都由教会枢机代签或批准，飞地保留防卫驻军，北陆承担剽窃责任，教会不重获研究院行政控制。 |
+| **魔力提水** | `9021020`–`9021022`（窗口 `72–329`） | 魔力水轮提水机稳定收成，但晶核需定期补充、河岸小房被划作晶核仓。玩家选择先修污水道、工人宿舍和过载保护，还是先扩建提水站保住收成；前者建设慢一季但减少水灾，后者粮价下降却让临时工住进漏雨魔工棚、被大教堂拒绝救济。 |
+| **魔导铁路** | `9021030`–`9021032`（窗口 `105–329`） | 工匠提出用导魔轨道运输矿石、粮食和人员；骑士团要求先保证飞地防卫补给。玩家选择划定民用走廊，还是优先建边防运输线。前者站点附近开办学校和诊所，但需定期接受魔力泄漏与货运单检查；后者补给更快，边境村镇却被绕开，边防与民生分歧加深。 |
+| **魔导工业城市** | `9021040`–`9021042`（窗口 `180–329`） | 传动符阵、自动组装傀儡和魔力炉芯让生产成倍增加，同时带来魔力泄漏、矿石残渣、童工和工伤。玩家选择先保护工人和城区河道，还是先保住工厂与铁路生产；前者安装绝缘屏蔽和冷却设备、部分工厂降产，后者保住产量但病人只能在城外临时收治，夜班工人开始停工。 |
+
+**北陆写作要点：**工业化必须同时写出产能增长和劳动、健康、泄漏、污染、矿物消耗与治理责任。不要把技术剽窃写成单纯的民族胜利，也不要把教会写成完全一致的恶人；本地教区、医师、工匠、研究院和枢机处各有利益与行动边界。
+
+## 九、南陆地区长线：分散指挥、粮道与安置
+
+**主线位置：**南陆前哨、城邦粮仓、内海救济线和灰旗群落。该线由 `9021100` 进入，使用宽年龄窗口和本世路线标记低频推进。城邦军官各自签发命令、各自掌兵；巫师可以作为中间人交易或欺骗，但不直接统领联盟；魔王始终被封印，不能传话或下令。
+
+| 阶段 | 事件 ID | 内容与选择 |
+| --- | --- | --- |
+| **粮仓与黑印** | `9021100`–`9021106` | 南陆前哨军把魔王旗挂上粮仓，要求沿线村落交粮并服临时征召；城邦军官各自签发命令，本土魔物首领有人加入、有人逃向灰旗群落。巫师提出用黑印换一条穿过封锁线的路，老军官骂他们是“地下的老鼠”，却没有撕掉交易账。玩家可先给灰旗群落开撤离通道，或请教会十字军检查内海粮道；账册复验确认城邦提供军粮与武装、部分本土魔物提供向导、巫师中间人用黑印绕过封锁并私运祭品，但三方没有统一指挥链。 |
+| **粮运与救济** | `9021110`–`9021113`（窗口 `66–329`） | 停征后三天，外港只够运进一半面粉；三个城邦都称自己保住了粮仓，却没人签运输责任。灰旗路线图显示一条中转港被前哨军征用，另一条被十字军划为救护通道。玩家决定先找谁签粮运表；粮仓收据、医护队伤兵名单和灰旗船队航次彼此冲突，只能由各城邦、教会和灰旗分别签字后临时开放通道。结果没有建立南陆统一政府，却阻止任何一方借魔王旗号征走所有粮道。 |
+| **城邦债务与通行规则** | `9021120`–`9021122`（窗口 `90–329`） | 内海停征协定每季重谈；一个城邦要求中转税收归自己，另一个想独占救济港，灰旗联络人带来被剪掉的航线。玩家可在“中转港每月轮换承办城邦、公开粮运牌”与“教会医护航次单独排表、灰旗负责暗水道预警”之间选择。两种办法都保留多方分别签字的慢流程，避免临时合作变成兼并借口，也留下救济费与粮债的长期拉扯。 |
+
+**南陆写作要点：**每一道命令都要明确签发者；城邦、教会、灰旗群落和巫师内部都有差异。不要把“魔王军”写成统一军队，不要用一枚黑印证明魔王本人发令，也不要让巫师替地方军官承担全部战争责任。
+
+## 十、人物与关系
+
+### 原版人物
+
+| 人物 | 行事特点 | 续篇中的冲突与落点 |
+| --- | --- | --- |
+| **艾洛儿** | 早年练不好魔法也肯重来；成年后把同样的固执用在病例上。愿意在记录上签字，也会把自己推翻过的结论留给下一位研究者。 | 想主角留下，又不愿用病案拴住对方。她可以接受主角离开维多利亚，却不能接受为了尽快归乡而省略复验。青梅、成年旧识与初见用不同对白。 |
+| **莉莉卡·维多利亚** | 勇者先问能不能救人，公主才问后果由谁承担。醒来后发现宫廷替她把探险写成了“例行巡视”。 | 要公开自己的原始探险日志，哪怕其中记着她下错命令、伤了同行者。救过她的人可获私人回信；病案证词对所有路线开放。 |
+| **白洛竹** | 会把家乡的词夹在没人听懂的话里。对主角的旧约记得比主角清楚，却只肯说自己能负责的那一部分。 | 可辨认旧记录或给一条撤离路线；她拒绝把欧若拉当作归乡捷径。曾读加密信、曾在孤儿院相识的人有不同的对话。 |
+| **黑暗人格** | 可和白洛竹同时行动。比起保证能不能救所有人，她先问救不出来的人会被记在谁账上。 | 提供一条有用却难独立验证的罗本岛线索；可核对线索，仍保留两种尼古拉斯死讯和她的长线动机。与黑暗世界巫师的关系暂无定论。 |
+| **尼古拉斯** | 白洛竹的老师、首席圣骑士；通过各人的记忆和旧命令出现。 | 教会档案、越狱者口述和白洛竹相关分支各保留其来源，终章不替其中一方宣布真相。 |
+| **范尔克** | 罗本岛越狱组织者，排行动顺序时先算谁跑不快，再算谁打得赢。 | 若该世救出并结识他，可找他联络幸存者，协助分批撤离；否则从其他港口证人取证。 |
+| **凯撒四世** | 记账比记仇还细。扣下教产时要清单，派船救信徒时也要清单。 | 可派船收容灾民，同时拒绝教廷恢复北陆特权；让玩家看到他曾打下光明顶，也得收拾地方救济缺口。 |
+| **维多利亚女皇／女王** | 会给救女儿的人奖赏，但公开宫廷日志要她另作决定。擅长把“再考虑一夜”说得像恩典。 | 可同意莉莉卡自己作证，也可先封存日志换取外交时间。主角能走港口证据线绕开宫廷许可。 |
+| **寒冬骑士** | 原版世界之树线的强敌。现行设定中，他率军袭击世界之树，但不代表魔王本人下令。 | 战败或未遇见均保留原分支。玩家可以查明谁签了当年的调兵令；他究竟相信能迎回魔王，还是只看重那面旗号，留待支线表现。 |
+| **魔王／光明神** | 古史里的远征同伴。前者在本世界重新开发人体潜力，后者为了生存转向信仰。 | 以旧记录里彼此矛盾的批注和战后记载出场。角色早期给人的印象可被后来证据修正；魔王封印期间没有来自本人的新留言或命令。 |
+
+### 新增人物
+
+| 人物 | 初登场与辨识度 | 后续能牵动什么 |
+| --- | --- | --- |
+| **埃德蒙·维尔｜维多利亚法师** | 学院里把“我试过了”划掉，改成“谁按这张纸试，都该得到同一个结果”。最介意别人把他没能复现的实验写成成功。 | 与艾洛儿争论第一轮病例的判定标准；可以主持第二港的独立复验。若玩家从奔港线接入，她会请搬运工纠正实验人员没问过的细节。 |
+| **学院早期实验簿｜馆藏史料** | 图书馆保存着巫师公开示威后的观测记录，列出地点、器物和施法条件。 | 玩家可在馆藏中看到后来的学者如何通过重复实验发展王国魔法，并区分研究史与巫师师承。 |
+| **乌砚｜气宗老骑士** | 学院看门老人，别人提资历时总装耳背。裴满斗第一次从他身边冲过去，撞翻了三把椅子；再来时他只让裴数自己踩了几次空。 | 指出家传旧谱与密磐远征记录用的同一套术语。知道气宗来自何处，也知道后人何时开始把来源从谱里抹掉。 |
+| **裴满斗｜力宗骑士** | 坚持“头尖才好戴盔”，结果每次都要加钱订做。最喜欢公开比举重，又怕临时甩下搭档显得自己只练了个块头。 | 与乌砚有师生之实、没有师生名分。坠城时负责护送行动不便者；早年和玩家比过力的人能请他拉来整队同门。 |
+| **孟回潮｜雁潮引航人** | 船单上爱记绰号，还用绰号之间的恩怨判断两份证词是否串通。对陆上的官称一律记不住。 | 能找到从未进遗迹却病倒的搬运工，最早发觉失踪者都被计成“提前离工”。愿载普通乘客走，不愿把船让给教廷密档。 |
+| **罗缇｜中央帝国出身的圣城工务官** | 每次升空都量同一条裂缝，给每年的读数换颜色；上司嫌账册像孩子涂画。她逐渐发现最早的维修页上写的是“密磐”。 | 能拿出坠城前剩余时间最可信的估计。愿带地勤撤走，但需要有人替她担下停摆决定，否则她只能递交估计。 |
+| **桑灯｜基层教区医师** | 救人前不问信不信教，问过敏和上一次发作的时间。知道病人喜欢把好转归给神迹，她仍把每次复发记下来。 | 她的手簿能补齐艾洛儿缺失的外港对照；拿到公开许可前可先匿名复验。不是教会中枢的证人，也不愿证词被改写成对所有牧师的指控。 |
+| **赫铎｜欧若拉枢机** | 光明顶战后重整救济；面对坏消息，习惯先问多撑一刻能多运几个人，至于风险由谁承担则往往不问。 | 知道升空系统失稳，一直把工程延期解释为“再多救一批”。最后可能交出指挥权，也可能继续压消息；公开港口病例或提前备船都能改变他的选择余地。 |
+| **贺迭｜黑暗世界巫师** | 不承认本地人有资格评价他的武道，谈祭品时却能精确说出对方患病的时间和家住哪条街。说起魔王从不用“听说他希望”，只说“我们会把他救出来”。 | 侦察罗本岛与命运之石，坠城前抢封印档案。他对解封办法的判断可能错，但把本地人当消耗品的做法有受害者和记录可查。 |
+| **陶穗｜雁潮码头点工人** | 弟弟失踪后仍每天替他在工牌背面划一道。贵族要她讲得动听，她只认当天谁喊人、谁最后交牌。 | 能把病案名单与失踪名单拆开，阻止玩家把巫师所为和圣钟导致的发病混成一起；若早获保护，可在终章出面作证。 |
+
+**重点关系：**艾洛儿与埃德蒙·维尔的矛盾是何时够资格公开；莉莉卡与母后争的是由谁公开当事人的话；乌砚与裴满斗用两种练法救同一批人；桑灯与赫铎都说在救人，却对该让谁承担风险有不同答案；贺迭与陶穗之间，最先能查证的是一个失踪者的名字。
+
+## 十一、独立支线与派系事件
+
+这些事件在常规事件池中有明确入口，提供选择或后续结果，然后回到常规事件池。完整入口表见 [剧情链路台账](MAGIC-STORY-TRACKER.md)。
+
+| 类型 | 入口 | 内容 |
+| --- | --- | --- |
+| 法师个人支线 | `9020800`、`9020810`、`9020820` | 铜鹅校准事故、黑崖古塔限时副本、夜间术式小班；分别呈现校准、路线与撤退判断、低功率对照。 |
+| 北陆工业与魔物史 | `9020900`、`9020910`、`9020920`、`9020940` | 魔导机车轮速与制动检查、魔物五次大灭绝的生态教训、灰旗群落不是魔王军、力宗在魔导机械厂处理工伤。 |
+| 南陆与教会行动 | `9020930`、`9020950`、`9020960`、`9020963`、`9020970`、`9020973` | 教会十字军南征、气宗勘察灰旗通行、使团/教会/灰旗谈判、黑印跨文书流转、边境军官与巫师交易、前哨记录员追查军功与受骗证词。 |
+
+## 十二、写作与维护口径
+
+- 地区后续以路线标记、宽年龄范围和低频权重触发；每段短场景结束后回常规事件池。
+- 关键事实需要事件内证据和来源；政治声明、传闻或角色立场不能替代独立复验。
+- 玩家没有特定出生地、职业或前置经历时，也要能通过其他渠道理解并继续主线；区分初见、听闻名号和旧识对白。
+- 南陆命令须明确签发者；城邦、教会、灰旗群落和巫师内部均有差异。
+- 天使只属于欧若拉教会体系；不得恢复独立天使政权或中央大陆天使天空之城。
+- 魔王始终被封印，不能说话、传讯、回应召唤或下令；任何“魔王下令”的说法都必须作为战报、传闻或伪造文书处理。
+- 总纲说明现行设定，台账说明事件接入状态，原版参考只说明素材证据；不要把历史草案直接写回现行事件。
+- 事件源文件只改 `content/events/*.json`，生成文件由构建脚本重建；提交前跑剧情测试、知识地图检查和差异检查。

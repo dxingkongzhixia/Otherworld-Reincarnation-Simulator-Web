@@ -4,13 +4,15 @@ The documentation-system rebuild has a verified first pass and the test/CI inven
 
 
 
-## Current fiction-content handoff (2026-12-24)
+## Current fiction-content handoff (2026-12-25)
 
-- Current canon: `docs/MAGIC-WORLD-STORY-OUTLINE.md`; integration status: `docs/MAGIC-STORY-TRACKER.md`. Original-story and continuation-recon documents are historical references.
-- North and South arcs are long-running, low-frequency stories beyond age 60. North standoff: North Kingdom enclave on the Central Continent; magic-powered industrialization includes labor and environmental costs.
-- The Central Continent polity has no proper name: locally called the Empire, elsewhere called the Central Empire. The Church almost directly owns and completely controls it. Southern city-states command their own forces; wizards do not command the coalition. The Demon King remains sealed and unable to speak or command.
-- Current generated magic payload in this working tree: 6,381 events. Rebuild output is authoritative after edits.
-- Preserve the pre-existing `web/data/meta-data.js` user change separately.
+- 现行设定入口：`docs/MAGIC-WORLD-STORY-OUTLINE.md`；接入状态：`docs/MAGIC-STORY-TRACKER.md`。原版人物与原版事件表是历史素材参考，早期续写侦察只保留方案演变，两者不覆盖现行总纲。
+- 北陆与南陆地区线跨多年低频推进，不限于 60 岁前。北陆主对峙点是中央大陆的北陆王国飞地，工业化由魔力驱动并包含劳动、健康、泄漏、污染与治理代价；南陆城邦各自掌兵、各自下令，巫师不直接统领联盟。
+- 中央大陆政权本地正式称“帝国”，没有专名；其他大陆称“中央帝国”。它几乎直接隶属教会并受教会完全控制。魔王始终被封印，不能说话、传讯或下令。
+- 五条主修标记已按实际事件校正：`9901` 王国魔法、`9902` 教会神术、`9903` 黑暗世界巫术、`9904` 力宗、`9905` 气宗。
+- 已修复 `content/events/magic-bellfall.json` 的 11 处坏 Unicode 片段、4 个被问号覆盖的原版事件正文，以及出生事件中的旧政权名；已重建 `web/data/magic.js`。生成 payload 为 6,381 条事件。
+- `web/data/meta-data.js` 仍是预先存在的用户工作区改动，内容与 HEAD 的 JSON 一致，仅换行差异；不要混入剧情提交。
+- 每次剧情内容变更后运行 `node tools/test_magic_bellfall.mjs`、`node tools/build_knowledge.mjs --check` 和 `git diff --check`；内容构建使用 `python tools/build_web_data.py data web/data`。
 
 ## Latest remote update (2026-12-23)
 
