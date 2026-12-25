@@ -1,10 +1,8 @@
 # Fiction Content Production Lessons and Checklist
 
-This document records failures found while expanding the magic world and turns them into repeatable checks for future event overlays.
+This guide records reusable workflow rules for magic-world overlays. Current canon is in MAGIC-WORLD-STORY-OUTLINE.md; integration status is in MAGIC-STORY-TRACKER.md. Dated counts and superseded proposals belong in history, not evergreen instructions.
 
 ## Event graph
-
-Draw every branch before writing prose:
 
 ```text
 normal age pool -> entry -> yes/no
@@ -12,91 +10,53 @@ normal age pool -> entry -> yes/no
                          -> result B -> normal age pool
 ```
 
-Check that every `pid`, `yes`, `no`, and `jump` target exists. Every ordinary result must have an explicit return to a normal event pool. Do not leave a result stranded in a private branch pool.
+Check every `pid`, `yes`, `no`, and `jump` target. Ordinary results must explicitly return to a normal event pool. Route markers gate later scenes without requiring adjacent-year triggers.
 
 ## Age progression
 
-Before changing `years`, inspect `baseYearChange()`, `enter()`, and `proceed()` in `web/core/engine/engine-core.js`. Run a fixed checkpoint and inspect every `history.year`. Confirm that the change does not double-count years, skip existing milestones, or break the 330-year finale. Prefer extending validated adult, longevity, inheritance, and finale-preparation events over adding new root age anchors.
+Before changing `years`, inspect `baseYearChange()`, `enter()`, and `proceed()` in `web/core/engine/engine-core.js`. Verify fixed checkpoints and `history.year` values. Avoid double-counting, skipped milestones, or broken long-run endings. Long regional arcs use broad age windows, route markers, and low trigger rates.
 
-## Attribute rewards
+## Event data and rewards
 
-Use the engine's native fields only:
+Edit `content/events/*.json`; do not hand-edit generated `web/data/magic.js` or `web/data/worlds.js`. Ordinary stat rewards use native fields:
 
 ```json
 {"str":1,"wit":1,"phy":1,"fam":1,"mag":1,"charm":1,"agi":1,"luck":1}
 ```
 
-Do not use an unhandled `effects` field for ordinary stat growth. Keep rewards tied to the route: mages use `wit`/`mag`, church routes use `wit`/`phy`/`charm`, Strength school uses `str`/`phy`, and Qi school uses `agi`/`wit`.
+Do not use an unhandled `effects` field for ordinary stat growth. Keep rewards relevant to the selected route.
 
-## Source and generated data
+## UTF-8 and source integrity
 
-Edit `content/events/*.json`. Do not hand-edit `web/data/magic.js` or `web/data/worlds.js`. Rebuild with:
+Use UTF-8 explicitly for reads and writes. Check actual saved files for literal question-mark placeholder runs, replacement characters, malformed escapes, and invalid JSON. Verify readback after writing; a successful command or console preview does not prove valid text. Avoid shell pipelines that recode non-ASCII source text.
+
+## Current canon rules
+
+- The Demon King is sealed and cannot speak, command, or answer summons.
+- Southern city-states and frontier forces issue their own orders. Wizards do not directly command the coalition.
+- The Central Continent polity has no proper name: locally the Empire; elsewhere the Central Empire. The Church almost directly owns and completely controls it.
+- Angels belong to Aurora and originate from transformed Church members; there is no separate Central Continent angel polity.
+- Northern industrialization is magic-powered and accounts for labor injury, leakage, pollution, resource use, and governance.
+- Character names and roles must match the current story outline. Search old names and pronouns after a rename.
+
+## Build and review
 
 ```powershell
 python tools/build_web_data.py data web/data
 node tools/test_magic_bellfall.mjs
 node tools/build_knowledge.mjs --check
+git diff --check
 ```
 
-After rebuilding, inspect `git status` and protect unrelated user edits, especially `web/data/meta-data.js`.
+Review `git status` before and after the build. Preserve unrelated user changes, especially `web/data/meta-data.js`; do not stage or overwrite it as part of story work.
 
-## UTF-8 and text checks
+## Acceptance checklist
 
-Do not trust a PowerShell console preview to prove that a file is valid. Read files explicitly as UTF-8 and inspect Unicode escapes when needed. New content must parse as JSON, contain no question-mark placeholders or replacement characters, and pass `git diff --check`.
-
-## Character consistency
-
-Register a new character in the story outline before using the name in events. Record name, gender, occupation, route, first appearance, and later payoff. After a rename or gender change, search the old name and old pronouns across `content`, `docs`, and generated data. Removing a character from the outline is not enough; remove stale event references too.
-
-Keep character arcs separate from library evidence. If an early historical source has no present character, make it a library document or event rather than leaving a dangling character line.
-
-## Setting-to-event rule
-
-Every major setting claim needs a playable event: northern magic machinery needs a factory or railway incident; the southern crusade needs church, mage, and knight choices; monster history needs the extinction lecture and its academic joke; independent monster groups need a negotiation or verification branch; both knight schools need adult field work; and the origin of kingdom magic needs a library record distinguishing wizard spectacle from repeatable research.
-
-## Sources and originality
-
-Record which community pages were reviewed, which named posts were adopted, and which were not. A thematic reference is not permission to copy a post. Do not attribute original project prose to a community author.
-
-## Minimum acceptance checklist
-
-- [ ] Entry pool, prerequisites, and profession markers are correct.
-- [ ] Every choice and jump target exists.
-- [ ] Every ordinary result returns to a normal event pool.
-- [ ] Rewards use native attribute fields.
-- [ ] New text has no encoding damage or stale character names.
-- [ ] Age progression has been checked from a fixed checkpoint.
-- [ ] Names, gender, occupation, and route match the story outline.
-- [ ] Event counts and status documentation are updated.
-- [ ] Build, focused story test, knowledge-map check, and `git diff --check` pass.
-- [ ] Generated files did not overwrite unrelated user changes.
-
-## Failures covered by this checklist
-
-This prevents the recent failures: duplicated age accumulation, missing return jumps, custom stat fields that the engine ignored, corrupted Chinese text, stale names after a rename, deleted characters left in event prose, and new branches that were never tested independently.
-
-## ?????????2026-12-23?
-
-??????????????????????????
-
-1. **??????** ?? `AGENTS.md`?`HANDOVER.md`?????????? magic overlay ????????????????????????????????
-2. **??????** ??????????????????????????????????????????????????????
-3. **??? ID ?????** ?????????????? ID????? `pid`??? `talent_id`??????????? `jump`??????
-4. **? UTF-8 ?????** ?? `content/events/*.json`??????? Python UTF-8 ??? `unicode_escape` ?????? PowerShell ????????????????
-5. **?????** ?? `python tools/build_web_data.py data web/data`?????????? `git status`??????? `web/data/magic.js` / `worlds.js` ???????????????
-6. **??????????????** ????????????????????????????? `node tools/test_magic_bellfall.mjs`???????????????????
-7. **???????? overlay?** ???????????????????????????????????????????????????? JSON overlay ?????????????
-8. **?????????** ??????????????????????????????????????????????
-9. **???????** ??????????????????????????????????????????
-10. **???????** ???????????? `web/data/meta-data.js` ??????????????? `git diff --check`?
-
-### ??????
-
-- ????????6,335??? overlay `add`?92 ??????????? 18 ????
-- ??/????????????????????????????????????????????????????
-- ?????????????????????????????????????????????????????
-- ?????`python tools/build_web_data.py data web/data`?`node tools/test_magic_bellfall.mjs`?`node tools/build_knowledge.mjs --check`?`git diff --check`?
-
-## Canon rule: Demon Army and dark-world wizards
-
-The Demon King is sealed and cannot speak, command, or answer summons. The Demon Army is a coalition label used by local creatures, southern frontier forces, and temporary allies. Dark-world wizards are politically bound to the Demon King's release goal, but they do not automatically command the coalition. Every new event must identify who issued an order, who benefits from the flag, and whether a local creature is attacking, fleeing, bargaining, or being coerced.
+- [ ] Entry pools, prerequisites, route markers, and profession conditions are correct.
+- [ ] Every choice and jump target exists; each short scene returns to a normal pool.
+- [ ] Age windows and cadence fit the long-running story.
+- [ ] Rewards use supported native fields.
+- [ ] Canon and character details match the story outline.
+- [ ] New text contains no encoding damage or stale setting names.
+- [ ] Generated output was rebuilt without overwriting unrelated changes.
+- [ ] Focused story checks, knowledge-map check, and diff check pass.

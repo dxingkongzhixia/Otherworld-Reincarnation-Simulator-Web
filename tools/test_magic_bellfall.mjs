@@ -83,6 +83,77 @@ for (const [entryId, results] of factionArcs) {
       .some((key) => Number(result[key]) > 0));
   }
 }
+const regionalArcs = [
+  [9021000, [9021001, 9021002], [9021003]],
+  [9021003, [9021004, 9021005], [9021006]],
+  [9021010, [9021011, 9021012], [9021013]],
+  [9021100, [9021101, 9021102], [9021103]],
+  [9021103, [9021104, 9021105], [9021106]],
+  [9021110, [9021111, 9021112], [9021113]],
+];
+for (const [entryId, branchIds, convergenceIds] of regionalArcs) {
+  const entry = disciplineEvents.get(entryId);
+  assert.ok(entry, `missing regional-story entry ${entryId}`);
+  for (const branchId of branchIds) {
+    const branch = disciplineEvents.get(branchId);
+    assert.ok(branch, `missing regional-story branch ${branchId}`);
+    assert.ok(branch.content && !branch.content.includes('?'), `regional-story branch ${branchId} must have readable text`);
+    assert.ok(branch.jump || branch.yes || branch.no, `regional-story branch ${branchId} must continue`);
+  }
+  for (const convergenceId of convergenceIds) {
+    const convergence = disciplineEvents.get(convergenceId);
+    assert.ok(convergence, `missing regional-story convergence ${convergenceId}`);
+    assert.ok(convergence.content && !convergence.content.includes('?'));
+    assert.ok(branchIds.some((branchId) => disciplineEvents.get(branchId).jump === String(convergenceId)),
+      `regional-story convergence ${convergenceId} must be a jump target from its branches`);
+    assert.ok(convergence.jump || convergence.yes || convergence.no, `regional-story convergence ${convergenceId} must continue`);
+  }
+}
+for (const [entryId, routeMarker] of [[9021010, 9910], [9021020, 9912], [9021030, 9913], [9021040, 9914], [9021110, 9911], [9021120, 9915]]) {
+  const event = disciplineEvents.get(entryId);
+  assert.ok(event, `missing long-term regional milestone ${entryId}`);
+  assert.equal(event.pid, 1000001);
+  assert.equal(event.talent_id, routeMarker);
+  assert.ok(event.branchyears, `regional milestone ${entryId} must use a multi-year window`);
+  const [firstYear, lastYear] = event.branchyears.split('-').map(Number);
+  assert.ok(firstYear > 60 && lastYear >= 300, `regional milestone ${entryId} must span later life`);
+  assert.ok(event.number > 0 && event.number <= 35, `regional milestone ${entryId} must be occasional`);
+  assert.ok(!event.content.includes('?'), `regional milestone ${entryId} must have readable text`);
+}
+for (const id of [9021013, 9021021, 9021022, 9021031, 9021032, 9021041, 9021042, 9021113, 9021121, 9021122]) {
+  const ending = disciplineEvents.get(id);
+  assert.ok(ending, `missing regional-story resolution ${id}`);
+  assert.equal(ending.jump, '1055000', `regional-story resolution ${id} must return to the regular event pool`);
+  assert.ok(!ending.content.includes('?'), `regional-story resolution ${id} must have readable text`);
+}
+for (const [eventId, marker, expectedParent] of [
+  [9021020, 9912, 1000001],
+  [9021030, 9913, 1000001],
+  [9021040, 9914, 1000001],
+  [9021120, 9915, 1000001],
+]) {
+  const event = disciplineEvents.get(eventId);
+  assert.equal(event.talent_id, marker);
+  assert.equal(event.pid, expectedParent);
+}
+for (const [eventId, marker] of [[9021011, 9912], [9021012, 9912], [9021021, 9913], [9021022, 9913], [9021031, 9914], [9021032, 9914], [9021111, 9915], [9021112, 9915]]) {
+  assert.equal(disciplineEvents.get(eventId).istalent_id, marker, `regional stage ${eventId} must unlock the next stage marker`);
+}
+const northStory = [9021000, 9021001, 9021002, 9021003, 9021004, 9021005, 9021006, 9021010, 9021011, 9021012, 9021013, 9021020, 9021021, 9021022, 9021030, 9021031, 9021032, 9021040, 9021041, 9021042]
+  .map((id) => disciplineEvents.get(id).content).join(' ');
+assert.ok(northStory.includes('\u98de\u5730'));
+assert.ok(northStory.includes('\u63d0\u6c34\u6280\u672f'));
+assert.ok(northStory.includes('\u91ce\u5fc3\u52c3\u52c3'));
+assert.ok(northStory.includes('\u9b54\u5bfc\u94c1\u8def'));
+assert.ok(northStory.includes('\u81ea\u52a8\u7ec4\u88c5'));
+assert.ok(northStory.includes('\u5de5\u4f24'));
+const southStory = [9021100, 9021101, 9021102, 9021103, 9021104, 9021105, 9021106, 9021110, 9021111, 9021112, 9021113, 9021120, 9021121, 9021122]
+  .map((id) => disciplineEvents.get(id).content).join(' ');
+assert.ok(southStory.includes('\u5730\u4e0b\u7684\u8001\u9f20'));
+assert.ok(southStory.includes('\u9b54\u738b\u4ecd\u88ab\u5c01\u5370'));
+assert.ok(southStory.includes('\u5404\u81ea\u638c\u5175'));
+assert.ok(southStory.includes('\u7cae\u8fd0\u8868'));
+assert.ok(southStory.includes('\u5357\u9646\u6574\u4f53'));
 const currentId = (session) => Number(session.current.id);
 
 function resume(run) {

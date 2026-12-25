@@ -1,42 +1,29 @@
-# 魔法世界原剧情与人物
+# Original Magic Story and Characters: Historical Reference
 
-这是续写前的原作底稿。依据 [魔法世界配置](../content/worlds/magic.json) 指向的原始表 `data/fdd8e736__blob0__0.json`（6,188 条），编号可在设计器中查找。下文按年龄和路线整理；年龄是外层入口的锚点，标记为 `years: 0` 的大量子事件仍发生在该段冒险中。海上抽选、属性、天赋、地点和玩家选择都会改变玩家经历，**不能把所有节点拼成同一世的履历。**
+> Historical evidence, not current canon. When this document conflicts with [MAGIC-WORLD-STORY-OUTLINE.md](MAGIC-WORLD-STORY-OUTLINE.md), the current outline takes precedence.
 
-## 剧情年表
+## Scope
 
-| 阶段 | 原有情节与分线 | 查阅节点 |
-| --- | --- | --- |
-| **出生至 8 岁：在魔法世界长大** | 来自地球的主角在此重生，家庭与天赋由开局和抽选决定。5 岁有一段要求数项属性达标的首都孤儿院之行：若上前搭话，会认识被叫作「182 号」的白洛竹。她让主角产生熟悉感；不去搭话就没有这段相识。8 岁另有听闻孤儿少女成为圣女的事件。 | `1000001`、`1100001`–`1100008`、`1000067` |
-| **9–14 岁：艾洛儿与魔物入侵** | 可以和青梅竹马艾洛儿探洞、见她练魔法，也可能一起遇上哥布林。11 岁魔王军入侵，13 岁已被击退，但残余魔物仍活动。14 岁的转职准备里还有帮艾洛儿训练的分支。 | `1000102`、`1000300`、`1000405`、`1000500`、`1000512`–`1000518`、`1000605/606` |
-| **15–19 岁：转职、学院和第一次大事** | 15 岁鉴定职业。原文列出多个职业建议，但实际有把游侠导向法师的占位提示，主要已写的是战士／法师。16–18 岁为超凡学院阶段；19 岁由冒险家协会评级。毕业后的可选行动中，圣女白洛竹带队对抗亡灵法师，询问主角是否来自地球，指向南大陆魔王城；战后获「王国之剑」称号。发现过她的身份并非续篇的通用前置。 | `1100100`–`1100112`、`1100142`、`1200001`–`1200005`、`1000700`、`1000711`、`1000785`–`1000793` |
-| **20–46 岁：四方航海** | 主年表反复进入海上事件池：随机岛屿之外，西、北、东和中心大陆都有能多次进入的子线。西大陆有精灵与魔王军交战；在世界之树路线，寒冬骑士囚禁精灵女王，主角有机会救下术之勇者、取得令牌，也可能战死。北大陆可见凯撒四世继位、与教会关系恶化；东大陆可与艾洛儿重逢，得知她拜在勇者门下。 | `1050001`–`1050027`、`1055000`、`1050200`–`1050203`、`1210181`–`1210203`、`1230029`–`1230032`、`1240012`、`1240027` |
-| **47–50 岁：罗本岛地牢／王国开战** | 47 岁可以继续航海，也可能原计划去南大陆牛马镇，却误入罗本岛。地牢路线的范尔克联络不同种族准备越狱；50 岁同文的三条白洛竹重逢入口按地牢地点区分。继续航海的路线则可能从外界听闻：尼古拉斯被俘，圣骑士没救出他，凯撒四世趁机开战。 | `1050028`、`1220001`–`1220003`、`1220009`、`1000900`–`1000903`、`1001000` |
-| **50–51 岁：命运之石与光明顶** | 地牢深处揭示魔王以关押强者积蓄力量，想借命运之石逆转命运。白洛竹分支可见她谈及跨轮回积累，另一支线里她指认黑暗人格献祭了老师；逃出地牢时也能听到「尼古拉斯牺牲破阵」的说法。51 岁可以到葡萄小岛照料重伤的白洛竹，或回北大陆见战后荒凉、光明顶被毁、王国没收教会财产并分田。部分路线收到她用地球知识加密的信。 | `1000971`–`1000986`、`1000994`–`1000996`、`1001150`、`1001170`–`1001176`、`1001199`、`1001200`–`1001215` |
-| **52–61 岁：继续冒险，王宫病案未完** | 主角仍想回地球，航海多年至 59 岁收到艾洛儿来信。她的师傅、维多利亚第一公主在古代遗迹探险后病倒，主角参与治疗；部分分支涉及白洛竹出场、招揽、去留或婚约话题。60、61 岁的记录是作者留言型占位，没有交代这些悬念的结局。 | `1050033`–`1050042`、`1303801`–`1303860` |
+This document indexes source-game event material. Event IDs locate original material in the designer. Age is an outer entry anchor; child events with zero years still belong to the surrounding adventure. Voyages, attributes, talents, locations, and player choices create mutually exclusive experiences, so do not combine every node into one biography.
 
-## 主要人物怎么连起来
+## Original timeline
 
-| 人物 | 原作身份与关系 | 续写时不要提前下结论 | 证据节点 |
-| --- | --- | --- | --- |
-| **主角** | 地球转生者。幼年有不同家庭和天赋，成年经历取决于选择；想回地球。有一张想不起的亲切面孔，也记不得一些约定。 | 两位旧友和旧约都能作为续写线索；原表没有确定那张脸是谁，也没有交代约定内容。 | `1000787`–`1000789`、`1001020`、`1303842`、`1303849`–`1303851` |
-| **白洛竹** | 孤儿院少女、圣女、圣骑士、「王国之剑」。认识地球，也知道主角遗忘的约定；尼古拉斯是她的老师。原作写出寒冬之气令黑暗人格分离，两者能在同一世界独立行动。 | 罗本岛遇见的「白洛竹」、光明顶的参战者、后续自述与传闻要按分支区分。加密信说罗本岛那位是另一人格，并预告重逢；没有解释她跨轮回究竟想改变什么。 | `1100004`、`1000793`、`1000977`–`1000986`、`1001170`–`1001176`、`1001213` |
-| **艾洛儿** | 主角青梅竹马；早年魔法不熟，后到东大陆求学，成为法师并拜莉莉卡为师。她请主角回王宫救师傅，也希望主角留下。 | 她说与主角相处十几年，也提过约定。留下和继续寻找回乡之路都有原作分支；不能默认婚姻或固定伴侣。 | `1000102`、`1000605/606`、`1230029`–`1230032`、`1303834`、`1303842`、`1303848`–`1303851` |
-| **莉莉卡·维多利亚** | 东大陆第一公主、粉发法师「术之勇者」、艾洛儿的师傅。西大陆营救精灵女王时身负重伤；玩家若救过她，可获维多利亚令牌。59 岁因遗迹病倒。 | 她是病案中心，也有独立的勇者经历。母后曾提婚约，但原有分支没有确立主角和她成婚。 | `1210181`、`1210188`、`1210190`、`1303804`–`1303805`、`1303840`–`1303847` |
-| **维多利亚女皇／女王** | 东大陆统治者、莉莉卡之母。原表对政体称「帝国」或「王国」，对统治者称呼也有变化。东大陆曾名义上参与对北大陆制裁；王宫病案后会款待或奖励玩家。 | 母女两人的名字与身份不能混用；不从称谓差异推出另一政权。 | `1050214`、`1240034`、`1303813`、`1303837`、`1303853` |
-| **尼古拉斯／范尔克** | 尼古拉斯是首席圣骑士，也是白洛竹的老师；被俘是北大陆局势转折。范尔克是罗本岛囚徒中的人类首领，推动跨种族越狱。 | 尼古拉斯「为破阵牺牲」和「被黑暗人格献祭」来自不同场合。范尔克不是尼古拉斯的替代者，也没有已知王室归属。 | `1001000`、`1000991`–`1000996`、`1001170`、`1220002`、`1220009` |
-| **凯撒四世／魔王／寒冬骑士** | 凯撒四世限制教会、出兵并主持战后重建。魔王推动入侵并利用罗本岛；寒冬骑士是其四天王之一，袭击世界之树。 | 原作未解决魔王想逆转的命运；教会战败属于北大陆，不等于魔王或教会在全世界退场。 | `1240012`、`1240027`、`1001207`、`1000971`、`1050203` |
+| Stage | Original material | IDs |
+|---|---|---|
+| Ages 0-8 | Reincarnation from Earth; possible meeting with White Luozhu, called No. 182, at a capital orphanage; a girl becomes a saint. | 1000001, 1100001-1100008, 1000067 |
+| Ages 9-14 | Aelora childhood and magic practice; monster events; invasion at 11, with the main force defeated by 13. | 1000102, 1000300, 1000405, 1000500-1000518 |
+| Ages 15-19 | Profession choice, academy, and guild rating; Warrior and Mage are the main developed routes. White Luozhu's optional quest asks whether the protagonist came from Earth. | 1100100-1100142, 1200001-1200005, 1000700, 1000711 |
+| Ages 20-46 | Voyages, World Tree, Winter Knight, Lilika, Caesar IV's northern conflict, and an East Continent reunion with Aelora. | 1050001-1050027, 1055000, 1050200-1050222 |
+| Ages 47-58 | Robben Island, Stone of Fate, White Luozhu's other personality, conflicting accounts of Nicholas, and the Bright Summit conflict. | 1000971-1001036, 1001170-1001202 |
+| Age 59 onward | Aelora's letter and illness among people returning from a ruin; author placeholder nodes at 60 and 61. | 1050040-1050042, 1303801-1303860 |
 
-## 地图与势力：容易写混的三处
+## Differences from current canon
 
-- **北大陆的光明顶**是教会供奉神像的山顶教堂、战时核心据点，原表已写它被毁（`1001036`、`1001202`）。冒险者协会宣布中立，个人冒险者仍可站队（`1240028`、`1001002`）。
-- **中心大陆的天空之城**属于天使族背景，管辖区用傀儡维护秩序；它不是已经证实的教会圣城（`1050221`、`1260001`）。地表并非由天使全面管辖（`1050222`）。
-- **续篇拟设的教会圣城**尚未在原表确认为同一地点。西大陆的精灵与世界之树、东大陆维多利亚政权、南大陆人类前哨牛马镇都已存在；罗本岛是航路误入的地牢，不能把它直接等同于南大陆的城（`1050200`、`1050203`、`1050214`、`1220001`）。
+- Original Central Continent sky-city and angel references (1050221, 1260001, 1050222) show what the source table contained. Current canon places angels in the Church's Aurora system and has no independent angel polity.
+- Original claims that the Demon King issued orders do not apply to the current story. He is fully sealed and cannot issue orders, send messages, or answer summons. Local officers and organizations act on their own authority.
+- Original terms such as Kingdom/Empire and queen/empress remain evidence of source wording. They do not give the Central Continent polity a proper name. Current usage is the Empire locally and the Central Empire elsewhere.
+- Bright Summit on the North Continent and Aurora are separate places.
 
-## 留给续篇的悬案
+## Citation rules
 
-1. **王宫病案**：原作只写人醒了，没有查清古代遗迹到底造成了什么。最适合接成所有晚年存活路线都能理解的新主线。
-2. **白洛竹与主角的旧约**：地球、寒冬之气、另一人格、命运之石确有文本关联；约定内容、她试图改变的命运和后来如何重逢都还没写明。续篇可先解开和圣城直接相关的一段。
-3. **两场教会危机的区别**：前篇是北大陆王国与教会的战争；拟定的圣城坠落是续篇事件。写教会人物时保留基层牧师、圣骑士、高层与盟友的不同立场。
-4. **两条个人选择**：留在维多利亚和继续寻找回地球的路都成立；救没救过莉莉卡、有没有收到白洛竹的信也都不是全路线共识。续篇可以回馈知情玩家，但关键证据需要有独立取得方式。
-
-续写方案见 [魔法世界续写侦察](MAGIC-CONTINUATION-RECON.md)。本文只整理原有剧情，没有写入游戏事件。
+Use source IDs to locate historical material; current story behavior follows the canon outline and overlays. Preserve the route and source for mutually exclusive accounts. When a source conflicts with canon, update this historical explanation instead of restoring the old description into new events.

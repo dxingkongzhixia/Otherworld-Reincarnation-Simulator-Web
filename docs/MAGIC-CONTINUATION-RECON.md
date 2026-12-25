@@ -1,44 +1,25 @@
-# 魔法世界续写侦察：教会圣城坠落
+# Magic Story Continuation Recon: Historical Proposals
 
-> 本文保留早期侦察与试笔。正式设定见[剧情大纲](MAGIC-WORLD-STORY-OUTLINE.md)：密磐战争要塞在魔王被完全封印后改名为欧若拉，教会与巫师都源自首次坠落；下文的浮石草案已被替代。
+> Historical design record, not current story guidance. Current canon is in [MAGIC-WORLD-STORY-OUTLINE.md](MAGIC-WORLD-STORY-OUTLINE.md); integration state is in [MAGIC-STORY-TRACKER.md](MAGIC-STORY-TRACKER.md). The early floating-stone sanctuary proposal was superseded by the war-fortress origin of Aurora.
 
-**暂定方向：从 59 岁的王宫诊治接起，以教会圣城坠落收束。** 主线从一个可查证的小问题开始：为什么同去一处遗迹的人都病倒，而擅长净化的牧师找不到病因？玩家从治疗、取证走到公开检验，最后决定圣城坠落时优先保住什么。本文是侦察与剧情方案，未接入游戏。
+## Design evolution
 
-## 原事件表能接住什么
+Early proposals began with the age-59 palace treatment and ended with a sanctuary falling after a cross-port illness investigation. The intended evidence chain used treatment records, device origins, manifests, and independent replication. Later canon connected the sanctuary to the original war fortress and moved its fall to the age-330 finale for long-lived routes. The illness case and the fall are separate stages.
 
-依据：[魔法世界 manifest](../content/worlds/magic.json) 指向的本地原始事件表 `data/fdd8e736__blob0__0.json`，下列编号均可在设计器中查找。
+## Original-source index
 
-| 已有节点 | 续写用法 |
-| --- | --- |
-| `1001000`、`1001200`、`1001036`、`1001202`：尼古拉斯失踪后，凯撒四世开战；教会被逐出北大陆，北大陆的据点光明顶遭毁。 | 圣城另设为教会保有的跨大陆中枢。原表未给出明确的「圣城」名称或地址；两处都写成同一个地点会重复前篇。 |
-| `1000971`–`1000986`、`1000995`–`1000996`、`1001170`–`1001176`：罗本岛结界、命运之石、白洛竹与另一人格；尼古拉斯的结局有不同的叙述。 | 这是不同路线见到的证词。让续篇有独立证据；知情角色能对照旧事，未走过该线的玩家也读得懂。暂时只揭示圣城和遗迹借用了同源术式，不在终章解释完整的轮回规则。 |
-| `1050040 → 1303801 → …`：59 岁艾洛儿来信，古代遗迹归来的第一公主和同行者病倒。`1303823`、`1303837`、`1303847`、`1303853`、`1303860` 均可结束本段。 | 病情解决之后才出现新证据。无需玩家选择具体疗法、见过白洛竹或接受王室职位。保留艾洛儿的去留选择；续篇分别给留在王国和继续旅行的玩家参与理由。 |
-| `1050041`、`1050042`：60／61 岁作者占位，均 `type: 1`，无 `jump`。当前正常运行在 60 岁遇到 `1050041`，结算显示 61 岁。 | 以现有两个 ID 做过渡入口，避免删除已被存档引用的事件。第一版把续篇铺成短年份链，待试玩后决定真正的终章年龄。 |
-| `1000700`、`1200051`、`1240034`：已有学院与冒险评级；炼金术士已有质疑神明的说法；维多利亚王国与教会有过牵制北大陆的合作。 | 学院提供研究者和场地；东大陆王室需要在证据、外交和民间救济之间做取舍。三方各有所求，学院也会有抢先发表、隐瞒失败的压力。 |
+| IDs | Historical use |
+|---|---|
+| 1001000, 1001200, 1001036, 1001202 | Caesar IV's conflict with the Church and destruction of Bright Summit. Bright Summit is not Aurora. |
+| 1000971-1000986, 1000995-1000996, 1001170-1001176 | Robben Island, the Stone of Fate, White Luozhu's other personality, and conflicting accounts of Nicholas. Keep route-specific sources distinct. |
+| 1050040, 1303801-1303860 | Age-59 letter and illness among ruin returnees. |
+| 1050041, 1050042 | Original age-60/61 placeholders; check save compatibility and age restoration when reusing IDs. |
+| 1050221, 1260001, 1050222 | Original sky-city and angel material, superseded by the Aurora canon. |
 
-## 小说参考到哪一层
+## Superseded ideas
 
-起点的[第一章《日心说》](https://m.qidian.com/chapter/1013253615/447081021/)写出了神迹、神职制度和可检验事实并存时的冲突；[第六章《学者》](https://m.qidian.com/chapter/1013253615/448541853/)、[第十二章《格兰自然科学院》](https://m.qidian.com/chapter/1013253615/448904487/)、[第二十章《解剖青蛙》](https://m.qidian.com/chapter/1013253615/449399524/)展示了学者从数学、教学、标本与实践积累能力的方式。按[官方目录](https://m.qidian.com/book/1013253615/catalog/)定位的[第二百九十二章公开开头](https://m.qidian.com/chapter/1013253615/471193192/)也能确认，前半段已将个人研究推进到建实验室的层次。这里依据公开可读章节与预览，未通读整部前半。
+Early notes described a city supported by floating stone and compressed the illness investigation and fall into a short consecutive-year chain. These are proposal history only. Current canon says the Mi-pan war fortress was renamed Aurora after its first fall, restored and raised by the Church, and falls again at age 330. The Demon King's seal remains intact.
 
-续写借三件事：**神术确实有效，但人能检验其边界；学院的力量来自别人也能复做的发现；证据会改变利益与权力，却不会自动解决争端。** 地名、人物、旧事沿用游戏原有体系。圣城及其坠落原因是本续篇的原创设定，暂不把小说原人物、专名、具体灾变与后期宇宙叙事带进来。
+## Reference boundary
 
-## 第一版主线：从病案到坠城
-
-| 幕 | 剧情与选择 |
-| --- | --- |
-| **一、遗迹带回来的病** | 公主康复后，同一批遗迹器物附近却再次出现类似症状。艾洛儿留下两份可比对的记录：术式、暴露地点与发作时间。玩家选择留在王国做复验，或沿海路去找同一批器物；分别得到实验记录或来源证词。医疗情节限于虚构术式，主线不靠现实中的偏方解释。 |
-| **二、谁可以复验** | 王国学院、教会基层医师和外地学者各做一轮盲验；有些神术真的能镇住症状，但圣城钟声过后异常会再出现。玩家在保护证人和尽快公开记录之间选择。没有单一人物的权威能直接替代旁证。 |
-| **三、一座靠遗迹升起来的城** | 圣城由古代浮石托悬。教会高层将遗迹术式加上层层圣印，靠它维持城市升空与周边祝祷。钟声对应的异常是术式不断失稳的早期信号；迹象积累到现在，停止供能也不足以让整座城安全回落。公开实测结果后，教会内部分成坚持仪式与协助撤离两派。 |
-| **四、圣城坠落** | 城体在黎明失去浮力。玩家最后能选择协助转移困在下城的人，或护送能在别处复验的完整记录；两条结尾都写清保住了什么、错过了什么。圣城坠落是共同收束，玩家是否亲历、主角如何走完此世由最后一段交代。早死线保留，坠落不强行覆盖每一世。 |
-
-**第一幕试笔（原创）：**
-
-> 公主醒来的第六天，艾洛儿请你再去一趟王宫。她照着病例画了张图：四个进过遗迹的人，只有搬运过石匣的两个又烧了起来。圣印始终亮着。她在旁边留下一行字：有光，不等于找到了病因。
->
-> 你们能借到的第二只石匣明早就要出港。学院今晚肯借出一间空屋，港边那名搬运工也只肯等到天亮。你必须决定先去哪里。
-
-## 接入前的验证
-
-1. 先做从王宫尾声到首个选择的可玩切片。用 [事件 overlay 模板](EVENT-AUTHORING-AND-RUNTIME-REVIEW.md) 接回原年表，直接接入与仅从过渡入口进来都要成立。已有关系和前史用已有天赋条件识别，例如 `249` 表示曾选择留下；信息不足走独立台词。选项的目标不会检查前置，条件分流放在 `jump` 层。
-2. 年龄检验要涵盖连续推进、在王宫末尾退出重进、在过渡处重进、在尾声前重进及旧占位节点存档。当前 [`Session.restore`](../web/core/engine/engine-core.js) 会用 `save.year + 1` 恢复内部年龄；关键线索与终章不应只靠抽到某个精确年龄的节点。验证已结算历史不会被重新打开。
-3. 先验收两条开场都能进入续篇、事件奖励不重复、两条结尾都显示坠落且能正常结算。第一轮无需改引擎、插件协议或默认规则。
+Early research considered broad themes of faith, institutions, verifiable facts, and the effects of academic discoveries on power. It does not authorize copying names, characters, specific events, or wording. Current characters, places, and events are governed by the project canon.
