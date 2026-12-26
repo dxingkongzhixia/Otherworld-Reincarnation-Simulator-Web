@@ -22,7 +22,7 @@
 | **服务器部署 / 运维** | [deploy/README.md](../deploy/README.md)、[server/README.md](../server/README.md)、[CI.md](../deploy/CI.md) |
 | **美术/UI 优化** | [近期视觉调整](VISUAL-DIRECTION-2026-12-20.md) → [1.5.9 版式证据](LATEST-APK-1.5.9-REVERSE.md)；早期规格见 [UI-SPEC.md](UI-SPEC.md) |
 | **新增内容型新世界 / 事件 overlay** | [CONTENT-WORLDS.md](CONTENT-WORLDS.md)（world pack / overlay / 注册表 / 步骤） |
-| **魔幻剧情《钟停之后》现行设定** | [剧情总纲](MAGIC-WORLD-STORY-OUTLINE.md) → [接入台账](MAGIC-STORY-TRACKER.md) → [原版素材参考](MAGIC-STORY-AND-CHARACTERS.md) → [制作复盘](fiction-content-production-lessons.md) → [通用事件规则](EVENT-AUTHORING-AND-RUNTIME-REVIEW.md) |
+| **魔幻剧情《钟停之后》现行设定** | [剧情总纲](MAGIC-WORLD-STORY-OUTLINE.md) → [五陆地区索引（分大陆剧情/事件/人物）](magic-regions/README.md) → [接入台账](MAGIC-STORY-TRACKER.md) → [原版素材参考](MAGIC-STORY-AND-CHARACTERS.md) → [制作复盘](fiction-content-production-lessons.md) → [通用事件规则](EVENT-AUTHORING-AND-RUNTIME-REVIEW.md) |
 | **改造引擎 / 机制钩子（E1）** | [ENGINE-MECHANICS.md](ENGINE-MECHANICS.md)（Mechanics 注册表 / 世界 `mechanics` / 钩子契约 / E2–E3 与扩展平台去向） |
 | **自定义属性 / 资源 / HUD（E2）** | [ENGINE-ATTRIBUTES.md](ENGINE-ATTRIBUTES.md)（世界包 attributes/resources/property/hud、事件通用字段、存档与页面适配） |
 | **机制脚本加载 / 版本与权限边界（E3）** | [ENGINE-SCRIPTS.md](ENGINE-SCRIPTS.md)（mechanics.script 白名单、加载器 API/错误码、应用/模拟器集成、可信脚本边界） |
@@ -60,6 +60,7 @@
 | `archive/PLUGIN-EVENTPACK.md` | **已归档退役**：旧插件 E4 EventPack（仅历史参考，不迁移） |
 | `decisions/ADR-0125-plugin-world-runtime-and-ui-extension.md` | **已接受；M0–M5 已实施**：插件世界包/自定义玩法与界面方案（E5 + 沙箱世界运行时 + 新插件库）；实现进度以 `PLUGIN-WORLDS.md` 为准 |
 | `EVENT-DESIGNER.md` | 事件设计器：designer.html 使用、节点图/检查器/校验/试玩、草稿与 overlay 导出导入、服务器管理员 Key（ISEKAI_DESIGNER_KEY） | 人工 |
+| `magic-regions/` | **五大陆地区分册**：`README.md` 总索引 + 中央/北/南/西/东五册，含地区剧情总览、长线与底本事件索引、人物、待整理项；由 `tools/test_magic_region_docs.mjs` 校验编号 | 人工 |
 | `TESTING.md` | Gate usage/dependencies/CI and separate procedural-fallback vs original-art acceptance; live inventory is generated from `tools/check.mjs` | Manual guide + generated inventory |
 | `OPEN-SOURCE-ASSETS.md` | 开源仓库资源边界、repo_guard、relay 恢复、资源加载链 | 人工 |
 | `RESTORATION-MATRIX.md` | 玩法/界面/资源复原矩阵与里程碑（2026-12-15 基线；顶部有后续 ADR 状态更新） | 人工 |

@@ -1,6 +1,6 @@
 # 魔法世界剧情总纲：钟停之后
 
-> 本文是魔法世界现行设定与剧情方向的唯一入口。事件接入状态见 [剧情链路台账](MAGIC-STORY-TRACKER.md)；[原版剧情与人物](MAGIC-STORY-AND-CHARACTERS.md)只作原始素材参考，[续写侦察记录](MAGIC-CONTINUATION-RECON.md)只保留早期方案，两者都不能覆盖本总纲。
+> 本文是魔法世界现行设定与剧情方向的唯一入口。事件接入状态见 [剧情链路台账](MAGIC-STORY-TRACKER.md)；**按大陆查剧情总览、事件编号与人物，先看 [五陆地区索引](magic-regions/README.md)**；[原版剧情与人物](MAGIC-STORY-AND-CHARACTERS.md)只作原始素材参考，[续写侦察记录](MAGIC-CONTINUATION-RECON.md)只保留早期方案，两者都不能覆盖本总纲。
 
 ## 一、故事主线
 

@@ -1,6 +1,6 @@
 # 魔法世界剧情链路台账
 
-> 本文只记录事件系统中的实际接入状态，不承担世界观解释。现行设定以 [魔法世界剧情总纲](MAGIC-WORLD-STORY-OUTLINE.md) 为准；事件制作规则见 [剧情制作复盘](fiction-content-production-lessons.md) 和 [事件门槛与跳转规则](EVENT-AUTHORING-AND-RUNTIME-REVIEW.md)。
+> 本文只记录事件系统中的实际接入状态，不承担世界观解释。现行设定以 [魔法世界剧情总纲](MAGIC-WORLD-STORY-OUTLINE.md) 为准；**按大陆查剧情总览、事件索引与人物见 [五陆地区索引](magic-regions/README.md)**；事件制作规则见 [剧情制作复盘](fiction-content-production-lessons.md) 和 [事件门槛与跳转规则](EVENT-AUTHORING-AND-RUNTIME-REVIEW.md)。
 
 ## 统计口径
 
