@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // Magic flow includes the five-discipline overlay and exact-age checkpoints for the 330-year story.
-const EXPECTED_MAGIC_FLOW_DIGEST = 'cb06c57d491a56ca7b595afdb96f6349759fb657c2a897f619142bc14eedcc10'; // 2026-12-27 round-4 audit fixes: fallback/pool/route/canon fixes (6,912 events)
+const EXPECTED_MAGIC_FLOW_DIGEST = 'cb00e783cb8a89bbe7388aadfbd8a22af659cae198c94186c3327206a6b914c6'; // 2026-12-27 round-5 audit fixes: Luoben 2F/3F natural chain, signpost trap node, 1210207/1210189, 9020316/weights, typo cleanups (6,912 events)
 const EXPECTED_XIUXIAN_FLOW_DIGEST = '4497d33e11387ad1e1f764c95ff6ed02d129060045e3d973aef89cde12fae1fc';
 const EXPECTED_META_DIGEST = 'b2ff63d9dbbb2a7623f055dda1082184189074ba8ad74e9150d72cb149beb170';
 

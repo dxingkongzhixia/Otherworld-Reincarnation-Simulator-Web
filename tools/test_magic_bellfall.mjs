@@ -25,6 +25,38 @@ for (const [source, events] of [
     assert.ok(!/\?{3,}/.test(content), `${source} event ${event.id} has question-mark placeholder text`);
   }
 }
+// Round-5 P2-2/P2-6: typo and numeric-descriptor scan over every overlay-covered event (adds + patches).
+{
+  const overlayCovered = new Set();
+  for (const source of [disciplineOverlay, bellfallOverlay]) {
+    for (const rec of [...source.add, ...source.patch]) overlayCovered.add(Number(rec.id));
+  }
+  const bannedTypos = ['砫手', '清剔', '强硕', '智力地下', '你被的心智被', '剥窃', '僀机', '剑上遍凝聚', '怕魔化的你用摧毁了'];
+  const ATTR_TEXT = { 力量: 'str', 体质: 'mag', 智慧: 'wit', 家境: 'fam', 等级: 'phy', 敏捷: 'agi', 声望: 'charm', 修为: 'phy' };
+  const attrToken = /^(力量|体质|智慧|家境|等级|敏捷|声望|修为)([+-]\d+)$/;
+  for (const id of overlayCovered) {
+    const event = world.get(id);
+    assert.ok(event, `overlay-covered event ${id} must exist in merged world`);
+    const text = `${event.content || ''} ${event.yes || ''} ${event.no || ''}`;
+    for (const typo of bannedTypos) assert.ok(!text.includes(typo), `overlay-covered event ${id} still contains typo ${typo}`);
+    for (const match of String(event.content || '').matchAll(/[（【]([^（）【】]{1,80})[）】]/g)) {
+      const parts = match[1].split(/[，,、\s]+/).filter(Boolean);
+      if (!parts.length || !parts.every((part) => attrToken.test(part))) continue;
+      const expected = {};
+      for (const part of parts) {
+        const m = part.match(attrToken);
+        const key = ATTR_TEXT[m[1]];
+        expected[key] = (expected[key] || 0) + Number(m[2]);
+      }
+      for (const [key, want] of Object.entries(expected)) {
+        assert.equal(event.deltaByKey(key), want, `overlay-covered event ${id} text ${match[0]} disagrees with ${key} delta ${event.deltaByKey(key)}`);
+      }
+    }
+  }
+  assert.ok(!world.get(9020820).content.includes('砫手') && world.get(9020820).content.includes('压手'), '9020820 typo must be fixed');
+  assert.ok(!world.get(9021105).content.includes('清剔') && world.get(9021105).content.includes('清剿'), '9021105 typo must be fixed');
+  assert.ok(!world.get(1220135).content.includes('强硕') && (world.get(1220135).content.includes('强壮') || world.get(1220135).content.includes('健硕')), '1220135 typo must be fixed');
+}
 for (const [marker, stageIds] of [
   [9901, [9020105, 9020106, 9020107]],
   [9902, [9020207, 9020208, 9020209]],
@@ -587,7 +619,7 @@ function playNaturalLife({ seed, allocation = {}, overrides = {}, maxSteps = 600
   const contractBridge = world.get(9020301);
   assert.equal(contractBridge.jump, '9020311,9020312,9020314,9020315,9020316', '9020301 must include the unconditional fallback 9020316');
   for (const id of [9020311, 9020312, 9020314, 9020315]) {
-    assert.equal(world.get(id).weight, 999999, `discipline return event ${id} must outrank the fallback for existing majors`);
+    assert.equal(world.get(id).weight, 2147483647, `discipline return event ${id} must use max weight so the fallback cannot leak to old majors`);
   }
   const fallback = world.get(9020316);
   assert.ok(fallback, 'missing unconditional 9020316 fallback');
@@ -596,16 +628,22 @@ function playNaturalLife({ seed, allocation = {}, overrides = {}, maxSteps = 600
   assert.equal(fallback.talentId, 0, '9020316 must not require any talent (works for no-school/9956 players)');
   assert.equal(fallback.jump, '9020302');
   assert.ok(String(fallback.content || '').includes('旁听名册'), '9020316 must address the no-school listener');
-  // Main-discipline holders still take their tailored marker-clearing branch (9901 checked here).
-  {
-    const s = checkpoint(1050018, 38, 1, [9901]);
+  assert.ok(String(fallback.content || '').includes('交回') && String(fallback.content || '').includes('旧凭证'), '9020316 must carry the listener returning the roster/old credential');
+  assert.notEqual(fallback.content, contractBridge.content, '9020316 must not repeat the 9020301 bridge text');
+  // Main-discipline holders still take their tailored marker-clearing branch (9901/9902/9904/9905),
+  // even at the maximum weighted roll; the old-major return branches never leak into 9020316.
+  for (const [marker, branchId, profession] of [[9901, 9020311, 1], [9902, 9020312, 0], [9904, 9020314, 2], [9905, 9020315, 2]]) {
+    const s = checkpoint(1050018, 38, profession, [marker]);
     assert.ok(s.proceed());
     assert.ok(s.choose(true));
+    assert.equal(currentId(s), 9020301);
+    s.rng = () => 0.999999999;
     assert.ok(s.proceed());
-    assert.equal(currentId(s), 9020311);
+    assert.equal(currentId(s), branchId, `old major ${marker} must resolve to ${branchId} even at the top roll`);
     assert.ok(s.proceed());
     assert.equal(currentId(s), 9020302);
-    assert.ok(!s.hasTalent(9901) && s.hasTalent(9903));
+    assert.ok(!s.hasTalent(marker) && s.hasTalent(9903), `old major ${marker} must be cleared and replaced by 9903`);
+    for (const other of [9901, 9902, 9904, 9905]) if (other !== marker) assert.ok(!s.hasTalent(other), `old major ${marker} must not gain ${other}`);
   }
   // Natural no-school life: 1100100 -> 1100143 -> ... -> 1050018 -> 9020300 accept -> 9020316 -> 9020302 -> 9903.
   const life = playNaturalLife({
@@ -677,6 +715,12 @@ function playNaturalLife({ seed, allocation = {}, overrides = {}, maxSteps = 600
   // P2-5: 魔将 wording is framed as battle report, not narrator fact.
   assert.ok(String(world.get(1210032).content).includes('战报称') && !String(world.get(1210032).content).includes('背后是魔将带领'), '1210032 must frame 魔将 as battle report');
   assert.ok(String(world.get(1071087).content).includes('战报称'), '1071087 must frame 魔将 as battle report');
+  for (const id of [1060046, 1060544]) assert.ok(world.get(id).content.includes('传闻'), `event ${id} must frame 魔将宠物 as rumor`);
+  // Round-5 P2-3: 1210207 promises carrying the hero away, so it must route through 1210189 -> 1210190 (203/204).
+  assert.equal(world.get(1210207).jump, '1210189', '1210207 must route to 1210189 (carry hero away) instead of skipping 1210190');
+  assert.equal(world.get(1210189).jump, '1210190');
+  assert.equal(world.get(1210190).talentId, 203);
+  assert.ok(world.get(1210187).content.includes('退下'), '1210187 must fit both retreat and escape outcomes');
 
   // Year-gate hardening (P2-3): 328-year gates must not spill into 329 and overshoot 330.
   assert.equal(world.get(9020006).branchyears, '328-328', '9020006 must be tightened to 328-328');
@@ -684,8 +728,10 @@ function playNaturalLife({ seed, allocation = {}, overrides = {}, maxSteps = 600
   assert.equal(world.get(9020010).branchyears, '329-329', '9020010 remains the 329-329 finale gate');
 }
 
-// Round-4 P1-4: Luoben island pool 1220005 must make third-floor vignettes reachable while
-// keeping 1220004 "spend a year" possible; 1220028-1220042 are all rewritten and wired.
+// Round-4 P1-4 + Round-5 P1-1: Luoben island pool 1220005 keeps 1220004 "spend a year"
+// possible and 1220028-1220042 wired; floors 2/3 are now entered naturally (no key 207,
+// no manual site injection): 1220140 -> locked door 1220141 (pick lock) -> 1220142 -> site 22,
+// then 1220170 -> 1220172 -> 1220173/1220174 -> 1220175 -> site 23.
 {
   const hub = world.get(1220005);
   const children = hub.jump.split(',');
@@ -702,9 +748,55 @@ function playNaturalLife({ seed, allocation = {}, overrides = {}, maxSteps = 600
   for (const event of world.events.values()) {
     assert.ok(!String(event.content || '').includes('作者还没想到第三层写什么事件'), `placeholder text must not remain in event ${event.id}`);
   }
-  // Site 23 (third floor) probability: non-1220004 > 50%, each new vignette >= 0.5% per draw, 1220004 still >= 5%.
-  const s = new Session(world, {}, 12345);
-  s.site = 23;
+  // Natural route structure.
+  assert.equal(world.get(1220140).jump, '1220141', '1220140 must lead to the locked-door choice 1220141');
+  assert.equal(world.get(1220140).weight, 40, '1220140 weight must make second-floor entry naturally reachable');
+  const lockedDoor = world.get(1220141);
+  assert.equal(lockedDoor.jump, '', '1220141 must be a choice node');
+  assert.equal(lockedDoor.yes, '撬开旧锁，溜进二层-1220142');
+  assert.equal(lockedDoor.no, '沿原路回去-1220005');
+  assert.equal(world.get(1220142).talentId, 0, '1220142 must not require key 207');
+  assert.equal(world.get(1220142).issite, 22, '1220142 must set site 22');
+  assert.equal(world.get(1220142).jump, '1220143');
+  assert.equal(world.get(1220170).weight, 120, '1220170 weight must make third-floor entry naturally reachable');
+  assert.equal(world.get(1220175).issite, 23, '1220175 must set site 23');
+  assert.equal(world.get(1220175).jump, '1220005');
+
+  // Natural birth -> 48/49岁 -> 1220142 -> 1220175 -> actual site-23 1220005 pool.
+  const naturalOverrides = {
+    1100100: () => true,
+    1100103: () => true,
+    1100104: () => true,
+    1100105: () => true,
+    1100106: () => true,
+    1100107: () => false,
+    9020300: () => false,
+    1000903: () => false,
+    1000907: () => true,
+    1000931: () => true,
+    1210058: () => true,
+    1210060: () => true,
+    1210186: () => false,
+    1210199: () => false,
+    1210188: (s) => !s.hasTalent(202),
+    1210196: () => true,
+    9022000: () => true, 9022010: () => true, 9022020: () => true, 9022030: () => true, 9022040: () => true,
+  };
+  const s = new Session(world, {}, 6 * 7919 + 13);
+  Object.assign(s.attrs, { wit: 10, mag: 10 });
+  assert.ok(s.start(rootId));
+  let saw142 = false;
+  let saw175 = false;
+  for (let steps = 0; !s.finished && steps < 6000; steps++) {
+    const id = currentId(s);
+    if (id === 1220142) { saw142 = true; assert.equal(s.site, 22, '1220142 must arrive with site 22'); }
+    if (id === 1220175) { saw175 = true; assert.equal(s.site, 23, '1220175 must arrive with site 23'); break; }
+    if (s.current.hasChoice) assert.ok(s.choose(naturalChoice(s, naturalOverrides)), `natural Luoben run choose failed at ${id}`);
+    else if (!s.proceed() && !s.finished) break;
+  }
+  assert.ok(saw142 && saw175, 'natural birth must reach both 1220142 and 1220175 without manual site injection');
+  assert.equal(s.site, 23);
+  // Site 23 pool probability from the naturally reached state.
   const cands = [];
   for (const key of hub._jumpIds) {
     const r = world.events.get(key);
@@ -716,16 +808,52 @@ function playNaturalLife({ seed, allocation = {}, overrides = {}, maxSteps = 600
   for (let id = 1220028; id <= 1220042; id++) {
     assert.ok(world.get(id).weight / total >= 0.005, `${id} per-draw chance must be at least 0.5%`);
   }
-  // Deterministic sampling over 4000 pool draws must hit 1220004 and every 1220028-1220042.
+  const savedConsumed = new Set(s.consumed);
   const seen = new Set();
   for (let i = 0; i < 4000; i++) {
     s.consumed = new Set();
     const next = s.pickJumpTarget(hub);
-    assert.ok(next, '1220005 pool must always resolve a target at site 23');
+    assert.ok(next, '1220005 pool must always resolve a target at natural site 23');
     seen.add(Number(next.id));
   }
+  s.consumed = savedConsumed;
   assert.ok(seen.has(1220004), '1220004 must still be sampled');
-  for (let id = 1220028; id <= 1220042; id++) assert.ok(seen.has(id), `pool sampling missed ${id}`);
+  for (let id = 1220028; id <= 1220042; id++) assert.ok(seen.has(id), `natural site-23 pool sampling missed ${id}`);
+  // Continue the same natural life to 330 with no error pseudo-events.
+  for (let steps = 0; !s.finished && steps < 6000; steps++) {
+    if (s.current.hasChoice) assert.ok(s.choose(naturalChoice(s, naturalOverrides)), `natural Luoben continuation choose failed at ${currentId(s)}`);
+    else if (!s.proceed() && !s.finished) break;
+  }
+  assert.equal(s.finished, true, 'natural Luoben life must finish');
+  assert.equal(s.year, 330, 'natural Luoben life must still reach 330');
+  assert.ok(!s.history.some((h) => String(h.content || '').startsWith('事件目标不可用')), 'natural Luoben life must not produce error pseudo-events');
+
+  // Multi-seed natural sweep (no manual site): floor-2/3 entries must recur naturally.
+  const allocFor = (seed) => {
+    const t = seed % 5;
+    if (t === 1) return { wit: 10, mag: 10 };
+    if (t === 0 || t === 2) return { wit: 15, mag: 5 };
+    return { str: 10, mag: 10 };
+  };
+  let n142 = 0;
+  let n175 = 0;
+  let nThird = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const life = new Session(world, {}, seed * 7919 + 13);
+    Object.assign(life.attrs, allocFor(seed));
+    assert.ok(life.start(rootId));
+    for (let steps = 0; !life.finished && steps < 6000; steps++) {
+      if (life.current.hasChoice) assert.ok(life.choose(naturalChoice(life, naturalOverrides)), `sweep choose failed at ${currentId(life)}`);
+      else if (!life.proceed() && !life.finished) break;
+    }
+    const visited = new Set(life.history.map(({ id }) => Number(id)));
+    if (visited.has(1220142)) n142 += 1;
+    if (visited.has(1220175)) n175 += 1;
+    if ([...visited].some((id) => id >= 1220028 && id <= 1220042)) nThird += 1;
+  }
+  assert.ok(n142 >= 8, `300 natural lives must reach 1220142 repeatedly (got ${n142})`);
+  assert.ok(n175 >= 4, `300 natural lives must reach 1220175 repeatedly (got ${n175})`);
+  assert.ok(nThird >= 1, `300 natural lives must sample third-floor vignettes (got ${nThird})`);
 }
 
 function checkpoint(id, year, profession, markers = []) {
@@ -1009,8 +1137,15 @@ assert.equal(retiree.finished, true);
   assert.equal(patches.get(1220135).wit, -5, '1220135 blacksmith hit wit -10 -> -5');
   assert.equal(world.get(1220135).deltaByKey('wit'), -5);
   assert.ok(world.get(1220135).content.includes('智慧-5') && !world.get(1220135).content.includes('智慧-10'));
-  assert.equal(patches.get(1260366).mag, -5, '1260366 signpost mag -10 -> -5');
-  assert.equal(world.get(1260366).deltaByKey('mag'), -5);
+  assert.ok(world.get(1220135).content.includes('强壮') && !world.get(1220135).content.includes('强硕'));
+  // Round-5 P2-1: signpost trap penalty belongs to the inspect child 1260367, not the parent 1260366.
+  assert.equal(world.get(1260366).deltaByKey('mag'), 0, '1260366 parent must not charge mag');
+  assert.equal(world.get(1260366).deltaByKey('phy'), 0, '1260366 parent must not grant phy');
+  assert.equal(world.get(1260367).deltaByKey('mag'), -5, '1260367 inspect must charge mag -5');
+  assert.equal(world.get(1260367).deltaByKey('phy'), 1, '1260367 inspect must grant phy +1');
+  assert.ok(world.get(1260367).content.includes('（体质-5，等级+1）') && !world.get(1260367).content.includes('体质-10'), '1260367 text must match mag -5 / phy +1');
+  assert.equal(world.get(1260368).deltaByKey('mag'), 0, '1260368 leave branch must have no mag cost');
+  assert.equal(world.get(1260368).deltaByKey('phy'), 0, '1260368 leave branch must have no phy change');
   // Typo
   assert.ok(world.get(1210196).content.includes('你的心智被寒冬腐蚀'), '1210196 must fix 你的心智被');
   assert.ok(!world.get(1210196).content.includes('你被的心智被'), '1210196 must not keep the duplicated 被 typo');

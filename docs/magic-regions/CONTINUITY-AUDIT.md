@@ -137,7 +137,7 @@
 
 ## 五、本轮同步修正的文档口径
 
-- `MAGIC-WORLD-STORY-OUTLINE.md`、`MAGIC-STORY-TRACKER.md`、`docs/magic-regions/central-continent.md`：把“62–65 岁坠城”改为实际时间线——`9011080`–`9011082` 在 62 岁确认密磐=欧若拉并进入 `9020000`；长寿主线按 8／40／70／70／79 年跳到 329 岁；`9011090`–`9011122` 在 **330 岁**触发。
+- （历史口径，已作废）`MAGIC-WORLD-STORY-OUTLINE.md`、`MAGIC-STORY-TRACKER.md`、`docs/magic-regions/central-continent.md`：旧版曾把“62–65 岁坠城”改为“62 岁病案确认了密磐与欧若拉的身份并进入 `9020000`”，该“62 岁确认”表述与现行 canon 不符，已作废——62 岁只确认停钟-复发相关与同一远征编号（`9011081` 明言还不能证明要塞去了哪里），**密磐=欧若拉要到 250 岁 `9020014` 才确认**；`9011090`–`9011122` 仍在 **330 岁**触发。
 - `docs/magic-regions/README.md`、`north-continent.md`、`south-continent.md`：`9021000`、`9021100` 入口权重由 `w2` 改为实际的 `w1`。
 
 ## 六、建议修复顺序
