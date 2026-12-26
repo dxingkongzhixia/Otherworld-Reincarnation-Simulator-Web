@@ -434,7 +434,7 @@ function testLateDiscipline(marker, trial, finale) {
 
   let session = checkpoint(9020003, 110, 0, [marker, 9906, 9950]);
   assert.ok(session.choose(true));
-  for (let steps = 0; !session.finished && steps < 30; steps++) {
+  for (let steps = 0; !session.finished && steps < 80; steps++) {
     session = resume(JSON.parse(JSON.stringify(session.toRunState('magic', rootId))));
     if (session.current.hasChoice) session.choose(false);
     else session.proceed();
@@ -528,7 +528,7 @@ for (const [id, year, req, grant] of [
 }
 assert.equal(disciplineEvents.get(9020010).istalent_id, 9954, '9020010 must record the final breakthrough marker');
 let generic = checkpoint(9020001, 70, 0, [9906]);
-for (let steps = 0; !generic.finished && steps < 40; steps++) {
+for (let steps = 0; !generic.finished && steps < 80; steps++) {
   if (generic.current.hasChoice) generic.choose(true);
   else generic.proceed();
 }
@@ -613,4 +613,28 @@ for (const id of [9023301, 9023302]) {
   assert.ok(String(e.content || '').length > 10 && !String(e.content).includes('?'));
 }
 
-console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, breakthrough lifespan trials, P2 bridges, Bai Luozhu/winter knight bridge, Hedie archive bridge, and Luoti chain bridge');
+// Phase 3 slice 5: seven terminal-marker epilogues between 9011090 and 9011091.
+assert.equal(disciplineEvents.get(9011090).jump, '9031020', '9011090 must enter the terminal epilogue chain');
+const terminalMarkers = [9923, 9927, 9931, 9935, 9939, 9943, 9947];
+for (let k = 0; k < terminalMarkers.length; k++) {
+  const hub = 9031020 + k * 3;
+  const echo = hub + 1;
+  const fallback = hub + 2;
+  const next = k === terminalMarkers.length - 1 ? 9011091 : hub + 3;
+  const h = disciplineEvents.get(hub);
+  const e = disciplineEvents.get(echo);
+  const f = disciplineEvents.get(fallback);
+  assert.ok(h && e && f, `missing terminal epilogue block ${hub}-${fallback}`);
+  assert.equal(h.ismain, 2, `terminal hub ${hub} must auto-continue`);
+  assert.equal(h.jump, `${echo},${fallback}`, `terminal hub ${hub} must offer echo/fallback`);
+  assert.equal(e.talent_id, terminalMarkers[k], `terminal echo ${echo} must require marker ${terminalMarkers[k]}`);
+  assert.equal(e.weight, 999999, `terminal echo ${echo} must outrank fallback`);
+  assert.equal(e.jump, String(next), `terminal echo ${echo} must continue to ${next}`);
+  assert.ok(String(e.content || '').length > 10, `terminal echo ${echo} must have readable text`);
+  assert.equal(f.talent_id, undefined, `terminal fallback ${fallback} must be ungated`);
+  assert.equal(f.weight, 1, `terminal fallback ${fallback} must have weight 1`);
+  assert.equal(f.jump, String(next), `terminal fallback ${fallback} must continue to ${next}`);
+  assert.ok(String(f.content || '').length > 10, `terminal fallback ${fallback} must have readable text`);
+}
+
+console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, breakthrough lifespan trials, P2 bridges, Bai Luozhu/winter knight bridge, Hedie archive bridge, Luoti chain bridge, and terminal epilogues');
