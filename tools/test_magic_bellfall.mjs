@@ -166,6 +166,84 @@ assert.ok(southStory.includes('\u9b54\u738b\u4ecd\u88ab\u5c01\u5370'));
 assert.ok(southStory.includes('\u5404\u81ea\u638c\u5175'));
 assert.ok(southStory.includes('\u7cae\u8fd0\u8868'));
 assert.ok(southStory.includes('\u5357\u9646\u6574\u4f53'));
+
+// 五大陆 / 各国长线（2026-12-26）：每条线一个年龄锚点入口 + 三段里程碑，全部由锚点跳转可达
+const fiveContinentLines = [
+  { name: '中央大陆·帝国线', E: 9021200, anchor: 1050033, M: 9920, jump: '9011060,9021000,9021200', words: ['双签换防', '罗缇', '枢机处', '飞地'] },
+  { name: '东大陆·维多利亚王廷线', E: 9021300, anchor: 1050035, M: 9924, jump: '9011061,9021100,9021300', words: ['湘月之森', '莉莉卡', '商盟', '封印'] },
+  { name: '东大陆·雁潮王国线', E: 9021400, anchor: 1050036, M: 9928, jump: '9021400', words: ['内海海峡', '孟回潮', '陶穗', '港务厅'] },
+  { name: '西大陆·精灵王庭线', E: 9021500, anchor: 1050037, M: 9932, jump: '9011062,9021500,9021600', words: ['世界之树', '寒铁桩', '精灵女王', '长老会'] },
+  { name: '西大陆·诸族线', E: 9021600, anchor: 1050037, M: 9936, jump: '9011062,9021500,9021600', words: ['狐族', '矮人', '布拉德', '傀儡'] },
+  { name: '南大陆·城邦与牛马镇线', E: 9021700, anchor: 1050034, M: 9940, jump: '9021700', words: ['牛马镇', '城邦', '罗本岛', '援兵'] },
+  { name: '中央大陆·圣城欧若拉教会线', E: 9021800, anchor: 1050039, M: 9944, jump: '9011063,9021800', words: ['圣城欧若拉', '赫铎', '云梯', '救济'] },
+];
+const readable = (event, label) => {
+  assert.ok(event, `missing ${label}`);
+  assert.ok(event.content && !String(event.content).includes('?'), `${label} must have readable text`);
+};
+for (const { name, E, anchor, M, jump, words } of fiveContinentLines) {
+  const anchorEvent = world.get(anchor);
+  assert.ok(anchorEvent, `${name}: missing age anchor ${anchor}`);
+  assert.equal(anchorEvent.jump, jump, `${name}: anchor ${anchor} jump must reach its entry`);
+  const entry = disciplineEvents.get(E);
+  readable(entry, `${name} entry ${E}`);
+  assert.equal(entry.pid, anchor);
+  assert.ok(entry.weight >= 1);
+  assert.equal(entry.yes, `${entry.yes.slice(0, entry.yes.lastIndexOf('-'))}-${E + 1}`);
+  assert.equal(entry.no, `${entry.no.slice(0, entry.no.lastIndexOf('-'))}-${E + 2}`);
+  for (const [branchId, target] of [[E + 1, E + 3], [E + 2, E + 3]]) {
+    const branch = disciplineEvents.get(branchId);
+    readable(branch, `${name} branch ${branchId}`);
+    assert.equal(branch.pid, E);
+    assert.equal(branch.jump, String(target));
+    assert.equal(branch.istalent_id, M, `${name} branch ${branchId} must unlock route marker ${M}`);
+  }
+  const conv = disciplineEvents.get(E + 3);
+  readable(conv, `${name} convergence ${E + 3}`);
+  assert.equal(conv.yes, `${conv.yes.slice(0, conv.yes.lastIndexOf('-'))}-${E + 4}`);
+  assert.equal(conv.no, `${conv.no.slice(0, conv.no.lastIndexOf('-'))}-${E + 5}`);
+  for (const id of [E + 4, E + 5]) {
+    readable(disciplineEvents.get(id), `${name} follow-up ${id}`);
+    assert.equal(disciplineEvents.get(id).jump, String(E + 6));
+  }
+  readable(disciplineEvents.get(E + 6), `${name} ending ${E + 6}`);
+  assert.equal(disciplineEvents.get(E + 6).jump, '1055000');
+  const stageIds = [];
+  for (const k of [10, 20, 30]) {
+    const milestone = disciplineEvents.get(E + k);
+    readable(milestone, `${name} milestone ${E + k}`);
+    assert.equal(milestone.pid, 1000001);
+    assert.equal(milestone.talent_id, M + (k / 10 - 1), `${name} milestone ${E + k} must require the previous marker`);
+    const [firstYear, lastYear] = milestone.branchyears.split('-').map(Number);
+    assert.ok(firstYear > 60 && lastYear >= 300, `${name} milestone ${E + k} must span later life`);
+    assert.ok(milestone.number > 0 && milestone.number <= 35, `${name} milestone ${E + k} must be occasional`);
+    assert.ok(milestone.yes.endsWith(`-${E + k + 1}`) && milestone.no.endsWith(`-${E + k + 2}`));
+    for (const [branchId, target] of [[E + k + 1, k === 10 ? E + 13 : '1055000'], [E + k + 2, k === 10 ? E + 13 : '1055000']]) {
+      const branch = disciplineEvents.get(branchId);
+      readable(branch, `${name} stage branch ${branchId}`);
+      assert.equal(branch.pid, E + k);
+      assert.equal(branch.jump, String(target));
+      assert.equal(branch.istalent_id, M + k / 10, `${name} stage branch ${branchId} must unlock the next marker`);
+      stageIds.push(branchId);
+    }
+    stageIds.push(E + k);
+  }
+  const stageEnd = disciplineEvents.get(E + 13);
+  readable(stageEnd, `${name} stage ending ${E + 13}`);
+  assert.equal(stageEnd.pid, E + 11);
+  assert.equal(stageEnd.jump, '1055000');
+  stageIds.push(E + 13);
+  const text = [E, E + 1, E + 2, E + 3, E + 4, E + 5, E + 6, E + 13, ...stageIds, E + 20, E + 21, E + 22, E + 30, E + 31, E + 32]
+    .map((id) => disciplineEvents.get(id).content).join(' ');
+  for (const word of words) assert.ok(text.includes(word), `${name} must mention ${word}`);
+  for (const banned of ['天空之城', '天使族', '中心大陆', '曜岬', '魔王派']) {
+    assert.ok(!text.includes(banned), `${name} must not contain legacy canon term ${banned}`);
+  }
+}
+// 旧北陆 / 南陆长线入口也必须真正挂在年龄锚点上，而不是孤立记录
+assert.ok(world.get(1050033).jump.split(',').includes('9021000'), 'north long line entry must be reachable from age 52 anchor');
+assert.ok(world.get(1050035).jump.split(',').includes('9021100'), 'south long line entry must be reachable from age 54 anchor');
+
 const currentId = (session) => Number(session.current.id);
 
 function resume(run) {
@@ -385,4 +463,4 @@ for (const id of [1060545, 1060546, 1060547, 1060548]) {
   assert.equal(world.get(id).weight, 0, `blank legacy event ${id} must be disabled with weight 0`);
 }
 
-console.log('PASS magic Bellfall: five discipline paths, three wizard side stories and six world arcs, eight childhood choices, 32 late paths, retirement and base canon cleanup');
+console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, and seven five-continent/country long lines');
