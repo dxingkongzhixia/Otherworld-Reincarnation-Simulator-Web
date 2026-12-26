@@ -183,13 +183,13 @@ assert.ok(southStory.includes('\u5357\u9646\u6574\u4f53'));
 
 // 五大陆 / 各国长线（2026-12-26）：每条线一个年龄锚点入口 + 三段里程碑，全部由锚点跳转可达
 const fiveContinentLines = [
-  { name: '中央大陆·帝国线', E: 9021200, anchor: 1050033, M: 9920, jump: '9011060,9021000,9021200', words: ['双签换防', '罗缇', '枢机处', '飞地'] },
-  { name: '东大陆·维多利亚王国线', E: 9021300, anchor: 1050035, M: 9924, jump: '9011061,9021100,9021300', words: ['湘月之森', '莉莉卡', '商盟', '封印'] },
-  { name: '东大陆·雁潮王国线', E: 9021400, anchor: 1050036, M: 9928, jump: '9021400', words: ['内海海峡', '孟回潮', '陶穗', '港务厅'] },
-  { name: '西大陆·精灵王庭线', E: 9021500, anchor: 1050037, M: 9932, jump: '9011062,9021500,9021600', words: ['世界之树', '寒铁桩', '精灵女王', '长老会'] },
-  { name: '西大陆·诸族线', E: 9021600, anchor: 1050037, M: 9936, jump: '9011062,9021500,9021600', words: ['狐族', '矮人', '布拉德', '傀儡'] },
-  { name: '南大陆·城邦与牛马镇线', E: 9021700, anchor: 1050034, M: 9940, jump: '9021700', words: ['牛马镇', '城邦', '罗本岛', '援兵'] },
-  { name: '中央大陆·圣城欧若拉线（教会）', E: 9021800, anchor: 1050039, M: 9944, jump: '9011063,9021800', words: ['圣城欧若拉', '赫铎', '云梯', '救济'] },
+  { name: '中央大陆·帝国线', E: 9021200, anchor: 1050033, M: 9920, jump: '9011060,9022060', words: ['双签换防', '罗缇', '枢机处', '飞地'] },
+  { name: '东大陆·维多利亚王国线', E: 9021300, anchor: 1050035, M: 9924, jump: '9011061,9022062', words: ['湘月之森', '莉莉卡', '商盟', '封印'] },
+  { name: '东大陆·雁潮王国线', E: 9021400, anchor: 1050036, M: 9928, jump: '9022063', words: ['内海海峡', '孟回潮', '陶穗', '港务厅'] },
+  { name: '西大陆·精灵王庭线', E: 9021500, anchor: 1050037, M: 9932, jump: '9011062,9022064', words: ['世界之树', '寒铁桩', '精灵女王', '长老会'] },
+  { name: '西大陆·诸族线', E: 9021600, anchor: 1050037, M: 9936, jump: '9011062,9022064', words: ['狐族', '矮人', '布拉德', '傀儡'] },
+  { name: '南大陆·城邦与牛马镇线', E: 9021700, anchor: 1050034, M: 9940, jump: '9022061', words: ['牛马镇', '城邦', '罗本岛', '援兵'] },
+  { name: '中央大陆·圣城欧若拉线（教会）', E: 9021800, anchor: 1050039, M: 9944, jump: '9011063,9022065', words: ['圣城欧若拉', '赫铎', '云梯', '救济'] },
 ];
 const readable = (event, label) => {
   assert.ok(event, `missing ${label}`);
@@ -201,8 +201,11 @@ for (const { name, E, anchor, M, jump, words } of fiveContinentLines) {
   assert.equal(anchorEvent.jump, jump, `${name}: anchor ${anchor} jump must reach its entry`);
   const entry = disciplineEvents.get(E);
   readable(entry, `${name} entry ${E}`);
-  assert.equal(entry.pid, anchor);
+  assert.equal(entry.pid, 1000001, `${name} entry ${E} must be an independently sampled root-pool event`);
   assert.ok(entry.weight >= 1);
+  assert.equal(entry.branchyears, '66-329', `${name} entry ${E} must open in the long-life window alongside the milestones`);
+  assert.ok(entry.number > 0 && entry.number <= 40, `${name} entry ${E} must stay occasional`);
+  assert.equal(entry.ismain, 1, `${name} entry ${E} must be one-shot`);
   assert.equal(entry.yes, `${entry.yes.slice(0, entry.yes.lastIndexOf('-'))}-${E + 1}`);
   assert.equal(entry.no, `${entry.no.slice(0, entry.no.lastIndexOf('-'))}-${E + 2}`);
   for (const [branchId, target] of [[E + 1, E + 3], [E + 2, E + 3]]) {
@@ -254,11 +257,29 @@ for (const { name, E, anchor, M, jump, words } of fiveContinentLines) {
     assert.ok(!text.includes(banned), `${name} must not contain legacy canon term ${banned}`);
   }
 }
-// 旧北陆 / 南陆长线入口也必须真正挂在年龄锚点上，而不是孤立记录
-assert.ok(world.get(1050033).jump.split(',').includes('9021000'), 'north long line entry must be reachable from age 52 anchor');
-assert.ok(world.get(1050035).jump.split(',').includes('9021100'), 'south long line entry must be reachable from age 54 anchor');
+// 旧北陆 / 南陆长线入口也必须真正挂在年龄锚点与独立根池上，而不是孤立记录
+for (const [anchorId, wrapperId, entryIds] of [
+  [1050033, 9022060, ['9021000', '9021200']],
+  [1050034, 9022061, ['9021700']],
+  [1050035, 9022062, ['9021100', '9021300']],
+  [1050036, 9022063, ['9021400']],
+  [1050037, 9022064, ['9021500', '9021600']],
+  [1050039, 9022065, ['9021800']],
+]) {
+  const anchor = world.get(anchorId);
+  assert.ok(anchor.jump.split(',').includes(String(wrapperId)), `anchor ${anchorId} must route through ${wrapperId}`);
+  const wrapper = disciplineEvents.get(wrapperId);
+  assert.ok(wrapper, `missing anchor-entry wrapper ${wrapperId}`);
+  assert.equal(wrapper.pid, anchorId);
+  assert.equal(wrapper.years, -1, `wrapper ${wrapperId} must cancel the anchor year before the root-pool entry`);
+  assert.equal(wrapper.ismain, 2);
+  assert.equal(wrapper.jump, entryIds.join(','), `wrapper ${wrapperId} must reach ${entryIds.join(',')}`);
+}
+assert.ok(world.get(1050033).jump.split(',').includes('9022060'), 'north long line entry must be reachable from age 52 anchor');
+assert.ok(world.get(1050035).jump.split(',').includes('9022062'), 'south long line entry must be reachable from age 54 anchor');
 
 const currentId = (session) => Number(session.current.id);
+const baseRandomRoots = String(world.get(1055000).jump).split(',').filter(Boolean);
 
 function resume(run) {
   const session = new Session(world, {}, run.seed);
@@ -311,16 +332,19 @@ priorRun.save.year = 60;
 priorRun.extras.talentIds.push(9901);
 
 for (let mask = 0; mask < 32; mask++) {
-  let session = resume(priorRun);
+  const lateRun = structuredClone(priorRun);
+  lateRun.extras.consumed = baseRandomRoots.slice();
+  let session = resume(lateRun);
   const choices = new Map([
     [1050041, Boolean(mask & 1)], [9011100, Boolean(mask & 2)],
     [9011110, Boolean(mask & 4)], [9011120, Boolean(mask & 8)],
     [mask & 1 ? 9011073 : 9011076, Boolean(mask & 16)],
   ]);
   const visited = new Set();
-  for (let steps = 0; !session.finished && steps < 100; steps++) {
+  const repeatable = new Set([9020004, 9020005, 9022050, 9022051]);
+  for (let steps = 0; !session.finished && steps < 1500; steps++) {
     const id = currentId(session);
-    assert.ok(!visited.has(id), 'duplicate scene: ' + id);
+    if (!repeatable.has(id)) assert.ok(!visited.has(id), 'duplicate scene: ' + id);
     visited.add(id);
     if (choices.has(id)) {
       session = resume(JSON.parse(JSON.stringify(session.toRunState('magic', rootId))));
@@ -433,13 +457,15 @@ function testLateDiscipline(marker, trial, finale) {
   assert.equal(retirement.finished, true);
 
   let session = checkpoint(9020003, 110, 0, [marker, 9906, 9950]);
+  session.consumed = new Set(baseRandomRoots);
   assert.ok(session.choose(true));
-  for (let steps = 0; !session.finished && steps < 80; steps++) {
+  const visits = new Map();
+  for (let steps = 0; !session.finished && steps < 1200; steps++) {
     session = resume(JSON.parse(JSON.stringify(session.toRunState('magic', rootId))));
+    visits.set(Number(session.current.id), session.year);
     if (session.current.hasChoice) session.choose(false);
     else session.proceed();
   }
-  const visits = new Map(session.history.map(({ id, year }) => [Number(id), year]));
   assert.equal(visits.get(trial), 110);
   assert.equal(visits.get(finale), 329);
   assert.equal(visits.get(9011114), 330);
@@ -515,9 +541,9 @@ assert.ok(!world.get(1260015).content.includes('战斗傀儡'), '1260015 must no
 assert.ok(!world.get(1000711).content.includes('魔王大军'), '1000711 must not use 魔王大军');
 // Phase 1A: 突破极限 lifespan chain (markers 9950-9954, generic + discipline paths).
 for (const [id, year, req, grant] of [
-  [9022000, 70, 9906, 0], [9022001, null, 0, 9950], [9022010, 39, 9950, 0], [9022011, null, 0, 9951],
-  [9022020, 70, 9951, 0], [9022021, null, 0, 9952], [9022030, 70, 9952, 0], [9022031, null, 0, 9953],
-  [9022040, 79, 9953, 0], [9022041, null, 0, 9954],
+  [9022000, 70, 9906, 0], [9022001, null, 0, 9950], [9022010, null, 9956, 0], [9022011, null, 0, 9951],
+  [9022020, null, 9956, 0], [9022021, null, 0, 9952], [9022030, null, 9956, 0], [9022031, null, 0, 9953],
+  [9022040, null, 9953, 0], [9022041, null, 0, 9954],
 ]) {
   const e = disciplineEvents.get(id);
   assert.ok(e, `missing breakthrough event ${id}`);
@@ -526,9 +552,14 @@ for (const [id, year, req, grant] of [
   if (grant) assert.equal(e.istalent_id, grant, `breakthrough ${id} must grant ${grant}`);
   assert.ok(String(e.content || '').length > 10 && !String(e.content).includes('?'), `breakthrough ${id} must have readable text`);
 }
+for (const [id, window] of [[9022010, '110-110'], [9022020, '180-180'], [9022030, '250-250']]) {
+  assert.equal(disciplineEvents.get(id).branchyears, window, `generic gate ${id} must sit at its exact lifespan age`);
+  assert.equal(disciplineEvents.get(id).pid, 1000001, `generic gate ${id} must be sampled from the root pool`);
+}
 assert.equal(disciplineEvents.get(9020010).istalent_id, 9954, '9020010 must record the final breakthrough marker');
 let generic = checkpoint(9020001, 70, 0, [9906]);
-for (let steps = 0; !generic.finished && steps < 80; steps++) {
+generic.consumed = new Set(baseRandomRoots);
+for (let steps = 0; !generic.finished && steps < 1200; steps++) {
   if (generic.current.hasChoice) generic.choose(true);
   else generic.proceed();
 }
@@ -637,4 +668,58 @@ for (let k = 0; k < terminalMarkers.length; k++) {
   assert.ok(String(f.content || '').length > 10, `terminal fallback ${fallback} must have readable text`);
 }
 
-console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, breakthrough lifespan trials, P2 bridges, Bai Luozhu/winter knight bridge, Hedie archive bridge, Luoti chain bridge, and terminal epilogues');
+// Phase 1B: long-life root-pool sampling, decoupled entry events, and NPC lifespan text.
+const nineEntries = [9021000, 9021100, 9021200, 9021300, 9021400, 9021500, 9021600, 9021700, 9021800];
+for (const id of nineEntries) {
+  const e = disciplineEvents.get(id);
+  assert.ok(e, `missing decoupled line entry ${id}`);
+  assert.equal(e.pid, 1000001, `line entry ${id} must be sampled from the root pool`);
+  assert.equal(e.branchyears, '66-329', `line entry ${id} must stay open through the long-life window`);
+  assert.equal(e.ismain, 1, `line entry ${id} must be one-shot`);
+  assert.ok(e.number > 0 && e.number <= 40 && e.weight > 0);
+}
+const longLifeMilestones = [9021010, 9021020, 9021030, 9021040, 9021110, 9021120, 9021210, 9021220, 9021230, 9021310, 9021320, 9021330, 9021410, 9021420, 9021430, 9021510, 9021520, 9021530, 9021610, 9021620, 9021630, 9021710, 9021720, 9021730, 9021810, 9021820, 9021830];
+for (const id of longLifeMilestones) {
+  const e = disciplineEvents.get(id);
+  assert.ok(e, `missing long-life milestone ${id}`);
+  assert.equal(e.pid, 1000001, `milestone ${id} must stay in the root pool`);
+  const [firstYear, lastYear] = e.branchyears.split('-').map(Number);
+  assert.ok(firstYear >= 66 && lastYear >= 329, `milestone ${id} must cover the long-life window`);
+  assert.equal(e.ismain, 1, `milestone ${id} must remain one-shot`);
+}
+assert.ok(disciplineEvents.get(9021010).content.includes('延寿'), '9021010 must explain Caesar IV longevity');
+assert.ok(disciplineEvents.get(9021310).content.includes('延寿') && disciplineEvents.get(9021330).content.includes('延寿'), 'east milestones must explain Queen Victoria longevity');
+assert.ok(disciplineEvents.get(9021830).content.includes('赫铎') && disciplineEvents.get(9021830).content.includes('延寿'), 'holy-city milestone must explain Herto longevity');
+for (const [id, word] of [[9021410, '延寿'], [9021420, '延寿'], [9021430, '延寿'], [9021511, '精灵寿数'], [9021630, '延寿'], [9021810, '延寿'], [9021220, '延寿']]) {
+  assert.ok(disciplineEvents.get(id).content.includes(word), `milestone ${id} must carry its NPC lifespan clause`);
+}
+{
+  const sampler = new Session(world, {}, 1);
+  assert.ok(sampler.start(rootId));
+  sampler.pool = world.poolOf(world.get(rootId));
+  sampler.talentIds = new Set([9901]);
+  sampler.rng = () => 0.95;
+  assert.equal(Number(sampler.pickFatherEvent(30).id), 9020800, 'short side arc 9020800 must be selectable from the year-30 root pool');
+}
+{
+  const grand = new Session(world, {}, 1);
+  assert.ok(grand.start(rootId));
+  grand.year = 70;
+  grand.talentIds = new Set([9901, 9906]);
+  grand.consumed = new Set(baseRandomRoots);
+  grand.current = world.get(9020001);
+  for (let steps = 0; !grand.finished && steps < 3000; steps++) {
+    if (grand.current.hasChoice) grand.choose(true);
+    else grand.proceed();
+  }
+  const visits = new Set(grand.history.map(({ id }) => Number(id)));
+  for (const id of nineEntries) assert.ok(visits.has(id), `long-life root pool missed line entry ${id}`);
+  for (const id of longLifeMilestones) assert.ok(visits.has(id), `long-life root pool missed milestone ${id}`);
+  for (const pair of [[9021000, 9021200], [9021100, 9021300], [9021500, 9021600]]) {
+    assert.ok(visits.has(pair[0]) && visits.has(pair[1]), `single life must open both formerly shared-anchor lines ${pair.join('/')}`);
+  }
+  assert.equal(grand.year, 330);
+  assert.equal(grand.finished, true);
+}
+
+console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, breakthrough lifespan trials, Phase 1B long-life root-pool sampling, P2 bridges, Bai Luozhu/winter knight bridge, Hedie archive bridge, Luoti chain bridge, and terminal epilogues');
