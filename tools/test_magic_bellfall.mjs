@@ -599,4 +599,18 @@ for (const [id, pid, req, jump] of [[9031000, 9011112, 9966, '9011120'], [903101
   assert.ok(String(e.content || '').length > 10 && !String(e.content).includes('?'), `${id} must have readable text`);
 }
 
-console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, breakthrough lifespan trials, P2 bridges, Bai Luozhu/winter knight bridge, and Hedie archive bridge');
+// Phase 3 slice 4: 罗缇链环 bridge.
+assert.equal(world.get(9021813).jump, '9023300', '9021813 must continue to the Luoti bridge');
+assert.equal(disciplineEvents.get(9023300).pid, 9021813);
+assert.equal(disciplineEvents.get(9023300).talent_id, 9945);
+assert.equal(disciplineEvents.get(9023300).yes, '追查合金与链环两案账目-9023301');
+assert.equal(disciplineEvents.get(9023300).no, '只把两案封存备查-9023302');
+for (const id of [9023301, 9023302]) {
+  const e = disciplineEvents.get(id);
+  assert.equal(e.pid, 9023300);
+  assert.equal(e.istalent_id, 9965);
+  assert.equal(e.jump, '1055000');
+  assert.ok(String(e.content || '').length > 10 && !String(e.content).includes('?'));
+}
+
+console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, breakthrough lifespan trials, P2 bridges, Bai Luozhu/winter knight bridge, Hedie archive bridge, and Luoti chain bridge');
