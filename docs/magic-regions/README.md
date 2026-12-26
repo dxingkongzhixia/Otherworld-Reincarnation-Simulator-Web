@@ -2,7 +2,7 @@
 
 > 查**某个大陆/国家/地区**的剧情总览、事件编号、人物关系，先看本目录，不必每次全量扫 `data/` 与 `content/events/`。
 > 现行设定唯一入口仍是 [魔法世界剧情总纲](../MAGIC-WORLD-STORY-OUTLINE.md)；事件接入状态见 [剧情链路台账](../MAGIC-STORY-TRACKER.md)；原版素材证据见 [原版剧情与人物](../MAGIC-STORY-AND-CHARACTERS.md)。
-> 跨线矛盾与孤立剧情审计见 [CONTINUITY-AUDIT.md](CONTINUITY-AUDIT.md)；后续修复与玩法升级统筹见 [REMEDIATION-PLAN.md](REMEDIATION-PLAN.md)。
+> 跨线矛盾与孤立剧情审计见 [CONTINUITY-AUDIT.md](CONTINUITY-AUDIT.md)；后续修复与玩法升级统筹见 [REMEDIATION-PLAN.md](REMEDIATION-PLAN.md)；八维职责、长线成长、战斗门槛与突破寿限数值见 [POWER-SYSTEM.md](POWER-SYSTEM.md)。
 
 ## 一、五大陆分册
 

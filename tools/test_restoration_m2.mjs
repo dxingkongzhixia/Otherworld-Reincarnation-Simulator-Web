@@ -232,7 +232,7 @@ for (const f of ['web/data/magic.js', 'web/data/xiuxian.js']) {
 }
 const magicWorld = new Isekai.World(ctx.window.__WORLD_MAGIC__);
 const xiuWorld = new Isekai.World(ctx.window.__WORLD_XIUXIAN__);
-assert.equal(magicWorld.events.size, 6879); // 6500 + 12 条突破极限延寿事件 + 64 条演武战斗事件 + 256 条场景战斗事件 + P2/Phase3 桥接 + 6 条 Phase 1B 长寿事件 + 6 条锚点入口包装事件（2026-12-26）
+assert.equal(magicWorld.events.size, 6904); // 6,879 + 25 条 Phase 4B 突破门槛/代价/枢纽事件（9022066-9022093，2026-12-26）
 assert.equal(magicWorld.roots.length, 160);
 assert.equal(xiuWorld.events.size, 4554);
 assert.equal(xiuWorld.roots.length, 3);

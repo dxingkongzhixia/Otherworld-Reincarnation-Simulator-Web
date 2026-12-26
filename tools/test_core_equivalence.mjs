@@ -28,7 +28,7 @@ import { runSchemaConsistency } from './schema_consistency.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXED_NOW = '2026-12-14T04:00:00.000Z';
 // Update only for an intended gameplay change (and say so in the ADR).
-const EXPECTED_ENGINE_DIGEST = '80c0380090e6662c85acc70a281aaede92df30e7629aa9ded366fcb8b50a72a5'; // 2026-12-26 Phase 1B 长寿线根池抽样 + 锚点解耦（6,879 事件）
+const EXPECTED_ENGINE_DIGEST = 'ee99389ea8200d1dc676c26f69096bb8513463d94f985c3523fbefd7e0201555'; // 2026-12-26 Phase 4 attribute/combat/trial rebalance (6,904 events)
 // ADR-0122: xiuxian (4554 events, long lives, heavy branch-year usage) is pinned
 // separately so engine/mechanics refactors get branch-path regression coverage.
 const EXPECTED_XIUXIAN_DIGEST = '036b51e23ed3df72226eb5fdf46d4c3b63e8e4ffc2345157eb76fa3a12326097';
@@ -207,7 +207,7 @@ function main() {
     assert.equal(r.finished, true, `seed=${seed} did not finish`);
     assert.ok(r.eventsPlayed > 0, `seed=${seed} played no events`);
     assert.equal(r.history.length, r.eventsPlayed, `seed=${seed} history/eventsPlayed mismatch`);
-    assert.equal(r.eventCount, 6879, 'magic event pool changed');
+    assert.equal(r.eventCount, 6904, 'magic event pool changed');
     assert.equal(r.rootCount, 160, 'magic root pool changed');
     const save = r.save;
     for (const key of ['version', 'eventId', 'year', 'ended', 'str', 'wit', 'physique', 'fam',

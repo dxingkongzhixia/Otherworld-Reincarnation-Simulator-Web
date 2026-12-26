@@ -330,6 +330,9 @@ assert.ok(currentId(oldSession) < 9011000, 'old childhood must not reroll birthp
 priorRun.save.eventId = 1050040;
 priorRun.save.year = 60;
 priorRun.extras.talentIds.push(9901);
+// A late-game character that meets the rebalanced breakthrough thresholds;
+// individual tests override attrs downward to exercise pay-cost fallbacks.
+Object.assign(priorRun.save, { str: 25, wit: 60, physique: 35, fam: 10, phy: 200, lick: 0, agi: 15, charm: 20 });
 
 for (let mask = 0; mask < 32; mask++) {
   const lateRun = structuredClone(priorRun);
@@ -410,6 +413,11 @@ function checkpoint(id, year, profession, markers = []) {
   run.extras.talentIds = markers;
   return resume(run);
 }
+function checkpointAttrs(id, year, profession, markers, attrs) {
+  const session = checkpoint(id, year, profession, markers);
+  Object.assign(session.attrs, attrs);
+  return session;
+}
 
 for (const [profession, entry, marker, age30, trial, finale, firstChoice] of [
   [1, 9020100, 9901, 9020101, 9020106, 9020107, true],
@@ -469,7 +477,10 @@ function testLateDiscipline(marker, trial, finale) {
   assert.equal(visits.get(trial), 110);
   assert.equal(visits.get(finale), 329);
   assert.equal(visits.get(9011114), 330);
-  for (const id of [9022005, 9022006]) assert.ok(visits.has(id), `discipline breakthrough path missed ${id}`);
+  for (const id of [9022005, 9022006, 9022085, 9022088]) assert.ok(visits.has(id), `discipline breakthrough path missed ${id}`);
+  for (const id of [9022084, 9022086, 9022087, 9022089, 9022090, 9022091, 9022092, 9022093]) {
+    assert.ok(!visits.has(id), `discipline breakthrough success path must not enter fallback ${id}`);
+  }
   for (const marker of [9950, 9951, 9952, 9953, 9954]) assert.ok(session.hasTalent(marker), `discipline breakthrough path missed marker ${marker}`);
   assert.equal(session.finished, true);
   assert.equal(session.year, 330);
@@ -564,8 +575,12 @@ for (let steps = 0; !generic.finished && steps < 1200; steps++) {
   else generic.proceed();
 }
 const genericVisits = new Set(generic.history.map(({ id }) => Number(id)));
-for (const id of [9022000, 9022001, 9022010, 9022011, 9022020, 9022021, 9022030, 9022031, 9022040, 9022041, 9020010, 9011090, 9011112, 9011121]) {
+for (const id of [9022000, 9022001, 9022010, 9022011, 9022020, 9022021, 9022030, 9022031, 9022040, 9022041,
+  9022066, 9022069, 9022073, 9022077, 9022081, 9020010, 9011090, 9011112, 9011121]) {
   assert.ok(genericVisits.has(id), `generic breakthrough path missed ${id}`);
+}
+for (const id of [9022067, 9022068, 9022071, 9022072, 9022075, 9022076, 9022079, 9022080, 9022082, 9022083]) {
+  assert.ok(!genericVisits.has(id), `generic breakthrough success path must not enter fallback ${id}`);
 }
 for (const marker of [9950, 9951, 9952, 9953, 9954]) assert.ok(generic.hasTalent(marker), `generic breakthrough path missed marker ${marker}`);
 assert.equal(generic.year, 330, 'generic breakthrough path must end at 330');
@@ -576,6 +591,282 @@ assert.ok(retiree.choose(false));
 retiree.proceed();
 assert.equal(currentId(retiree), 9020009, 'refusing the breakthrough trial must hand over and end');
 assert.equal(retiree.finished, true);
+
+// Phase 4 rebalance: attribute roles / growth / breakthrough gates & fallback costs.
+// Outlier base events are patched to sane magnitudes while keeping their flavor.
+{
+  const patches = new Map(bellfallOverlay.patch.map((p) => [p.id, p.set || {}]));
+  assert.equal(patches.get(1200112).fam, -10, '1200112 shop extortion must cost fam -10 (not -100)');
+  assert.equal(world.get(1200112).content.includes('家境-10') && !world.get(1200112).content.includes('家境-100'), true);
+  assert.equal(world.get(1200112).deltaByKey('fam'), -10);
+  assert.equal(patches.get(1804965).mag, -5, '1804965 snake magic must cost mag -5 (not -26)');
+  assert.ok(world.get(1804965).content.includes('体质-5'));
+  assert.equal(world.get(1804965).deltaByKey('mag'), -5);
+  assert.equal(patches.get(1202218).wit, -5, '1202218 statue dream must cost wit -5 (not -10)');
+  assert.ok(world.get(1202218).content.includes('智力-5'));
+  assert.equal(world.get(1202218).deltaByKey('wit'), -5);
+  assert.equal(patches.get(1000976).phy, 5, '1000976 altar blessing must grant phy +5 (not +10)');
+  assert.equal(world.get(1000976).deltaByKey('phy'), 5);
+}
+// Long-line milestone outcomes and line arcs grant modest role-relevant growth.
+const growthAttrs = ['str', 'wit', 'mag', 'fam', 'phy', 'agi', 'charm'];
+const hasGrowth = (e) => growthAttrs.some((k) => Number(e[k]) > 0);
+const milestoneGrowthIds = [9021010, 9021020, 9021030, 9021040, 9021110, 9021120, 9021210, 9021220, 9021230,
+  9021310, 9021320, 9021330, 9021410, 9021420, 9021430, 9021510, 9021520, 9021530, 9021610, 9021620, 9021630,
+  9021710, 9021720, 9021730, 9021810, 9021820, 9021830];
+for (const ms of milestoneGrowthIds) {
+  for (const branchId of [ms + 1, ms + 2]) {
+    const branch = disciplineEvents.get(branchId);
+    assert.ok(branch, `missing milestone branch ${branchId}`);
+    assert.ok(hasGrowth(branch), `milestone branch ${branchId} must grant modest attribute growth`);
+    assert.ok(!(Number(branch.lick) > 0), `milestone branch ${branchId} must not grant lick growth`);
+  }
+}
+for (const convId of [9021013, 9021113, 9021213, 9021313, 9021413, 9021513, 9021613, 9021713, 9021813]) {
+  assert.ok(hasGrowth(disciplineEvents.get(convId)), `milestone convergence ${convId} must grant attribute growth`);
+}
+for (const base of [9021000, 9021100, 9021200, 9021300, 9021400, 9021500, 9021600, 9021700, 9021800]) {
+  for (const off of [1, 2, 3, 4, 5, 6]) {
+    const e = disciplineEvents.get(base + off);
+    assert.ok(e, `missing long-line arc event ${base + off}`);
+    assert.ok(hasGrowth(e), `long-line arc event ${base + off} must grant modest attribute growth`);
+    assert.ok(!(Number(e.lick) > 0), `long-line arc event ${base + off} must not grant lick growth`);
+  }
+}
+// 66-329 annual fillers give small role-coherent growth every year.
+for (const [id, key, value] of [[9020004, 'phy', 1], [9020005, 'mag', 1], [9022050, 'phy', 1], [9022051, 'wit', 1]]) {
+  const e = disciplineEvents.get(id);
+  assert.equal(Number(e[key]), value, `annual filler ${id} must grant ${key}+${value}`);
+  assert.ok(hasGrowth(e));
+}
+
+// Generic breakthrough gates: exact thresholds, success events, pay-cost fallbacks.
+const genericTrials = [
+  { gate: 9022000, year: 70, hub: 9022066, fallback: 9022067, pay: 9022068, success: 9022001, threshold: 30, grant: 9950, cost: { phy: -3, mag: -2 }, jump: '9022057', beforeMarkers: [9906] },
+  { gate: 9022010, year: 110, hub: 9022069, fallback: 9022071, pay: 9022072, success: 9022011, threshold: 45, grant: 9951, cost: { phy: -4, mag: -3 }, jump: '9022050', beforeMarkers: [9906, 9950, 9956] },
+  { gate: 9022020, year: 180, hub: 9022073, fallback: 9022075, pay: 9022076, success: 9022021, threshold: 75, grant: 9952, cost: { phy: -5, mag: -4, str: -2 }, jump: '9022050', beforeMarkers: [9906, 9950, 9951, 9956] },
+  { gate: 9022030, year: 250, hub: 9022077, fallback: 9022079, pay: 9022080, success: 9022031, threshold: 110, grant: 9953, cost: { phy: -6, mag: -5, fam: -3 }, jump: '9022050', beforeMarkers: [9906, 9950, 9951, 9952, 9956] },
+  { gate: 9022040, year: 329, hub: 9022081, fallback: 9022082, pay: 9022083, success: 9022041, threshold: 150, grant: 9954, cost: { phy: -8, mag: -6 }, jump: '9020010', beforeMarkers: [9906, 9950, 9951, 9952, 9953, 9956] },
+];
+const payEvents = new Set();
+for (const t of genericTrials) {
+  const gate = disciplineEvents.get(t.gate);
+  const success = disciplineEvents.get(t.success);
+  const hub = disciplineEvents.get(t.hub);
+  const fallback = disciplineEvents.get(t.fallback);
+  const pay = disciplineEvents.get(t.pay);
+  assert.ok(gate && success && hub && fallback && pay, `missing generic breakthrough node for ${t.gate}`);
+  assert.equal(success.isphy, t.threshold, `generic success ${t.success} must require phy>=${t.threshold}`);
+  assert.equal(success.weight, 999999, `generic success ${t.success} must outrank its fallback`);
+  assert.equal(success.istalent_id, t.grant);
+  assert.equal(success.jump, t.jump);
+  assert.equal(hub.ismain, 2, `generic hub ${t.hub} must auto-route`);
+  assert.equal(hub.jump, `${t.success},${t.fallback}`, `generic hub ${t.hub} must offer success/fallback`);
+  assert.ok(gate.yes.endsWith(`-${t.hub}`), `generic gate ${t.gate} yes must enter hub ${t.hub}`);
+  assert.ok(gate.no.endsWith('-9020009'), `generic gate ${t.gate} no must retire`);
+  assert.ok(fallback.yes.endsWith(`-${t.pay}`) && fallback.no.endsWith('-9020009'), `fallback ${t.fallback} must offer pay/retire`);
+  assert.equal(pay.istalent_id, t.grant);
+  assert.equal(pay.jump, t.jump);
+  for (const [k, v] of Object.entries(t.cost)) assert.equal(pay[k], v, `pay event ${t.pay} must cost ${k}${v}`);
+  payEvents.add(t.pay);
+
+  // At the exact threshold the success event is selected without a cost.
+  const ok = checkpointAttrs(t.gate, t.year, 0, t.beforeMarkers, { phy: t.threshold, mag: 10 });
+  assert.ok(ok.choose(true));
+  assert.equal(currentId(ok), t.success, `gate ${t.gate} at phy=${t.threshold} must route to success ${t.success}`);
+  assert.ok(ok.hasTalent(t.grant));
+  const successMagReward = t.gate === 9022040 ? 0 : 1;
+  assert.equal(ok.attrs.mag, 10 + successMagReward,
+    `success ${t.success} should not charge a cost (only its listed reward)`);
+
+  // Below the threshold the fallback is selected; refusal retires, paying costs attrs and passes.
+  const refuse = checkpointAttrs(t.gate, t.year, 0, t.beforeMarkers, { phy: t.threshold - 1, mag: 10, str: 10, fam: 10 });
+  assert.ok(refuse.choose(true));
+  assert.equal(currentId(refuse), t.fallback, `gate ${t.gate} below threshold must route to fallback ${t.fallback}`);
+  assert.ok(!refuse.hasTalent(t.grant));
+  assert.ok(refuse.choose(false));
+  assert.equal(currentId(refuse), 9020009);
+  assert.equal(refuse.proceed(), false);
+  assert.equal(refuse.finished, true);
+
+  const paid = checkpointAttrs(t.gate, t.year, 0, t.beforeMarkers, { phy: t.threshold - 1, mag: 10, str: 10, fam: 10 });
+  assert.ok(paid.choose(true));
+  assert.equal(currentId(paid), t.fallback);
+  assert.ok(paid.choose(true));
+  assert.equal(currentId(paid), t.pay, `fallback ${t.fallback} yes must enter pay event ${t.pay}`);
+  assert.ok(paid.hasTalent(t.grant), `pay event ${t.pay} must still grant ${t.grant}`);
+  assert.equal(paid.attrs.phy, t.threshold - 1 + t.cost.phy);
+  assert.equal(paid.attrs.mag, 10 + t.cost.mag);
+  if (t.cost.str) assert.equal(paid.attrs.str, 10 + t.cost.str);
+  if (t.cost.fam) assert.equal(paid.attrs.fam, 10 + t.cost.fam);
+  assert.equal(paid.current.jump, t.jump);
+  if (t.jump === '9020010') {
+    assert.ok(paid.proceed());
+    assert.equal(currentId(paid), 9020010);
+    assert.ok(paid.hasTalent(9954));
+  } else {
+    for (let guard = 0; currentId(paid) !== 9022050 && guard < 5; guard++) paid.proceed();
+    assert.equal(currentId(paid), 9022050, `pay event ${t.pay} must return to the annual pool`);
+    if (t.gate === 9022000) assert.ok(paid.hasTalent(9956), 'generic 70 fallback must still unlock path marker 9956');
+  }
+}
+assert.equal(payEvents.size, 5);
+
+// Discipline path 110 gates: primary attribute per discipline, with fallback pay/retire.
+const discipline110 = [
+  [9901, 'wit', 40, 9020106],
+  [9902, 'wit', 40, 9020208],
+  [9903, 'mag', 26, 9020306],
+  [9904, 'str', 18, 9020408],
+  [9905, 'agi', 10, 9020508],
+];
+for (const [marker, attrKey, threshold, successId] of discipline110) {
+  const success = disciplineEvents.get(successId);
+  assert.equal(success['is' + attrKey], threshold, `discipline trial ${successId} must require ${attrKey}>=${threshold}`);
+  assert.equal(success.weight, 999999);
+  assert.ok(success.jump === '9022059');
+  // Below threshold -> fallback 9022084 -> pay 9022093 or retire.
+  const zero = { wit: 0, mag: 0, str: 0, agi: 0, phy: 10 };
+  const low = checkpointAttrs(9020003, 110, 0, [marker, 9906, 9950], zero);
+  assert.ok(low.choose(true));
+  assert.equal(currentId(low), 9020007);
+  assert.ok(low.proceed());
+  assert.equal(currentId(low), 9022084, `discipline ${marker} below ${attrKey} ${threshold} must hit fallback 9022084`);
+  assert.ok(!low.hasTalent(9951));
+  assert.ok(low.choose(false));
+  assert.equal(currentId(low), 9020009);
+  assert.equal(low.proceed(), false);
+  assert.equal(low.finished, true);
+
+  const paidLow = checkpointAttrs(9020003, 110, 0, [marker, 9906, 9950], { wit: 0, mag: 0, str: 0, agi: 0, phy: 10 });
+  assert.ok(paidLow.choose(true));
+  assert.ok(paidLow.proceed());
+  assert.equal(currentId(paidLow), 9022084);
+  assert.ok(paidLow.choose(true));
+  assert.equal(currentId(paidLow), 9022093, 'discipline 110 fallback pay must enter 9022093');
+  assert.ok(paidLow.hasTalent(9951));
+  assert.equal(paidLow.attrs.phy, 6);
+  assert.equal(paidLow.attrs.mag, -3);
+  assert.ok(paidLow.proceed());
+  assert.equal(currentId(paidLow), 9022059);
+  assert.ok(paidLow.hasTalent(9955));
+  assert.ok(paidLow.proceed());
+  assert.equal(currentId(paidLow), 9022050);
+
+  // At threshold the per-discipline trial succeeds and grants 9951.
+  const passAttrs = { wit: 0, mag: 0, str: 0, agi: 0, phy: 0 };
+  passAttrs[attrKey] = threshold;
+  const ok = checkpointAttrs(9020003, 110, 0, [marker, 9906, 9950], passAttrs);
+  assert.ok(ok.choose(true));
+  assert.ok(ok.proceed());
+  assert.equal(currentId(ok), successId, `discipline ${marker} at ${attrKey}=${threshold} must enter trial ${successId}`);
+  assert.ok(ok.hasTalent(9951));
+  assert.ok(ok.proceed());
+  assert.equal(currentId(ok), 9022059);
+  assert.ok(ok.proceed());
+  assert.equal(currentId(ok), 9022050);
+}
+assert.ok(disciplineEvents.get(9020007).jump.endsWith(',9022084'), 'discipline 110 hub 9020007 must include fallback 9022084');
+
+// Discipline 180 / 250 / 329 gates: lower phy thresholds than generic, still gated + cost.
+for (const [hubId, year, markers, threshold, successId, fallbackId, payId, jumpId, cost, followId, rewardMag] of [
+  [9022005, 180, [9901, 9906, 9950, 9951, 9955], 55, 9022085, 9022086, 9022087, 9020011, { phy: -5, mag: -4, str: -2 }, 9952, 1],
+  [9022006, 250, [9901, 9906, 9950, 9951, 9952, 9955], 85, 9022088, 9022089, 9022090, 9020014, { phy: -6, mag: -5, fam: -3 }, 9953, 1],
+]) {
+  const hub = disciplineEvents.get(hubId);
+  const success = disciplineEvents.get(successId);
+  assert.equal(hub.jump, `${successId},${fallbackId}`, `discipline hub ${hubId} must offer success/fallback`);
+  assert.equal(success.isphy, threshold, `discipline success ${successId} must require phy>=${threshold}`);
+  assert.equal(success.weight, 999999);
+  assert.equal(success.istalent_id, followId);
+  assert.equal(success.jump, String(jumpId));
+  assert.equal(success.mag, rewardMag);
+
+  // Below threshold -> fallback -> pay or retire.
+  const low = checkpointAttrs(hubId, year, 0, markers, { phy: threshold - 1, mag: 10, str: 10, fam: 10 });
+  assert.ok(!low.current.hasChoice);
+  assert.ok(low.proceed());
+  assert.equal(currentId(low), fallbackId, `discipline hub ${hubId} below phy ${threshold} must hit fallback ${fallbackId}`);
+  assert.ok(!low.hasTalent(followId));
+  assert.ok(low.choose(false));
+  assert.equal(currentId(low), 9020009);
+  const paid = checkpointAttrs(hubId, year, 0, markers, { phy: threshold - 1, mag: 10, str: 10, fam: 10 });
+  assert.ok(paid.proceed());
+  assert.equal(currentId(paid), fallbackId);
+  assert.ok(paid.choose(true));
+  assert.equal(currentId(paid), payId);
+  assert.ok(paid.hasTalent(followId));
+  assert.equal(paid.attrs.phy, threshold - 1 + cost.phy);
+  assert.equal(paid.attrs.mag, 10 + cost.mag);
+  if (cost.str) assert.equal(paid.attrs.str, 10 + cost.str);
+  if (cost.fam) assert.equal(paid.attrs.fam, 10 + cost.fam);
+  assert.ok(paid.proceed());
+  assert.equal(currentId(paid), jumpId);
+
+  // At threshold success applies.
+  const ok = checkpointAttrs(hubId, year, 0, markers, { phy: threshold, mag: 10 });
+  assert.ok(ok.proceed());
+  assert.equal(currentId(ok), successId, `discipline hub ${hubId} at phy=${threshold} must succeed`);
+  assert.ok(ok.hasTalent(followId));
+  assert.equal(ok.attrs.mag, 10 + rewardMag);
+  assert.ok(ok.proceed());
+  assert.equal(currentId(ok), jumpId);
+}
+// Discipline 329 finales: phy>=125, fallback 9022091 -> pay 9022092 or retire.
+for (const finaleId of [9020107, 9020209, 9020307, 9020409, 9020509]) {
+  const finale = disciplineEvents.get(finaleId);
+  assert.equal(finale.isphy, 125, `discipline finale ${finaleId} must require phy>=125`);
+  assert.equal(finale.weight, 999999);
+  assert.equal(finale.jump, '9020010');
+}
+assert.ok(disciplineEvents.get(9020006).jump.endsWith(',9022091'), 'discipline 328 hub 9020006 must include fallback 9022091');
+{
+  const markers = [9901, 9906, 9950, 9951, 9952, 9953, 9955];
+  const low = checkpointAttrs(9020006, 328, 0, markers, { phy: 124, mag: 10 });
+  assert.ok(!low.current.hasChoice);
+  assert.ok(low.proceed());
+  assert.equal(currentId(low), 9022091, 'discipline 328 below phy 125 must hit fallback 9022091');
+  assert.ok(!low.hasTalent(9954));
+  assert.ok(low.choose(false));
+  assert.equal(currentId(low), 9020009);
+  const paid = checkpointAttrs(9020006, 328, 0, markers, { phy: 124, mag: 10 });
+  assert.ok(paid.proceed());
+  assert.equal(currentId(paid), 9022091);
+  assert.ok(paid.choose(true));
+  assert.equal(currentId(paid), 9022092);
+  assert.equal(paid.attrs.phy, 116);
+  assert.equal(paid.attrs.mag, 4);
+  assert.ok(paid.proceed());
+  assert.equal(currentId(paid), 9020010);
+  assert.ok(paid.hasTalent(9954));
+
+  const ok = checkpointAttrs(9020006, 328, 0, markers, { phy: 125, mag: 10 });
+  assert.ok(ok.proceed());
+  assert.equal(currentId(ok), 9020107, 'discipline 328 at phy=125 must enter finale 9020107');
+  assert.ok(ok.proceed());
+  assert.equal(currentId(ok), 9020010);
+  assert.ok(ok.hasTalent(9954));
+}
+
+// Long-life generic growth integration: an engaged 70->329 run grows meaningfully and passes gates unaided.
+{
+  const growth = checkpointAttrs(9020001, 70, 0, [9906], { str: 5, wit: 30, mag: 20, fam: 1, phy: 40, agi: 5, charm: 5 });
+  growth.consumed = new Set(baseRandomRoots);
+  for (let steps = 0; !growth.finished && steps < 3000; steps++) {
+    if (growth.current.hasChoice) growth.choose(true);
+    else growth.proceed();
+  }
+  const visits = new Set(growth.history.map(({ id }) => Number(id)));
+  for (const id of [9022001, 9022011, 9022021, 9022031, 9022041]) {
+    assert.ok(visits.has(id), `growing generic run must clear gate via success event ${id}`);
+  }
+  for (const id of [9022067, 9022071, 9022075, 9022079, 9022082]) {
+    assert.ok(!visits.has(id), `growing generic run should not need fallback ${id}`);
+  }
+  assert.equal(growth.year, 330);
+  assert.ok(growth.attrs.phy >= 160, `long-life growth must raise phy to the final gate range (got ${growth.attrs.phy})`);
+  assert.ok(growth.attrs.wit >= 90 && growth.attrs.mag >= 60, 'long-life growth must raise wit and mag meaningfully');
+}
 
 // Phase 3 slice: P2 bridge events (尼古拉斯 罗生门 / 命运之石).
 assert.equal(world.get(9011091).jump, '9023100', '9011091 must route through the Nicholas bridge');
@@ -722,4 +1013,4 @@ for (const [id, word] of [[9021410, '延寿'], [9021420, '延寿'], [9021430, '�
   assert.equal(grand.finished, true);
 }
 
-console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, breakthrough lifespan trials, Phase 1B long-life root-pool sampling, P2 bridges, Bai Luozhu/winter knight bridge, Hedie archive bridge, Luoti chain bridge, and terminal epilogues');
+console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, breakthrough lifespan trials + Phase 4 attribute/gate/pay-cost balance, Phase 1B long-life root-pool sampling, P2 bridges, Bai Luozhu/winter knight bridge, Hedie archive bridge, Luoti chain bridge, and terminal epilogues');
