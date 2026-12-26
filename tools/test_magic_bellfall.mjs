@@ -170,12 +170,12 @@ assert.ok(southStory.includes('\u5357\u9646\u6574\u4f53'));
 // 五大陆 / 各国长线（2026-12-26）：每条线一个年龄锚点入口 + 三段里程碑，全部由锚点跳转可达
 const fiveContinentLines = [
   { name: '中央大陆·帝国线', E: 9021200, anchor: 1050033, M: 9920, jump: '9011060,9021000,9021200', words: ['双签换防', '罗缇', '枢机处', '飞地'] },
-  { name: '东大陆·维多利亚王廷线', E: 9021300, anchor: 1050035, M: 9924, jump: '9011061,9021100,9021300', words: ['湘月之森', '莉莉卡', '商盟', '封印'] },
+  { name: '东大陆·维多利亚王国线', E: 9021300, anchor: 1050035, M: 9924, jump: '9011061,9021100,9021300', words: ['湘月之森', '莉莉卡', '商盟', '封印'] },
   { name: '东大陆·雁潮王国线', E: 9021400, anchor: 1050036, M: 9928, jump: '9021400', words: ['内海海峡', '孟回潮', '陶穗', '港务厅'] },
   { name: '西大陆·精灵王庭线', E: 9021500, anchor: 1050037, M: 9932, jump: '9011062,9021500,9021600', words: ['世界之树', '寒铁桩', '精灵女王', '长老会'] },
   { name: '西大陆·诸族线', E: 9021600, anchor: 1050037, M: 9936, jump: '9011062,9021500,9021600', words: ['狐族', '矮人', '布拉德', '傀儡'] },
   { name: '南大陆·城邦与牛马镇线', E: 9021700, anchor: 1050034, M: 9940, jump: '9021700', words: ['牛马镇', '城邦', '罗本岛', '援兵'] },
-  { name: '中央大陆·圣城欧若拉教会线', E: 9021800, anchor: 1050039, M: 9944, jump: '9011063,9021800', words: ['圣城欧若拉', '赫铎', '云梯', '救济'] },
+  { name: '中央大陆·圣城欧若拉线（教会）', E: 9021800, anchor: 1050039, M: 9944, jump: '9011063,9021800', words: ['圣城欧若拉', '赫铎', '云梯', '救济'] },
 ];
 const readable = (event, label) => {
   assert.ok(event, `missing ${label}`);
@@ -430,7 +430,7 @@ function testLateDiscipline(marker, trial, finale) {
 }
 
 // Base-game text cleanup: central continent arrival/exit events now follow the
-// current canon (帝国 + 欧若拉教会, no independent angel polity or sky city),
+// current canon (帝国 + 教会, 欧若拉 is the holy city name; angels are church-made war engines),
 // and formerly blank playable events have readable text.
 const canonCentralIds = [1260001, 1260002, 1260003, 1260004, 1050221, 1050222, 1050223];
 for (const id of canonCentralIds) {
@@ -438,22 +438,29 @@ for (const id of canonCentralIds) {
   assert.ok(event, `missing central continent event ${id}`);
   const content = String(event.content || '');
   assert.ok(content.length > 0, `central continent event ${id} must keep readable text`);
-  for (const retired of ['中心大陆', '天空之城', '天使族']) {
+  for (const retired of ['中心大陆', '天空之城', '天使族', '欧若拉教会', '虔诚信徒']) {
     assert.ok(!content.includes(retired), `central continent event ${id} still uses retired canon term ${retired}`);
   }
 }
 for (const id of [1260001, 1050221]) {
   const content = world.get(id).content;
-  assert.ok(content.includes('中央大陆') && content.includes('帝国') && content.includes('欧若拉教会'),
-    `central continent arrival ${id} must name 中央大陆, 帝国 and 欧若拉教会`);
+  assert.ok(content.includes('中央大陆') && content.includes('帝国') && content.includes('教会'),
+    `central continent arrival ${id} must name 中央大陆, 帝国 and 教会`);
+  assert.ok(!content.includes('欧若拉教会'), `central continent arrival ${id} must not call the church 欧若拉教会`);
+  assert.ok(content.includes('战争兵器') && content.includes('教会成员转化'),
+    `central continent arrival ${id} must define angels as church-made war engines`);
 }
-assert.ok(!world.get(1050214).content.includes('维多利亚帝国'), 'east continent arrival must use 维多利亚王廷');
-assert.ok(world.get(1050214).content.includes('维多利亚王廷'));
+assert.ok(!world.get(1050214).content.includes('维多利亚帝国'), 'east continent arrival must use 维多利亚王国');
+assert.ok(!world.get(1050214).content.includes('维多利亚王廷'), 'east continent arrival must not use 维多利亚王廷');
+assert.ok(world.get(1050214).content.includes('维多利亚王国'));
 for (const event of world.events.values()) {
-  for (const retired of ['中心大陆', '天空之城', '天使族']) {
+  for (const retired of ['中心大陆', '天空之城', '天使族', '欧若拉教会', '维多利亚王廷']) {
     assert.ok(!String(event.content || '').includes(retired), `event ${event.id} still uses retired canon term ${retired}`);
   }
 }
+const angelLine = String(world.get(9021802).content || '');
+assert.ok(angelLine.includes('战争兵器') && angelLine.includes('教会成员转化'),
+  'church line 9021802 must define angels as war engines converted from church members');
 for (const [id, jump] of [[1250033, '1070001'], [1260033, '1070001'], [1301599, '']]) {
   const event = world.get(id);
   assert.ok(String(event.content || '').trim().length > 0, `blank event ${id} must have readable text`);
