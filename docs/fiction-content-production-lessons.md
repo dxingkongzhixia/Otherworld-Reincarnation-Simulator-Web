@@ -23,10 +23,10 @@
 只编辑 `content/events/*.json`，不要手改生成的 `web/data/magic.js` 或 `web/data/worlds.js`。普通属性奖励使用引擎原生字段：
 
 ```json
-{"str":1,"wit":1,"phy":1,"fam":1,"mag":1,"charm":1,"agi":1,"luck":1}
+{"str":1,"wit":1,"phy":1,"fam":1,"mag":1,"charm":1,"agi":1}
 ```
 
-不要用未处理的 `effects` 字段做普通属性成长。奖励要与路线相关：王国魔法偏智慧／魔力，教会神术偏智慧／体质／魅力，力宗偏力量／体质，气宗偏敏捷／智慧。
+不要用未处理的 `effects` 字段做普通属性成长；八维字段是 `str/wit/mag/fam/phy/lick/agi/charm`（没有 `luck`；`lick` 是体力/运气资源条，不作为成长属性发放）。奖励要与路线相关：王国魔法偏智慧／体质，教会神术偏智慧／体质／魅力，力宗偏力量／体质，气宗偏敏捷／智慧（本作 `mag` 是体质，术式用 `wit`）。
 
 ## UTF-8 与文本完整性
 
@@ -54,7 +54,7 @@ node tools/build_knowledge.mjs --check
 git diff --check
 ```
 
-构建前后都检查 `git status`。保留无关用户改动，尤其是 `web/data/meta-data.js`；不要把它混进剧情提交。构建输出以实际结果为准，不把历史快照数字写死进测试或文档。
+构建前后都检查 `git status`。保留无关用户改动；正常情况下 `web/data/meta-data.js` 是干净的，工作区若只有 `docs/knowledge/CODE-MAP.md` 因 CRLF/LF 或 stat 显示已修改，不要提交 CODE-MAP.md。构建输出以实际结果为准，不把历史快照数字写死进测试或文档。
 
 ## 检查清单
 

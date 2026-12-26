@@ -228,6 +228,18 @@ assert.equal(world.get(1210184).isForByKey('phy'), 28, '1210184 (raid group) mus
 // Legacy phy-130 branches remain as text records but must never steal jumps from the scenes.
 assert.equal(world.get(1210202).weight, 0, '1210202 phy-130 leg must be retired with weight 0');
 assert.equal(world.get(1210203).weight, 0, '1210203 phy-130 death leg must be retired with weight 0');
+// Round-4 P2-4: 1210191 warns players without the fire stone and offers safe fallback 1210207 -> 1210187;
+// the legacy instant-death event 1210193 is retained only as a weight-0 record.
+assert.equal(world.get(1210191).jump, '1210192,1210207', '1210191 must route 202 holders to 1210192 and non-202 players to fallback 1210207');
+assert.ok(String(world.get(1210191).content).includes('没有火炼石'), '1210191 must warn that entering without the fire stone is fatal');
+assert.equal(world.get(1210193).weight, 0, 'legacy instant-death 1210193 must be disabled as weight 0 record');
+const treeFallback = world.get(1210207);
+assert.ok(treeFallback, 'missing no-202 fallback 1210207');
+assert.equal(String(treeFallback.pid), '1210191');
+assert.equal(treeFallback.weight, 1);
+assert.equal(treeFallback.talentId, 0, '1210207 must be an unconditional safe fallback');
+assert.equal(treeFallback.jump, '1210187');
+assert.ok(String(treeFallback.content || '').length > 10 && !String(treeFallback.content).includes('?'));
 
 // 罗本岛 hub (P1-3): weights make the prison scene reachable while preserving the 1000928 hub flow.
 assert.equal(world.get(1000929).weight, 100);
@@ -489,6 +501,46 @@ for (const [choice, outcome, marker] of [[false, 9023012, 9960], [true, 9023011,
   assert.ok(!visited.includes(1210195), 'losing the first tree battle must not enter the victory branch 1210195');
   assert.ok(session.hasTalent(9115) && session.hasTalent(203));
   assert.ok(!session.hasTalent(9114));
+}
+
+// 3c) Round-4 P2-4: 1210191 without 202 must never fall into the disabled death record 1210193;
+//     it deterministically retreats through 1210207 -> 1210187 -> 1210206 with 203 granted and no 202.
+{
+  const { session, visited } = walkRoute(1210191, {
+    year: 45,
+    attrs: { phy: 12 },
+    markers: [229],
+    stopAt: [1210206],
+  });
+  assertSequence(visited, [1210191, 1210207, 1210187, 1210206], '1210191 no-202 safe fallback');
+  assert.ok(!visited.includes(1210192) && !visited.includes(1210193) && !visited.includes(1210194));
+  assert.ok(!session.hasTalent(202));
+  assert.ok(session.hasTalent(203), 'safe retreat must still record 203');
+}
+// 3d) With 202, 1210191 still resolves 1210192 (weight 999999 vs fallback 1) and keeps the 1210194 battle path.
+{
+  const { session, visited } = walkRoute(1210191, {
+    year: 45,
+    attrs: { phy: 16 },
+    markers: [202, 229],
+    choices: { 1210196: true, ...defendRounds([9030402, 9030403, 9030404]) },
+    stopAt: [1210206],
+  });
+  assertSequence(visited, [1210191, 1210192, 1210194, 9030400, 1210195, 1210196, 1210198, 1210205, 9023010, 9023011, 1210206], '1210191 202 holder route');
+  assert.ok(session.hasTalent(202) && session.hasTalent(205) && session.hasTalent(9961));
+}
+// 3e) Real no-202 attack-group path: 1210186 -> 1210188 "继续前进" -> 1210191 -> 1210207 -> 1210187 -> 1210206.
+{
+  const { session, visited } = walkRoute(1210186, {
+    year: 30,
+    attrs: { phy: 12 },
+    markers: [229],
+    choices: { 1210186: false, 1210188: false },
+    stopAt: [1210206],
+  });
+  assertSequence(visited, [1210186, 1210188, 1210191, 1210207, 1210187, 1210206], 'no-202 attack-group route must retreat safely');
+  assert.ok(!session.hasTalent(202));
+  assert.ok(!visited.includes(1210193), 'no-202 tree paths must not enter disabled death record 1210193');
 }
 
 // 4) Real 罗本岛 hub weights + full arc (round-3 P1-3): every seed leaves the hub through

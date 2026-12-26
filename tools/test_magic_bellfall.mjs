@@ -14,6 +14,7 @@ const bellfallOverlay = JSON.parse(fs.readFileSync(new URL('../content/events/ma
 const disciplineEvents = new Map([...disciplineOverlay.add, ...bellfallOverlay.add].map((event) => [event.id, event]));
 for (const [source, events] of [
   ['magic-disciplines add', disciplineOverlay.add],
+  ['magic-disciplines patch', disciplineOverlay.patch.map((patch) => ({ id: patch.id, content: patch.set?.content || '' }))],
   ['magic-bellfall add', bellfallOverlay.add],
   ['magic-bellfall patch', bellfallOverlay.patch.map((patch) => ({ id: patch.id, content: patch.set?.content || '' }))],
 ]) {
@@ -374,7 +375,7 @@ for (let mask = 0; mask < 32; mask++) {
 
 const careerOffers = new Set([1100103, 1100104, 1100105, 1100106, 1100107]);
 for (const [marker, seed, attrs, trial, finale] of [
-  [9901, 4, { mag: 12, wit: 8, charm: 5 }, 9020106, 9020107],
+  [9901, 7, { mag: 12, wit: 8, charm: 5 }, 9020106, 9020107],
   [9902, 3, { wit: 12, mag: 10, charm: 10 }, 9020208, 9020209],
   [9903, 2, { str: 12, mag: 12 }, 9020306, 9020307],
   [9904, 2, { str: 12, mag: 12 }, 9020408, 9020409],
@@ -400,6 +401,9 @@ for (const [marker, seed, attrs, trial, finale] of [
     }
     if (id === 9020300) chooseYes = marker === 9903;
     if (id === 9020400) chooseYes = marker !== 9905;
+    // 罗本岛池 1220004 降权后，底本魅魔牢房 1220100 的默认“救她”会致死；测试路线选择避开。
+    if (id === 1220100) chooseYes = false;
+    if (id === 1220101) chooseYes = true;
     // 罗本岛地牢：避开“跟着白洛竹下第四层→被推下深渊”的早亡支线，
     // 让全流程模拟稳定走到长寿线，而不是依赖旧 RNG 恰好躲开。
     if (id === 1000903) chooseYes = false;
@@ -545,6 +549,8 @@ function playNaturalLife({ seed, allocation = {}, overrides = {}, maxSteps = 600
       overrides: {
         1100100: () => false, // 不参加鉴定，去学院旁听-1100143
         9020300: () => false,
+        1220100: () => false,
+        1220101: () => true,
         1000903: () => false,
         1000907: () => true,
         1000931: () => true,
@@ -572,6 +578,154 @@ function playNaturalLife({ seed, allocation = {}, overrides = {}, maxSteps = 600
     assert.equal(life.reason, '寿终');
   }
   assert.ok(sawGenericSuccess > 0 && sawGenericPay > 0, 'generic 70 trial must exercise both pass and pay branches across seeds');
+}
+
+// Round-4 P1-1: a no-school listener who accepts Hedie's contract at 9020300/9020301
+// must reach 9020302 through unconditional fallback 9020316 (no 9956/990x prerequisite)
+// and end with 9903 as the only discipline marker.
+{
+  const contractBridge = world.get(9020301);
+  assert.equal(contractBridge.jump, '9020311,9020312,9020314,9020315,9020316', '9020301 must include the unconditional fallback 9020316');
+  for (const id of [9020311, 9020312, 9020314, 9020315]) {
+    assert.equal(world.get(id).weight, 999999, `discipline return event ${id} must outrank the fallback for existing majors`);
+  }
+  const fallback = world.get(9020316);
+  assert.ok(fallback, 'missing unconditional 9020316 fallback');
+  assert.equal(String(fallback.pid), '9020301');
+  assert.equal(fallback.weight, 1);
+  assert.equal(fallback.talentId, 0, '9020316 must not require any talent (works for no-school/9956 players)');
+  assert.equal(fallback.jump, '9020302');
+  assert.ok(String(fallback.content || '').includes('旁听名册'), '9020316 must address the no-school listener');
+  // Main-discipline holders still take their tailored marker-clearing branch (9901 checked here).
+  {
+    const s = checkpoint(1050018, 38, 1, [9901]);
+    assert.ok(s.proceed());
+    assert.ok(s.choose(true));
+    assert.ok(s.proceed());
+    assert.equal(currentId(s), 9020311);
+    assert.ok(s.proceed());
+    assert.equal(currentId(s), 9020302);
+    assert.ok(!s.hasTalent(9901) && s.hasTalent(9903));
+  }
+  // Natural no-school life: 1100100 -> 1100143 -> ... -> 1050018 -> 9020300 accept -> 9020316 -> 9020302 -> 9903.
+  const life = playNaturalLife({
+    seed: 7919 + 13,
+    allocation: { wit: 10, mag: 10 },
+    overrides: {
+      1100100: () => false,
+      9020300: () => true, // accept Hedie's contract
+      1220100: () => false,
+      1220101: () => true,
+      1000903: () => false,
+      1000907: () => true,
+      1000931: () => true,
+      1210058: () => true,
+      1210060: () => true,
+      1210186: () => false,
+      1210199: () => false,
+      1210188: (s) => !s.hasTalent(202),
+      1210196: () => true,
+      9022000: () => true, 9022010: () => true, 9022020: () => true, 9022030: () => true, 9022040: () => true,
+    },
+  });
+  const visited = new Set(life.history.map(({ id }) => Number(id)));
+  for (const id of [1100143, 1050018, 9020300, 9020301, 9020316, 9020302]) {
+    assert.ok(visited.has(id), `no-school contract regression missed ${id}`);
+  }
+  for (const id of [9020311, 9020312, 9020314, 9020315]) assert.ok(!visited.has(id), `no-school contract must not enter ${id}`);
+  assert.ok(life.hasTalent(9903), 'no-school contract must grant 9903');
+  for (const marker of [9901, 9902, 9904, 9905]) assert.ok(!life.hasTalent(marker), `no-school contract must not leave marker ${marker}`);
+  assert.equal(life.finished, true);
+  assert.equal(life.year, 330);
+  assert.equal(life.reason, '寿终');
+}
+
+// Round-4 P1-3/P1-2/P2-1/P2-5 content locks.
+{
+  // Five-continent geography (P1-3): no reachable text may revive the four-continent or exclusive-occupation wording.
+  const geoBanned = ['东南西北四个大陆', '四个大陆', '四片大陆', '四块大陆', '各占一个大陆', '人类独占了东、北两个大陆', '三块大陆', '两块大陆'];
+  for (const event of world.events.values()) {
+    const text = `${event.content || ''} ${event.yes || ''} ${event.no || ''}`;
+    for (const phrase of geoBanned) {
+      assert.ok(!text.includes(phrase), `event ${event.id} still uses old four-continent geography phrase ${phrase}`);
+    }
+  }
+  for (const id of [1000794, 1202189]) {
+    const text = String(world.get(id).content || '');
+    assert.ok(text.includes('五块大陆'), `${id} must describe the five continents`);
+    assert.ok(text.includes('中央大陆') && text.includes('北大陆') && text.includes('南大陆') && text.includes('西大陆') && text.includes('东大陆'),
+      `${id} must name all five continents`);
+  }
+  assert.ok(String(world.get(1202189).content).includes('帝国与教会'), '1202189 must keep the central continent empire/church description');
+
+  // Canon (P1-2): 62-year case only confirms stop-clock recurrence + same expedition number;
+  // the 密磐=欧若拉 identity reveal stays at 250-year 9020014.
+  const case62 = String(world.get(9011081).content || '') + String(world.get(9011082).content || '');
+  assert.ok(world.get(9011081).content.includes('还不能证明那座要塞去了哪里'), '9011081 must keep the "cannot prove fortress location yet" boundary');
+  assert.ok(!case62.includes('密磐就是欧若拉') && !case62.includes('密磐=欧若拉'), '62-year case events must not claim the 密磐=欧若拉 identity');
+  const reveal = String(world.get(9020014).content || '');
+  assert.ok(reveal.includes('密磐就是欧若拉'), '9020014 must remain the 密磐=欧若拉 reveal');
+
+  // Reward/text alignment (P2-1).
+  assert.ok(String(world.get(1100142).content).startsWith('办完入学或旁听手续后'), '1100142 must fit both admission and no-school listener routes');
+  assert.ok(!String(world.get(1100142).content).includes('转职完成后'), '1100142 must not assume career assessment completion');
+  assert.equal(world.get(1260015).deltaByKey('mag'), 1, '1260015 text 体质+1 must grant mag+1');
+  assert.equal(world.get(1000935).deltaByKey('charm'), 1, '1000935 text 声望+1 must grant charm+1');
+  assert.equal(world.get(1000936).deltaByKey('phy'), 1, '1000936 text 等级+1 must grant phy+1');
+  assert.ok(String(world.get(1802865).content).includes('声望-1') && world.get(1802865).deltaByKey('charm') === -1, '1802865 hidden charm:-1 must be reflected in text');
+
+  // P2-5: 魔将 wording is framed as battle report, not narrator fact.
+  assert.ok(String(world.get(1210032).content).includes('战报称') && !String(world.get(1210032).content).includes('背后是魔将带领'), '1210032 must frame 魔将 as battle report');
+  assert.ok(String(world.get(1071087).content).includes('战报称'), '1071087 must frame 魔将 as battle report');
+
+  // Year-gate hardening (P2-3): 328-year gates must not spill into 329 and overshoot 330.
+  assert.equal(world.get(9020006).branchyears, '328-328', '9020006 must be tightened to 328-328');
+  assert.equal(world.get(9022058).branchyears, '328-328', '9022058 must be tightened to 328-328');
+  assert.equal(world.get(9020010).branchyears, '329-329', '9020010 remains the 329-329 finale gate');
+}
+
+// Round-4 P1-4: Luoben island pool 1220005 must make third-floor vignettes reachable while
+// keeping 1220004 "spend a year" possible; 1220028-1220042 are all rewritten and wired.
+{
+  const hub = world.get(1220005);
+  const children = hub.jump.split(',');
+  assert.equal(children.length, 47, '1220005 must list 47 children (39 + 8 rewritten placeholders)');
+  assert.equal(world.get(1220004).weight, 200, '1220004 must be lowered from 999999 to a calibrated 100-300 weight');
+  assert.ok(world.get(1220004).weight >= 100 && world.get(1220004).weight <= 300);
+  for (let id = 1220028; id <= 1220042; id++) {
+    assert.ok(children.includes(String(id)), `1220005 jump must include ${id}`);
+    const e = world.get(id);
+    assert.equal(e.weight, 10, `${id} must carry calibrated weight 10`);
+    assert.ok(String(e.content || '').length > 20 && !String(e.content).includes('作者还没想到'), `${id} must contain a real third-floor vignette`);
+    assert.equal(String(e.jump), '1220005', `${id} must return to pool 1220005`);
+  }
+  for (const event of world.events.values()) {
+    assert.ok(!String(event.content || '').includes('作者还没想到第三层写什么事件'), `placeholder text must not remain in event ${event.id}`);
+  }
+  // Site 23 (third floor) probability: non-1220004 > 50%, each new vignette >= 0.5% per draw, 1220004 still >= 5%.
+  const s = new Session(world, {}, 12345);
+  s.site = 23;
+  const cands = [];
+  for (const key of hub._jumpIds) {
+    const r = world.events.get(key);
+    if (r && r.weight >= 1 && (r.site === 0 || r.site === s.site)) cands.push(r);
+  }
+  const total = cands.reduce((a, r) => a + r.weight, 0);
+  assert.ok((total - world.get(1220004).weight) / total > 0.5, 'site-23 pool must spend most draws outside 1220004');
+  assert.ok(world.get(1220004).weight / total >= 0.05 && world.get(1220004).weight / total < 0.5, '1220004 must stay possible but not dominate');
+  for (let id = 1220028; id <= 1220042; id++) {
+    assert.ok(world.get(id).weight / total >= 0.005, `${id} per-draw chance must be at least 0.5%`);
+  }
+  // Deterministic sampling over 4000 pool draws must hit 1220004 and every 1220028-1220042.
+  const seen = new Set();
+  for (let i = 0; i < 4000; i++) {
+    s.consumed = new Set();
+    const next = s.pickJumpTarget(hub);
+    assert.ok(next, '1220005 pool must always resolve a target at site 23');
+    seen.add(Number(next.id));
+  }
+  assert.ok(seen.has(1220004), '1220004 must still be sampled');
+  for (let id = 1220028; id <= 1220042; id++) assert.ok(seen.has(id), `pool sampling missed ${id}`);
 }
 
 function checkpoint(id, year, profession, markers = []) {
@@ -913,7 +1067,7 @@ assert.equal(retiree.finished, true);
     assert.ok(granted.has(marker), `marker ${marker} must be granted by at least one event`);
     assert.ok(read.has(marker), `marker ${marker} must be read by at least one event`);
   }
-  for (const marker of [9950, 9951, 9952]) {
+  for (const marker of [9950, 9951, 9952, 212, 215, 218, 225, 236, 241, 249]) {
     assert.ok(granted.has(marker), `record marker ${marker} must be granted`);
     assert.ok(!read.has(marker), `record marker ${marker} must stay record-only`);
   }
