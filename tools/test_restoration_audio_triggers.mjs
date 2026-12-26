@@ -33,9 +33,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // 源码级锚点（死亡/加载音效不在本测试的短路径里，但必须保持接线）
 const uiSrc = fs.readFileSync(path.join(PROJECT, 'web', 'app', 'ui.js'), 'utf8');
 const metaSrc = fs.readFileSync(path.join(PROJECT, 'web', 'app', 'meta-ui.js'), 'utf8');
-const playSrc = fs.readFileSync(path.join(PROJECT, 'web', 'app', 'play.js'), 'utf8');
+const deathSrc = fs.readFileSync(path.join(PROJECT, 'web', 'app', 'play-death.js'), 'utf8');
 assert.match(uiSrc, /SFX\.sfx\('loading'\)/, 'LoadingPage plays LaadingAuido');
-assert.match(playSrc, /sfx\('back'\);[\s\S]{0,160}show\('death'\);/, 'show_end plays back before death view');
+assert.match(deathSrc, /sfx\('back'\);[\s\S]{0,160}show\('death'\);/, 'show_end plays back before death view');
 assert.match(metaSrc, /r\.ok && r\.ups >= 1[\s\S]{0,120}sfx\('upgrade'\)/, 'bond level-up plays UpAudio');
 
 async function installSpy(page) {
@@ -79,7 +79,7 @@ try {
   await page.setViewport({ width: 480, height: 900 });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(BASE + '?' + localStore.query('intro=0'), { waitUntil: 'load' });
+  await page.goto(BASE + '?' + localStore.query('intro=0&fast=1'), { waitUntil: 'load' });
   await page.waitForFunction(() => window.GameAudio && window.Meta && window.Store, { timeout: 20000 });
   await page.waitForFunction(() => document.querySelector('.screen.active')?.id === 'screen-home', { timeout: 5000 });
   await page.waitForFunction(() => document.documentElement.classList.contains('ui-art-ready'), { timeout: 15000 });
@@ -209,7 +209,7 @@ try {
 
   // ---- send_gift（失败也先 click）与礼包按钮不额外出声 ----
   // 当前刚进入游玩；用主菜单重载回首页测试礼物点击路径（保持同一页脚本 spy 需重装）。
-  await page.goto(BASE + '?' + localStore.query('intro=0'), { waitUntil: 'load' });
+  await page.goto(BASE + '?' + localStore.query('intro=0&fast=1'), { waitUntil: 'load' });
   await page.waitForFunction(() => window.GameAudio && window.Meta && window.Store, { timeout: 20000 });
   await sleep(200);
   await installSpy(page);

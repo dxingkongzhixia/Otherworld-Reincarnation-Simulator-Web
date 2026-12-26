@@ -117,11 +117,11 @@ async function runOrigin(browser, scheme) {
   const url = base + '/web/index.html?relayBase=' + encodeURIComponent(base + '/relay') + '&assetVersion=' + version;
   const waitLogo = async () => {
     await page.waitForFunction(() => {
-      const img = document.querySelector('.logo-img');
+      const img = document.querySelector('.loading-logo');
       return img && (img.naturalWidth > 0 || img.dataset.fallback === '1');
     }, { timeout: 20000 });
     return page.evaluate(() => {
-      const img = document.querySelector('.logo-img');
+      const img = document.querySelector('.loading-logo');
       return { source: img.dataset.resourceSource || null, width: img.naturalWidth, src: img.src };
     });
   };

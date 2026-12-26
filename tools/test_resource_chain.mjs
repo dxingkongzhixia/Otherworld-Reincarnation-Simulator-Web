@@ -56,11 +56,11 @@ async function openCase(browser, opts) {
 
 async function waitLogo(page) {
   await page.waitForFunction(() => {
-    const img = document.querySelector('.logo-img');
+    const img = document.querySelector('.loading-logo');
     return img && (img.dataset.fallback === '1' || img.naturalWidth > 0);
   }, { timeout: 15000 });
   return page.evaluate(() => {
-    const img = document.querySelector('.logo-img');
+    const img = document.querySelector('.loading-logo');
     return {
       src: img.src,
       source: img.dataset.resourceSource || null,

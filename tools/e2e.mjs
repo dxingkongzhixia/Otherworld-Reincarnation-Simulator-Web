@@ -150,6 +150,20 @@ while (clicks < 800 && Date.now() < deadline) {
 }
 step(`推进结束：点击继续 ${clicks} 次，分支选择 ${choices} 次 -> ${await active()}`);
 
+// 结算页先播放死亡动画（#screen-death.is-transitioning 期间隐藏子节点），
+// 等动画结束、结算摘要可见后再读取，避免 innerText 为空的假失败。
+try {
+  await page.waitForFunction(() => {
+    const screen = document.getElementById('screen-death');
+    if (!screen || !screen.classList.contains('active')) return false;
+    if (screen.classList.contains('is-transitioning')) return false;
+    const summary = document.getElementById('death-summary');
+    return !!(summary && summary.innerText.trim().length > 0);
+  }, { timeout: 15000 });
+} catch (error) {
+  step('等待结算页完成超时：' + error.message);
+}
+
 const summary = await page.$eval('#death-summary', (el) => el.innerText).catch(() => '');
 step('结算文本长度: ' + summary.length + '\n' + summary.slice(0, 400));
 await page.screenshot({ path: path.join(shotDir, '04-death.png'), fullPage: true });
@@ -157,9 +171,10 @@ await page.screenshot({ path: path.join(shotDir, '04-death.png'), fullPage: true
 const hud = await page.$eval('#hud', (el) => el.innerText.replace(/\n/g, ' ')).catch(() => '');
 step('最终 HUD: ' + hud);
 
+const finalScreen = await active();
 await browser.close();
 
-const ok = summary.length > 20 && (await active) !== 'none' && errors.length === 0;
+const ok = summary.length > 20 && finalScreen === 'screen-death' && errors.length === 0;
 console.log('\n=== 结果 ===');
 console.log('返回按钮可用是否成功走完一世:', summary.length > 20 ? '是' : '否');
 console.log('JS 错误:', errors.length ? errors.join('\n') : '无');
