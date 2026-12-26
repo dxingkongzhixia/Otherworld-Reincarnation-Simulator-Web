@@ -205,6 +205,17 @@ for (const [id, jump] of [
 ]) {
   assert.equal(world.get(id).jump, jump, `patched event ${id} must jump to ${jump}`);
 }
+// Round-3 P1-3: prison scenes never return to the 1000928 hub (which could then re-pick the
+// other one-shot entry and jump into the already consumed 9030200). All settlements and the
+// scene retreat route through post-scene node 1000939 -> 1000938/1000991.
+assert.equal(world.get(9030200).no, '退守-1000939', 'prison scene retreat must leave the hub to post-scene node 1000939');
+const postScene = world.get(1000939);
+assert.ok(postScene, 'post-scene node 1000939 must exist');
+assert.equal(postScene.ismain, 2, 'post-scene node 1000939 must auto-continue');
+assert.equal(postScene.jump, '1000938,1000991', 'post-scene node must route to 1000938 / 1000991');
+for (const id of [9030269, 9030270, 9030271, 9030272]) {
+  assert.equal(world.get(id).jump, '1000939', `prison settlement ${id} must route through post-scene node 1000939`);
+}
 assert.ok(world.get(1210005).jump.split(',').includes('1210180'), '1210005 must include the world-tree entry');
 // World-tree entry and 202 route (P1-2): third West visit goes straight to the elf, keeping the stone
 // grants 202 and jumps into the world-tree gathering; phy branches are calibrated to natural stats.
@@ -212,8 +223,11 @@ assert.equal(world.get(1050203).jump, '1210058', 'third West visit must lead to 
 assert.equal(world.get(1210062).jump, '1210180', 'keeping the fire stone (202) must lead directly into 1210180');
 assert.equal(world.get(1210182).lessForByKey('phy'), 22, '1210182 (decoy group) must cover natural phy < 22');
 assert.equal(world.get(1210183).isForByKey('phy'), 22, '1210183 (assault group) lower bound must be 22');
-assert.equal(world.get(1210183).lessForByKey('phy'), 32, '1210183 (assault group) upper bound must be 32');
-assert.equal(world.get(1210184).isForByKey('phy'), 32, '1210184 (raid group) must open at realistic phy >= 32');
+assert.equal(world.get(1210183).lessForByKey('phy'), 28, '1210183 (assault group) upper bound must be 28 after round-3 rebalance');
+assert.equal(world.get(1210184).isForByKey('phy'), 28, '1210184 (raid group) must open at realistic phy >= 28');
+// Legacy phy-130 branches remain as text records but must never steal jumps from the scenes.
+assert.equal(world.get(1210202).weight, 0, '1210202 phy-130 leg must be retired with weight 0');
+assert.equal(world.get(1210203).weight, 0, '1210203 phy-130 death leg must be retired with weight 0');
 
 // 罗本岛 hub (P1-3): weights make the prison scene reachable while preserving the 1000928 hub flow.
 assert.equal(world.get(1000929).weight, 100);
@@ -237,10 +251,10 @@ function sceneGate(E, stance) {
   return { win: wins[0], lose: loses[0] };
 }
 const SCENE_THRESHOLDS = {
-  9030200: { attack: ['phy', 15], defend: ['str', 10] },
-  9030400: { attack: ['phy', 28], defend: ['phy', 20] },
-  9030600: { attack: ['phy', 40], defend: ['phy', 34] },
-  9030800: { attack: ['phy', 46], defend: ['phy', 38] },
+  9030200: { attack: ['phy', 26], defend: ['str', 10] },
+  9030400: { attack: ['phy', 24], defend: ['phy', 16] },
+  9030600: { attack: ['phy', 38], defend: ['phy', 30] },
+  9030800: { attack: ['phy', 44], defend: ['phy', 36] },
 };
 {
   for (const E of sceneEntries) {
@@ -276,11 +290,13 @@ const SCENE_THRESHOLDS = {
   // for non-elite branches.
   assert.ok(SCENE_THRESHOLDS[9030600].attack[1] < SCENE_THRESHOLDS[9030800].attack[1]);
   assert.ok(SCENE_THRESHOLDS[9030600].defend[1] < SCENE_THRESHOLDS[9030800].defend[1]);
-  // Thresholds are calibrated to natural trigger-age phy (18-41, median ~27 at 1210180):
-  // 9030400/9030600/9030800 windows intersect the natural range instead of requiring 100-160.
+  // Thresholds are calibrated to measured trigger-age attrs of engaged natural lives:
+  // 9030400 participants phy 5-27 (median 16), 9030600 raid entrants phy 28-39 (median 29),
+  // 9030800 no-stone fallback entrants phy 28-46 (median 32), 9030200 prison phy 13-37 (median 22-24).
   for (const E of [9030400, 9030600, 9030800]) {
-    assert.ok(SCENE_THRESHOLDS[E].attack[1] <= 50 && SCENE_THRESHOLDS[E].defend[1] <= 40, `scene ${E} thresholds must stay in natural range`);
+    assert.ok(SCENE_THRESHOLDS[E].attack[1] <= 44 && SCENE_THRESHOLDS[E].defend[1] <= 36, `scene ${E} thresholds must stay in natural range`);
   }
+  assert.ok(SCENE_THRESHOLDS[9030200].attack[1] <= 26, 'prison attack threshold must remain calibrated to age-51 natural phy');
 }
 
 const sceneCurrentId = (session) => Number(session.current?.id);
@@ -306,10 +322,10 @@ function runScene(entryId, { attrs = {}, pattern = [true, true, true], markers =
 }
 const sceneReached = (session, target) => Number(sceneCurrentId(session)) === target || session.history.some((h) => Number(h.id) === target);
 for (const [entryId, winMarker, loseMarker, winTarget, loseTarget, highAttrs, lowAttrs, markers] of [
-  [9030200, 9112, 9113, 1000928, 1000928, { phy: 20 }, {}, []],
-  [9030400, 9114, 9115, 1210195, 1210187, { phy: 40 }, {}, []],
-  [9030600, 9114, 9115, 1210205, 1210187, { phy: 50 }, {}, [202]],
-  [9030800, 9114, 9115, 1210205, 1210187, { phy: 60 }, {}, []],
+  [9030200, 9112, 9113, 1000939, 1000939, { phy: 26, str: 10 }, { phy: 24, str: 8 }, []],
+  [9030400, 9114, 9115, 1210195, 1210187, { phy: 24 }, { phy: 12 }, []],
+  [9030600, 9114, 9115, 1210205, 1210187, { phy: 38 }, { phy: 24 }, [202]],
+  [9030800, 9114, 9115, 1210205, 1210187, { phy: 44 }, { phy: 28 }, []],
 ]) {
   const win = runScene(entryId, { attrs: highAttrs, markers });
   assert.ok(sceneReached(win.session, winTarget), `scene ${entryId} win must reach ${winTarget}`);
@@ -335,32 +351,38 @@ function sceneWin(entryId, attrs, pattern, markers = []) {
   const r = runScene(entryId, { attrs, pattern, markers });
   return { round: r.round, won: r.session.hasTalent(9114) || r.session.hasTalent(9112), lost: r.session.hasTalent(9115) || r.session.hasTalent(9113) };
 }
-// Prison: attack phy 15 / defend str 10.
-assert.deepEqual(sceneWin(9030200, { phy: 15, str: 0 }, [true, true, true]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030200, { phy: 14, str: 30 }, [true, true, true]), { round: 3, won: false, lost: true });
+// Prison: attack phy 26 / defend str 10. Age-51 natural phy is 13-37 (median 22-24) and
+// str 1-25 (median 5-8), so both the win line (9112) and the lose line (9113) are reachable.
+assert.deepEqual(sceneWin(9030200, { phy: 26, str: 0 }, [true, true, true]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030200, { phy: 25, str: 9 }, [true, true, true]), { round: 3, won: false, lost: true });
 assert.deepEqual(sceneWin(9030200, { phy: 0, str: 10 }, [false, false, false]), { round: 3, won: true, lost: false });
 assert.deepEqual(sceneWin(9030200, { phy: 30, str: 9 }, [false, false, false]), { round: 3, won: false, lost: true });
+assert.equal(sceneWin(9030200, { phy: 24, str: 12 }, [false, false, false]).won, true, 'median prisoner with str 12 wins by defending');
+assert.equal(sceneWin(9030200, { phy: 22, str: 6 }, [true, true, true]).lost, true, 'median prisoner without str or high phy loses');
 // Academy: attack phy 12 / defend wit 16 already exercised in fight() above.
-// World-tree first battle: attack phy 28 / defend phy 20.
-assert.deepEqual(sceneWin(9030400, { phy: 28 }, [true, true, true]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030400, { phy: 27 }, [true, true, true]), { round: 3, won: false, lost: true });
-assert.deepEqual(sceneWin(9030400, { phy: 20 }, [false, false, false]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030400, { phy: 19 }, [false, false, false]), { round: 3, won: false, lost: true });
-// 火炼石 raid: attack phy 40 / defend phy 34, gated by marker 202 on entry.
-assert.deepEqual(sceneWin(9030600, { phy: 40 }, [true, true, true], [202]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030600, { phy: 39 }, [true, true, true], [202]), { round: 3, won: false, lost: true });
-assert.deepEqual(sceneWin(9030600, { phy: 34 }, [false, false, false], [202]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030600, { phy: 33 }, [false, false, false], [202]), { round: 3, won: false, lost: true });
-// Fallback raid (no 火炼石): attack phy 46 / defend phy 38.
-assert.deepEqual(sceneWin(9030800, { phy: 46 }, [true, true, true]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030800, { phy: 45 }, [true, true, true]), { round: 3, won: false, lost: true });
-assert.deepEqual(sceneWin(9030800, { phy: 38 }, [false, false, false]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030800, { phy: 37 }, [false, false, false]), { round: 3, won: false, lost: true });
-// Realistic stats: a median 9030400 participant (phy 26) wins by defending; an elite raid
-// participant (phy 35) wins 9030600 by defending but would lose the no-stone 9030800 at phy 35.
-assert.equal(sceneWin(9030400, { phy: 26 }, [false, false, false]).won, true);
-assert.equal(sceneWin(9030600, { phy: 35 }, [false, false, false], [202]).won, true);
-assert.equal(sceneWin(9030800, { phy: 35 }, [false, false, false]).won, false);
+// World-tree first battle: attack phy 24 / defend phy 16 (natural phy 5-27, median 16).
+assert.deepEqual(sceneWin(9030400, { phy: 24 }, [true, true, true]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030400, { phy: 23 }, [true, true, true]), { round: 3, won: false, lost: true });
+assert.deepEqual(sceneWin(9030400, { phy: 16 }, [false, false, false]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030400, { phy: 15 }, [false, false, false]), { round: 3, won: false, lost: true });
+// 火炼石 raid: attack phy 38 / defend phy 30, gated by marker 202 on entry (raid entrants phy 28-39).
+assert.deepEqual(sceneWin(9030600, { phy: 38 }, [true, true, true], [202]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030600, { phy: 37 }, [true, true, true], [202]), { round: 3, won: false, lost: true });
+assert.deepEqual(sceneWin(9030600, { phy: 30 }, [false, false, false], [202]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030600, { phy: 29 }, [false, false, false], [202]), { round: 3, won: false, lost: true });
+// Fallback raid (no 火炼石): attack phy 44 / defend phy 36.
+assert.deepEqual(sceneWin(9030800, { phy: 44 }, [true, true, true]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030800, { phy: 43 }, [true, true, true]), { round: 3, won: false, lost: true });
+assert.deepEqual(sceneWin(9030800, { phy: 36 }, [false, false, false]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030800, { phy: 35 }, [false, false, false]), { round: 3, won: false, lost: true });
+// Realistic stats: a median 9030400 participant (phy 16) wins by defending; a lower decoy
+// (phy 12) loses. A 9030600 raid entrant at the rebalanced entry line (phy 30) wins with the
+// fire stone, while the same phy 30 would lose the no-stone 9030800 fallback (needs 36 defend).
+assert.equal(sceneWin(9030400, { phy: 16 }, [false, false, false]).won, true);
+assert.equal(sceneWin(9030400, { phy: 12 }, [true, true, true]).lost, true);
+assert.equal(sceneWin(9030600, { phy: 30 }, [false, false, false], [202]).won, true);
+assert.equal(sceneWin(9030800, { phy: 30 }, [false, false, false]).lost, true);
+assert.equal(sceneWin(9030800, { phy: 36 }, [false, false, false]).won, true);
 
 // Real entry routes (P1-1/P1-2/P2-10): deterministic walks through the actual merged event graph.
 function walkRoute(startId, { year = 45, attrs = {}, markers = [], choices = {}, stopAt = [], maxSteps = 240 } = {}) {
@@ -395,15 +417,18 @@ function assertSequence(visited, expected, label) {
   }
 }
 
+const defendRounds = (roundIds) => Object.fromEntries(roundIds.map((id) => [id, false]));
+
 // 1) Full 1050203 -> 1210058 -> 1210060 -> 1210062 -> 1210180 -> 1210181 -> 1210184 ->
 //    1210200 -> 1210201 -> 9030600 -> win -> 9023014 -> 1210205 -> 9023010 -> 9023013 ->
-//    1210206, with 202/246 markers, 9961 granted and 229 cleared.
+//    1210206, with realistic raid-entry attrs (phy 30, within measured 28-39 entrant range),
+//    202/246 markers, 9961 granted and 229 cleared.
 {
   const { session, visited } = walkRoute(1050203, {
     year: 30,
-    attrs: { phy: 40, str: 15, mag: 18, wit: 20, fam: 5, agi: 8, charm: 6 },
+    attrs: { phy: 30, str: 10, mag: 18, wit: 25, fam: 2, agi: 8, charm: 4 },
     markers: [227, 228],
-    choices: { 1210058: true, 1210060: true },
+    choices: { 1210058: true, 1210060: true, ...defendRounds([9030602, 9030603, 9030604]) },
     stopAt: [1210206],
   });
   assertSequence(visited, [1050203, 1210058, 1210060, 1210062, 1210180, 1210181, 1210184, 1210200, 1210201, 9030600, 9023014, 1210205, 9023010, 9023013, 1210206], 'full 202 raid route');
@@ -416,63 +441,214 @@ function assertSequence(visited, expected, label) {
 }
 
 // 2) Non-202 fallback raid: 1210201 -> 9030800 -> win -> 9023014 -> 1210205 -> 9023010 ->
-//    9023013 -> 1210206, also clearing 229 and granting 9961.
+//    9023013 -> 1210206, also clearing 229 and granting 9961. phy 36 is the fallback defend line.
 {
   const { session, visited } = walkRoute(1210201, {
     year: 45,
-    attrs: { phy: 50 },
+    attrs: { phy: 36, str: 6 },
     markers: [229],
+    choices: defendRounds([9030802, 9030803, 9030804]),
     stopAt: [1210206],
   });
   assertSequence(visited, [1210201, 9030800, 9023014, 1210205, 9023010, 9023013, 1210206], '9030800 raid route');
   assert.ok(!session.hasTalent(202));
   assert.ok(session.hasTalent(9961));
   assert.ok(!session.hasTalent(229));
+  assert.ok(session.hasTalent(9114));
 }
 
 // 3) 1210194 -> 9030400 -> 1210195 -> 1210196 branch to 1210197 (9960 -> 9023012) and
 //    1210198 (205 -> 9023011), both back to 1210206 with 9961 granted and 229 cleared.
+//    phy 16 is the measured median at 9030400: wins by defending (defend threshold 16).
 for (const [choice, outcome, marker] of [[false, 9023012, 9960], [true, 9023011, 205]]) {
   const { session, visited } = walkRoute(1210194, {
     year: 45,
-    attrs: { phy: 40 },
+    attrs: { phy: 16 },
     markers: [202, 229],
-    choices: { 1210196: choice },
+    choices: { 1210196: choice, ...defendRounds([9030402, 9030403, 9030404]) },
     stopAt: [1210206],
   });
   assertSequence(visited, [1210194, 9030400, 1210195, 1210196, marker >= 9960 ? 1210197 : 1210198, 1210205, 9023010, outcome, 1210206], `1210194 route choice=${choice}`);
   assert.ok(session.hasTalent(marker), `route must grant ${marker}`);
   assert.ok(session.hasTalent(9961));
   assert.ok(!session.hasTalent(229));
+  assert.ok(session.hasTalent(9114));
 }
 
-// 4) Real 罗本岛 entry/hub weights: 1000928 -> 1000929/1000932 -> 9030200 on most seeds.
+// 3b) Realistic losing tree run: phy 12 (< defend 16 and < attack 24) loses 9030400,
+//     gets 9115 + 203 and skips 1210195 entirely.
+{
+  const { session, visited } = walkRoute(1210194, {
+    year: 45,
+    attrs: { phy: 12 },
+    markers: [202, 229],
+    choices: { 9030402: true, 9030403: true, 9030404: true },
+    stopAt: [1210206],
+  });
+  assertSequence(visited, [1210194, 9030400, 1210187, 1210206], '9030400 realistic losing route');
+  assert.ok(!visited.includes(1210195), 'losing the first tree battle must not enter the victory branch 1210195');
+  assert.ok(session.hasTalent(9115) && session.hasTalent(203));
+  assert.ok(!session.hasTalent(9114));
+}
+
+// 4) Real 罗本岛 hub weights + full arc (round-3 P1-3): every seed leaves the hub through
+//    9030200 (or the 1000938 exit), never produces an error pseudo-event and always visits 1000991.
 {
   let hits = 0;
   const TRIALS = 300;
+  let exitHits = 0;
   for (let seed = 1; seed <= TRIALS; seed++) {
     const s = new Session(world, {}, seed * 7919 + 31);
     s.year = 51;
-    Object.assign(s.attrs, { str: 10, wit: 12, mag: 10, fam: 3, phy: 20, lick: -500, agi: 10, charm: 5 });
+    Object.assign(s.attrs, { str: 10, wit: 12, mag: 10, fam: 3, phy: 22, lick: -500, agi: 10, charm: 5 });
     assert.ok(s.enter(world.get(1000928), 0));
-    const ids = [];
-    for (let steps = 0; steps < 80 && !s.finished; steps++) {
+    let sawScene = false;
+    let sawExit = false;
+    let sawEscape = false;
+    let sawAfter = false;
+    for (let steps = 0; steps < 120 && !s.finished; steps++) {
       const id = Number(s.current.id);
-      ids.push(id);
-      if (id === 9030200 || id === 1000991 || id === 1000997) break;
-      if (s.current.hasChoice) s.choose(id === 1000931 ? false : true);
-      else if (!s.proceed()) break;
+      assert.ok(!String(s.current.content || '').startsWith('事件目标不可用'), `hub seed ${seed} produced an error pseudo-event at ${id}`);
+      if (id === 9030200) sawScene = true;
+      if (id === 1000938) sawExit = true;
+      if (id === 1000991) sawEscape = true;
+      if (id === 1000997) { sawAfter = true; break; }
+      if (s.current.hasChoice) {
+        let yes = true;
+        if (id === 1000931) yes = seed % 2 === 0;
+        else if (id === 9030202 || id === 9030203 || id === 9030204) yes = false; // defend str>=10 wins
+        assert.ok(s.choose(yes), `hub choose failed at ${id}`);
+      } else if (!s.proceed()) break;
     }
-    if (ids.includes(9030200)) hits += 1;
+    assert.ok(sawEscape, `hub seed ${seed} must visit 1000991 escape epilogue`);
+    assert.ok(sawAfter, `hub seed ${seed} must continue to 1000997`);
+    assert.ok(sawScene || sawExit, `hub seed ${seed} must leave through 9030200 or 1000938`);
+    if (sawScene) hits += 1;
+    if (sawExit) exitHits += 1;
   }
   const rate = hits / TRIALS;
   assert.ok(rate >= 0.6, `1000928 hub must route to 9030200 reasonably often (got ${(rate * 100).toFixed(1)}%)`);
   assert.ok(rate <= 0.95, `1000938 exit must still be reachable from the 1000928 hub (got ${(rate * 100).toFixed(1)}%)`);
-  // Deterministic walk from the real hub: 1000928 -> 1000932 -> 9030200 with rng 0.5.
-  const { visited } = walkRoute(1000928, { year: 51, mid: 0, attrs: { lick: -500 } });
-  assert.ok(visited.includes(1000932) && visited.includes(9030200), `deterministic 1000928 walk must hit 9030200: ${visited.join(',')}`);
+  assert.ok(exitHits > 0, '1000938 escape exit must still be reachable');
+  // Deterministic walk from the real hub: 1000928 -> 1000932 -> 9030200 -> post-scene 1000939 -> 1000938/1000991.
+  const { session, visited } = walkRoute(1000928, {
+    year: 51,
+    attrs: { lick: -500, phy: 22, str: 6 },
+    choices: { ...defendRounds([9030202, 9030203, 9030204]) },
+    stopAt: [1000997],
+  });
+  assertSequence(visited, [1000928, 1000932, 9030200], 'deterministic 1000928 walk');
+  assert.ok(visited.includes(1000939), 'deterministic 1000928 walk must pass post-scene node 1000939');
+  assert.ok(visited.includes(1000991), 'deterministic 1000928 walk must reach 1000991');
+  assert.ok(session.hasTalent(9113), 'phy 22 / str 6 prisoner loses 9030200 (attack 26, defend str 10)');
   // 1000927 (the pre-hub preparation node) jumps into the hub.
   assert.equal(world.get(1000927).jump, '1000928');
 }
 
-console.log('PASS magic combat: academy (phy 12/wit 16), 4 three-round scenes (prison phy 15/str 10; world-tree 28/20; 火炼石 40/34; fallback 46/38), score markers, win/lose/retreat settlement, mid-fight restore, real entry routes (1050203->202->9030600->1210206, 9030800 fallback, 1210194->9030400), hub weights (1000928->9030200)');
+// 5) Full 罗本岛 arc from the real 1000900 entry: no error pseudo-event, 1000991/1000997 always reached.
+for (const [label, attrs, expectWinMarker] of [
+  ['win', { phy: 26, str: 10, lick: -500 }, 9112],
+  ['lose', { phy: 20, str: 4, lick: -500 }, 9113],
+]) {
+  let sawScene = 0;
+  let sawHelp = 0;
+  let sawError = 0;
+  for (let seed = 1; seed <= 80; seed++) {
+    const s = new Session(world, {}, seed * 104729 + 7);
+    s.year = 50;
+    Object.assign(s.attrs, attrs);
+    assert.ok(s.enter(world.get(1000900), 0));
+    for (let steps = 0; steps < 160 && !s.finished; steps++) {
+      const id = Number(s.current.id);
+      if (String(s.current.content || '').startsWith('事件目标不可用')) sawError += 1;
+      if (id === 9030200) sawScene += 1;
+      if (id === 1000932) sawHelp += 1;
+      if (id === 1000997) break;
+      if (s.current.hasChoice) {
+        let yes = true;
+        if (id === 1000903) yes = false; // 不跟 -> 1000905 -> 1000906 -> 1000907
+        else if (id === 1000907) yes = true; // 拒绝 -> 1000926 -> report -> 1000927 -> 1000928
+        else if (id === 1000931) yes = seed % 2 === 1; // alternate 不帮 / 帮他
+        else if (id === 9030202 || id === 9030203 || id === 9030204) yes = label === 'lose'; // lose uses attack
+        assert.ok(s.choose(yes), `arc ${label} choose failed at ${id}`);
+      } else if (!s.proceed()) break;
+    }
+    const ids = s.history.map((h) => Number(h.id));
+    assert.equal(sawError, 0, `arc ${label} seed ${seed} produced error pseudo-events`);
+    assert.ok(ids.includes(1000928), `arc ${label} seed ${seed} must enter hub 1000928`);
+    assert.ok(ids.includes(1000991), `arc ${label} seed ${seed} must reach 1000991 escape epilogue`);
+    assert.ok(ids.includes(1000997), `arc ${label} seed ${seed} must reach 1000997`);
+    if (ids.includes(9030200)) assert.ok(s.hasTalent(expectWinMarker), `arc ${label} seed ${seed} scene outcome mismatch`);
+  }
+  assert.ok(sawScene >= 50, `arc ${label}: most seeds must enter 9030200 (got ${sawScene}/80)`);
+  assert.ok(sawHelp > 0, `arc ${label}: 帮他 -> 1000932 branch must be exercised`);
+}
+
+// 6) Fixed-seed natural birth->scene run (seed 7932, allocation wit+15/mag+5, no manual attrs):
+//    reaches 9030300-era tree first battle 9030400 at natural phy 16 (median) in decoy group 1210182,
+//    wins it by defending, and also enters prison 9030200 at phy 25/str 5 -> realistic lose (9113).
+{
+  const s = new Session(world, {}, 7932);
+  Object.assign(s.attrs, { wit: 15, mag: 5 });
+  const actionWins = (actionId) => {
+    const a = world.get(actionId);
+    if (!a || !a.jump) return false;
+    for (const t of a.jump.split(',')) {
+      const o = world.get(Number(t));
+      if (!o) continue;
+      let isWin = true; let ok = true; let hasGate = false;
+      for (const k of ['str', 'wit', 'mag', 'fam', 'phy', 'lick', 'agi', 'charm']) {
+        const isv = o.isForByKey(k); const lessv = o.lessForByKey(k);
+        if (isv > -100000) { hasGate = true; if (!((s.attrs[k] || 0) >= isv)) ok = false; }
+        if (lessv < 100000) { hasGate = true; isWin = false; if (!((s.attrs[k] || 0) < lessv)) ok = false; }
+      }
+      if (hasGate && isWin && ok) return true;
+    }
+    return false;
+  };
+  const optId = (raw) => Number(String(raw || '').slice(String(raw || '').lastIndexOf('-') + 1)) || 0;
+  assert.ok(s.start(rootId));
+  let treePhy = null;
+  for (let steps = 0; !s.finished && steps < 4000; steps++) {
+    const e = s.current;
+    const id = Number(e.id);
+    if (id === 9030400) treePhy = s.attrs.phy;
+    if (s.finished) break;
+    if (e.hasChoice) {
+      let yes = true;
+      if (id >= 1100103 && id <= 1100106) yes = false; // accept first career offer (mage -> 9901)
+      else if (id === 1100107) yes = true; // decline priest offer -> back to 1100102
+      else if (id === 9020300) yes = true; // transfer to 9903 at age 38
+      else if (id === 9020400) yes = false;
+      else if (id === 1000903) yes = false;
+      else if (id === 1000907) yes = true;
+      else if (id === 1000931) yes = false; // 帮他 -> 1000932 -> 9030200
+      else if (id === 1210058 || id === 1210060) yes = true;
+      else if (id === 1210186 || id === 1210199) yes = false;
+      else if (id === 1210188) yes = !s.hasTalent(202);
+      else if (id === 1210196) yes = true;
+      else if (id === 9022000 || id === 9022010 || id === 9022020 || id === 9022030 || id === 9022040) yes = true;
+      else {
+        const yA = world.get(optId(e.yes)); const nA = world.get(optId(e.no));
+        const isAction = (a) => a && a.jump && a.jump.split(',').length === 8;
+        if (isAction(yA) || isAction(nA)) {
+          if (isAction(nA) && actionWins(optId(e.no))) yes = false;
+          else if (isAction(yA) && actionWins(optId(e.yes))) yes = true;
+          else yes = false;
+        } else if (yA && (yA.type === 1 || yA.type === 2) && !(nA && (nA.type === 1 || nA.type === 2))) yes = false;
+      }
+      assert.ok(s.choose(yes), `fixed-seed run choose failed at ${id}`);
+    } else if (!s.proceed() && !s.finished) break;
+  }
+  const ids = s.history.map((h) => Number(h.id));
+  assert.equal(treePhy, 16, 'fixed-seed natural run must reach 9030400 with realistic phy 16');
+  assert.ok(ids.includes(1210182), 'phy 16 must be sorted into decoy group 1210182');
+  assert.ok(ids.includes(9030400) && ids.includes(1210195), 'fixed-seed natural run must win 9030400 via defend and reach 1210195');
+  assert.ok(ids.includes(9030200) && ids.includes(1000991), 'fixed-seed natural run must enter 9030200 and reach 1000991');
+  assert.ok(s.hasTalent(9112) || s.hasTalent(9113), 'prison scene must resolve naturally');
+  assert.ok(!s.history.some((h) => String(h.content || '').startsWith('事件目标不可用')), 'fixed-seed run must not produce error pseudo-events');
+  assert.equal(s.year, 330);
+  assert.equal(s.finished, true);
+}
+
+console.log('PASS magic combat: academy (phy 12/wit 16), 4 three-round scenes (prison phy 26/str 10; world-tree 24/16; 火炼石 38/30; fallback 44/36), score markers, win/lose/retreat settlement, mid-fight restore, realistic entry routes (1050203->202->9030600->1210206, 9030800 fallback, 1210194->9030400), hub weights + full prison arc without error pseudo-events (1000928->9030200->1000939->1000991), fixed-seed natural birth->scene run');

@@ -383,14 +383,21 @@ for (const [marker, seed, attrs, trial, finale] of [
   const life = new Session(world, {}, seed);
   Object.assign(life.attrs, attrs);
   assert.ok(life.start(rootId));
-  for (let steps = 0; !life.finished && steps < 1000; steps++) {
+  for (let steps = 0; !life.finished && steps < 1500; steps++) {
     if (!life.current.hasChoice) {
       life.proceed();
       continue;
     }
     const id = currentId(life);
     let chooseYes = true;
-    if (careerOffers.has(id)) chooseYes = marker === 9902 && id !== 1100107;
+    if (id === 1100100) chooseYes = true; // enter career assessment (round-3 choice node)
+    else if (careerOffers.has(id)) {
+      // 9901/9903/9904/9905 accept the warrior/mage offer they need; 9902 declines other
+      // offers and accepts the newly reachable 1100107 priest offer.
+      if (marker === 9901) chooseYes = id === 1100103 || id === 1100107;
+      else if (marker === 9902) chooseYes = id !== 1100107;
+      else chooseYes = id !== 1100103;
+    }
     if (id === 9020300) chooseYes = marker === 9903;
     if (id === 9020400) chooseYes = marker !== 9905;
     // 罗本岛地牢：避开“跟着白洛竹下第四层→被推下深渊”的早亡支线，
@@ -401,12 +408,170 @@ for (const [marker, seed, attrs, trial, finale] of [
   }
   const visited = new Set(life.history.map(({ id }) => Number(id)));
   assert.ok([9011200, 9011210, 9011220, 9011230].some((id) => visited.has(id)));
-  for (const id of [trial, finale, 1050040, 9011112, 9011121]) {
+  for (const id of [trial, 1050040, 9011112, 9011121]) {
     assert.ok(visited.has(id), `discipline ${marker} missed scene ${id}`);
   }
+  // With the raised 329 threshold (phy>=160) a seeded life may legitimately take the
+  // 9022091 -> 9022092 pay-cost fallback instead of the finale; either path records 9954.
+  assert.ok(visited.has(finale) || visited.has(9022091), `discipline ${marker} must resolve the 329 gate via ${finale} or fallback 9022091`);
+  assert.ok(life.hasTalent(9954), `discipline ${marker} must record 9954`);
   assert.ok(life.hasTalent(marker));
   assert.equal(life.year, 330);
   assert.equal(life.finished, true);
+}
+
+// Round-3 helpers: play a natural life from the real birth root with a smart default policy
+// (attack/defend whichever wins the scene, avoid immediate-death choices, pay trial costs).
+const optionIdOf = (raw) => {
+  const t = String(raw || '');
+  const i = t.lastIndexOf('-');
+  return i >= 0 ? Number(t.slice(i + 1)) : 0;
+};
+const actionWinsFor = (session, actionId) => {
+  const action = world.get(actionId);
+  if (!action || !action.jump) return false;
+  for (const part of action.jump.split(',')) {
+    const outcome = world.get(Number(part));
+    if (!outcome) continue;
+    let isWin = true; let ok = true; let hasGate = false;
+    for (const key of ['str', 'wit', 'mag', 'fam', 'phy', 'lick', 'agi', 'charm']) {
+      const isv = outcome.isForByKey(key); const lessv = outcome.lessForByKey(key);
+      if (isv > -100000) { hasGate = true; if (!((session.attrs[key] || 0) >= isv)) ok = false; }
+      if (lessv < 100000) { hasGate = true; isWin = false; if (!((session.attrs[key] || 0) < lessv)) ok = false; }
+    }
+    if (hasGate && isWin && ok) return true;
+  }
+  return false;
+};
+function naturalChoice(session, overrides) {
+  const id = currentId(session);
+  if (Object.prototype.hasOwnProperty.call(overrides, id)) {
+    const rule = overrides[id];
+    return typeof rule === 'function' ? rule(session) : rule;
+  }
+  const e = session.current;
+  if (!e.hasChoice) return true;
+  const yId = optionIdOf(e.yes); const nId = optionIdOf(e.no);
+  const yRec = world.get(yId); const nRec = world.get(nId);
+  const isAction = (r) => r && r.jump && r.jump.split(',').length === 8;
+  if (isAction(yRec) || isAction(nRec)) {
+    if (isAction(nRec) && actionWinsFor(session, nId)) return false;
+    if (isAction(yRec) && actionWinsFor(session, yId)) return true;
+    return false;
+  }
+  const dead = (r, tid) => r && (r.type === 1 || r.type === 2 || tid === 9020009);
+  if (dead(yRec, yId) && !dead(nRec, nId)) return false;
+  return true;
+}
+function playNaturalLife({ seed, allocation = {}, overrides = {}, maxSteps = 6000 }) {
+  const session = new Session(world, {}, seed);
+  Object.assign(session.attrs, allocation);
+  assert.ok(session.start(rootId));
+  for (let steps = 0; !session.finished && steps < maxSteps; steps++) {
+    if (session.current.hasChoice) assert.ok(session.choose(naturalChoice(session, overrides)), `natural choose failed at ${currentId(session)}`);
+    else if (!session.proceed() && !session.finished) break;
+  }
+  return session;
+}
+
+// Round-3 P1-1: 教会神术 9902 is naturally reachable from a real birth->age-15 run.
+// Allocating the 20 starting points as wit+10/mag+10 meets wit>=10 & mag>=8; the lowered
+// charm>=1 gate is reachable from natural childhood charm (0-4). No manual attr cheats.
+{
+  assert.equal(world.get(1100107).isForByKey('wit'), 10, '1100107 must keep wit>=10');
+  assert.equal(world.get(1100107).isForByKey('mag'), 8, '1100107 must keep mag>=8');
+  assert.equal(world.get(1100107).isForByKey('charm'), 1, '1100107 charm gate must be reachable (charm>=1)');
+  let offered = 0;
+  let converted = 0;
+  let trial = 0;
+  let finale = 0;
+  let finished330 = 0;
+  const SEEDS = 200;
+  for (let i = 1; i <= SEEDS; i++) {
+    let sawOffer = false;
+    const life = playNaturalLife({
+      seed: i * 7919 + 13,
+      allocation: { wit: 10, mag: 10 },
+      overrides: {
+        1100100: () => true,
+        1100103: () => true,
+        1100104: () => true,
+        1100105: () => true,
+        1100106: () => true,
+        1100107: () => { sawOffer = true; return false; }, // 去教区见习-1100114
+        9020300: () => false,
+        1000903: () => false,
+        1000907: () => true,
+        1210058: () => true,
+        1210060: () => true,
+        1210186: () => false,
+        1210199: () => false,
+        1210188: (s) => !s.hasTalent(202),
+        1210196: () => true,
+        9022000: () => true, 9022010: () => true, 9022020: () => true, 9022030: () => true, 9022040: () => true,
+      },
+    });
+    const visited = new Set(life.history.map(({ id }) => Number(id)));
+    if (sawOffer) offered += 1;
+    if (life.hasTalent(9902)) converted += 1;
+    if (visited.has(9020208)) trial += 1;
+    if (visited.has(9020209)) finale += 1;
+    if (life.finished && life.year === 330) finished330 += 1;
+  }
+  assert.ok(offered >= 80, `natural birth->15 runs must offer 1100107 (got ${offered}/${SEEDS})`);
+  assert.ok(converted >= 80, `natural runs must reach 9902 via 1100114 (got ${converted}/${SEEDS})`);
+  assert.ok(trial >= 80, `natural 9902 runs must reach 110 trial 9020208 (got ${trial}/${SEEDS})`);
+  assert.ok(finale >= 60, `natural 9902 runs must reach 329 finale 9020209 (got ${finale}/${SEEDS})`);
+  assert.ok(finished330 >= 100, `natural 9902-capable runs must still reach 330 (got ${finished330}/${SEEDS})`);
+}
+
+// Round-3 P1-2: real "no school" exit at 1100100 -> 1100143 -> 1100142, no 9901-9905,
+// then the generic 9956 breakthrough path carries the whole life to 330.
+{
+  assert.equal(world.get(1100100).yes, '去职业鉴定所-1100101', '1100100 must offer career assessment');
+  assert.equal(world.get(1100100).no, '不参加鉴定，去学院旁听-1100143', '1100100 must offer a no-school exit');
+  assert.equal(world.get(1100100).jump, '', '1100100 choice node must not auto-jump');
+  const noSchool = world.get(1100143);
+  assert.ok(noSchool, 'missing no-school event 1100143');
+  assert.equal(String(noSchool.pid), '1100100');
+  assert.equal(noSchool.jump, '1100142', 'no-school event must enter the college pool without a discipline marker');
+  assert.equal(noSchool._isTalentId || 0, 0, 'no-school event must not grant a discipline marker');
+  let sawGenericSuccess = 0;
+  let sawGenericPay = 0;
+  for (const baseSeed of [1, 2, 3, 4, 5, 6]) {
+    const life = playNaturalLife({
+      seed: baseSeed * 7919 + 13,
+      allocation: { wit: 10, mag: 10 },
+      overrides: {
+        1100100: () => false, // 不参加鉴定，去学院旁听-1100143
+        9020300: () => false,
+        1000903: () => false,
+        1000907: () => true,
+        1000931: () => true,
+        1210058: () => true,
+        1210060: () => true,
+        1210186: () => false,
+        1210199: () => false,
+        1210188: (s) => !s.hasTalent(202),
+        1210196: () => true,
+        9022000: () => true, 9022010: () => true, 9022020: () => true, 9022030: () => true, 9022040: () => true,
+      },
+    });
+    const visited = new Set(life.history.map(({ id }) => Number(id)));
+    assert.ok(visited.has(1100143) && visited.has(1100142), `no-school seed ${baseSeed} must enter 1100143 -> 1100142`);
+    for (const marker of [9901, 9902, 9903, 9904, 9905]) assert.ok(!life.hasTalent(marker), `no-school life must not gain discipline marker ${marker}`);
+    for (const id of [9022000, 9022010, 9022020, 9022030, 9022058, 9020010, 9023200, 9011090]) {
+      assert.ok(visited.has(id), `generic no-school life (seed ${baseSeed}) missed ${id}`);
+    }
+    assert.ok(!visited.has(9020105) && !visited.has(9020106) && !visited.has(9020107), 'no-school life must not enter discipline trials');
+    for (const marker of [9950, 9951, 9952, 9953, 9954, 9956]) assert.ok(life.hasTalent(marker), `generic no-school life missed marker ${marker}`);
+    if (visited.has(9022001)) sawGenericSuccess += 1;
+    if (visited.has(9022068)) sawGenericPay += 1;
+    assert.equal(life.finished, true);
+    assert.equal(life.year, 330, `no-school generic life must end at 330 (got ${life.year})`);
+    assert.equal(life.reason, '寿终');
+  }
+  assert.ok(sawGenericSuccess > 0 && sawGenericPay > 0, 'generic 70 trial must exercise both pass and pay branches across seeds');
 }
 
 function checkpoint(id, year, profession, markers = []) {
@@ -667,6 +832,92 @@ assert.equal(retiree.finished, true);
   assert.equal(patches.get(1000976).phy, 5, '1000976 altar blessing must grant phy +5 (not +10)');
   assert.equal(world.get(1000976).deltaByKey('phy'), 5);
 }
+
+// Round-3 P2: outlier siblings, typo, settlement wording, pid, latent self-delete, 1303719.
+{
+  const patches = new Map(bellfallOverlay.patch.map((p) => [p.id, p.set || {}]));
+  const adds = new Map(bellfallOverlay.add.map((a) => [a.id, a]));
+  const F = ctx.window.IsekaiCore.F;
+  for (const id of [1804365, 1804465, 1804565, 1804665, 1804765, 1804865,
+    1804165, 1804265, 1803165, 1802865, 1802965, 1803065, 1803965, 1804065]) {
+    assert.equal(patches.get(id)?.mag, -5, `${id} mag loss must be capped to -5 like 1804965`);
+    assert.equal(world.get(id).deltaByKey('mag'), -5, `${id} merged mag delta must be -5`);
+    assert.ok(world.get(id).content.includes('体质-5'), `${id} text must say 体质-5`);
+    assert.ok(!/体质-\d{2}/.test(world.get(id).content), `${id} text must not keep a two-digit 体质 loss`);
+  }
+  assert.equal(patches.get(1210043).fam, -10, '1210043 (w999999 mage ice-book branch) fam -15 -> -10 only');
+  assert.equal(world.get(1210043).deltaByKey('fam'), -10);
+  assert.equal(world.get(1210043).weight, 999999, '1210043 must keep its w999999 routing weight');
+  assert.equal(world.get(1210043).isForByKey('fam'), 70, '1210043 must keep its fam>=70 purchase gate');
+  assert.equal(patches.get(1302216).fam, -10, '1302216 set meal fam -18 -> -10');
+  assert.equal(world.get(1302216).deltaByKey('fam'), -10);
+  assert.ok(world.get(1302216).content.includes('家境-10') && !world.get(1302216).content.includes('家境-18'));
+  assert.equal(patches.get(1220135).wit, -5, '1220135 blacksmith hit wit -10 -> -5');
+  assert.equal(world.get(1220135).deltaByKey('wit'), -5);
+  assert.ok(world.get(1220135).content.includes('智慧-5') && !world.get(1220135).content.includes('智慧-10'));
+  assert.equal(patches.get(1260366).mag, -5, '1260366 signpost mag -10 -> -5');
+  assert.equal(world.get(1260366).deltaByKey('mag'), -5);
+  // Typo
+  assert.ok(world.get(1210196).content.includes('你的心智被寒冬腐蚀'), '1210196 must fix 你的心智被');
+  assert.ok(!world.get(1210196).content.includes('你被的心智被'), '1210196 must not keep the duplicated 被 typo');
+  // Scene-appropriate settlement wording + reward consistency
+  for (const id of [9030268, 9030468, 9030668, 9030868]) {
+    const text = world.get(id).content;
+    assert.ok(!text.includes('裁判') && !text.includes('观众'), `non-academy router ${id} must not reuse tournament wording`);
+  }
+  for (const id of [9030269, 9030270, 9030271, 9030272, 9030469, 9030470, 9030471, 9030472,
+    9030669, 9030670, 9030671, 9030672, 9030869, 9030870, 9030871, 9030872]) {
+    assert.ok(!world.get(id).content.includes('这场比试'), `scene settlement ${id} must not reuse tournament wording`);
+  }
+  for (const id of [9030671, 9030672, 9030871, 9030872]) {
+    assert.equal(world.get(id).deltaByKey('phy'), 2, `${id} raid win must grant phy+2`);
+    assert.equal(world.get(id).deltaByKey('charm'), 2, `${id} raid win must grant charm+2`);
+  }
+  // 1220192 is a child of 1220190 (yes -> 1220192, no -> 1220191)
+  assert.equal(String(world.get(1220192).pid), '1220190', '1220192 pid must match its parent 1220190');
+  // Latent 9103 self-delete on unreachable 4th-score academy outcomes
+  for (const id of [9030008, 9030016, 9030027, 9030035, 9030046, 9030054]) {
+    const rec = world.get(id);
+    assert.equal(rec.talentId, 9103, `${id} must keep its 9103 score gate`);
+    assert.equal(rec.deltalent, 0, `${id} must not self-delete 9103`);
+    assert.equal(Number(rec.row[F.istalent_id] || 0), 0, `${id} must not re-grant 9103`);
+    assert.equal(Number(adds.get(id).deltalent || 0), 0);
+    assert.equal(Number(adds.get(id).istalent_id || 0), 0);
+  }
+  // 1303719 profession coverage: profession 0..6 all resolve to a real branch (no dead-end fallback)
+  assert.equal(world.get(1303719).jump, '1303720,1303721,1303722,1303723,1303724,1303760,1303761');
+  assert.equal(Number(patches.get(1303724).weight), 10, '1303724 (profession 5) must be enabled');
+  assert.equal(world.get(1303724).weight, 10);
+  assert.equal(Number(adds.get(1303760).isprofession), 6, '1303760 must cover profession 6');
+  assert.ok(adds.has(1303761), '1303761 fallback branch must exist');
+  for (const [profession, expect] of [[0, 1303761], [1, 1303720], [2, 1303721], [5, 1303724], [6, 1303760]]) {
+    const s = new Session(world, {}, 3);
+    s.year = 30;
+    s.profession = profession;
+    s.rng = () => 0;
+    assert.ok(s.enter(world.get(1303719), 0));
+    assert.ok(s.proceed());
+    assert.equal(currentId(s), expect, `1303719 with profession ${profession} must resolve to ${expect}`);
+    assert.ok(!String(s.current.content).startsWith('事件目标不可用'));
+  }
+}
+
+// Round-3 marker closure: route/gate markers have both a grant and a read in the merged world;
+// 9950-9952 remain record-only markers (granted, never read as a gate).
+{
+  const F = ctx.window.IsekaiCore.F;
+  const all = [...world.events.values()];
+  const granted = new Set(all.map((e) => Number(e.row[F.istalent_id] || 0)).filter((n) => n > 0));
+  const read = new Set(all.map((e) => Number(e.row[F.talent_id] || 0)).filter((n) => n > 0));
+  for (const marker of [202, 203, 204, 205, 229, 248, 9953, 9954, 9955, 9956, 9960, 9968]) {
+    assert.ok(granted.has(marker), `marker ${marker} must be granted by at least one event`);
+    assert.ok(read.has(marker), `marker ${marker} must be read by at least one event`);
+  }
+  for (const marker of [9950, 9951, 9952]) {
+    assert.ok(granted.has(marker), `record marker ${marker} must be granted`);
+    assert.ok(!read.has(marker), `record marker ${marker} must stay record-only`);
+  }
+}
 // Long-line milestone outcomes and line arcs grant modest role-relevant growth.
 const growthAttrs = ['str', 'wit', 'mag', 'fam', 'phy', 'agi', 'charm'];
 const hasGrowth = (e) => growthAttrs.some((k) => Number(e[k]) > 0);
@@ -829,10 +1080,15 @@ for (const [marker, attrKey, threshold, successId] of discipline110) {
 }
 assert.ok(disciplineEvents.get(9020007).jump.endsWith(',9022084'), 'discipline 110 hub 9020007 must include fallback 9022084');
 
-// Discipline 180 / 250 / 329 gates: lower phy thresholds than generic, still gated + cost.
+// Discipline 180 / 250 / 329 gates (round-3 P1-5): phy thresholds raised to 80/115/160 so
+// they bind at measured natural phy (180: 60-109 med 83; 250: 89-144 med 122; 328: 119-196 med 168),
+// while still staying below the generic 100/140 route and keeping pay/retire fallbacks.
+assert.ok(disciplineEvents.get(9022005).content.includes('修为≥80'), '9022005 must state discipline 180 gate 修为≥80');
+assert.ok(disciplineEvents.get(9022006).content.includes('修为≥115'), '9022006 must state discipline 250 gate 修为≥115');
+assert.ok(disciplineEvents.get(9020006).content.includes('修为≥160'), '9020006 must state discipline 329 gate 修为≥160');
 for (const [hubId, year, markers, threshold, successId, fallbackId, payId, jumpId, cost, followId, rewardMag] of [
-  [9022005, 180, [9901, 9906, 9950, 9951, 9955], 55, 9022085, 9022086, 9022087, 9020011, { phy: -5, mag: -4, str: -2 }, 9952, 1],
-  [9022006, 250, [9901, 9906, 9950, 9951, 9952, 9955], 85, 9022088, 9022089, 9022090, 9020014, { phy: -6, mag: -5, fam: -3 }, 9953, 1],
+  [9022005, 180, [9901, 9906, 9950, 9951, 9955], 80, 9022085, 9022086, 9022087, 9020011, { phy: -5, mag: -4, str: -2 }, 9952, 1],
+  [9022006, 250, [9901, 9906, 9950, 9951, 9952, 9955], 115, 9022088, 9022089, 9022090, 9020014, { phy: -6, mag: -5, fam: -3 }, 9953, 1],
 ]) {
   const hub = disciplineEvents.get(hubId);
   const success = disciplineEvents.get(successId);
@@ -873,37 +1129,37 @@ for (const [hubId, year, markers, threshold, successId, fallbackId, payId, jumpI
   assert.ok(ok.proceed());
   assert.equal(currentId(ok), jumpId);
 }
-// Discipline 329 finales: phy>=125, fallback 9022091 -> pay 9022092 or retire.
+// Discipline 329 finales: phy>=160, fallback 9022091 -> pay 9022092 or retire.
 for (const finaleId of [9020107, 9020209, 9020307, 9020409, 9020509]) {
   const finale = disciplineEvents.get(finaleId);
-  assert.equal(finale.isphy, 125, `discipline finale ${finaleId} must require phy>=125`);
+  assert.equal(finale.isphy, 160, `discipline finale ${finaleId} must require phy>=160`);
   assert.equal(finale.weight, 999999);
   assert.equal(finale.jump, '9020010');
 }
 assert.ok(disciplineEvents.get(9020006).jump.endsWith(',9022091'), 'discipline 328 hub 9020006 must include fallback 9022091');
 {
   const markers = [9901, 9906, 9950, 9951, 9952, 9953, 9955];
-  const low = checkpointAttrs(9020006, 328, 0, markers, { phy: 124, mag: 10 });
+  const low = checkpointAttrs(9020006, 328, 0, markers, { phy: 159, mag: 10 });
   assert.ok(!low.current.hasChoice);
   assert.ok(low.proceed());
-  assert.equal(currentId(low), 9022091, 'discipline 328 below phy 125 must hit fallback 9022091');
+  assert.equal(currentId(low), 9022091, 'discipline 328 below phy 160 must hit fallback 9022091');
   assert.ok(!low.hasTalent(9954));
   assert.ok(low.choose(false));
   assert.equal(currentId(low), 9020009);
-  const paid = checkpointAttrs(9020006, 328, 0, markers, { phy: 124, mag: 10 });
+  const paid = checkpointAttrs(9020006, 328, 0, markers, { phy: 159, mag: 10 });
   assert.ok(paid.proceed());
   assert.equal(currentId(paid), 9022091);
   assert.ok(paid.choose(true));
   assert.equal(currentId(paid), 9022092);
-  assert.equal(paid.attrs.phy, 116);
+  assert.equal(paid.attrs.phy, 151);
   assert.equal(paid.attrs.mag, 4);
   assert.ok(paid.proceed());
   assert.equal(currentId(paid), 9020010);
   assert.ok(paid.hasTalent(9954));
 
-  const ok = checkpointAttrs(9020006, 328, 0, markers, { phy: 125, mag: 10 });
+  const ok = checkpointAttrs(9020006, 328, 0, markers, { phy: 160, mag: 10 });
   assert.ok(ok.proceed());
-  assert.equal(currentId(ok), 9020107, 'discipline 328 at phy=125 must enter finale 9020107');
+  assert.equal(currentId(ok), 9020107, 'discipline 328 at phy=160 must enter finale 9020107');
   assert.ok(ok.proceed());
   assert.equal(currentId(ok), 9020010);
   assert.ok(ok.hasTalent(9954));
