@@ -100,7 +100,7 @@ def main():
           len(res_a['warnings']['xiuxian']['orphanPid']) == 101 and
           len(res_a['warnings']['xiuxian']['badJump']) == 2 and
           len(res_a['warnings']['xiuxian']['badChoice']) == 4 and
-          len(res_a['warnings']['magic']['emptyContent']) == 10)
+          len(res_a['warnings']['magic']['emptyContent']) == 7)
 
     # 3. Synthetic content world: overlay add + patch + remove + talents
     content = tmp_root / 'content'

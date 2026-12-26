@@ -351,4 +351,38 @@ function testLateDiscipline(marker, trial, finale) {
   assert.equal(session.year, 330);
 }
 
-console.log('PASS magic Bellfall: five discipline paths, three wizard side stories and six world arcs, eight childhood choices, 32 late paths and retirement');
+// Base-game text cleanup: central continent arrival/exit events now follow the
+// current canon (帝国 + 欧若拉教会, no independent angel polity or sky city),
+// and formerly blank playable events have readable text.
+const canonCentralIds = [1260001, 1260002, 1260003, 1260004, 1050221, 1050222, 1050223];
+for (const id of canonCentralIds) {
+  const event = world.get(id);
+  assert.ok(event, `missing central continent event ${id}`);
+  const content = String(event.content || '');
+  assert.ok(content.length > 0, `central continent event ${id} must keep readable text`);
+  for (const retired of ['中心大陆', '天空之城', '天使族']) {
+    assert.ok(!content.includes(retired), `central continent event ${id} still uses retired canon term ${retired}`);
+  }
+}
+for (const id of [1260001, 1050221]) {
+  const content = world.get(id).content;
+  assert.ok(content.includes('中央大陆') && content.includes('帝国') && content.includes('欧若拉教会'),
+    `central continent arrival ${id} must name 中央大陆, 帝国 and 欧若拉教会`);
+}
+assert.ok(!world.get(1050214).content.includes('维多利亚帝国'), 'east continent arrival must use 维多利亚王廷');
+assert.ok(world.get(1050214).content.includes('维多利亚王廷'));
+for (const event of world.events.values()) {
+  for (const retired of ['中心大陆', '天空之城', '天使族']) {
+    assert.ok(!String(event.content || '').includes(retired), `event ${event.id} still uses retired canon term ${retired}`);
+  }
+}
+for (const [id, jump] of [[1250033, '1070001'], [1260033, '1070001'], [1301599, '']]) {
+  const event = world.get(id);
+  assert.ok(String(event.content || '').trim().length > 0, `blank event ${id} must have readable text`);
+  assert.equal(event.jump, jump, `event ${id} must keep its original jump`);
+}
+for (const id of [1060545, 1060546, 1060547, 1060548]) {
+  assert.equal(world.get(id).weight, 0, `blank legacy event ${id} must be disabled with weight 0`);
+}
+
+console.log('PASS magic Bellfall: five discipline paths, three wizard side stories and six world arcs, eight childhood choices, 32 late paths, retirement and base canon cleanup');

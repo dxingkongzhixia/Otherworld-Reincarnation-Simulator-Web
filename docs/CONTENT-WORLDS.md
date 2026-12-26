@@ -64,7 +64,7 @@ content/
 overlay 应用顺序：`remove`（必须存在于当前事件）→ `add`（id 必须不存在）→ `patch`（目标必须存在；`set` 不能改 `id`）。多个 overlay 按 `overlays` 数组顺序依次应用；`world` 若填写必须与所属世界一致。
 - `add` 事件必须含 `id`、`pid`、非空 `content`；`id`/`pid` 为正整数 int32 字符串（新内容建议使用 `9,000,000+` 段，插件保留更高段），未知字段直接报错。
 - 允许字段为引擎 `FIELDS` 字段 + `id` + 原始兼容字段（`picture/islike/isdislike/tag/create_time/update_time`，不进入紧凑表）+ E2 通用字段 `effects/resourceEffects/gates/resourceGates`（仅事件含这些字段时紧凑行追加 45..48 列，历史事件仍 45 列字节不变；key 必须已在世界包声明，详见 `docs/ENGINE-ATTRIBUTES.md`）。
-- 构建会打印 lint 警告（不阻止构建）：`orphan_pid`、`bad_jump`、`bad_choice`、`empty_content`。内置修仙的 101 孤儿 pid / 2 断 jump / 4 断 choice 与魔幻 10 条空正文属于已知 APK 原始数据。
+- 构建会打印 lint 警告（不阻止构建）：`orphan_pid`、`bad_jump`、`bad_choice`、`empty_content`。内置修仙的 101 孤儿 pid / 2 断 jump / 4 断 choice 魔幻底本原有 10 条空正文，经清理补丁补写 3 条、停用 4 条后剩 7 条。
 
 ## 3. 世界包 manifest（`content/worlds/<id>.json`）
 

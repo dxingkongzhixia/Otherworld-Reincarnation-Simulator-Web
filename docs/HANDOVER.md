@@ -4,7 +4,10 @@ The documentation-system rebuild has a verified first pass and the test/CI inven
 
 
 
-## Current fiction-content handoff (2026-12-25)
+## Current fiction-content handoff (2026-12-26)
+
+- 在原版底本上补做设定清理（`magic-bellfall.json` patch）：`1260001`–`1260004`、`1050221`–`1050223` 改写为中央大陆／帝国／欧若拉教会表述，移除天空之城、天使族等旧设定；`1050214` 改为维多利亚王廷；空白事件 `1250033`、`1260033`、`1301599` 补写正文，`1060545`–`1060548` 以 weight 0 停用。合并后 `empty_content` 从 10 降到 7，其余空正文均为不可达控制节点或已停用记录。相关断言已加入 `tools/test_magic_bellfall.mjs`。
+- 历史设定清理（2026-12-25）：
 
 - 现行设定入口：`docs/MAGIC-WORLD-STORY-OUTLINE.md`；接入状态：`docs/MAGIC-STORY-TRACKER.md`。原版人物与原版事件表是历史素材参考，早期续写侦察只保留方案演变，两者不覆盖现行总纲。
 - 北陆与南陆地区线跨多年低频推进，不限于 60 岁前。北陆主对峙点是中央大陆的北陆王国飞地，工业化由魔力驱动并包含劳动、健康、泄漏、污染与治理代价；南陆城邦各自掌兵、各自下令，巫师不直接统领联盟。

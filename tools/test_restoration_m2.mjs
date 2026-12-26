@@ -244,7 +244,9 @@ const orphans = Array.from(xiuWorld.events.values()).filter((r) => r.pid && !xiu
 const empties = Array.from(magicWorld.events.values()).filter((r) => !String(r.content || '').trim());
 const type2 = Array.from(xiuWorld.events.values()).filter((r) => r.type === 2);
 assert.equal(orphans.length, 101, '修仙 101 条孤儿 pid 记录保持原样载入');
-assert.equal(empties.length, 10, '魔幻 10 条空正文记录保持原样载入');
+// 魔幻世界的空正文记录：1050204（weight 0 控制节点）、1060545–1060548（被清理补丁停用）、
+// 1210210、1210212（不可达的旧天赋支线控制节点）。其余原本可玩的空白事件已由 overlay 补上正文。
+assert.equal(empties.length, 7, '魔幻 7 条空正文记录保持原样载入（其余由清理补丁补全或停用）');
 assert.deepEqual(type2.map((r) => r.id).sort(), ['2500417', '2500468']);
 // 孤儿 pid 不可能成为任何人生根的池成员（池按 pid 分组，而该 pid 不是任何事件 id）。
 const orphanIds = new Set(orphans.map((r) => r.id));

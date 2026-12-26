@@ -129,7 +129,7 @@
 - `content/events/*.json`：原始事件数组（51 字段记录，同 `data/*.json`）或 `isekai-events-overlay` v1：
   `{format, version, world?, remove[], add[], patch:[{id,set}]}`，应用顺序 `remove → add → patch`；`add` 必须含正整数 int32 `id`/`pid` 与非空 `content`，未知字段拒绝。
 - 构建：`python tools/build_web_data.py data web/data`（默认读 `content/worlds/`，可用 `--content-dir` 覆盖）输出原有 `magic.js` / `xiuxian.js` / `talents.js` 与新的 `worlds.js` 注册表（`window.__WORLDS__`；新世界 payload 内嵌其中，`magic`/`xiuxian` 仍由 `index.html` 静态加载），以及单世界 `<id>.json/.js` 兼容产物。
-- 构建 lint 警告（不阻止构建）：`orphan_pid`（父节点不存在）、`bad_jump` / `bad_choice`（引用目标不存在或 choice 缺 `-id` 后缀）、`empty_content`；内置修仙 101 孤儿 pid、2 条断 jump、4 条断 choice，魔幻 10 条空正文为 APK 原始数据现状。
+- 构建 lint 警告（不阻止构建）：`orphan_pid`（父节点不存在）、`bad_jump` / `bad_choice`（引用目标不存在或 choice 缺 `-id` 后缀）、`empty_content`；内置修仙 101 孤儿 pid、2 条断 jump、4 条断 choice，魔幻底本原有 10 条空正文，经清理补丁补写 3 条、停用 4 条后剩 7 条（不可达控制节点与已停用记录）。
 - 建议新内容事件使用保留 ID 段 `9,000,000+`（int32 上限 2,147,483,647）；天赋数组字段同 `talents.js` 源（`id/name/content/weight/hiddent/str..charm`）。
 - 运行期由 `web/core/content/registry.js`（`window.IsekaiContent`）消费注册表：世界选择、`defaultRootId`、随机候选、BGM、主题变量与 `tools/simulate.mjs` 全部数据驱动；存储层 `store_server.py` / hosted 按 `^[a-z0-9][a-z0-9_-]{0,63}$` 校验世界 id。
 - 旧插件 EventPack（ADR-0115→ADR-0125）：已整体退役，不写入/读取 `plugin_state`、不合并进 `IsekaiContent.payload`，历史字段仅可能存在于旧存档 JSON 中且不再消费。现行第三方扩展的包/目录/插件 run 独立于 `WORLD_DATA`，见 `docs/PLUGIN-WORLDS.md`。
