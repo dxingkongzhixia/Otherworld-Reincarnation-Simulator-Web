@@ -43,7 +43,8 @@ const sideStoryEntries = [9020800, 9020810, 9020820];
 for (const id of sideStoryEntries) {
   const event = disciplineEvents.get(id);
   assert.ok(event, `missing side-story entry ${id}`);
-  assert.ok([1050011, 1050038].includes(event.pid), `side-story entry ${id} must use an existing adult event pool`);
+  assert.equal(event.pid, 1000001, `side-story entry ${id} must be an exact-age root-pool event`);
+  assert.ok(event.years > 0 && event.weight > 0, `side-story entry ${id} must declare years/weight`);
   assert.equal(event.talent_id, 9901, `side-story entry ${id} is for the magic discipline`);
   assert.ok(event.yes && event.no, `side-story entry ${id} must offer a player choice`);
   for (const choice of [event.yes, event.no]) {
@@ -68,7 +69,8 @@ const connectedArcs = [
 for (const [entryId, resultIds, marker] of connectedArcs) {
   const entry = disciplineEvents.get(entryId);
   assert.ok(entry, `missing connected story entry ${entryId}`);
-  assert.ok([1050011, 1050033, 1050035, 1050038].includes(entry.pid), `entry ${entryId} must use a regular event pool`);
+  assert.equal(entry.pid, 1000001, `entry ${entryId} must be an exact-age root-pool event`);
+  assert.ok(entry.years > 0 && entry.weight > 0, `entry ${entryId} must declare years/weight`);
   if (marker) assert.equal(entry.talent_id, marker, `entry ${entryId} must be bound to its discipline`);
   for (const resultId of resultIds) {
     const result = disciplineEvents.get(resultId);
@@ -482,4 +484,27 @@ for (const id of [1060545, 1060546, 1060547, 1060548]) {
   assert.equal(world.get(id).weight, 0, `blank legacy event ${id} must be disabled with weight 0`);
 }
 
+// Audit fixes: 13 side arcs are reachable exact-age root-pool events.
+for (const [id, year] of [[9020800, 30], [9020940, 30], [9020920, 52], [9020930, 54], [9020963, 54], [9020970, 54], [9020810, 57], [9020820, 57], [9020900, 57], [9020910, 57], [9020950, 57], [9020960, 57], [9020973, 57]]) {
+  const e = disciplineEvents.get(id);
+  assert.equal(e.pid, 1000001, `side arc ${id} must be reachable from the root pool`);
+  assert.equal(e.years, year, `side arc ${id} must fire at age ${year}`);
+  assert.ok(e.weight > 0, `side arc ${id} must have positive weight`);
+}
+// Audit fixes: milestone wording no longer claims "third day" decades later.
+assert.ok(!world.get(9021010).content.includes('第三天'), '9021010 must not say 第三天');
+assert.ok(!world.get(9021110).content.includes('停征后三天'), '9021110 must not say 停征后三天');
+// Audit fixes: 9021631/9021632 match their choices.
+assert.ok(world.get(9021631).content.includes('两族合办工坊'), '9021631 must describe the joint workshop outcome');
+assert.ok(world.get(9021632).content.includes('旧商道') && !world.get(9021632).content.includes('合办工坊'), '9021632 must describe the old trade road outcome');
+// Audit fixes: old canon wording in reachable base events.
+assert.ok(!world.get(1220001).content.includes('魔王军'), '1220001 must not mention 魔王军');
+assert.ok(!world.get(1220022).content.includes('和魔王单挑'), '1220022 must not mention 和魔王单挑');
+assert.ok(!world.get(1230010).content.includes('维多利亚帝国') && !world.get(1230011).content.includes('维多利亚帝国'));
+assert.ok(world.get(1303711).content.includes('五块大陆'), '1303711 must say 五块大陆');
+assert.ok(!world.get(1050202).content.includes('魔王'), '1050202 must not attribute the west war to 魔王');
+assert.ok(!world.get(1210187).content.includes('魔化') && !world.get(1210190).content.includes('魔化'), 'west failure branches must not leave the queen corrupted');
+assert.ok(world.get(1303814).content.includes('女王') && !world.get(1303814).content.includes('国王'), '1303814 must use 女王');
+assert.ok(!world.get(1260015).content.includes('战斗傀儡'), '1260015 must not use old angel-puppet wording');
+assert.ok(!world.get(1000711).content.includes('魔王大军'), '1000711 must not use 魔王大军');
 console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, and seven five-continent/country long lines');

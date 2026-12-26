@@ -28,7 +28,7 @@ import { runSchemaConsistency } from './schema_consistency.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXED_NOW = '2026-12-14T04:00:00.000Z';
 // Update only for an intended gameplay change (and say so in the ADR).
-const EXPECTED_ENGINE_DIGEST = '6f7ea9d3d135bc477b635fa418ed82b553104f3d512bad2ea55965c9c9929ba0'; // 2026-12-26 五陆/各国长线内容更新
+const EXPECTED_ENGINE_DIGEST = '12d6618fed514fa49911da888ed6b3deb77ea0e94f6808a916878cd03b78ec00'; // 2026-12-26 审计修复：短支线改为根池低频事件、文本与底本清理
 // ADR-0122: xiuxian (4554 events, long lives, heavy branch-year usage) is pinned
 // separately so engine/mechanics refactors get branch-path regression coverage.
 const EXPECTED_XIUXIAN_DIGEST = '036b51e23ed3df72226eb5fdf46d4c3b63e8e4ffc2345157eb76fa3a12326097';
