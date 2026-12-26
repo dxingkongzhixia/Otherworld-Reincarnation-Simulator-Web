@@ -447,20 +447,20 @@ for (const id of [1260001, 1050221]) {
   assert.ok(content.includes('中央大陆') && content.includes('帝国') && content.includes('教会'),
     `central continent arrival ${id} must name 中央大陆, 帝国 and 教会`);
   assert.ok(!content.includes('欧若拉教会'), `central continent arrival ${id} must not call the church 欧若拉教会`);
-  assert.ok(content.includes('战争兵器') && content.includes('教会成员转化'),
-    `central continent arrival ${id} must define angels as church-made war engines`);
+  assert.ok(content.includes('战争兵器') && content.includes('接受改造') && content.includes('自身意志') && content.includes('母世界'),
+    `central continent arrival ${id} must define angels as converted church members who lose their will, using technology from the mother world`);
 }
 assert.ok(!world.get(1050214).content.includes('维多利亚帝国'), 'east continent arrival must use 维多利亚王国');
 assert.ok(!world.get(1050214).content.includes('维多利亚王廷'), 'east continent arrival must not use 维多利亚王廷');
 assert.ok(world.get(1050214).content.includes('维多利亚王国'));
 for (const event of world.events.values()) {
-  for (const retired of ['中心大陆', '天空之城', '天使族', '欧若拉教会', '维多利亚王廷']) {
+  for (const retired of ['中心大陆', '天空之城', '天使族', '欧若拉教会', '维多利亚王廷', '立过誓', '教会成员转化']) {
     assert.ok(!String(event.content || '').includes(retired), `event ${event.id} still uses retired canon term ${retired}`);
   }
 }
 const angelLine = String(world.get(9021802).content || '');
-assert.ok(angelLine.includes('战争兵器') && angelLine.includes('教会成员转化'),
-  'church line 9021802 must define angels as war engines converted from church members');
+assert.ok(angelLine.includes('战争兵器') && angelLine.includes('接受改造') && angelLine.includes('自身意志') && angelLine.includes('母世界'),
+  'church line 9021802 must define angels as converted church members who lose their will, using technology from the mother world');
 for (const [id, jump] of [[1250033, '1070001'], [1260033, '1070001'], [1301599, '']]) {
   const event = world.get(id);
   assert.ok(String(event.content || '').trim().length > 0, `blank event ${id} must have readable text`);
