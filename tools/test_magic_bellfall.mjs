@@ -364,6 +364,10 @@ for (const [marker, seed, attrs, trial, finale] of [
     if (careerOffers.has(id)) chooseYes = marker === 9902 && id !== 1100107;
     if (id === 9020300) chooseYes = marker === 9903;
     if (id === 9020400) chooseYes = marker !== 9905;
+    // 罗本岛地牢：避开“跟着白洛竹下第四层→被推下深渊”的早亡支线，
+    // 让全流程模拟稳定走到长寿线，而不是依赖旧 RNG 恰好躲开。
+    if (id === 1000903) chooseYes = false;
+    if (id === 1000907) chooseYes = true;
     life.choose(chooseYes);
   }
   const visited = new Set(life.history.map(({ id }) => Number(id)));
