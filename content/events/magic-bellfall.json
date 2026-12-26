@@ -545,6 +545,30 @@
       "set": {
         "jump": "9023010"
       }
+    },
+    {
+      "id": 9011111,
+      "set": {
+        "istalent_id": 9966
+      }
+    },
+    {
+      "id": 9011113,
+      "set": {
+        "istalent_id": 9967
+      }
+    },
+    {
+      "id": 9011112,
+      "set": {
+        "jump": "9031000"
+      }
+    },
+    {
+      "id": 9011114,
+      "set": {
+        "jump": "9031010"
+      }
     }
   ],
   "add": [
@@ -5449,6 +5473,22 @@
       "istalent_id": 9961,
       "content": "\u4f60\u628a\u7cbe\u7075\u5973\u738b\u624b\u5203\u5bd2\u51ac\u9a91\u58eb\u7684\u7ecf\u8fc7\u544a\u8bc9\u4e86\u5979\u3002\u767d\u6d1b\u7af9\u4f4e\u5934\u770b\u7740\u706b\u70bc\u77f3\uff0c\u8f7b\u58f0\u8bf4\uff1a\u201c\u4ed6\u5230\u6700\u540e\u4e5f\u6ca1\u653e\u4e0b\u8fd9\u5757\u77f3\u5934\u3002\u201d\u5979\u6ca1\u6709\u54ed\uff0c\u53ea\u628a\u77f3\u5934\u57cb\u5728\u4e16\u754c\u4e4b\u6811\u6839\u65c1\uff0c\u8f6c\u8eab\u53bb\u8ffd\u5148\u884c\u79bb\u5f00\u7684\u52c7\u8005\u961f\u4f0d\u3002",
       "jump": "1210206"
+    },
+    {
+      "id": 9031000,
+      "pid": 9011112,
+      "weight": 1,
+      "talent_id": 9966,
+      "content": "\u4f60\u628a\u8d3a\u8fed\u62a2\u8d70\u7684\u7bb1\u5b50\u8ffd\u56de\u4e00\u534a\uff0c\u7f3a\u9875\u7684\u5c01\u5370\u8bb0\u5f55\u5df2\u6284\u6210\u526f\u672c\u3002\u5cb8\u4e0a\u7684\u533b\u5e08\u548c\u5f15\u822a\u4eba\u628a\u6b8b\u9875\u6309\u8239\u671f\u5f52\u6863\uff0c\u4e0b\u4e00\u9875\u5199\u7684\u662f\u8c01\u6ca1\u56de\u6765\u3002",
+      "jump": "9011120"
+    },
+    {
+      "id": 9031010,
+      "pid": 9011114,
+      "weight": 1,
+      "talent_id": 9967,
+      "content": "\u65e7\u6863\u548c\u8bc1\u8bcd\u4e00\u540c\u62b5\u5cb8\u3002\u4f60\u628a\u5c01\u5370\u8bb0\u5f55\u4e0e\u8981\u585e\u7ef4\u4fee\u7c3f\u5e76\u6392\u5c01\u5b58\uff0c\u7f3a\u9875\u548c\u526f\u672c\u5206\u522b\u7f16\u53f7\uff0c\u540e\u6765\u7684\u4eba\u4e0d\u5fc5\u53ea\u4fe1\u5723\u57ce\u90a3\u4e00\u672c\u518c\u5b50\u3002",
+      "jump": "9011120"
     }
   ]
 }

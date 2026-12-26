@@ -583,4 +583,20 @@ for (const [id, pid, req, jump] of baiBridge) {
 for (const id of [9023011, 9023012]) assert.equal(disciplineEvents.get(id).istalent_id, 9961, `Bai bridge ${id} must grant 9961`);
 assert.equal(world.get(1210206).deltalent, 229, '1210206 must still clear 229');
 
-console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, breakthrough lifespan trials, P2 bridges, and Bai Luozhu/winter knight bridge');
+// Phase 3 slice 3: 贺迭档案 bridge (9011111/9011113 grant 9966/9967, 9011112/9011114 route through 9031000/9031010).
+const hediePatches = new Map(bellfallOverlay.patch.map((p) => [p.id, p.set || {}]));
+assert.equal(hediePatches.get(9011111).istalent_id, 9966, '9011111 must grant 9966 for missing pages');
+assert.equal(hediePatches.get(9011113).istalent_id, 9967, '9011113 must grant 9967 for preserved archive');
+assert.equal(hediePatches.get(9011112).jump, '9031000', '9011112 must route through 9031000');
+assert.equal(hediePatches.get(9011114).jump, '9031010', '9011114 must route through 9031010');
+for (const [id, pid, req, jump] of [[9031000, 9011112, 9966, '9011120'], [9031010, 9011114, 9967, '9011120']]) {
+  const e = disciplineEvents.get(id);
+  assert.ok(e, `missing Hedie bridge event ${id}`);
+  assert.equal(e.pid, pid, `${id} must belong to ${pid}`);
+  assert.equal(e.weight, 1, `${id} must have weight 1`);
+  assert.equal(e.talent_id, req, `${id} must require ${req}`);
+  assert.equal(e.jump, jump, `${id} must jump to ${jump}`);
+  assert.ok(String(e.content || '').length > 10 && !String(e.content).includes('?'), `${id} must have readable text`);
+}
+
+console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, breakthrough lifespan trials, P2 bridges, Bai Luozhu/winter knight bridge, and Hedie archive bridge');
