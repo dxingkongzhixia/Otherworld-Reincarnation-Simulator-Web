@@ -43,8 +43,9 @@ const sideStoryEntries = [9020800, 9020810, 9020820];
 for (const id of sideStoryEntries) {
   const event = disciplineEvents.get(id);
   assert.ok(event, `missing side-story entry ${id}`);
-  assert.equal(event.pid, 1000001, `side-story entry ${id} must be an exact-age root-pool event`);
-  assert.ok(event.years > 0 && event.weight > 0, `side-story entry ${id} must declare years/weight`);
+  assert.equal(event.pid, 1000001, `side-story entry ${id} must be an exact-age or branch-window root-pool event`);
+  assert.ok((event.years > 0 || (event.branchyears && Number(event.number) > 0)) && event.weight > 0,
+    `side-story entry ${id} must declare years or branchyears+number plus positive weight`);
   assert.equal(event.talent_id, 9901, `side-story entry ${id} is for the magic discipline`);
   assert.ok(event.yes && event.no, `side-story entry ${id} must offer a player choice`);
   for (const choice of [event.yes, event.no]) {
@@ -69,8 +70,9 @@ const connectedArcs = [
 for (const [entryId, resultIds, marker] of connectedArcs) {
   const entry = disciplineEvents.get(entryId);
   assert.ok(entry, `missing connected story entry ${entryId}`);
-  assert.equal(entry.pid, 1000001, `entry ${entryId} must be an exact-age root-pool event`);
-  assert.ok(entry.years > 0 && entry.weight > 0, `entry ${entryId} must declare years/weight`);
+  assert.equal(entry.pid, 1000001, `entry ${entryId} must be a root-pool event`);
+  assert.ok((entry.years > 0 || (entry.branchyears && Number(entry.number) > 0)) && entry.weight > 0,
+    `entry ${entryId} must declare years or branchyears+number plus weight`);
   if (marker) assert.equal(entry.talent_id, marker, `entry ${entryId} must be bound to its discipline`);
   for (const resultId of resultIds) {
     const result = disciplineEvents.get(resultId);
@@ -518,6 +520,8 @@ for (const event of world.events.values()) {
 const angelLine = String(world.get(9021802).content || '');
 assert.ok(angelLine.includes('战争兵器') && angelLine.includes('接受改造') && angelLine.includes('自身意志') && angelLine.includes('母世界'),
   'church line 9021802 must define angels as converted church members who lose their will, using technology from the mother world');
+// Dead-pool text-only legacy events: content and original jumps are kept as text records,
+// but 1250033/1260033/1301599 are not in a reachable root/1055000 jump list (see tracker).
 for (const [id, jump] of [[1250033, '1070001'], [1260033, '1070001'], [1301599, '']]) {
   const event = world.get(id);
   assert.ok(String(event.content || '').trim().length > 0, `blank event ${id} must have readable text`);
@@ -527,12 +531,23 @@ for (const id of [1060545, 1060546, 1060547, 1060548]) {
   assert.equal(world.get(id).weight, 0, `blank legacy event ${id} must be disabled with weight 0`);
 }
 
-// Audit fixes: 13 side arcs are reachable exact-age root-pool events.
-for (const [id, year] of [[9020800, 30], [9020940, 30], [9020920, 52], [9020930, 54], [9020963, 54], [9020970, 54], [9020810, 57], [9020820, 57], [9020900, 57], [9020910, 57], [9020950, 57], [9020960, 57], [9020973, 57]]) {
+// Audit fixes / P2-6: 13 side arcs are reachable root-pool events.
+// 30/52/54-year arcs stay exact-year with raised weights; 57-year arcs use a 57-78 branch window
+// (years 62-70 are skipped by the lifespan jump, so the window must extend into long life).
+for (const [id, year, weight] of [[9020800, 30, 60], [9020940, 30, 60], [9020920, 52, 60], [9020930, 54, 60], [9020963, 54, 60], [9020970, 54, 60]]) {
   const e = disciplineEvents.get(id);
   assert.equal(e.pid, 1000001, `side arc ${id} must be reachable from the root pool`);
   assert.equal(e.years, year, `side arc ${id} must fire at age ${year}`);
-  assert.ok(e.weight > 0, `side arc ${id} must have positive weight`);
+  assert.equal(e.weight, weight, `side arc ${id} must carry calibrated weight ${weight}`);
+}
+for (const [id, req] of [[9020810, 9901], [9020820, 9901], [9020900, 9901], [9020910, 9901], [9020950, 9905], [9020960, 0], [9020973, 0]]) {
+  const e = disciplineEvents.get(id);
+  assert.equal(e.pid, 1000001, `57-year side arc ${id} must be reachable from the root pool`);
+  assert.equal(e.years, undefined, `57-year side arc ${id} must not be exact-year only`);
+  assert.equal(e.branchyears, '57-78', `57-year side arc ${id} must use the 57-78 branch window`);
+  assert.equal(e.number, 12, `57-year side arc ${id} must use calibrated trigger number 12`);
+  assert.equal(e.weight, 4, `57-year side arc ${id} must use calibrated weight 4`);
+  if (req) assert.equal(e.talent_id, req, `57-year side arc ${id} must keep discipline prerequisite ${req}`);
 }
 // Audit fixes: milestone wording no longer claims "third day" decades later.
 assert.ok(!world.get(9021010).content.includes('第三天'), '9021010 must not say 第三天');
@@ -550,6 +565,46 @@ assert.ok(!world.get(1210187).content.includes('魔化') && !world.get(1210190).
 assert.ok(world.get(1303814).content.includes('女王') && !world.get(1303814).content.includes('国王'), '1303814 must use 女王');
 assert.ok(!world.get(1260015).content.includes('战斗傀儡'), '1260015 must not use old angel-puppet wording');
 assert.ok(!world.get(1000711).content.includes('魔王大军'), '1000711 must not use 魔王大军');
+// Canon lock (2026-12-27): the Demon King is completely sealed and never appears, speaks,
+// orders or acts; the Light God is background/history only. Every 魔王 clause must be passive
+// (seal), a label/flag (魔王旗号/魔王军), historical background (母世界/远征), negation, or
+// explicitly framed as 战报/谣言/传说/告示/自称. Victoria is titled 女王 everywhere.
+{
+  const bannedDemonPhrases = ['魔王派', '被魔王魔化', '魔王魔化', '魔王投放', '魔王释放', '魔王入侵', '魔王亲自', '魔王亲临', '魔王下令', '魔王命令', '魔王危害', '消灭魔王', '和魔王单挑', '与魔王单挑', '魔王建造', '魔王抓走', '魔王抓去', '魔王扔', '魔王还在', '魔王已经', '魔王四天王', '四大魔将', '组织魔王', '讨伐魔王', '魔王亲令', '魔王那', '史莱姆魔王', '给魔王打造'];
+  const allowDemonClause = [/封/, /旗|魔王军/, /母世界|远征/, /战报|谣言|传出|传言|传说|告示|自称|声称|故事|旧说|吹牛|笑笑/, /没有|不能|无法|不是|未能|未曾|不可能/, /同伴|旧部/];
+  const allowLightClause = [/信仰|威名|神殿|神像|光明顶|光明魔法|母世界|远征|教会|记录|记载|历史|旧/];
+  const activeLight = /光明神(说|道|问|答|降临|现身|下令|亲临|走出|看着|出手|阻拦|降下|回应)/;
+  for (const event of world.events.values()) {
+    const content = String(event.content || '');
+    const options = `${event.yes || ''} ${event.no || ''}`;
+    assert.ok(!content.includes('女皇') && !options.includes('女皇'), `event ${event.id} must use 女王 for Victoria (no 女皇 residue)`);
+    for (const phrase of bannedDemonPhrases) {
+      assert.ok(!content.includes(phrase), `event ${event.id} must not contain active Demon King phrase ${phrase}`);
+      assert.ok(!options.includes(phrase), `event ${event.id} options must not contain active Demon King phrase ${phrase}`);
+    }
+    for (const clause of content.split(/[。；;！!？?\n]/)) {
+      if (clause.includes('魔王')) {
+        assert.ok(allowDemonClause.some((re) => re.test(clause)), `event ${event.id} has un-framed active 魔王 clause: ${clause}`);
+      }
+      if (clause.includes('光明神')) {
+        assert.ok(allowLightClause.some((re) => re.test(clause)), `event ${event.id} has unsupported 光明神 clause: ${clause}`);
+        assert.ok(!activeLight.test(clause), `event ${event.id} must not make 光明神 act in person: ${clause}`);
+      }
+    }
+  }
+  assert.ok(world.get(1071009).content.includes('告示') && !world.get(1071009).content.includes('魔王派'), '1071009 must frame the Demon King label as a notice, not an act');
+  for (const id of [1060039, 1060537, 1071073]) {
+    const content = world.get(id).content;
+    assert.ok(content.includes('黑暗世界巫术') && !content.includes('被魔王魔化'), `${id} must attribute snow-monster corruption to dark sorcery`);
+  }
+  for (const id of [1060043, 1060541, 1071081]) {
+    assert.ok(world.get(id).content.includes('黑暗世界巫师') && !world.get(id).content.includes('魔王投放'), `${id} must attribute wandering monsters to dark-world wizards`);
+  }
+  for (const id of [1230010, 1230011, 1230015, 1230019, 1230022, 1230027, 1303813, 1303814, 1303815, 1303818, 9021300, 9021305, 9021310, 9021311, 9021330, 9021331]) {
+    assert.ok(world.get(id).content.includes('女王'), `event ${id} must consistently title Victoria as 女王`);
+  }
+  assert.ok(!world.get(9021310).content.includes('魔王诅咒') && world.get(9021310).content.includes('黑暗巫术'), '9021310 must frame the rumor army as dark sorcery, not a Demon King curse');
+}
 // Phase 1A: 突破极限 lifespan chain (markers 9950-9954, generic + discipline paths).
 for (const [id, year, req, grant] of [
   [9022000, 70, 9906, 0], [9022001, null, 0, 9950], [9022010, null, 9956, 0], [9022011, null, 0, 9951],
@@ -599,6 +654,10 @@ assert.equal(retiree.finished, true);
   assert.equal(patches.get(1200112).fam, -10, '1200112 shop extortion must cost fam -10 (not -100)');
   assert.equal(world.get(1200112).content.includes('家境-10') && !world.get(1200112).content.includes('家境-100'), true);
   assert.equal(world.get(1200112).deltaByKey('fam'), -10);
+  assert.equal(patches.get(1200108).fam, -10, '1200108 spell learning must cost fam -10 (not -99)');
+  assert.ok(world.get(1200108).content.includes('家境-10') && !world.get(1200108).content.includes('家境-99'));
+  assert.equal(world.get(1200108).deltaByKey('fam'), -10);
+  assert.equal(world.get(1200108).deltaByKey('lick'), -30, '1200108 must keep its lick -30 stamina cost');
   assert.equal(patches.get(1804965).mag, -5, '1804965 snake magic must cost mag -5 (not -26)');
   assert.ok(world.get(1804965).content.includes('体质-5'));
   assert.equal(world.get(1804965).deltaByKey('mag'), -5);
@@ -645,9 +704,11 @@ const genericTrials = [
   { gate: 9022000, year: 70, hub: 9022066, fallback: 9022067, pay: 9022068, success: 9022001, threshold: 30, grant: 9950, cost: { phy: -3, mag: -2 }, jump: '9022057', beforeMarkers: [9906] },
   { gate: 9022010, year: 110, hub: 9022069, fallback: 9022071, pay: 9022072, success: 9022011, threshold: 45, grant: 9951, cost: { phy: -4, mag: -3 }, jump: '9022050', beforeMarkers: [9906, 9950, 9956] },
   { gate: 9022020, year: 180, hub: 9022073, fallback: 9022075, pay: 9022076, success: 9022021, threshold: 75, grant: 9952, cost: { phy: -5, mag: -4, str: -2 }, jump: '9022050', beforeMarkers: [9906, 9950, 9951, 9956] },
-  { gate: 9022030, year: 250, hub: 9022077, fallback: 9022079, pay: 9022080, success: 9022031, threshold: 110, grant: 9953, cost: { phy: -6, mag: -5, fam: -3 }, jump: '9022050', beforeMarkers: [9906, 9950, 9951, 9952, 9956] },
-  { gate: 9022040, year: 329, hub: 9022081, fallback: 9022082, pay: 9022083, success: 9022041, threshold: 150, grant: 9954, cost: { phy: -8, mag: -6 }, jump: '9020010', beforeMarkers: [9906, 9950, 9951, 9952, 9953, 9956] },
+  { gate: 9022030, year: 250, hub: 9022077, fallback: 9022079, pay: 9022080, success: 9022031, threshold: 100, grant: 9953, cost: { phy: -6, mag: -5, fam: -3 }, jump: '9022050', beforeMarkers: [9906, 9950, 9951, 9952, 9956] },
+  { gate: 9022040, year: 329, hub: 9022081, fallback: 9022082, pay: 9022083, success: 9022041, threshold: 140, grant: 9954, cost: { phy: -8, mag: -6 }, jump: '9020010', beforeMarkers: [9906, 9950, 9951, 9952, 9953, 9956] },
 ];
+assert.ok(disciplineEvents.get(9022030).content.includes('修为≥100'), '9022030 gate text must state phy>=100');
+assert.ok(disciplineEvents.get(9022040).content.includes('修为≥140'), '9022040 gate text must state phy>=140');
 const payEvents = new Set();
 for (const t of genericTrials) {
   const gate = disciplineEvents.get(t.gate);
@@ -878,6 +939,7 @@ for (const id of [9023101, 9023102]) {
   assert.equal(e.jump, '9011100', `bridge ${id} must return to 9011100`);
 }
 assert.equal(world.get(9020010).jump, '9023200', '9020010 must route through the fate-stone bridge');
+assert.equal(disciplineEvents.get(9023200).talent_id, 9954, '9023200 must read the 9954 final-breakthrough marker recorded by 9020010');
 assert.equal(disciplineEvents.get(9023200).yes, '把它带在身上，投入最后一次撤离-9023201');
 assert.equal(disciplineEvents.get(9023200).no, '封存碎石，交给教会与各地学馆共管-9023202');
 assert.equal(disciplineEvents.get(9023201).istalent_id, 9963);
@@ -887,12 +949,14 @@ for (const id of [9023201, 9023202]) assert.equal(disciplineEvents.get(id).jump,
 // Phase 3 slice 2: 白洛竹/寒冬骑士 bridge (1210197 grants 9960, 1210205 -> 9023010 -> 1210206).
 assert.equal(bellfallOverlay.patch.find((p) => p.id === 1210197).set.istalent_id, 9960, '1210197 must grant 9960 when the queen kills 寒冬骑士');
 assert.equal(world.get(1210198).jump, '1210205', '1210198 must keep its jump');
+assert.equal(world.get(1210190).talentId, 203, '1210190 must read the 203 marker granted by 1210189');
 assert.ok(String(world.get(1210205).content || '').length > 0, '1210205 must keep readable text');
 assert.equal(world.get(1210205).jump, '9023010', '1210205 must continue to the Bai bridge');
 const baiBridge = [
-  [9023010, 1210205, 248, '9023011,9023012'],
+  [9023010, 1210205, 248, '9023011,9023012,9023013'],
   [9023011, 9023010, 205, '1210206'],
   [9023012, 9023010, 9960, '1210206'],
+  [9023013, 9023010, 9968, '1210206'],
 ];
 for (const [id, pid, req, jump] of baiBridge) {
   const e = disciplineEvents.get(id);
@@ -902,8 +966,47 @@ for (const [id, pid, req, jump] of baiBridge) {
   assert.equal(e.jump, jump, `Bai bridge ${id} must jump to ${jump}`);
   assert.ok(String(e.content || '').length > 10 && !String(e.content).includes('?'), `Bai bridge ${id} must have readable text`);
 }
-for (const id of [9023011, 9023012]) assert.equal(disciplineEvents.get(id).istalent_id, 9961, `Bai bridge ${id} must grant 9961`);
+for (const id of [9023011, 9023012, 9023013]) assert.equal(disciplineEvents.get(id).istalent_id, 9961, `Bai bridge ${id} must grant 9961`);
 assert.equal(world.get(1210206).deltalent, 229, '1210206 must still clear 229');
+// Raid-win fallback: 9030600/9030800 wins route through 9023014 (grants 9968) into 1210205,
+// so 9023010 picks 9023013 instead of falling back to the pool without clearing 229.
+const raidBridge = disciplineEvents.get(9023014);
+assert.ok(raidBridge, 'missing raid bridge event 9023014');
+assert.equal(raidBridge.pid, 1210205);
+assert.equal(raidBridge.ismain, 2);
+assert.equal(raidBridge.istalent_id, 9968, '9023014 must grant raid-route marker 9968');
+assert.equal(raidBridge.jump, '1210205');
+assert.ok(String(raidBridge.content || '').length > 10 && !String(raidBridge.content).includes('?'));
+const bellAdds = new Map(bellfallOverlay.add.map((a) => [a.id, a]));
+for (const id of [9030671, 9030672, 9030871, 9030872]) {
+  assert.equal(bellAdds.get(id).jump, '9023014', `raid win settlement ${id} must route through 9023014`);
+}
+function walkBridge(markers) {
+  const s = new Session(world, {}, 3);
+  s.year = 45;
+  s.attrs.lick = -50;
+  for (const m of [...markers, 229]) s.talentIds.add(m);
+  assert.ok(s.enter(world.get(9023010), 0));
+  assert.ok(s.proceed());
+  const picked = currentId(s);
+  assert.ok(s.proceed(), 'bridge outcome must jump to 1210206');
+  assert.equal(currentId(s), 1210206);
+  return { picked, has9961: s.hasTalent(9961), has229: s.hasTalent(229) };
+}
+assert.deepEqual(walkBridge([248, 205]), { picked: 9023011, has9961: true, has229: false });
+assert.deepEqual(walkBridge([248, 9960]), { picked: 9023012, has9961: true, has229: false });
+assert.deepEqual(walkBridge([248, 9968]), { picked: 9023013, has9961: true, has229: false });
+// 1210201 no longer lists dead-weight 1210204; 202 holders pick 9030600 over the fallback.
+assert.equal(world.get(1210201).jump, '9030600,9030800,1210202,1210203');
+{
+  const s = new Session(world, {}, 5);
+  s.year = 45;
+  s.attrs.lick = -50;
+  s.talentIds.add(202);
+  assert.ok(s.enter(world.get(1210201), 0));
+  assert.ok(s.proceed());
+  assert.equal(currentId(s), 9030600, '202 holder must enter 9030600 raid scene');
+}
 
 // Phase 3 slice 3: 贺迭档案 bridge (9011111/9011113 grant 9966/9967, 9011112/9011114 route through 9031000/9031010).
 const hediePatches = new Map(bellfallOverlay.patch.map((p) => [p.id, p.set || {}]));

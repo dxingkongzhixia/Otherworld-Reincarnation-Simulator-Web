@@ -48,7 +48,9 @@ while (stack.length) {
 }
 assert.equal(seen.size, 64, 'every combat node must be reachable from 9030000');
 
-// Academy rebalance: attack Phy>=12, defend Wit>=8; outcome texts follow the stance.
+// Academy rebalance: attack Phy>=12, defend Wit>=16; outcome texts follow the stance.
+const ACADEMY_ATTACK = 12;
+const ACADEMY_DEFEND = 16;
 for (const id of [9030002, 9030021, 9030040]) {
   const choice = combat.get(id);
   const attack = targets({ yes: choice.yes })[0];
@@ -61,15 +63,24 @@ for (const id of [9030002, 9030021, 9030040]) {
   for (let i = 0; i < 4; i++) {
     const attackWin = combat.get(attackOutcomes[2 * i]);
     const attackLose = combat.get(attackOutcomes[2 * i + 1]);
-    assert.equal(attackWin.isphy, 12, `academy attack win ${attackWin.id} must require phy>=12`);
-    assert.equal(attackLose.lessphy, 12, `academy attack loss ${attackLose.id} must require phy<12`);
+    assert.equal(attackWin.isphy, ACADEMY_ATTACK, `academy attack win ${attackWin.id} must require phy>=${ACADEMY_ATTACK}`);
+    assert.equal(attackLose.lessphy, ACADEMY_ATTACK, `academy attack loss ${attackLose.id} must require phy<${ACADEMY_ATTACK}`);
     assert.equal(attackWin.iswit, undefined);
     const defendWin = combat.get(defendOutcomes[2 * i]);
     const defendLose = combat.get(defendOutcomes[2 * i + 1]);
-    assert.equal(defendWin.iswit, 8, `academy defend win ${defendWin.id} must require wit>=8`);
-    assert.equal(defendLose.lesswit, 8, `academy defend loss ${defendLose.id} must require wit<8`);
+    assert.equal(defendWin.iswit, ACADEMY_DEFEND, `academy defend win ${defendWin.id} must require wit>=${ACADEMY_DEFEND}`);
+    assert.equal(defendLose.lesswit, ACADEMY_DEFEND, `academy defend loss ${defendLose.id} must require wit<${ACADEMY_DEFEND}`);
     assert.equal(defendWin.isphy, undefined);
   }
+}
+// Every wit gate across all 48 academy outcome events uses the raised threshold.
+{
+  let witGates = 0;
+  for (const e of combat.values()) {
+    if (e.iswit !== undefined) { assert.equal(e.iswit, ACADEMY_DEFEND); witGates += 1; }
+    if (e.lesswit !== undefined) { assert.equal(e.lesswit, ACADEMY_DEFEND); witGates += 1; }
+  }
+  assert.equal(witGates, 24, 'academy must carry 12 defend-win + 12 defend-loss wit gates');
 }
 
 function fight({ attrs = {}, pattern, restoreAfterRound1 = false }) {
@@ -121,19 +132,19 @@ function fight({ attrs = {}, pattern, restoreAfterRound1 = false }) {
 for (const [attrs, pattern, expectWin] of [
   [{ phy: 6, wit: 6 }, [true, true, true], false],
   [{ phy: 6, wit: 6 }, [false, false, false], false],
-  [{ phy: 10, wit: 10 }, [true, true, true], false],   // attack needs phy 12
-  [{ phy: 10, wit: 10 }, [false, false, false], true],  // defend needs wit 8
+  [{ phy: 10, wit: 18 }, [true, true, true], false],   // attack needs phy 12
+  [{ phy: 10, wit: 18 }, [false, false, false], true],  // defend needs wit 16
   [{ phy: 12, wit: 0 }, [true, true, true], true],      // boundary: attack phy 12
   [{ phy: 11, wit: 0 }, [true, true, true], false],
   [{ phy: 12, wit: 0 }, [false, false, false], false],  // high phy alone cannot defend without wit
-  [{ phy: 0, wit: 8 }, [false, false, false], true],    // boundary: defend wit 8
-  [{ phy: 0, wit: 7 }, [false, false, false], false],
-  [{ phy: 22, wit: 10 }, [true, true, true], true],
-  [{ phy: 22, wit: 10 }, [false, false, false], true],
-  [{ phy: 12, wit: 8 }, [true, false, true], true],     // mixed: 3 wins
-  [{ phy: 12, wit: 7 }, [true, false, true], true],     // mixed: 2 wins is still 9110
-  [{ phy: 12, wit: 7 }, [true, false, false], false],   // mixed: 1 win -> 9111
-  [{ phy: 11, wit: 8 }, [true, false, true], false],    // mixed: 1 win -> 9111
+  [{ phy: 0, wit: 16 }, [false, false, false], true],   // boundary: defend wit 16
+  [{ phy: 0, wit: 15 }, [false, false, false], false],  // one below the new wit threshold
+  [{ phy: 22, wit: 18 }, [true, true, true], true],
+  [{ phy: 22, wit: 18 }, [false, false, false], true],
+  [{ phy: 12, wit: 16 }, [true, false, true], true],    // mixed: 3 wins
+  [{ phy: 12, wit: 15 }, [true, false, true], true],    // mixed: 2 wins is still 9110
+  [{ phy: 12, wit: 15 }, [true, false, false], false],  // mixed: 1 win -> 9111
+  [{ phy: 11, wit: 16 }, [true, false, true], false],   // mixed: 1 win -> 9111
 ]) {
   const { session, visited } = fight({ attrs, pattern });
   assert.ok(session.history.some((h) => Number(h.id) === 9030001), 'init node 9030001 must be visited');
@@ -145,13 +156,13 @@ for (const [attrs, pattern, expectWin] of [
   assert.ok(win !== lose, 'settlement must grant exactly one of 9110 win / 9111 lose');
   assert.equal(win, expectWin, `attrs=${JSON.stringify(attrs)} pattern=${pattern.join(',')} result mismatch`);
 }
-// Mixed pattern: attack win (phy>=12), defend win (wit>=8), attack win -> 3 wins -> 9110.
+// Mixed pattern: attack win (phy>=12), defend win (wit>=16), attack win -> 3 wins -> 9110.
 {
-  const { session } = fight({ attrs: { phy: 12, wit: 8 }, pattern: [true, false, true] });
+  const { session } = fight({ attrs: { phy: 12, wit: 16 }, pattern: [true, false, true] });
   assert.ok(session.hasTalent(9110));
 }
 
-const resumed = fight({ attrs: { phy: 22, wit: 10 }, pattern: [true, true, true], restoreAfterRound1: true });
+const resumed = fight({ attrs: { phy: 22, wit: 18 }, pattern: [true, true, true], restoreAfterRound1: true });
 assert.equal(resumed.roundsPlayed, 3);
 assert.ok(resumed.session.hasTalent(9110), 'restored mid-fight run must still win');
 assert.deepEqual([9100, 9101, 9102, 9103].filter((m) => resumed.session.hasTalent(m)), []);
@@ -174,19 +185,43 @@ for (const E of sceneEntries) {
   assert.equal(entry.ismain, 1, `scene entry ${E} must be consumed once`);
   assert.ok(entry.weight >= 1, `scene entry ${E} must have positive weight`);
 }
+// Scene ranges in the merged world: 9030200-9030272 / 9030400-9030472 / 9030600-9030672 / 9030800-9030872.
+for (const [lo, hi] of [[9030200, 9030272], [9030400, 9030472], [9030600, 9030672], [9030800, 9030872]]) {
+  for (const id of [lo, hi]) assert.ok(sceneEvents.has(id), `scene range endpoint ${id} must exist`);
+  assert.ok(!sceneEvents.has(hi + 1), `scene range must end at ${hi}`);
+}
 assert.equal(sceneEvents.get(9030200).pid, 1000900, 'prison scene must belong to 罗本岛 battle pool');
 assert.equal(sceneEvents.get(9030400).pid, 1210180, 'tree scene must belong to world-tree chain');
 assert.equal(sceneEvents.get(9030600).talent_id, 202, '火炼石 raid scene must require 火炼石 marker');
 assert.equal(sceneEvents.get(9030600).weight, 999999);
-assert.equal(sceneEvents.get(9030800).weight, 1);
+assert.equal(sceneEvents.get(9030800).talent_id, undefined, 'fallback raid scene must not require 火炼石');
+assert.equal(sceneEvents.get(9030800).weight, 100, 'fallback raid scene weight 100: below 202 raid (999999) but above 1210203 (1)');
 assert.equal(sceneEvents.get(9030400).no, '退守-1210187');
 assert.equal(sceneEvents.get(9030600).no, '退守-1210187');
 assert.equal(sceneEvents.get(9030800).no, '退守-1210187');
-for (const [id, jump] of [[1000929, '9030200'], [1000932, '9030200'], [1210194, '9030400'], [1210201, '9030600,9030800,1210202,1210203,1210204'], [1210204, '1210205']]) {
+for (const [id, jump] of [
+  [1000929, '9030200'], [1000932, '9030200'], [1210194, '9030400'],
+  [1210201, '9030600,9030800,1210202,1210203'],
+]) {
   assert.equal(world.get(id).jump, jump, `patched event ${id} must jump to ${jump}`);
 }
-assert.equal(world.get(1210204).weight, 1, '1210204 must no longer monopolize the raid');
 assert.ok(world.get(1210005).jump.split(',').includes('1210180'), '1210005 must include the world-tree entry');
+// World-tree entry and 202 route (P1-2): third West visit goes straight to the elf, keeping the stone
+// grants 202 and jumps into the world-tree gathering; phy branches are calibrated to natural stats.
+assert.equal(world.get(1050203).jump, '1210058', 'third West visit must lead to 1210058 for the fire-stone choice');
+assert.equal(world.get(1210062).jump, '1210180', 'keeping the fire stone (202) must lead directly into 1210180');
+assert.equal(world.get(1210182).lessForByKey('phy'), 22, '1210182 (decoy group) must cover natural phy < 22');
+assert.equal(world.get(1210183).isForByKey('phy'), 22, '1210183 (assault group) lower bound must be 22');
+assert.equal(world.get(1210183).lessForByKey('phy'), 32, '1210183 (assault group) upper bound must be 32');
+assert.equal(world.get(1210184).isForByKey('phy'), 32, '1210184 (raid group) must open at realistic phy >= 32');
+
+// 罗本岛 hub (P1-3): weights make the prison scene reachable while preserving the 1000928 hub flow.
+assert.equal(world.get(1000929).weight, 100);
+assert.equal(world.get(1000929).ismain, 1);
+assert.equal(world.get(1000932).weight, 100);
+assert.equal(world.get(1000932).ismain, 1, '1000932 must be one-shot so it cannot retarget the consumed scene');
+assert.equal(world.get(1000938).weight, 50, '1000938 must no longer dominate the 1000928 hub');
+assert.equal(world.get(1000938).lessForByKey('lick'), 1, '1000938 must keep its exhausted-stamina exit gate');
 
 // Rebalanced scene thresholds: attack/defend pair per scene.
 function sceneGate(E, stance) {
@@ -201,35 +236,23 @@ function sceneGate(E, stance) {
   assert.equal(loses.length, 4);
   return { win: wins[0], lose: loses[0] };
 }
+const SCENE_THRESHOLDS = {
+  9030200: { attack: ['phy', 15], defend: ['str', 10] },
+  9030400: { attack: ['phy', 28], defend: ['phy', 20] },
+  9030600: { attack: ['phy', 40], defend: ['phy', 34] },
+  9030800: { attack: ['phy', 46], defend: ['phy', 38] },
+};
 {
-  const prisonAttack = sceneGate(9030200, 0);
-  assert.equal(prisonAttack.win.isphy, 15);
-  assert.equal(prisonAttack.lose.lessphy, 15);
-  const prisonDefend = sceneGate(9030200, 1);
-  assert.equal(prisonDefend.win.isstr, 10);
-  assert.equal(prisonDefend.lose.lessstr, 10);
-  for (const E of [9030400, 9030800]) {
+  for (const E of sceneEntries) {
+    const [aKey, aWant] = SCENE_THRESHOLDS[E].attack;
+    const [dKey, dWant] = SCENE_THRESHOLDS[E].defend;
     const attack = sceneGate(E, 0);
     const defend = sceneGate(E, 1);
-    assert.equal(attack.win.isphy, 160, `tree ${E} attack must require phy>=160`);
-    assert.equal(attack.lose.lessphy, 160);
-    assert.equal(defend.win.isphy, 120, `tree ${E} defend must require phy>=120`);
-    assert.equal(defend.lose.lessphy, 120);
-  }
-  const fireAttack = sceneGate(9030600, 0);
-  const fireDefend = sceneGate(9030600, 1);
-  assert.equal(fireAttack.win.isphy, 100, '火炼石 raid attack must require phy>=100');
-  assert.equal(fireAttack.lose.lessphy, 100);
-  assert.equal(fireDefend.win.isphy, 80, '火炼石 raid defend must require phy>=80');
-  assert.equal(fireDefend.lose.lessphy, 80);
-  // All 3 rounds in each scene share the same attack/defend thresholds.
-  const expected = {
-    9030200: { attack: ['phy', 15], defend: ['str', 10] },
-    9030400: { attack: ['phy', 160], defend: ['phy', 120] },
-    9030600: { attack: ['phy', 100], defend: ['phy', 80] },
-    9030800: { attack: ['phy', 160], defend: ['phy', 120] },
-  };
-  for (const E of sceneEntries) {
+    assert.equal(attack.win['is' + aKey], aWant, `scene ${E} attack win must require ${aKey}>=${aWant}`);
+    assert.equal(attack.lose['less' + aKey], aWant, `scene ${E} attack loss must require ${aKey}<${aWant}`);
+    assert.equal(defend.win['is' + dKey], dWant, `scene ${E} defend win must require ${dKey}>=${dWant}`);
+    assert.equal(defend.lose['less' + dKey], dWant, `scene ${E} defend loss must require ${dKey}<${dWant}`);
+    // All 3 rounds in each scene share the same attack/defend thresholds.
     for (const round of [0, 1, 2]) {
       const choice = sceneEvents.get(E + 2 + round);
       for (const [stance, raw] of [['attack', choice.yes], ['defend', choice.no]]) {
@@ -237,7 +260,7 @@ function sceneGate(E, stance) {
         const action = sceneEvents.get(actionId);
         const ts = targets(action);
         assert.equal(ts.length, 8, `scene ${E} round ${round + 1} ${stance} action ${actionId} must branch to 8 outcomes`);
-        const [key, want] = expected[E][stance];
+        const [key, want] = SCENE_THRESHOLDS[E][stance];
         for (const id of ts) {
           const e = sceneEvents.get(id);
           const isWin = !Object.keys(e).some((k) => k.startsWith('less'));
@@ -247,6 +270,16 @@ function sceneGate(E, stance) {
         }
       }
     }
+  }
+  // 火炼石 must remain a meaningful advantage: the 202 raid (9030600) is easier than the no-stone
+  // fallback (9030800) on both stances, while the regular tree battle (9030400) sits in between
+  // for non-elite branches.
+  assert.ok(SCENE_THRESHOLDS[9030600].attack[1] < SCENE_THRESHOLDS[9030800].attack[1]);
+  assert.ok(SCENE_THRESHOLDS[9030600].defend[1] < SCENE_THRESHOLDS[9030800].defend[1]);
+  // Thresholds are calibrated to natural trigger-age phy (18-41, median ~27 at 1210180):
+  // 9030400/9030600/9030800 windows intersect the natural range instead of requiring 100-160.
+  for (const E of [9030400, 9030600, 9030800]) {
+    assert.ok(SCENE_THRESHOLDS[E].attack[1] <= 50 && SCENE_THRESHOLDS[E].defend[1] <= 40, `scene ${E} thresholds must stay in natural range`);
   }
 }
 
@@ -274,9 +307,9 @@ function runScene(entryId, { attrs = {}, pattern = [true, true, true], markers =
 const sceneReached = (session, target) => Number(sceneCurrentId(session)) === target || session.history.some((h) => Number(h.id) === target);
 for (const [entryId, winMarker, loseMarker, winTarget, loseTarget, highAttrs, lowAttrs, markers] of [
   [9030200, 9112, 9113, 1000928, 1000928, { phy: 20 }, {}, []],
-  [9030400, 9114, 9115, 1210195, 1210187, { phy: 180 }, {}, []],
-  [9030600, 9114, 9115, 1210205, 1210187, { phy: 110 }, {}, [202]],
-  [9030800, 9114, 9115, 1210205, 1210187, { phy: 180 }, {}, []],
+  [9030400, 9114, 9115, 1210195, 1210187, { phy: 40 }, {}, []],
+  [9030600, 9114, 9115, 1210205, 1210187, { phy: 50 }, {}, [202]],
+  [9030800, 9114, 9115, 1210205, 1210187, { phy: 60 }, {}, []],
 ]) {
   const win = runScene(entryId, { attrs: highAttrs, markers });
   assert.ok(sceneReached(win.session, winTarget), `scene ${entryId} win must reach ${winTarget}`);
@@ -307,20 +340,139 @@ assert.deepEqual(sceneWin(9030200, { phy: 15, str: 0 }, [true, true, true]), { r
 assert.deepEqual(sceneWin(9030200, { phy: 14, str: 30 }, [true, true, true]), { round: 3, won: false, lost: true });
 assert.deepEqual(sceneWin(9030200, { phy: 0, str: 10 }, [false, false, false]), { round: 3, won: true, lost: false });
 assert.deepEqual(sceneWin(9030200, { phy: 30, str: 9 }, [false, false, false]), { round: 3, won: false, lost: true });
-// Academy: attack phy 12 / defend wit 8 already exercised in fight() above; scene thresholds check no regression.
-// World-tree normal: attack phy 160 / defend phy 120.
-assert.deepEqual(sceneWin(9030400, { phy: 160 }, [true, true, true]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030400, { phy: 159 }, [true, true, true]), { round: 3, won: false, lost: true });
-assert.deepEqual(sceneWin(9030400, { phy: 120 }, [false, false, false]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030400, { phy: 119 }, [false, false, false]), { round: 3, won: false, lost: true });
-// 火炼石 raid: attack phy 100 / defend phy 80, gated by marker 202 on entry.
-assert.deepEqual(sceneWin(9030600, { phy: 100 }, [true, true, true], [202]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030600, { phy: 99 }, [true, true, true], [202]), { round: 3, won: false, lost: true });
-assert.deepEqual(sceneWin(9030600, { phy: 80 }, [false, false, false], [202]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030600, { phy: 79 }, [false, false, false], [202]), { round: 3, won: false, lost: true });
-// Fallback raid scene keeps the normal 160/120 thresholds (no 火炼石 discount).
-assert.deepEqual(sceneWin(9030800, { phy: 160 }, [true, true, true]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030800, { phy: 120 }, [false, false, false]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030800, { phy: 119 }, [false, false, false]), { round: 3, won: false, lost: true });
+// Academy: attack phy 12 / defend wit 16 already exercised in fight() above.
+// World-tree first battle: attack phy 28 / defend phy 20.
+assert.deepEqual(sceneWin(9030400, { phy: 28 }, [true, true, true]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030400, { phy: 27 }, [true, true, true]), { round: 3, won: false, lost: true });
+assert.deepEqual(sceneWin(9030400, { phy: 20 }, [false, false, false]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030400, { phy: 19 }, [false, false, false]), { round: 3, won: false, lost: true });
+// 火炼石 raid: attack phy 40 / defend phy 34, gated by marker 202 on entry.
+assert.deepEqual(sceneWin(9030600, { phy: 40 }, [true, true, true], [202]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030600, { phy: 39 }, [true, true, true], [202]), { round: 3, won: false, lost: true });
+assert.deepEqual(sceneWin(9030600, { phy: 34 }, [false, false, false], [202]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030600, { phy: 33 }, [false, false, false], [202]), { round: 3, won: false, lost: true });
+// Fallback raid (no 火炼石): attack phy 46 / defend phy 38.
+assert.deepEqual(sceneWin(9030800, { phy: 46 }, [true, true, true]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030800, { phy: 45 }, [true, true, true]), { round: 3, won: false, lost: true });
+assert.deepEqual(sceneWin(9030800, { phy: 38 }, [false, false, false]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030800, { phy: 37 }, [false, false, false]), { round: 3, won: false, lost: true });
+// Realistic stats: a median 9030400 participant (phy 26) wins by defending; an elite raid
+// participant (phy 35) wins 9030600 by defending but would lose the no-stone 9030800 at phy 35.
+assert.equal(sceneWin(9030400, { phy: 26 }, [false, false, false]).won, true);
+assert.equal(sceneWin(9030600, { phy: 35 }, [false, false, false], [202]).won, true);
+assert.equal(sceneWin(9030800, { phy: 35 }, [false, false, false]).won, false);
 
-console.log('PASS magic combat: academy (phy 12/wit 8), 4 three-round scenes (prison phy 15/str 10; world-tree 160/120; 火炼石 100/80; fallback 160/120), score markers, win/lose/retreat settlement, mid-fight restore');
+// Real entry routes (P1-1/P1-2/P2-10): deterministic walks through the actual merged event graph.
+function walkRoute(startId, { year = 45, attrs = {}, markers = [], choices = {}, stopAt = [], maxSteps = 240 } = {}) {
+  const s = new Session(world, {}, 11);
+  s.year = year;
+  Object.assign(s.attrs, { lick: -500 }, attrs);
+  for (const m of markers) s.talentIds.add(m);
+  s.rng = () => 0.5;
+  assert.ok(s.enter(world.get(startId), 0));
+  for (let i = 0; i < maxSteps && !s.finished; i++) {
+    const id = Number(s.current.id);
+    if (stopAt.includes(id)) break;
+    if (s.current.hasChoice) {
+      let yes = choices[id];
+      if (yes === undefined) {
+        const y = s.current.yes || '';
+        if (/迎战|强攻/.test(y)) yes = true;
+        else if (/稳守/.test(y)) yes = false;
+        else yes = true;
+      }
+      assert.ok(s.choose(yes), `route choose failed at ${id}`);
+    } else if (!s.proceed()) break;
+  }
+  return { session: s, visited: s.history.map((h) => Number(h.id)) };
+}
+function assertSequence(visited, expected, label) {
+  let pos = 0;
+  for (const id of expected) {
+    const found = visited.indexOf(id, pos);
+    assert.ok(found >= 0, `${label}: missing ${id} after position ${pos} in ${visited.slice(-30).join(',')}`);
+    pos = found + 1;
+  }
+}
+
+// 1) Full 1050203 -> 1210058 -> 1210060 -> 1210062 -> 1210180 -> 1210181 -> 1210184 ->
+//    1210200 -> 1210201 -> 9030600 -> win -> 9023014 -> 1210205 -> 9023010 -> 9023013 ->
+//    1210206, with 202/246 markers, 9961 granted and 229 cleared.
+{
+  const { session, visited } = walkRoute(1050203, {
+    year: 30,
+    attrs: { phy: 40, str: 15, mag: 18, wit: 20, fam: 5, agi: 8, charm: 6 },
+    markers: [227, 228],
+    choices: { 1210058: true, 1210060: true },
+    stopAt: [1210206],
+  });
+  assertSequence(visited, [1050203, 1210058, 1210060, 1210062, 1210180, 1210181, 1210184, 1210200, 1210201, 9030600, 9023014, 1210205, 9023010, 9023013, 1210206], 'full 202 raid route');
+  assert.ok(session.hasTalent(202), 'keeping the fire stone must grant 202');
+  assert.ok(session.hasTalent(248), '1210205 must grant 248');
+  assert.ok(session.hasTalent(9968), 'raid win must grant 9968 via 9023014');
+  assert.ok(session.hasTalent(9961), '9023013 must grant 9961 on the raid-route fallback');
+  assert.ok(!session.hasTalent(229), '1210206 must clear 229 on every 1210205 route');
+  assert.ok(session.hasTalent(9114), 'raid win must grant 9114');
+}
+
+// 2) Non-202 fallback raid: 1210201 -> 9030800 -> win -> 9023014 -> 1210205 -> 9023010 ->
+//    9023013 -> 1210206, also clearing 229 and granting 9961.
+{
+  const { session, visited } = walkRoute(1210201, {
+    year: 45,
+    attrs: { phy: 50 },
+    markers: [229],
+    stopAt: [1210206],
+  });
+  assertSequence(visited, [1210201, 9030800, 9023014, 1210205, 9023010, 9023013, 1210206], '9030800 raid route');
+  assert.ok(!session.hasTalent(202));
+  assert.ok(session.hasTalent(9961));
+  assert.ok(!session.hasTalent(229));
+}
+
+// 3) 1210194 -> 9030400 -> 1210195 -> 1210196 branch to 1210197 (9960 -> 9023012) and
+//    1210198 (205 -> 9023011), both back to 1210206 with 9961 granted and 229 cleared.
+for (const [choice, outcome, marker] of [[false, 9023012, 9960], [true, 9023011, 205]]) {
+  const { session, visited } = walkRoute(1210194, {
+    year: 45,
+    attrs: { phy: 40 },
+    markers: [202, 229],
+    choices: { 1210196: choice },
+    stopAt: [1210206],
+  });
+  assertSequence(visited, [1210194, 9030400, 1210195, 1210196, marker >= 9960 ? 1210197 : 1210198, 1210205, 9023010, outcome, 1210206], `1210194 route choice=${choice}`);
+  assert.ok(session.hasTalent(marker), `route must grant ${marker}`);
+  assert.ok(session.hasTalent(9961));
+  assert.ok(!session.hasTalent(229));
+}
+
+// 4) Real 罗本岛 entry/hub weights: 1000928 -> 1000929/1000932 -> 9030200 on most seeds.
+{
+  let hits = 0;
+  const TRIALS = 300;
+  for (let seed = 1; seed <= TRIALS; seed++) {
+    const s = new Session(world, {}, seed * 7919 + 31);
+    s.year = 51;
+    Object.assign(s.attrs, { str: 10, wit: 12, mag: 10, fam: 3, phy: 20, lick: -500, agi: 10, charm: 5 });
+    assert.ok(s.enter(world.get(1000928), 0));
+    const ids = [];
+    for (let steps = 0; steps < 80 && !s.finished; steps++) {
+      const id = Number(s.current.id);
+      ids.push(id);
+      if (id === 9030200 || id === 1000991 || id === 1000997) break;
+      if (s.current.hasChoice) s.choose(id === 1000931 ? false : true);
+      else if (!s.proceed()) break;
+    }
+    if (ids.includes(9030200)) hits += 1;
+  }
+  const rate = hits / TRIALS;
+  assert.ok(rate >= 0.6, `1000928 hub must route to 9030200 reasonably often (got ${(rate * 100).toFixed(1)}%)`);
+  assert.ok(rate <= 0.95, `1000938 exit must still be reachable from the 1000928 hub (got ${(rate * 100).toFixed(1)}%)`);
+  // Deterministic walk from the real hub: 1000928 -> 1000932 -> 9030200 with rng 0.5.
+  const { visited } = walkRoute(1000928, { year: 51, mid: 0, attrs: { lick: -500 } });
+  assert.ok(visited.includes(1000932) && visited.includes(9030200), `deterministic 1000928 walk must hit 9030200: ${visited.join(',')}`);
+  // 1000927 (the pre-hub preparation node) jumps into the hub.
+  assert.equal(world.get(1000927).jump, '1000928');
+}
+
+console.log('PASS magic combat: academy (phy 12/wit 16), 4 three-round scenes (prison phy 15/str 10; world-tree 28/20; 火炼石 40/34; fallback 46/38), score markers, win/lose/retreat settlement, mid-fight restore, real entry routes (1050203->202->9030600->1210206, 9030800 fallback, 1210194->9030400), hub weights (1000928->9030200)');
