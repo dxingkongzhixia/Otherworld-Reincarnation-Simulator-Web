@@ -172,7 +172,7 @@
       "pid": 1000001,
       "years": 70,
       "weight": 1,
-      "talent_id": 9906,
+      "talent_id": 9950,
       "ismain": 1,
       "content": "\u53c8\u8fc7\u4e86\u4e03\u5341\u5e74\u3002\u65e7\u75c5\u6848\u7684\u6284\u672c\u5e95\u4e0b\u538b\u7740\u8054\u540d\u8bf7\u613f\uff1a\u51e0\u5904\u6e2f\u53e3\u65ad\u822a\u540e\uff0c\u65b0\u4efb\u5b98\u5458\u6253\u7b97\u6062\u590d\u90e8\u5206\u5723\u57ce\u8bbe\u5907\u3002",
       "jump": "9022005"
@@ -182,7 +182,7 @@
       "pid": 1000001,
       "years": 70,
       "weight": 1,
-      "talent_id": 9906,
+      "talent_id": 9952,
       "ismain": 1,
       "content": "\u63a5\u4e0b\u6765\u7684\u4e03\u5341\u5e74\u91cc\uff0c\u4fdd\u7ba1\u65e7\u6863\u7684\u4eba\u6362\u4e86\u51e0\u73ed\u3002\u539f\u5148\u6263\u7740\u7684\u8fdc\u5f81\u672b\u9875\uff0c\u7ec8\u4e8e\u968f\u4e00\u6279\u79fb\u4ea4\u6750\u6599\u6765\u5230\u5cb8\u4e0a\u3002",
       "jump": "9022006"
@@ -192,7 +192,7 @@
       "pid": 1000001,
       "years": 79,
       "weight": 1,
-      "talent_id": 9906,
+      "talent_id": 9953,
       "ismain": 1,
       "content": "\u4e03\u5341\u4e5d\u5e74\u8fc7\u53bb\uff0c\u5206\u6563\u8bbe\u5907\u548c\u8c03\u52a8\u8239\u53ea\u7684\u8ba1\u5212\u5df2\u7ecf\u6362\u8fc7\u51e0\u4ee3\u4e3b\u6301\u4eba\u3002\u5982\u4eca\u6700\u540e\u4e00\u6b21\u6ee1\u8f7d\u6821\u51c6\u5f00\u59cb\u5012\u6570\uff0c\u6240\u6709\u4eba\u90fd\u5728\u7b49\u81ea\u5df1\u8d1f\u8d23\u7684\u90a3\u58f0\u54e8\u3002",
       "jump": "9020107,9020209,9020307,9020409,9020509"
@@ -216,11 +216,13 @@
       "pid": 1000001,
       "years": 329,
       "weight": 1,
-      "talent_id": 9906,
+      "talent_id": 9953,
       "ismain": 1,
       "content": "\u4f60\u4eec\u5fd9\u5230\u4e09\u767e\u4e8c\u5341\u4e5d\u5c81\u8fd9\u4e00\u5e74\u7684\u6700\u540e\u4e00\u591c\u3002\u6f6e\u6da8\u524d\uff0c\u5916\u6e7e\u64a4\u79bb\u7684\u706f\u4eae\u4e86\u7b2c\u4e00\u76cf\u3002",
       "jump": "9011090",
-      "istalent_id": 9954
+      "istalent_id": 9954,
+      "branchyears": "329-329",
+      "number": 100
     },
     {
       "id": 9020011,
@@ -320,7 +322,8 @@
       "content": "\u4e03\u5341\u5c81\u90a3\u5e74\uff0c\u4f60\u5f00\u4e86\u4e00\u95f4\u4f9b\u6e2f\u53e3\u501f\u7528\u7684\u5b66\u9986\u3002\u7b2c\u4e00\u6b21\u62db\u751f\u6ca1\u4eba\u60f3\u8bfb\u6cd5\u672f\u53f2\uff0c\u6ee1\u5c4b\u5b50\u6324\u7740\u60f3\u77e5\u9053\u81ea\u5bb6\u9505\u4e3a\u4ec0\u4e48\u4f1a\u5531\u6b4c\u7684\u53a8\u5b50\u3002\u4e09\u540d\u5b66\u5f92\u6309\u4f60\u7684\u89c4\u5b9a\uff0c\u5206\u522b\u590d\u6d4b\u540c\u4e00\u53e3\u9505\u3002",
       "jump": "9020002",
       "wit": 1,
-      "mag": 1
+      "mag": 1,
+      "istalent_id": 9950
     },
     {
       "id": 9020106,
@@ -331,7 +334,7 @@
       "jump": "9020004",
       "wit": 2,
       "mag": 1,
-      "istalent_id": 9950
+      "istalent_id": 9951
     },
     {
       "id": 9020107,
@@ -341,8 +344,7 @@
       "content": "\u5b66\u9986\u540e\u4eba\u628a\u89c9\u5bdf\u8bbe\u5907\u54cd\u5e94\u7684\u672f\u5f0f\u505a\u6210\u4e86\u4e24\u4efd\uff1a\u4e00\u4efd\u7cbe\u5bc6\uff0c\u53e6\u4e00\u4efd\u8fde\u626b\u9505\u7070\u7684\u5b66\u5f92\u4e5f\u4f1a\u7528\u3002\u4f60\u628a\u7b80\u672c\u7ed9\u5916\u6e2f\uff0c\u8ba9\u505c\u949f\u6548\u679c\u80fd\u7531\u5723\u57ce\u4e4b\u5916\u7684\u4eba\u4eb2\u773c\u6838\u5bf9\u3002",
       "jump": "9020010",
       "wit": 1,
-      "mag": 2,
-      "istalent_id": 9953
+      "mag": 2
     },
     {
       "id": 9020200,
@@ -409,7 +411,8 @@
       "content": "\u4f60\u5b88\u7684\u8bca\u6240\u6362\u8fc7\u4e09\u6b21\u95e8\u724c\uff0c\u75c5\u4eba\u4ecd\u53eb\u5b83\u6851\u706f\u90a3\u5bb6\u3002\u4f60\u628a\u4f1a\u7528\u5723\u5370\u7684\u5f92\u5f1f\u548c\u4e0d\u7528\u5723\u5370\u7684\u533b\u5e08\u6392\u5728\u540c\u4e00\u5f20\u591c\u73ed\u8868\u4e0a\uff0c\u8c01\u8fdf\u5230\u5c31\u7531\u53e6\u4e00\u4e2a\u53bb\u6572\u95e8\u3002",
       "jump": "9020002",
       "wit": 1,
-      "phy": 1
+      "phy": 1,
+      "istalent_id": 9950
     },
     {
       "id": 9020208,
@@ -421,7 +424,7 @@
       "wit": 1,
       "phy": 1,
       "charm": 1,
-      "istalent_id": 9950
+      "istalent_id": 9951
     },
     {
       "id": 9020209,
@@ -432,8 +435,7 @@
       "jump": "9020010",
       "wit": 1,
       "phy": 1,
-      "charm": 1,
-      "istalent_id": 9953
+      "charm": 1
     },
     {
       "id": 9020300,
@@ -482,7 +484,8 @@
       "weight": 1,
       "content": "\u4f60\u5f00\u59cb\u66ff\u53d7\u5230\u7275\u8fde\u7684\u4eba\u8bfb\u501f\u636e\uff0c\u5bf9\u65b9\u5374\u5acc\u4f60\u5e26\u6765\u7684\u5951\u7ea6\u518c\u592a\u539a\uff0c\u8981\u6c42\u4f60\u5148\u628a\u300e\u4e00\u773c\u5c31\u80fd\u770b\u61c2\u300f\u4e5f\u5199\u8fdb\u6761\u6b3e\u3002\u4f60\u7b2c\u4e00\u6b21\u6536\u7684\u54a8\u8be2\u8d39\u662f\u4e00\u672c\u8584\u518c\u5b50\u3002",
       "jump": "9020002",
-      "wit": 2
+      "wit": 2,
+      "istalent_id": 9950
     },
     {
       "id": 9020306,
@@ -493,7 +496,7 @@
       "jump": "9020004",
       "mag": 1,
       "wit": 2,
-      "istalent_id": 9950
+      "istalent_id": 9951
     },
     {
       "id": 9020307,
@@ -503,8 +506,7 @@
       "content": "\u4f60\u53d1\u73b0\u62a2\u6863\u6848\u7684\u4eba\u5077\u6362\u4e86\u4e24\u9875\uff0c\u628a\u6709\u5173\u5c01\u5370\u7684\u5047\u6587\u4e66\u6df7\u8fdb\u7ef4\u4fee\u6863\u3002\u4f60\u8ba4\u5f97\u90a3\u79cd\u8d26\u9875\u7684\u5370\uff0c\u987a\u7740\u81ea\u5df1\u7684\u65e7\u89c4\u77e9\uff0c\u5148\u8bf7\u8bc1\u4eba\u548c\u539f\u4ef6\u5206\u5f00\u8fc7\u6d77\u3002",
       "jump": "9020010",
       "mag": 1,
-      "wit": 2,
-      "istalent_id": 9953
+      "wit": 2
     },
     {
       "id": 9020308,
@@ -617,7 +619,8 @@
       "content": "\u4f60\u7684\u5f92\u5f1f\u8bf7\u4f60\u628a\u590d\u5065\u64cd\u5199\u8fdb\u62f3\u8c31\u3002\u539f\u6765\u4ed6\u4eec\u6700\u6015\u7684\u4e0d\u662f\u5934\u7ec3\u5c16\uff0c\u800c\u662f\u53d7\u4f24\u540e\u6ca1\u6cd5\u62b1\u5bb6\u91cc\u4eba\u3002\u4f60\u7559\u4e0b\u534a\u518c\u7ec3\u6cd5\uff0c\u534a\u518c\u7ed9\u540c\u4f34\u505a\u8f6e\u6362\u3002",
       "jump": "9020002",
       "str": 1,
-      "phy": 1
+      "phy": 1,
+      "istalent_id": 9950
     },
     {
       "id": 9020408,
@@ -628,7 +631,7 @@
       "jump": "9020004",
       "str": 2,
       "phy": 1,
-      "istalent_id": 9950
+      "istalent_id": 9951
     },
     {
       "id": 9020409,
@@ -638,8 +641,7 @@
       "content": "\u6700\u540e\u4e00\u73ed\u540a\u7bee\u5361\u5728\u534a\u7a7a\u3002\u4f60\u6307\u6325\u51e0\u4ee3\u5b66\u5f92\u5206\u5b88\u4e09\u6839\u6a2a\u6881\uff0c\u6bcf\u4e2a\u4eba\u90fd\u77e5\u9053\u8be5\u4f55\u65f6\u63a5\u624b\u3002\u8f6e\u5230\u4f60\u677e\u5f00\u65f6\uff0c\u6700\u540e\u4e00\u540d\u62ac\u5de5\u521a\u8e0f\u4e0a\u4e86\u5cb8\u3002",
       "jump": "9020010",
       "str": 1,
-      "phy": 2,
-      "istalent_id": 9953
+      "phy": 2
     },
     {
       "id": 9020501,
@@ -690,7 +692,8 @@
       "content": "\u4f60\u628a\u6559\u573a\u642c\u5230\u6f6e\u53e3\uff0c\u4f4e\u6f6e\u7ec3\u788e\u77f3\uff0c\u9ad8\u6f6e\u7ec3\u6d6e\u6865\u3002\u6700\u65e9\u90a3\u6279\u5b66\u5f92\u5df2\u7ecf\u8001\u4e86\uff0c\u8d1f\u8d23\u7ed9\u65b0\u4eba\u6307\u51fa\u54ea\u79cd\u59ff\u52bf\u770b\u7740\u5b89\u7a33\u3001\u5176\u5b9e\u6700\u4f24\u819d\u3002",
       "jump": "9020002",
       "agi": 1,
-      "wit": 1
+      "wit": 1,
+      "istalent_id": 9950
     },
     {
       "id": 9020508,
@@ -701,7 +704,7 @@
       "jump": "9020004",
       "agi": 2,
       "wit": 1,
-      "istalent_id": 9950
+      "istalent_id": 9951
     },
     {
       "id": 9020509,
@@ -711,8 +714,7 @@
       "content": "\u5347\u964d\u7d22\u5df2\u7ecf\u5931\u51c6\u3002\u4f60\u8ba9\u51e0\u961f\u62ac\u5de5\u6309\u968f\u8239\u5b66\u8fc7\u7684\u8282\u62cd\u63a5\u529b\uff0c\u4eba\u5728\u6d6e\u6865\u4e0a\u5148\u7a33\u4f4f\u547c\u5438\uff0c\u6b65\u5b50\u6bd4\u540a\u7bee\u6162\u534a\u62cd\u3002\u7b2c\u4e00\u961f\u8fc7\u5b8c\uff0c\u540e\u9762\u7684\u4eba\u5df2\u7ecf\u4f1a\u81ea\u5df1\u9886\u4e86\u3002",
       "jump": "9020010",
       "agi": 1,
-      "wit": 2,
-      "istalent_id": 9953
+      "wit": 2
     },
     {
       "id": 9020800,
@@ -1051,7 +1053,7 @@
       "id": 9022005,
       "pid": 9020004,
       "weight": 1,
-      "istalent_id": 9951,
+      "istalent_id": 9952,
       "content": "\u4e00\u767e\u516b\u5341\u5c81\u8fd9\u5e74\uff0c\u4f60\u628a\u672c\u95e8\u5ef6\u5bff\u7684\u6cd5\u5b50\u4ece\u5934\u590d\u505a\u4e00\u904d\uff0c\u53c8\u628a\u8fc7\u53bb\u51e0\u5341\u5e74\u6512\u4e0b\u7684\u65e7\u4f24\u3001\u65e7\u5492\u548c\u65e7\u8d26\u4e00\u8d77\u6e05\u70b9\u3002\u7b2c\u4e8c\u9053\u5bff\u9650\u4e0d\u518d\u662f\u522b\u4eba\u7684\u4f20\u8bf4\uff0c\u800c\u662f\u4f60\u81ea\u5df1\u8eab\u4f53\u4e0a\u91cf\u5f97\u51fa\u7684\u53d8\u5316\u3002",
       "jump": "9020011"
     },
@@ -1059,7 +1061,7 @@
       "id": 9022006,
       "pid": 9020005,
       "weight": 1,
-      "istalent_id": 9952,
+      "istalent_id": 9953,
       "content": "\u4e8c\u767e\u4e94\u5341\u5c81\u8fd9\u5e74\uff0c\u5723\u57ce\u7684\u949f\u58f0\u5df2\u7ecf\u9700\u8981\u5404\u5730\u81ea\u5df1\u6838\u5bf9\u3002\u4f60\u628a\u672c\u95e8\u7684\u65b9\u6cd5\u4ea4\u7ed9\u8fd8\u80fd\u63a5\u624b\u7684\u5b66\u5f92\uff0c\u53c8\u7167\u81ea\u5df1\u7684\u8bb0\u5f55\u505a\u6700\u540e\u4e00\u6b21\u7a81\u7834\u3002\u7b2c\u4e09\u9053\u5bff\u9650\u8fc7\u53bb\u540e\uff0c\u4f60\u5f00\u59cb\u66ff\u66f4\u5e74\u8f7b\u7684\u4eba\u5b88\u6700\u540e\u4e00\u6bb5\u8def\u3002",
       "jump": "9020014"
     }

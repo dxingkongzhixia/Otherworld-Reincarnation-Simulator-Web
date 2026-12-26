@@ -426,13 +426,13 @@ for (const [profession, entry, marker, age30, trial, finale, firstChoice] of [
 testLateDiscipline(9903, 9020306, 9020307);
 
 function testLateDiscipline(marker, trial, finale) {
-  const retirement = checkpoint(9020003, 110, 0, [marker, 9906]);
+  const retirement = checkpoint(9020003, 110, 0, [marker, 9906, 9950]);
   assert.ok(retirement.choose(false));
   retirement.proceed();
   assert.equal(currentId(retirement), 9020009);
   assert.equal(retirement.finished, true);
 
-  let session = checkpoint(9020003, 110, 0, [marker, 9906]);
+  let session = checkpoint(9020003, 110, 0, [marker, 9906, 9950]);
   assert.ok(session.choose(true));
   for (let steps = 0; !session.finished && steps < 30; steps++) {
     session = resume(JSON.parse(JSON.stringify(session.toRunState('magic', rootId))));
