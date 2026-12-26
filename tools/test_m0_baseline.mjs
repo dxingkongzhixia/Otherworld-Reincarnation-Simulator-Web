@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // Magic flow includes the five-discipline overlay and exact-age checkpoints for the 330-year story.
-const EXPECTED_MAGIC_FLOW_DIGEST = '6e4f17c80e88b9ed4ab9097e4f833d5b24149d5fd0716989edbb6efdb335ff05'; // 2026-12-26 五陆/各国长线新增 119 条事件 + 锚点跳转
+const EXPECTED_MAGIC_FLOW_DIGEST = 'de07da822e81155ad167749cf96fba0927bfb316b803c4d7285fd0800578df91'; // 2026-12-26 突破极限延寿线（12 条事件）
 const EXPECTED_XIUXIAN_FLOW_DIGEST = '4497d33e11387ad1e1f764c95ff6ed02d129060045e3d973aef89cde12fae1fc';
 const EXPECTED_META_DIGEST = 'b2ff63d9dbbb2a7623f055dda1082184189074ba8ad74e9150d72cb149beb170';
 

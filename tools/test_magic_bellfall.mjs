@@ -439,6 +439,8 @@ function testLateDiscipline(marker, trial, finale) {
   assert.equal(visits.get(trial), 110);
   assert.equal(visits.get(finale), 329);
   assert.equal(visits.get(9011114), 330);
+  for (const id of [9022005, 9022006]) assert.ok(visits.has(id), `discipline breakthrough path missed ${id}`);
+  for (const marker of [9950, 9951, 9952, 9953, 9954]) assert.ok(session.hasTalent(marker), `discipline breakthrough path missed marker ${marker}`);
   assert.equal(session.finished, true);
   assert.equal(session.year, 330);
 }
@@ -507,4 +509,37 @@ assert.ok(!world.get(1210187).content.includes('魔化') && !world.get(1210190).
 assert.ok(world.get(1303814).content.includes('女王') && !world.get(1303814).content.includes('国王'), '1303814 must use 女王');
 assert.ok(!world.get(1260015).content.includes('战斗傀儡'), '1260015 must not use old angel-puppet wording');
 assert.ok(!world.get(1000711).content.includes('魔王大军'), '1000711 must not use 魔王大军');
-console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, and seven five-continent/country long lines');
+// Phase 1A: 突破极限 lifespan chain (markers 9950-9954, generic + discipline paths).
+for (const [id, year, req, grant] of [
+  [9022000, 70, 9906, 0], [9022001, null, 0, 9950], [9022010, 39, 9950, 0], [9022011, null, 0, 9951],
+  [9022020, 70, 9951, 0], [9022021, null, 0, 9952], [9022030, 70, 9952, 0], [9022031, null, 0, 9953],
+  [9022040, 79, 9953, 0], [9022041, null, 0, 9954],
+]) {
+  const e = disciplineEvents.get(id);
+  assert.ok(e, `missing breakthrough event ${id}`);
+  if (year !== null) assert.equal(e.years, year, `breakthrough ${id} must use years ${year}`);
+  if (req) assert.equal(e.talent_id, req, `breakthrough ${id} must require ${req}`);
+  if (grant) assert.equal(e.istalent_id, grant, `breakthrough ${id} must grant ${grant}`);
+  assert.ok(String(e.content || '').length > 10 && !String(e.content).includes('?'), `breakthrough ${id} must have readable text`);
+}
+assert.equal(disciplineEvents.get(9020010).istalent_id, 9954, '9020010 must record the final breakthrough marker');
+let generic = checkpoint(9020001, 70, 0, [9906]);
+for (let steps = 0; !generic.finished && steps < 40; steps++) {
+  if (generic.current.hasChoice) generic.choose(true);
+  else generic.proceed();
+}
+const genericVisits = new Set(generic.history.map(({ id }) => Number(id)));
+for (const id of [9022000, 9022001, 9022010, 9022011, 9022020, 9022021, 9022030, 9022031, 9022040, 9022041, 9020010, 9011090, 9011112, 9011121]) {
+  assert.ok(genericVisits.has(id), `generic breakthrough path missed ${id}`);
+}
+for (const marker of [9950, 9951, 9952, 9953, 9954]) assert.ok(generic.hasTalent(marker), `generic breakthrough path missed marker ${marker}`);
+assert.equal(generic.year, 330, 'generic breakthrough path must end at 330');
+assert.equal(generic.finished, true);
+assert.equal(generic.reason, '寿终');
+let retiree = checkpoint(9022000, 70, 0, [9906]);
+assert.ok(retiree.choose(false));
+retiree.proceed();
+assert.equal(currentId(retiree), 9020009, 'refusing the breakthrough trial must hand over and end');
+assert.equal(retiree.finished, true);
+
+console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, and breakthrough lifespan trials');

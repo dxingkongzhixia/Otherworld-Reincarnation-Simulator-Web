@@ -232,7 +232,7 @@ for (const f of ['web/data/magic.js', 'web/data/xiuxian.js']) {
 }
 const magicWorld = new Isekai.World(ctx.window.__WORLD_MAGIC__);
 const xiuWorld = new Isekai.World(ctx.window.__WORLD_XIUXIAN__);
-assert.equal(magicWorld.events.size, 6500); // 6381 底本 + 119 条五陆/各国长线（2026-12-26）
+assert.equal(magicWorld.events.size, 6512); // 6500 + 12 条突破极限延寿事件（2026-12-26）
 assert.equal(magicWorld.roots.length, 160);
 assert.equal(xiuWorld.events.size, 4554);
 assert.equal(xiuWorld.roots.length, 3);
