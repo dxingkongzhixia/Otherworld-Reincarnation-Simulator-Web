@@ -562,4 +562,25 @@ assert.equal(disciplineEvents.get(9023201).istalent_id, 9963);
 assert.equal(disciplineEvents.get(9023202).istalent_id, 9964);
 for (const id of [9023201, 9023202]) assert.equal(disciplineEvents.get(id).jump, '9011090', `bridge ${id} must return to 9011090`);
 
-console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, breakthrough lifespan trials, and P2 bridge events');
+// Phase 3 slice 2: 白洛竹/寒冬骑士 bridge (1210197 grants 9960, 1210205 -> 9023010 -> 1210206).
+assert.equal(bellfallOverlay.patch.find((p) => p.id === 1210197).set.istalent_id, 9960, '1210197 must grant 9960 when the queen kills 寒冬骑士');
+assert.equal(world.get(1210198).jump, '1210205', '1210198 must keep its jump');
+assert.ok(String(world.get(1210205).content || '').length > 0, '1210205 must keep readable text');
+assert.equal(world.get(1210205).jump, '9023010', '1210205 must continue to the Bai bridge');
+const baiBridge = [
+  [9023010, 1210205, 248, '9023011,9023012'],
+  [9023011, 9023010, 205, '1210206'],
+  [9023012, 9023010, 9960, '1210206'],
+];
+for (const [id, pid, req, jump] of baiBridge) {
+  const e = disciplineEvents.get(id);
+  assert.ok(e, `missing Bai bridge event ${id}`);
+  assert.equal(e.pid, pid, `Bai bridge ${id} must belong to ${pid}`);
+  assert.equal(e.talent_id, req, `Bai bridge ${id} must require ${req}`);
+  assert.equal(e.jump, jump, `Bai bridge ${id} must jump to ${jump}`);
+  assert.ok(String(e.content || '').length > 10 && !String(e.content).includes('?'), `Bai bridge ${id} must have readable text`);
+}
+for (const id of [9023011, 9023012]) assert.equal(disciplineEvents.get(id).istalent_id, 9961, `Bai bridge ${id} must grant 9961`);
+assert.equal(world.get(1210206).deltalent, 229, '1210206 must still clear 229');
+
+console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, breakthrough lifespan trials, P2 bridges, and Bai Luozhu/winter knight bridge');
