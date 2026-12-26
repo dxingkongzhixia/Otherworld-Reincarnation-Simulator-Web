@@ -159,6 +159,18 @@ assert.ok(northStory.includes('\u91ce\u5fc3\u52c3\u52c3'));
 assert.ok(northStory.includes('\u9b54\u5bfc\u94c1\u8def'));
 assert.ok(northStory.includes('\u81ea\u52a8\u7ec4\u88c5'));
 assert.ok(northStory.includes('\u5de5\u4f24'));
+// 北陆长线发生在 50-51 岁光明顶之战、教会撤离之后：研究院设在没收的大教堂旧院，
+// 教会中枢流亡，本地救济由王国接管；不再出现“本地教会分支/大教堂仍在首都”的描写。
+assert.ok(northStory.includes('\u6218\u540e\u6ca1\u6536\u7684\u5927\u6559\u5802\u65e7\u9662'), 'north line must open in the post-war confiscated cathedral');
+assert.ok(northStory.includes('\u6d41\u4ea1\u7684\u6559\u4f1a\u4e2d\u67a2'), 'north line must treat the church leadership as exiled after the war');
+assert.ok(!northStory.includes('\u672c\u5730\u6559\u4f1a\u5206\u652f\u64a4\u56de\u9a7b\u9662\u7267\u5e08'), 'north line must not keep a local church branch in the capital after the war');
+for (const retired of ['\u5265\u7a83', '\u50c0\u673a']) {
+  assert.ok(!northStory.includes(retired), `north line must not contain typo ${retired}`);
+}
+for (const [id, banned] of [[1240021, '\u9b54\u738b'], [1240029, '\u9b54\u738b'], [1001000, '\u9b54\u738b'], [1240023, '\u9b54\u738b\u5927\u519b']]) {
+  const content = String(world.get(id).content || '');
+  assert.ok(content.length > 0 && !content.includes(banned), `north base event ${id} must not attribute Nicholas's capture or the monster army to the sealed Demon King`);
+}
 const southStory = [9021100, 9021101, 9021102, 9021103, 9021104, 9021105, 9021106, 9021110, 9021111, 9021112, 9021113, 9021120, 9021121, 9021122]
   .map((id) => disciplineEvents.get(id).content).join(' ');
 assert.ok(southStory.includes('\u5730\u4e0b\u7684\u8001\u9f20'));
