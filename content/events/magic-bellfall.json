@@ -485,6 +485,42 @@
       "set": {
         "content": "\u5e26\u961f\u7684\u662f\u738b\u56fd\u8457\u540d\u7684\u5723\u5973\u767d\u6d1b\u7af9\uff0c\u66fe\u7ecf\u9b54\u7269\u5927\u4e3e\u5165\u4fb5\u7684\u65f6\u5019\uff0c\u5979\u624d12\u5c81\u5c31\u5e26\u961f\u8ba8\u4f10\u501f\u9b54\u738b\u65d7\u53f7\u4f5c\u4e71\u7684\u9b54\u7269\u5927\u519b\u3002\u542c\u8bf4\u5979\u7684\u795e\u5723\u7cfb\u9b54\u6cd5\u5df2\u7ecf\u4fee\u70bc\u5230\u4e00\u4e2a\u975e\u5e38\u5f3a\u5927\u7684\u5730\u6b65\uff0c\u5e76\u4e14\u8fd8\u662f\u4e00\u540d\u5f3a\u5927\u7684\u9a91\u58eb\uff0c\u76ee\u524d19\u5c81\u5c31\u5df2\u7ecf\u662f\u9ec4\u91d1\u7ea7\u7684\u5f3a\u8005\u4e86\uff0c\u5979\u5468\u56f4\u4f3c\u4e4e\u6709\u4e00\u80a1\u83ab\u540d\u7684\u5bd2\u6c14\uff0c\u8ba9\u4eba\u4e0d\u6562\u968f\u610f\u9760\u8fd1\u5979\u3002"
       }
+    },
+    {
+      "id": 1000929,
+      "set": {
+        "jump": "9030200"
+      }
+    },
+    {
+      "id": 1000932,
+      "set": {
+        "jump": "9030200"
+      }
+    },
+    {
+      "id": 1210194,
+      "set": {
+        "jump": "9030400"
+      }
+    },
+    {
+      "id": 1210005,
+      "set": {
+        "jump": "1210004,1210006,1210007,1210008,1210009,1210010,1210011,1210012,1210013,1210014,1210015,1210016,1210017,1210018,1210019,1210020,1210021,1210022,1210023,1210024,1210025,1210026,1210027,1210028,1210029,1210030,1210031,1210032,1210033,1210100,1210120,1210130,1210140,1210150,1210160,1210170,1210034,1210035,1210036,1210037,1210038,1210039,1210040,1210052,1210058,1210063,1210064,1210065,1210180"
+      }
+    },
+    {
+      "id": 1210201,
+      "set": {
+        "jump": "9030600,9030800,1210202,1210203,1210204"
+      }
+    },
+    {
+      "id": 1210204,
+      "set": {
+        "weight": 1
+      }
     }
   ],
   "add": [
@@ -2900,6 +2936,2421 @@
       "content": "\u4e00\u80dc\u4e24\u8d1f\u3002\u4f60\u8d62\u4e0b\u4e86\u4e00\u573a\uff0c\u4e5f\u770b\u6e05\u4e86\u81ea\u5df1\u548c\u53f0\u4e0a\u8001\u624b\u7684\u5dee\u8ddd\uff1b\u534f\u4f1a\u6309\u4f8b\u8bb0\u4e86\u4e00\u6b21\u5386\u7ec3\u3002",
       "jump": "1055000",
       "weight": 1
+    },
+    {
+      "id": 9030200,
+      "pid": 1000900,
+      "weight": 1,
+      "content": "\u6076\u9b54\u5b88\u536b\u4e0e\u865a\u7a7a\u751f\u7269\u5835\u4f4f\u4e86\u53bb\u8def\uff0c\u8eab\u540e\u662f\u521a\u88ab\u60ca\u52a8\u7684\u76d1\u5b88\u3002\u4f60\u5fc5\u987b\u5728\u8fd9\u91cc\u6253\u5f00\u7f3a\u53e3\u3002",
+      "yes": "\u8fce\u6218-9030201",
+      "no": "\u9000\u5b88-1000928",
+      "ismain": 1
+    },
+    {
+      "id": 9030201,
+      "pid": 9030200,
+      "weight": 1,
+      "ismain": 2,
+      "istalent_id": 9100,
+      "content": "\u4f60\u7a33\u4f4f\u547c\u5438\uff0c\u6446\u5f00\u67b6\u52bf\u3002",
+      "jump": "9030202"
+    },
+    {
+      "id": 9030202,
+      "pid": 9030201,
+      "weight": 1,
+      "content": "\u7b2c\u4e00\u56de\u5408\uff1a\u5b88\u536b\u7684\u5229\u722a\u5df2\u7ecf\u62ac\u8d77\uff0c\u4f60\u51b3\u5b9a\u5148\u538b\u4e0a\u53bb\u8fd8\u662f\u5148\u5378\u6389\u5b83\u7684\u51b2\u52bf\u3002",
+      "yes": "\u5f3a\u653b-9030210",
+      "no": "\u7a33\u5b88-9030211"
+    },
+    {
+      "id": 9030203,
+      "pid": 9030202,
+      "weight": 1,
+      "content": "\u7b2c\u4e8c\u56de\u5408\uff1a\u5b83\u5f00\u59cb\u8bd5\u63a2\u4f60\u7684\u547c\u5438\uff0c\u4f60\u8981\u5728\u5f3a\u653b\u548c\u7a33\u5b88\u4e4b\u95f4\u6362\u4e00\u53e3\u6c14\u3002",
+      "yes": "\u5f3a\u653b-9030212",
+      "no": "\u7a33\u5b88-9030213"
+    },
+    {
+      "id": 9030204,
+      "pid": 9030203,
+      "weight": 1,
+      "content": "\u7b2c\u4e09\u56de\u5408\uff1a\u53cc\u65b9\u90fd\u6302\u4e86\u5f69\uff0c\u8fd9\u4e00\u51fb\u51b3\u5b9a\u8c01\u80fd\u7ad9\u7740\u9000\u56de\u961f\u5217\u3002",
+      "yes": "\u5f3a\u653b-9030214",
+      "no": "\u7a33\u5b88-9030215"
+    },
+    {
+      "id": 9030210,
+      "pid": 9030202,
+      "weight": 1,
+      "content": "\u4f60\u62a2\u524d\u534a\u6b65\uff0c\u84c4\u529b\u7838\u5411\u5b83\u7684\u5173\u8282\u3002",
+      "jump": "9030220,9030221,9030222,9030223,9030224,9030225,9030226,9030227"
+    },
+    {
+      "id": 9030211,
+      "pid": 9030202,
+      "weight": 1,
+      "content": "\u4f60\u6536\u4f4f\u811a\u6b65\uff0c\u62a4\u4f4f\u8981\u5bb3\uff0c\u7b49\u5b83\u5148\u9732\u51fa\u7834\u7efd\u3002",
+      "jump": "9030228,9030229,9030230,9030231,9030232,9030233,9030234,9030235"
+    },
+    {
+      "id": 9030212,
+      "pid": 9030203,
+      "weight": 1,
+      "content": "\u4f60\u8d34\u4e0a\u53bb\u8fde\u51fb\uff0c\u4e0d\u7ed9\u5b83\u5598\u606f\u3002",
+      "jump": "9030236,9030237,9030238,9030239,9030240,9030241,9030242,9030243"
+    },
+    {
+      "id": 9030213,
+      "pid": 9030203,
+      "weight": 1,
+      "content": "\u4f60\u4fa7\u8eab\u5378\u529b\uff0c\u628a\u5b83\u7684\u6251\u51fb\u5f15\u5411\u77f3\u58c1\u3002",
+      "jump": "9030244,9030245,9030246,9030247,9030248,9030249,9030250,9030251"
+    },
+    {
+      "id": 9030214,
+      "pid": 9030204,
+      "weight": 1,
+      "content": "\u4f60\u628a\u529b\u6c14\u5168\u538b\u5728\u6700\u540e\u4e00\u51fb\u4e0a\u3002",
+      "jump": "9030252,9030253,9030254,9030255,9030256,9030257,9030258,9030259"
+    },
+    {
+      "id": 9030215,
+      "pid": 9030204,
+      "weight": 1,
+      "content": "\u4f60\u7a33\u4f4f\u4e0b\u76d8\uff0c\u51c6\u5907\u63a5\u4f4f\u5b83\u6700\u540e\u7684\u53cd\u6251\u3002",
+      "jump": "9030260,9030261,9030262,9030263,9030264,9030265,9030266,9030267"
+    },
+    {
+      "id": 9030220,
+      "pid": 9030210,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u7684\u62f3\u5934\u7838\u788e\u4e86\u5b88\u536b\u7684\u7532\u58f3\uff0c\u7f3a\u53e3\u88ab\u6253\u5f00\u4e86\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 12,
+      "jump": "9030203"
+    },
+    {
+      "id": 9030221,
+      "pid": 9030210,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u88ab\u5b83\u7684\u5229\u722a\u903c\u9000\uff0c\u53ea\u80fd\u62a4\u4f4f\u540c\u4f34\u64a4\u56de\u961f\u5217\u3002",
+      "lessphy": 12,
+      "jump": "9030203"
+    },
+    {
+      "id": 9030222,
+      "pid": 9030210,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u7684\u62f3\u5934\u7838\u788e\u4e86\u5b88\u536b\u7684\u7532\u58f3\uff0c\u7f3a\u53e3\u88ab\u6253\u5f00\u4e86\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 12,
+      "jump": "9030203"
+    },
+    {
+      "id": 9030223,
+      "pid": 9030210,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u88ab\u5b83\u7684\u5229\u722a\u903c\u9000\uff0c\u53ea\u80fd\u62a4\u4f4f\u540c\u4f34\u64a4\u56de\u961f\u5217\u3002",
+      "lessphy": 12,
+      "jump": "9030203"
+    },
+    {
+      "id": 9030224,
+      "pid": 9030210,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u7684\u62f3\u5934\u7838\u788e\u4e86\u5b88\u536b\u7684\u7532\u58f3\uff0c\u7f3a\u53e3\u88ab\u6253\u5f00\u4e86\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 12,
+      "jump": "9030203"
+    },
+    {
+      "id": 9030225,
+      "pid": 9030210,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u88ab\u5b83\u7684\u5229\u722a\u903c\u9000\uff0c\u53ea\u80fd\u62a4\u4f4f\u540c\u4f34\u64a4\u56de\u961f\u5217\u3002",
+      "lessphy": 12,
+      "jump": "9030203"
+    },
+    {
+      "id": 9030226,
+      "pid": 9030210,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u7684\u62f3\u5934\u7838\u788e\u4e86\u5b88\u536b\u7684\u7532\u58f3\uff0c\u7f3a\u53e3\u88ab\u6253\u5f00\u4e86\u3002",
+      "isphy": 12,
+      "jump": "9030203"
+    },
+    {
+      "id": 9030227,
+      "pid": 9030210,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u88ab\u5b83\u7684\u5229\u722a\u903c\u9000\uff0c\u53ea\u80fd\u62a4\u4f4f\u540c\u4f34\u64a4\u56de\u961f\u5217\u3002",
+      "lessphy": 12,
+      "jump": "9030203"
+    },
+    {
+      "id": 9030228,
+      "pid": 9030211,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u7684\u62f3\u5934\u7838\u788e\u4e86\u5b88\u536b\u7684\u7532\u58f3\uff0c\u7f3a\u53e3\u88ab\u6253\u5f00\u4e86\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 8,
+      "jump": "9030203"
+    },
+    {
+      "id": 9030229,
+      "pid": 9030211,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u88ab\u5b83\u7684\u5229\u722a\u903c\u9000\uff0c\u53ea\u80fd\u62a4\u4f4f\u540c\u4f34\u64a4\u56de\u961f\u5217\u3002",
+      "lessphy": 8,
+      "jump": "9030203"
+    },
+    {
+      "id": 9030230,
+      "pid": 9030211,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u7684\u62f3\u5934\u7838\u788e\u4e86\u5b88\u536b\u7684\u7532\u58f3\uff0c\u7f3a\u53e3\u88ab\u6253\u5f00\u4e86\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 8,
+      "jump": "9030203"
+    },
+    {
+      "id": 9030231,
+      "pid": 9030211,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u88ab\u5b83\u7684\u5229\u722a\u903c\u9000\uff0c\u53ea\u80fd\u62a4\u4f4f\u540c\u4f34\u64a4\u56de\u961f\u5217\u3002",
+      "lessphy": 8,
+      "jump": "9030203"
+    },
+    {
+      "id": 9030232,
+      "pid": 9030211,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u7684\u62f3\u5934\u7838\u788e\u4e86\u5b88\u536b\u7684\u7532\u58f3\uff0c\u7f3a\u53e3\u88ab\u6253\u5f00\u4e86\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 8,
+      "jump": "9030203"
+    },
+    {
+      "id": 9030233,
+      "pid": 9030211,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u88ab\u5b83\u7684\u5229\u722a\u903c\u9000\uff0c\u53ea\u80fd\u62a4\u4f4f\u540c\u4f34\u64a4\u56de\u961f\u5217\u3002",
+      "lessphy": 8,
+      "jump": "9030203"
+    },
+    {
+      "id": 9030234,
+      "pid": 9030211,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u7684\u62f3\u5934\u7838\u788e\u4e86\u5b88\u536b\u7684\u7532\u58f3\uff0c\u7f3a\u53e3\u88ab\u6253\u5f00\u4e86\u3002",
+      "isphy": 8,
+      "jump": "9030203"
+    },
+    {
+      "id": 9030235,
+      "pid": 9030211,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u88ab\u5b83\u7684\u5229\u722a\u903c\u9000\uff0c\u53ea\u80fd\u62a4\u4f4f\u540c\u4f34\u64a4\u56de\u961f\u5217\u3002",
+      "lessphy": 8,
+      "jump": "9030203"
+    },
+    {
+      "id": 9030236,
+      "pid": 9030212,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u501f\u529b\u628a\u5b83\u6454\u8fdb\u77f3\u69fd\uff0c\u76d1\u5b88\u4e00\u65f6\u4e0d\u6562\u9760\u8fd1\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 12,
+      "jump": "9030204"
+    },
+    {
+      "id": 9030237,
+      "pid": 9030212,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u5b83\u7684\u6251\u51fb\u6253\u4e71\u4e86\u4f60\u7684\u67b6\u52bf\uff0c\u4f60\u9000\u56de\u4e86\u4eba\u7fa4\u3002",
+      "lessphy": 12,
+      "jump": "9030204"
+    },
+    {
+      "id": 9030238,
+      "pid": 9030212,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u501f\u529b\u628a\u5b83\u6454\u8fdb\u77f3\u69fd\uff0c\u76d1\u5b88\u4e00\u65f6\u4e0d\u6562\u9760\u8fd1\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 12,
+      "jump": "9030204"
+    },
+    {
+      "id": 9030239,
+      "pid": 9030212,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u5b83\u7684\u6251\u51fb\u6253\u4e71\u4e86\u4f60\u7684\u67b6\u52bf\uff0c\u4f60\u9000\u56de\u4e86\u4eba\u7fa4\u3002",
+      "lessphy": 12,
+      "jump": "9030204"
+    },
+    {
+      "id": 9030240,
+      "pid": 9030212,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u501f\u529b\u628a\u5b83\u6454\u8fdb\u77f3\u69fd\uff0c\u76d1\u5b88\u4e00\u65f6\u4e0d\u6562\u9760\u8fd1\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 12,
+      "jump": "9030204"
+    },
+    {
+      "id": 9030241,
+      "pid": 9030212,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u5b83\u7684\u6251\u51fb\u6253\u4e71\u4e86\u4f60\u7684\u67b6\u52bf\uff0c\u4f60\u9000\u56de\u4e86\u4eba\u7fa4\u3002",
+      "lessphy": 12,
+      "jump": "9030204"
+    },
+    {
+      "id": 9030242,
+      "pid": 9030212,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u501f\u529b\u628a\u5b83\u6454\u8fdb\u77f3\u69fd\uff0c\u76d1\u5b88\u4e00\u65f6\u4e0d\u6562\u9760\u8fd1\u3002",
+      "isphy": 12,
+      "jump": "9030204"
+    },
+    {
+      "id": 9030243,
+      "pid": 9030212,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u5b83\u7684\u6251\u51fb\u6253\u4e71\u4e86\u4f60\u7684\u67b6\u52bf\uff0c\u4f60\u9000\u56de\u4e86\u4eba\u7fa4\u3002",
+      "lessphy": 12,
+      "jump": "9030204"
+    },
+    {
+      "id": 9030244,
+      "pid": 9030213,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u501f\u529b\u628a\u5b83\u6454\u8fdb\u77f3\u69fd\uff0c\u76d1\u5b88\u4e00\u65f6\u4e0d\u6562\u9760\u8fd1\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 8,
+      "jump": "9030204"
+    },
+    {
+      "id": 9030245,
+      "pid": 9030213,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u5b83\u7684\u6251\u51fb\u6253\u4e71\u4e86\u4f60\u7684\u67b6\u52bf\uff0c\u4f60\u9000\u56de\u4e86\u4eba\u7fa4\u3002",
+      "lessphy": 8,
+      "jump": "9030204"
+    },
+    {
+      "id": 9030246,
+      "pid": 9030213,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u501f\u529b\u628a\u5b83\u6454\u8fdb\u77f3\u69fd\uff0c\u76d1\u5b88\u4e00\u65f6\u4e0d\u6562\u9760\u8fd1\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 8,
+      "jump": "9030204"
+    },
+    {
+      "id": 9030247,
+      "pid": 9030213,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u5b83\u7684\u6251\u51fb\u6253\u4e71\u4e86\u4f60\u7684\u67b6\u52bf\uff0c\u4f60\u9000\u56de\u4e86\u4eba\u7fa4\u3002",
+      "lessphy": 8,
+      "jump": "9030204"
+    },
+    {
+      "id": 9030248,
+      "pid": 9030213,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u501f\u529b\u628a\u5b83\u6454\u8fdb\u77f3\u69fd\uff0c\u76d1\u5b88\u4e00\u65f6\u4e0d\u6562\u9760\u8fd1\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 8,
+      "jump": "9030204"
+    },
+    {
+      "id": 9030249,
+      "pid": 9030213,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u5b83\u7684\u6251\u51fb\u6253\u4e71\u4e86\u4f60\u7684\u67b6\u52bf\uff0c\u4f60\u9000\u56de\u4e86\u4eba\u7fa4\u3002",
+      "lessphy": 8,
+      "jump": "9030204"
+    },
+    {
+      "id": 9030250,
+      "pid": 9030213,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u501f\u529b\u628a\u5b83\u6454\u8fdb\u77f3\u69fd\uff0c\u76d1\u5b88\u4e00\u65f6\u4e0d\u6562\u9760\u8fd1\u3002",
+      "isphy": 8,
+      "jump": "9030204"
+    },
+    {
+      "id": 9030251,
+      "pid": 9030213,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u5b83\u7684\u6251\u51fb\u6253\u4e71\u4e86\u4f60\u7684\u67b6\u52bf\uff0c\u4f60\u9000\u56de\u4e86\u4eba\u7fa4\u3002",
+      "lessphy": 8,
+      "jump": "9030204"
+    },
+    {
+      "id": 9030252,
+      "pid": 9030214,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u5b83\u7684\u6838\u5fc3\u4e0a\uff0c\u5b83\u5012\u4e86\u4e0b\u53bb\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 12,
+      "jump": "9030268"
+    },
+    {
+      "id": 9030253,
+      "pid": 9030214,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u540c\u4f34\u62d6\u56de\u4e86\u961f\u4f0d\u3002",
+      "lessphy": 12,
+      "jump": "9030268"
+    },
+    {
+      "id": 9030254,
+      "pid": 9030214,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u5b83\u7684\u6838\u5fc3\u4e0a\uff0c\u5b83\u5012\u4e86\u4e0b\u53bb\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 12,
+      "jump": "9030268"
+    },
+    {
+      "id": 9030255,
+      "pid": 9030214,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u540c\u4f34\u62d6\u56de\u4e86\u961f\u4f0d\u3002",
+      "lessphy": 12,
+      "jump": "9030268"
+    },
+    {
+      "id": 9030256,
+      "pid": 9030214,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u5b83\u7684\u6838\u5fc3\u4e0a\uff0c\u5b83\u5012\u4e86\u4e0b\u53bb\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 12,
+      "jump": "9030268"
+    },
+    {
+      "id": 9030257,
+      "pid": 9030214,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u540c\u4f34\u62d6\u56de\u4e86\u961f\u4f0d\u3002",
+      "lessphy": 12,
+      "jump": "9030268"
+    },
+    {
+      "id": 9030258,
+      "pid": 9030214,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u5b83\u7684\u6838\u5fc3\u4e0a\uff0c\u5b83\u5012\u4e86\u4e0b\u53bb\u3002",
+      "isphy": 12,
+      "jump": "9030268"
+    },
+    {
+      "id": 9030259,
+      "pid": 9030214,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u540c\u4f34\u62d6\u56de\u4e86\u961f\u4f0d\u3002",
+      "lessphy": 12,
+      "jump": "9030268"
+    },
+    {
+      "id": 9030260,
+      "pid": 9030215,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u5b83\u7684\u6838\u5fc3\u4e0a\uff0c\u5b83\u5012\u4e86\u4e0b\u53bb\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 8,
+      "jump": "9030268"
+    },
+    {
+      "id": 9030261,
+      "pid": 9030215,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u540c\u4f34\u62d6\u56de\u4e86\u961f\u4f0d\u3002",
+      "lessphy": 8,
+      "jump": "9030268"
+    },
+    {
+      "id": 9030262,
+      "pid": 9030215,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u5b83\u7684\u6838\u5fc3\u4e0a\uff0c\u5b83\u5012\u4e86\u4e0b\u53bb\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 8,
+      "jump": "9030268"
+    },
+    {
+      "id": 9030263,
+      "pid": 9030215,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u540c\u4f34\u62d6\u56de\u4e86\u961f\u4f0d\u3002",
+      "lessphy": 8,
+      "jump": "9030268"
+    },
+    {
+      "id": 9030264,
+      "pid": 9030215,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u5b83\u7684\u6838\u5fc3\u4e0a\uff0c\u5b83\u5012\u4e86\u4e0b\u53bb\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 8,
+      "jump": "9030268"
+    },
+    {
+      "id": 9030265,
+      "pid": 9030215,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u540c\u4f34\u62d6\u56de\u4e86\u961f\u4f0d\u3002",
+      "lessphy": 8,
+      "jump": "9030268"
+    },
+    {
+      "id": 9030266,
+      "pid": 9030215,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u5b83\u7684\u6838\u5fc3\u4e0a\uff0c\u5b83\u5012\u4e86\u4e0b\u53bb\u3002",
+      "isphy": 8,
+      "jump": "9030268"
+    },
+    {
+      "id": 9030267,
+      "pid": 9030215,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u540c\u4f34\u62d6\u56de\u4e86\u961f\u4f0d\u3002",
+      "lessphy": 8,
+      "jump": "9030268"
+    },
+    {
+      "id": 9030268,
+      "pid": 9030200,
+      "weight": 1,
+      "ismain": 2,
+      "content": "\u4e09\u8f6e\u5df2\u8fc7\uff0c\u88c1\u5224\u4e0e\u89c2\u4f17\u90fd\u5728\u7b49\u6700\u540e\u7684\u7ed3\u679c\u3002",
+      "jump": "9030269,9030270,9030271,9030272"
+    },
+    {
+      "id": 9030269,
+      "pid": 9030268,
+      "weight": 1,
+      "talent_id": 9100,
+      "deltalent": 9100,
+      "istalent_id": 9113,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u5230\u6700\u540e\u3002",
+      "jump": "1000928"
+    },
+    {
+      "id": 9030270,
+      "pid": 9030268,
+      "weight": 1,
+      "talent_id": 9101,
+      "deltalent": 9101,
+      "istalent_id": 9113,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u5230\u6700\u540e\u3002",
+      "jump": "1000928"
+    },
+    {
+      "id": 9030271,
+      "pid": 9030268,
+      "weight": 1,
+      "talent_id": 9102,
+      "deltalent": 9102,
+      "istalent_id": 9112,
+      "content": "\u4f60\u8d62\u4e0b\u4e86\u8fd9\u573a\u6bd4\u8bd5\u3002",
+      "jump": "1000928",
+      "wit": 1,
+      "phy": 2
+    },
+    {
+      "id": 9030272,
+      "pid": 9030268,
+      "weight": 1,
+      "talent_id": 9103,
+      "deltalent": 9103,
+      "istalent_id": 9112,
+      "content": "\u4f60\u8d62\u4e0b\u4e86\u8fd9\u573a\u6bd4\u8bd5\u3002",
+      "jump": "1000928",
+      "wit": 1,
+      "phy": 2
+    },
+    {
+      "id": 9030400,
+      "pid": 1210180,
+      "weight": 1,
+      "content": "\u706b\u70bc\u77f3\u7684\u5149\u628a\u5bd2\u51b0\u538b\u9000\u4e86\u4e00\u5c42\uff0c\u4f46\u5bd2\u51ac\u9a91\u58eb\u4ecd\u63e1\u7740\u5251\u7ad9\u5728\u4e16\u754c\u4e4b\u6811\u9876\u7aef\u3002",
+      "yes": "\u8fce\u6218-9030401",
+      "no": "\u9000\u5b88-1210187",
+      "ismain": 1
+    },
+    {
+      "id": 9030401,
+      "pid": 9030400,
+      "weight": 1,
+      "ismain": 2,
+      "istalent_id": 9100,
+      "content": "\u4f60\u7a33\u4f4f\u547c\u5438\uff0c\u6446\u5f00\u67b6\u52bf\u3002",
+      "jump": "9030402"
+    },
+    {
+      "id": 9030402,
+      "pid": 9030401,
+      "weight": 1,
+      "content": "\u7b2c\u4e00\u56de\u5408\uff1a\u5bd2\u971c\u6cbf\u7740\u6811\u76ae\u722c\u6765\uff0c\u4f60\u8981\u62a2\u5728\u5b83\u5408\u62e2\u524d\u51fa\u62db\u3002",
+      "yes": "\u5f3a\u653b-9030410",
+      "no": "\u7a33\u5b88-9030411"
+    },
+    {
+      "id": 9030403,
+      "pid": 9030402,
+      "weight": 1,
+      "content": "\u7b2c\u4e8c\u56de\u5408\uff1a\u4ed6\u7684\u5251\u52bf\u53d8\u6162\u4e86\u4e00\u77ac\uff0c\u706b\u70bc\u77f3\u7684\u5149\u8fd8\u4eae\u7740\u3002",
+      "yes": "\u5f3a\u653b-9030412",
+      "no": "\u7a33\u5b88-9030413"
+    },
+    {
+      "id": 9030404,
+      "pid": 9030403,
+      "weight": 1,
+      "content": "\u7b2c\u4e09\u56de\u5408\uff1a\u6811\u9876\u7684\u51b0\u5c42\u5f00\u59cb\u5d29\u88c2\uff0c\u80dc\u8d1f\u53ea\u5269\u6700\u540e\u4e00\u8f6e\u3002",
+      "yes": "\u5f3a\u653b-9030414",
+      "no": "\u7a33\u5b88-9030415"
+    },
+    {
+      "id": 9030410,
+      "pid": 9030402,
+      "weight": 1,
+      "content": "\u4f60\u9876\u7740\u5bd2\u6c14\u51b2\u4e0a\u53bb\uff0c\u706b\u70bc\u77f3\u7684\u70ed\u610f\u8d34\u7740\u638c\u5fc3\u3002",
+      "jump": "9030420,9030421,9030422,9030423,9030424,9030425,9030426,9030427"
+    },
+    {
+      "id": 9030411,
+      "pid": 9030402,
+      "weight": 1,
+      "content": "\u4f60\u9000\u534a\u6b65\u5b88\u4f4f\u6811\u6839\uff0c\u8ba9\u5bd2\u6c14\u5148\u649e\u4e0a\u7ed3\u754c\u3002",
+      "jump": "9030428,9030429,9030430,9030431,9030432,9030433,9030434,9030435"
+    },
+    {
+      "id": 9030412,
+      "pid": 9030403,
+      "weight": 1,
+      "content": "\u4f60\u987a\u7740\u706b\u5149\u6b3a\u8fd1\uff0c\u903c\u4ed6\u56de\u5251\u81ea\u5b88\u3002",
+      "jump": "9030436,9030437,9030438,9030439,9030440,9030441,9030442,9030443"
+    },
+    {
+      "id": 9030413,
+      "pid": 9030403,
+      "weight": 1,
+      "content": "\u4f60\u7a33\u4f4f\u547c\u5438\uff0c\u7b49\u4ed6\u5148\u52a8\u3002",
+      "jump": "9030444,9030445,9030446,9030447,9030448,9030449,9030450,9030451"
+    },
+    {
+      "id": 9030414,
+      "pid": 9030404,
+      "weight": 1,
+      "content": "\u4f60\u628a\u706b\u70bc\u77f3\u7684\u80fd\u91cf\u538b\u8fdb\u6700\u540e\u4e00\u51fb\u3002",
+      "jump": "9030452,9030453,9030454,9030455,9030456,9030457,9030458,9030459"
+    },
+    {
+      "id": 9030415,
+      "pid": 9030404,
+      "weight": 1,
+      "content": "\u4f60\u62a4\u4f4f\u8981\u5bb3\uff0c\u51c6\u5907\u62d6\u8fc7\u4ed6\u6700\u540e\u4e00\u8f6e\u731b\u653b\u3002",
+      "jump": "9030460,9030461,9030462,9030463,9030464,9030465,9030466,9030467"
+    },
+    {
+      "id": 9030420,
+      "pid": 9030410,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u7684\u653b\u51fb\u6495\u5f00\u4e86\u4ed6\u7684\u51b0\u7532\uff0c\u5bd2\u51ac\u9a91\u58eb\u7b2c\u4e00\u6b21\u540e\u9000\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 30,
+      "jump": "9030403"
+    },
+    {
+      "id": 9030421,
+      "pid": 9030410,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u9707\u4e0b\u4e86\u6811\u9876\u3002",
+      "lessphy": 30,
+      "jump": "9030403"
+    },
+    {
+      "id": 9030422,
+      "pid": 9030410,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u7684\u653b\u51fb\u6495\u5f00\u4e86\u4ed6\u7684\u51b0\u7532\uff0c\u5bd2\u51ac\u9a91\u58eb\u7b2c\u4e00\u6b21\u540e\u9000\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 30,
+      "jump": "9030403"
+    },
+    {
+      "id": 9030423,
+      "pid": 9030410,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u9707\u4e0b\u4e86\u6811\u9876\u3002",
+      "lessphy": 30,
+      "jump": "9030403"
+    },
+    {
+      "id": 9030424,
+      "pid": 9030410,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u7684\u653b\u51fb\u6495\u5f00\u4e86\u4ed6\u7684\u51b0\u7532\uff0c\u5bd2\u51ac\u9a91\u58eb\u7b2c\u4e00\u6b21\u540e\u9000\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 30,
+      "jump": "9030403"
+    },
+    {
+      "id": 9030425,
+      "pid": 9030410,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u9707\u4e0b\u4e86\u6811\u9876\u3002",
+      "lessphy": 30,
+      "jump": "9030403"
+    },
+    {
+      "id": 9030426,
+      "pid": 9030410,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u7684\u653b\u51fb\u6495\u5f00\u4e86\u4ed6\u7684\u51b0\u7532\uff0c\u5bd2\u51ac\u9a91\u58eb\u7b2c\u4e00\u6b21\u540e\u9000\u3002",
+      "isphy": 30,
+      "jump": "9030403"
+    },
+    {
+      "id": 9030427,
+      "pid": 9030410,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u9707\u4e0b\u4e86\u6811\u9876\u3002",
+      "lessphy": 30,
+      "jump": "9030403"
+    },
+    {
+      "id": 9030428,
+      "pid": 9030411,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u7684\u653b\u51fb\u6495\u5f00\u4e86\u4ed6\u7684\u51b0\u7532\uff0c\u5bd2\u51ac\u9a91\u58eb\u7b2c\u4e00\u6b21\u540e\u9000\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 22,
+      "jump": "9030403"
+    },
+    {
+      "id": 9030429,
+      "pid": 9030411,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u9707\u4e0b\u4e86\u6811\u9876\u3002",
+      "lessphy": 22,
+      "jump": "9030403"
+    },
+    {
+      "id": 9030430,
+      "pid": 9030411,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u7684\u653b\u51fb\u6495\u5f00\u4e86\u4ed6\u7684\u51b0\u7532\uff0c\u5bd2\u51ac\u9a91\u58eb\u7b2c\u4e00\u6b21\u540e\u9000\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 22,
+      "jump": "9030403"
+    },
+    {
+      "id": 9030431,
+      "pid": 9030411,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u9707\u4e0b\u4e86\u6811\u9876\u3002",
+      "lessphy": 22,
+      "jump": "9030403"
+    },
+    {
+      "id": 9030432,
+      "pid": 9030411,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u7684\u653b\u51fb\u6495\u5f00\u4e86\u4ed6\u7684\u51b0\u7532\uff0c\u5bd2\u51ac\u9a91\u58eb\u7b2c\u4e00\u6b21\u540e\u9000\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 22,
+      "jump": "9030403"
+    },
+    {
+      "id": 9030433,
+      "pid": 9030411,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u9707\u4e0b\u4e86\u6811\u9876\u3002",
+      "lessphy": 22,
+      "jump": "9030403"
+    },
+    {
+      "id": 9030434,
+      "pid": 9030411,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u7684\u653b\u51fb\u6495\u5f00\u4e86\u4ed6\u7684\u51b0\u7532\uff0c\u5bd2\u51ac\u9a91\u58eb\u7b2c\u4e00\u6b21\u540e\u9000\u3002",
+      "isphy": 22,
+      "jump": "9030403"
+    },
+    {
+      "id": 9030435,
+      "pid": 9030411,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u9707\u4e0b\u4e86\u6811\u9876\u3002",
+      "lessphy": 22,
+      "jump": "9030403"
+    },
+    {
+      "id": 9030436,
+      "pid": 9030412,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u903c\u5f97\u4ed6\u56de\u5251\u683c\u6321\uff0c\u6811\u9876\u7684\u5bd2\u6c14\u88ab\u706b\u5149\u903c\u6563\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 30,
+      "jump": "9030404"
+    },
+    {
+      "id": 9030437,
+      "pid": 9030412,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4ed6\u7684\u5251\u52bf\u538b\u5f97\u4f60\u62ac\u4e0d\u8d77\u624b\uff0c\u4f60\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 30,
+      "jump": "9030404"
+    },
+    {
+      "id": 9030438,
+      "pid": 9030412,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u903c\u5f97\u4ed6\u56de\u5251\u683c\u6321\uff0c\u6811\u9876\u7684\u5bd2\u6c14\u88ab\u706b\u5149\u903c\u6563\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 30,
+      "jump": "9030404"
+    },
+    {
+      "id": 9030439,
+      "pid": 9030412,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4ed6\u7684\u5251\u52bf\u538b\u5f97\u4f60\u62ac\u4e0d\u8d77\u624b\uff0c\u4f60\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 30,
+      "jump": "9030404"
+    },
+    {
+      "id": 9030440,
+      "pid": 9030412,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u903c\u5f97\u4ed6\u56de\u5251\u683c\u6321\uff0c\u6811\u9876\u7684\u5bd2\u6c14\u88ab\u706b\u5149\u903c\u6563\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 30,
+      "jump": "9030404"
+    },
+    {
+      "id": 9030441,
+      "pid": 9030412,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4ed6\u7684\u5251\u52bf\u538b\u5f97\u4f60\u62ac\u4e0d\u8d77\u624b\uff0c\u4f60\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 30,
+      "jump": "9030404"
+    },
+    {
+      "id": 9030442,
+      "pid": 9030412,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u903c\u5f97\u4ed6\u56de\u5251\u683c\u6321\uff0c\u6811\u9876\u7684\u5bd2\u6c14\u88ab\u706b\u5149\u903c\u6563\u3002",
+      "isphy": 30,
+      "jump": "9030404"
+    },
+    {
+      "id": 9030443,
+      "pid": 9030412,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4ed6\u7684\u5251\u52bf\u538b\u5f97\u4f60\u62ac\u4e0d\u8d77\u624b\uff0c\u4f60\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 30,
+      "jump": "9030404"
+    },
+    {
+      "id": 9030444,
+      "pid": 9030413,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u903c\u5f97\u4ed6\u56de\u5251\u683c\u6321\uff0c\u6811\u9876\u7684\u5bd2\u6c14\u88ab\u706b\u5149\u903c\u6563\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 22,
+      "jump": "9030404"
+    },
+    {
+      "id": 9030445,
+      "pid": 9030413,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4ed6\u7684\u5251\u52bf\u538b\u5f97\u4f60\u62ac\u4e0d\u8d77\u624b\uff0c\u4f60\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 22,
+      "jump": "9030404"
+    },
+    {
+      "id": 9030446,
+      "pid": 9030413,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u903c\u5f97\u4ed6\u56de\u5251\u683c\u6321\uff0c\u6811\u9876\u7684\u5bd2\u6c14\u88ab\u706b\u5149\u903c\u6563\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 22,
+      "jump": "9030404"
+    },
+    {
+      "id": 9030447,
+      "pid": 9030413,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4ed6\u7684\u5251\u52bf\u538b\u5f97\u4f60\u62ac\u4e0d\u8d77\u624b\uff0c\u4f60\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 22,
+      "jump": "9030404"
+    },
+    {
+      "id": 9030448,
+      "pid": 9030413,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u903c\u5f97\u4ed6\u56de\u5251\u683c\u6321\uff0c\u6811\u9876\u7684\u5bd2\u6c14\u88ab\u706b\u5149\u903c\u6563\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 22,
+      "jump": "9030404"
+    },
+    {
+      "id": 9030449,
+      "pid": 9030413,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4ed6\u7684\u5251\u52bf\u538b\u5f97\u4f60\u62ac\u4e0d\u8d77\u624b\uff0c\u4f60\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 22,
+      "jump": "9030404"
+    },
+    {
+      "id": 9030450,
+      "pid": 9030413,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u903c\u5f97\u4ed6\u56de\u5251\u683c\u6321\uff0c\u6811\u9876\u7684\u5bd2\u6c14\u88ab\u706b\u5149\u903c\u6563\u3002",
+      "isphy": 22,
+      "jump": "9030404"
+    },
+    {
+      "id": 9030451,
+      "pid": 9030413,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4ed6\u7684\u5251\u52bf\u538b\u5f97\u4f60\u62ac\u4e0d\u8d77\u624b\uff0c\u4f60\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 22,
+      "jump": "9030404"
+    },
+    {
+      "id": 9030452,
+      "pid": 9030414,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u4ed6\u7684\u5251\u810a\u4e0a\uff0c\u4ed6\u7684\u5934\u76d4\u88c2\u5f00\u4e86\u4e00\u9053\u7f1d\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 30,
+      "jump": "9030468"
+    },
+    {
+      "id": 9030453,
+      "pid": 9030414,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u8fc7\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u51b0\u6d6a\u6380\u51fa\u4e86\u6218\u5708\u3002",
+      "lessphy": 30,
+      "jump": "9030468"
+    },
+    {
+      "id": 9030454,
+      "pid": 9030414,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u4ed6\u7684\u5251\u810a\u4e0a\uff0c\u4ed6\u7684\u5934\u76d4\u88c2\u5f00\u4e86\u4e00\u9053\u7f1d\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 30,
+      "jump": "9030468"
+    },
+    {
+      "id": 9030455,
+      "pid": 9030414,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u8fc7\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u51b0\u6d6a\u6380\u51fa\u4e86\u6218\u5708\u3002",
+      "lessphy": 30,
+      "jump": "9030468"
+    },
+    {
+      "id": 9030456,
+      "pid": 9030414,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u4ed6\u7684\u5251\u810a\u4e0a\uff0c\u4ed6\u7684\u5934\u76d4\u88c2\u5f00\u4e86\u4e00\u9053\u7f1d\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 30,
+      "jump": "9030468"
+    },
+    {
+      "id": 9030457,
+      "pid": 9030414,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u8fc7\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u51b0\u6d6a\u6380\u51fa\u4e86\u6218\u5708\u3002",
+      "lessphy": 30,
+      "jump": "9030468"
+    },
+    {
+      "id": 9030458,
+      "pid": 9030414,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u4ed6\u7684\u5251\u810a\u4e0a\uff0c\u4ed6\u7684\u5934\u76d4\u88c2\u5f00\u4e86\u4e00\u9053\u7f1d\u3002",
+      "isphy": 30,
+      "jump": "9030468"
+    },
+    {
+      "id": 9030459,
+      "pid": 9030414,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u8fc7\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u51b0\u6d6a\u6380\u51fa\u4e86\u6218\u5708\u3002",
+      "lessphy": 30,
+      "jump": "9030468"
+    },
+    {
+      "id": 9030460,
+      "pid": 9030415,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u4ed6\u7684\u5251\u810a\u4e0a\uff0c\u4ed6\u7684\u5934\u76d4\u88c2\u5f00\u4e86\u4e00\u9053\u7f1d\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 22,
+      "jump": "9030468"
+    },
+    {
+      "id": 9030461,
+      "pid": 9030415,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u8fc7\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u51b0\u6d6a\u6380\u51fa\u4e86\u6218\u5708\u3002",
+      "lessphy": 22,
+      "jump": "9030468"
+    },
+    {
+      "id": 9030462,
+      "pid": 9030415,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u4ed6\u7684\u5251\u810a\u4e0a\uff0c\u4ed6\u7684\u5934\u76d4\u88c2\u5f00\u4e86\u4e00\u9053\u7f1d\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 22,
+      "jump": "9030468"
+    },
+    {
+      "id": 9030463,
+      "pid": 9030415,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u8fc7\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u51b0\u6d6a\u6380\u51fa\u4e86\u6218\u5708\u3002",
+      "lessphy": 22,
+      "jump": "9030468"
+    },
+    {
+      "id": 9030464,
+      "pid": 9030415,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u4ed6\u7684\u5251\u810a\u4e0a\uff0c\u4ed6\u7684\u5934\u76d4\u88c2\u5f00\u4e86\u4e00\u9053\u7f1d\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 22,
+      "jump": "9030468"
+    },
+    {
+      "id": 9030465,
+      "pid": 9030415,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u8fc7\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u51b0\u6d6a\u6380\u51fa\u4e86\u6218\u5708\u3002",
+      "lessphy": 22,
+      "jump": "9030468"
+    },
+    {
+      "id": 9030466,
+      "pid": 9030415,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u4ed6\u7684\u5251\u810a\u4e0a\uff0c\u4ed6\u7684\u5934\u76d4\u88c2\u5f00\u4e86\u4e00\u9053\u7f1d\u3002",
+      "isphy": 22,
+      "jump": "9030468"
+    },
+    {
+      "id": 9030467,
+      "pid": 9030415,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u8fc7\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u51b0\u6d6a\u6380\u51fa\u4e86\u6218\u5708\u3002",
+      "lessphy": 22,
+      "jump": "9030468"
+    },
+    {
+      "id": 9030468,
+      "pid": 9030400,
+      "weight": 1,
+      "ismain": 2,
+      "content": "\u4e09\u8f6e\u5df2\u8fc7\uff0c\u88c1\u5224\u4e0e\u89c2\u4f17\u90fd\u5728\u7b49\u6700\u540e\u7684\u7ed3\u679c\u3002",
+      "jump": "9030469,9030470,9030471,9030472"
+    },
+    {
+      "id": 9030469,
+      "pid": 9030468,
+      "weight": 1,
+      "talent_id": 9100,
+      "deltalent": 9100,
+      "istalent_id": 9115,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u5230\u6700\u540e\u3002",
+      "jump": "1210187"
+    },
+    {
+      "id": 9030470,
+      "pid": 9030468,
+      "weight": 1,
+      "talent_id": 9101,
+      "deltalent": 9101,
+      "istalent_id": 9115,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u5230\u6700\u540e\u3002",
+      "jump": "1210187"
+    },
+    {
+      "id": 9030471,
+      "pid": 9030468,
+      "weight": 1,
+      "talent_id": 9102,
+      "deltalent": 9102,
+      "istalent_id": 9114,
+      "content": "\u4f60\u8d62\u4e0b\u4e86\u8fd9\u573a\u6bd4\u8bd5\u3002",
+      "jump": "1210195",
+      "phy": 2,
+      "charm": 2
+    },
+    {
+      "id": 9030472,
+      "pid": 9030468,
+      "weight": 1,
+      "talent_id": 9103,
+      "deltalent": 9103,
+      "istalent_id": 9114,
+      "content": "\u4f60\u8d62\u4e0b\u4e86\u8fd9\u573a\u6bd4\u8bd5\u3002",
+      "jump": "1210195",
+      "phy": 2,
+      "charm": 2
+    },
+    {
+      "id": 9030600,
+      "pid": 1210180,
+      "weight": 999999,
+      "content": "\u5947\u88ad\u961f\u5df2\u7ecf\u51b2\u5230\u6811\u9876\u3002\u5bd2\u51ac\u9a91\u58eb\u7684\u51b2\u51fb\u6ce2\u626b\u5012\u4e86\u524d\u6392\uff0c\u4f60\u63e1\u7740\u706b\u70bc\u77f3\u8fce\u4e86\u4e0a\u53bb\u3002",
+      "yes": "\u8fce\u6218-9030601",
+      "no": "\u9000\u5b88-1210187",
+      "talent_id": 202,
+      "ismain": 1
+    },
+    {
+      "id": 9030601,
+      "pid": 9030600,
+      "weight": 1,
+      "ismain": 2,
+      "istalent_id": 9100,
+      "content": "\u4f60\u7a33\u4f4f\u547c\u5438\uff0c\u6446\u5f00\u67b6\u52bf\u3002",
+      "jump": "9030602"
+    },
+    {
+      "id": 9030602,
+      "pid": 9030601,
+      "weight": 1,
+      "content": "\u7b2c\u4e00\u56de\u5408\uff1a\u51b2\u51fb\u6ce2\u7684\u4f59\u52b2\u8fd8\u5728\uff0c\u4f60\u5fc5\u987b\u62a2\u56de\u7ad9\u4f4d\u7684\u5148\u624b\u3002",
+      "yes": "\u5f3a\u653b-9030610",
+      "no": "\u7a33\u5b88-9030611"
+    },
+    {
+      "id": 9030603,
+      "pid": 9030602,
+      "weight": 1,
+      "content": "\u7b2c\u4e8c\u56de\u5408\uff1a\u706b\u70bc\u77f3\u66ff\u4f60\u6321\u4e0b\u4e00\u622a\u5bd2\u6c14\uff0c\u961f\u53cb\u5728\u8eab\u540e\u91cd\u6574\u961f\u5f62\u3002",
+      "yes": "\u5f3a\u653b-9030612",
+      "no": "\u7a33\u5b88-9030613"
+    },
+    {
+      "id": 9030604,
+      "pid": 9030603,
+      "weight": 1,
+      "content": "\u7b2c\u4e09\u56de\u5408\uff1a\u6811\u9876\u7684\u51b0\u5c42\u88c2\u5230\u811a\u8fb9\uff0c\u8fd9\u4e00\u8f6e\u5b9a\u751f\u6b7b\u3002",
+      "yes": "\u5f3a\u653b-9030614",
+      "no": "\u7a33\u5b88-9030615"
+    },
+    {
+      "id": 9030610,
+      "pid": 9030602,
+      "weight": 1,
+      "content": "\u4f60\u4e3e\u7740\u706b\u70bc\u77f3\u8fce\u4e0a\u53bb\uff0c\u66ff\u961f\u53cb\u6321\u4e0b\u6b63\u9762\u4e00\u5251\u3002",
+      "jump": "9030620,9030621,9030622,9030623,9030624,9030625,9030626,9030627"
+    },
+    {
+      "id": 9030611,
+      "pid": 9030602,
+      "weight": 1,
+      "content": "\u4f60\u5148\u7a33\u4f4f\u961f\u5f62\uff0c\u8ba9\u961f\u53cb\u628a\u4f24\u5458\u62d6\u51fa\u51b2\u51fb\u6ce2\u3002",
+      "jump": "9030628,9030629,9030630,9030631,9030632,9030633,9030634,9030635"
+    },
+    {
+      "id": 9030612,
+      "pid": 9030603,
+      "weight": 1,
+      "content": "\u4f60\u8d34\u7740\u51b0\u9762\u903c\u8fd1\uff0c\u6253\u65ad\u4ed6\u7684\u65bd\u6cd5\u3002",
+      "jump": "9030636,9030637,9030638,9030639,9030640,9030641,9030642,9030643"
+    },
+    {
+      "id": 9030613,
+      "pid": 9030603,
+      "weight": 1,
+      "content": "\u4f60\u5b88\u4f4f\u706b\u70bc\u77f3\u7684\u5149\u5708\uff0c\u7b49\u961f\u53cb\u8865\u4f4d\u3002",
+      "jump": "9030644,9030645,9030646,9030647,9030648,9030649,9030650,9030651"
+    },
+    {
+      "id": 9030614,
+      "pid": 9030604,
+      "weight": 1,
+      "content": "\u4f60\u628a\u706b\u70bc\u77f3\u7684\u80fd\u91cf\u5168\u90e8\u63a8\u51fa\u53bb\u3002",
+      "jump": "9030652,9030653,9030654,9030655,9030656,9030657,9030658,9030659"
+    },
+    {
+      "id": 9030615,
+      "pid": 9030604,
+      "weight": 1,
+      "content": "\u4f60\u538b\u4f4f\u547c\u5438\uff0c\u51c6\u5907\u63a5\u4f4f\u4ed6\u6700\u540e\u7684\u53cd\u6251\u3002",
+      "jump": "9030660,9030661,9030662,9030663,9030664,9030665,9030666,9030667"
+    },
+    {
+      "id": 9030620,
+      "pid": 9030610,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u706b\u70bc\u77f3\u7684\u5149\u538b\u4f4f\u4e86\u5bd2\u971c\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u5251\u52bf\u88ab\u4f60\u548c\u961f\u53cb\u4e00\u8d77\u6253\u65ad\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 30,
+      "jump": "9030603"
+    },
+    {
+      "id": 9030621,
+      "pid": 9030610,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
+      "lessphy": 30,
+      "jump": "9030603"
+    },
+    {
+      "id": 9030622,
+      "pid": 9030610,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u706b\u70bc\u77f3\u7684\u5149\u538b\u4f4f\u4e86\u5bd2\u971c\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u5251\u52bf\u88ab\u4f60\u548c\u961f\u53cb\u4e00\u8d77\u6253\u65ad\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 30,
+      "jump": "9030603"
+    },
+    {
+      "id": 9030623,
+      "pid": 9030610,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
+      "lessphy": 30,
+      "jump": "9030603"
+    },
+    {
+      "id": 9030624,
+      "pid": 9030610,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u706b\u70bc\u77f3\u7684\u5149\u538b\u4f4f\u4e86\u5bd2\u971c\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u5251\u52bf\u88ab\u4f60\u548c\u961f\u53cb\u4e00\u8d77\u6253\u65ad\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 30,
+      "jump": "9030603"
+    },
+    {
+      "id": 9030625,
+      "pid": 9030610,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
+      "lessphy": 30,
+      "jump": "9030603"
+    },
+    {
+      "id": 9030626,
+      "pid": 9030610,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u706b\u70bc\u77f3\u7684\u5149\u538b\u4f4f\u4e86\u5bd2\u971c\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u5251\u52bf\u88ab\u4f60\u548c\u961f\u53cb\u4e00\u8d77\u6253\u65ad\u3002",
+      "isphy": 30,
+      "jump": "9030603"
+    },
+    {
+      "id": 9030627,
+      "pid": 9030610,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
+      "lessphy": 30,
+      "jump": "9030603"
+    },
+    {
+      "id": 9030628,
+      "pid": 9030611,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u706b\u70bc\u77f3\u7684\u5149\u538b\u4f4f\u4e86\u5bd2\u971c\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u5251\u52bf\u88ab\u4f60\u548c\u961f\u53cb\u4e00\u8d77\u6253\u65ad\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 22,
+      "jump": "9030603"
+    },
+    {
+      "id": 9030629,
+      "pid": 9030611,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
+      "lessphy": 22,
+      "jump": "9030603"
+    },
+    {
+      "id": 9030630,
+      "pid": 9030611,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u706b\u70bc\u77f3\u7684\u5149\u538b\u4f4f\u4e86\u5bd2\u971c\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u5251\u52bf\u88ab\u4f60\u548c\u961f\u53cb\u4e00\u8d77\u6253\u65ad\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 22,
+      "jump": "9030603"
+    },
+    {
+      "id": 9030631,
+      "pid": 9030611,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
+      "lessphy": 22,
+      "jump": "9030603"
+    },
+    {
+      "id": 9030632,
+      "pid": 9030611,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u706b\u70bc\u77f3\u7684\u5149\u538b\u4f4f\u4e86\u5bd2\u971c\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u5251\u52bf\u88ab\u4f60\u548c\u961f\u53cb\u4e00\u8d77\u6253\u65ad\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 22,
+      "jump": "9030603"
+    },
+    {
+      "id": 9030633,
+      "pid": 9030611,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
+      "lessphy": 22,
+      "jump": "9030603"
+    },
+    {
+      "id": 9030634,
+      "pid": 9030611,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u706b\u70bc\u77f3\u7684\u5149\u538b\u4f4f\u4e86\u5bd2\u971c\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u5251\u52bf\u88ab\u4f60\u548c\u961f\u53cb\u4e00\u8d77\u6253\u65ad\u3002",
+      "isphy": 22,
+      "jump": "9030603"
+    },
+    {
+      "id": 9030635,
+      "pid": 9030611,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
+      "lessphy": 22,
+      "jump": "9030603"
+    },
+    {
+      "id": 9030636,
+      "pid": 9030612,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u4eec\u8f6e\u756a\u4e0a\u524d\uff0c\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 30,
+      "jump": "9030604"
+    },
+    {
+      "id": 9030637,
+      "pid": 9030612,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u706b\u70bc\u77f3\u7684\u5149\uff0c\u4f60\u88ab\u903c\u9000\u3002",
+      "lessphy": 30,
+      "jump": "9030604"
+    },
+    {
+      "id": 9030638,
+      "pid": 9030612,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u4eec\u8f6e\u756a\u4e0a\u524d\uff0c\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 30,
+      "jump": "9030604"
+    },
+    {
+      "id": 9030639,
+      "pid": 9030612,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u706b\u70bc\u77f3\u7684\u5149\uff0c\u4f60\u88ab\u903c\u9000\u3002",
+      "lessphy": 30,
+      "jump": "9030604"
+    },
+    {
+      "id": 9030640,
+      "pid": 9030612,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u4eec\u8f6e\u756a\u4e0a\u524d\uff0c\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 30,
+      "jump": "9030604"
+    },
+    {
+      "id": 9030641,
+      "pid": 9030612,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u706b\u70bc\u77f3\u7684\u5149\uff0c\u4f60\u88ab\u903c\u9000\u3002",
+      "lessphy": 30,
+      "jump": "9030604"
+    },
+    {
+      "id": 9030642,
+      "pid": 9030612,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u4eec\u8f6e\u756a\u4e0a\u524d\uff0c\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
+      "isphy": 30,
+      "jump": "9030604"
+    },
+    {
+      "id": 9030643,
+      "pid": 9030612,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u706b\u70bc\u77f3\u7684\u5149\uff0c\u4f60\u88ab\u903c\u9000\u3002",
+      "lessphy": 30,
+      "jump": "9030604"
+    },
+    {
+      "id": 9030644,
+      "pid": 9030613,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u4eec\u8f6e\u756a\u4e0a\u524d\uff0c\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 22,
+      "jump": "9030604"
+    },
+    {
+      "id": 9030645,
+      "pid": 9030613,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u706b\u70bc\u77f3\u7684\u5149\uff0c\u4f60\u88ab\u903c\u9000\u3002",
+      "lessphy": 22,
+      "jump": "9030604"
+    },
+    {
+      "id": 9030646,
+      "pid": 9030613,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u4eec\u8f6e\u756a\u4e0a\u524d\uff0c\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 22,
+      "jump": "9030604"
+    },
+    {
+      "id": 9030647,
+      "pid": 9030613,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u706b\u70bc\u77f3\u7684\u5149\uff0c\u4f60\u88ab\u903c\u9000\u3002",
+      "lessphy": 22,
+      "jump": "9030604"
+    },
+    {
+      "id": 9030648,
+      "pid": 9030613,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u4eec\u8f6e\u756a\u4e0a\u524d\uff0c\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 22,
+      "jump": "9030604"
+    },
+    {
+      "id": 9030649,
+      "pid": 9030613,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u706b\u70bc\u77f3\u7684\u5149\uff0c\u4f60\u88ab\u903c\u9000\u3002",
+      "lessphy": 22,
+      "jump": "9030604"
+    },
+    {
+      "id": 9030650,
+      "pid": 9030613,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u4eec\u8f6e\u756a\u4e0a\u524d\uff0c\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
+      "isphy": 22,
+      "jump": "9030604"
+    },
+    {
+      "id": 9030651,
+      "pid": 9030613,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u706b\u70bc\u77f3\u7684\u5149\uff0c\u4f60\u88ab\u903c\u9000\u3002",
+      "lessphy": 22,
+      "jump": "9030604"
+    },
+    {
+      "id": 9030652,
+      "pid": 9030614,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u51b0\u7532\u788e\u4e86\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 30,
+      "jump": "9030668"
+    },
+    {
+      "id": 9030653,
+      "pid": 9030614,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 30,
+      "jump": "9030668"
+    },
+    {
+      "id": 9030654,
+      "pid": 9030614,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u51b0\u7532\u788e\u4e86\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 30,
+      "jump": "9030668"
+    },
+    {
+      "id": 9030655,
+      "pid": 9030614,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 30,
+      "jump": "9030668"
+    },
+    {
+      "id": 9030656,
+      "pid": 9030614,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u51b0\u7532\u788e\u4e86\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 30,
+      "jump": "9030668"
+    },
+    {
+      "id": 9030657,
+      "pid": 9030614,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 30,
+      "jump": "9030668"
+    },
+    {
+      "id": 9030658,
+      "pid": 9030614,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u51b0\u7532\u788e\u4e86\u3002",
+      "isphy": 30,
+      "jump": "9030668"
+    },
+    {
+      "id": 9030659,
+      "pid": 9030614,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 30,
+      "jump": "9030668"
+    },
+    {
+      "id": 9030660,
+      "pid": 9030615,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u51b0\u7532\u788e\u4e86\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 22,
+      "jump": "9030668"
+    },
+    {
+      "id": 9030661,
+      "pid": 9030615,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 22,
+      "jump": "9030668"
+    },
+    {
+      "id": 9030662,
+      "pid": 9030615,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u51b0\u7532\u788e\u4e86\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 22,
+      "jump": "9030668"
+    },
+    {
+      "id": 9030663,
+      "pid": 9030615,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 22,
+      "jump": "9030668"
+    },
+    {
+      "id": 9030664,
+      "pid": 9030615,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u51b0\u7532\u788e\u4e86\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 22,
+      "jump": "9030668"
+    },
+    {
+      "id": 9030665,
+      "pid": 9030615,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 22,
+      "jump": "9030668"
+    },
+    {
+      "id": 9030666,
+      "pid": 9030615,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u51b0\u7532\u788e\u4e86\u3002",
+      "isphy": 22,
+      "jump": "9030668"
+    },
+    {
+      "id": 9030667,
+      "pid": 9030615,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 22,
+      "jump": "9030668"
+    },
+    {
+      "id": 9030668,
+      "pid": 9030600,
+      "weight": 1,
+      "ismain": 2,
+      "content": "\u4e09\u8f6e\u5df2\u8fc7\uff0c\u88c1\u5224\u4e0e\u89c2\u4f17\u90fd\u5728\u7b49\u6700\u540e\u7684\u7ed3\u679c\u3002",
+      "jump": "9030669,9030670,9030671,9030672"
+    },
+    {
+      "id": 9030669,
+      "pid": 9030668,
+      "weight": 1,
+      "talent_id": 9100,
+      "deltalent": 9100,
+      "istalent_id": 9115,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u5230\u6700\u540e\u3002",
+      "jump": "1210187"
+    },
+    {
+      "id": 9030670,
+      "pid": 9030668,
+      "weight": 1,
+      "talent_id": 9101,
+      "deltalent": 9101,
+      "istalent_id": 9115,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u5230\u6700\u540e\u3002",
+      "jump": "1210187"
+    },
+    {
+      "id": 9030671,
+      "pid": 9030668,
+      "weight": 1,
+      "talent_id": 9102,
+      "deltalent": 9102,
+      "istalent_id": 9114,
+      "content": "\u4f60\u8d62\u4e0b\u4e86\u8fd9\u573a\u6bd4\u8bd5\u3002",
+      "jump": "1210205",
+      "phy": 2,
+      "charm": 2
+    },
+    {
+      "id": 9030672,
+      "pid": 9030668,
+      "weight": 1,
+      "talent_id": 9103,
+      "deltalent": 9103,
+      "istalent_id": 9114,
+      "content": "\u4f60\u8d62\u4e0b\u4e86\u8fd9\u573a\u6bd4\u8bd5\u3002",
+      "jump": "1210205",
+      "phy": 2,
+      "charm": 2
+    },
+    {
+      "id": 9030800,
+      "pid": 1210180,
+      "weight": 1,
+      "content": "\u5947\u88ad\u961f\u5df2\u7ecf\u51b2\u5230\u6811\u9876\u3002\u5bd2\u51ac\u9a91\u58eb\u7684\u51b2\u51fb\u6ce2\u626b\u5012\u4e86\u524d\u6392\uff0c\u4f60\u53ea\u80fd\u786c\u7740\u5934\u76ae\u8fce\u6218\u3002",
+      "yes": "\u8fce\u6218-9030801",
+      "no": "\u9000\u5b88-1210187",
+      "ismain": 1
+    },
+    {
+      "id": 9030801,
+      "pid": 9030800,
+      "weight": 1,
+      "ismain": 2,
+      "istalent_id": 9100,
+      "content": "\u4f60\u7a33\u4f4f\u547c\u5438\uff0c\u6446\u5f00\u67b6\u52bf\u3002",
+      "jump": "9030802"
+    },
+    {
+      "id": 9030802,
+      "pid": 9030801,
+      "weight": 1,
+      "content": "\u7b2c\u4e00\u56de\u5408\uff1a\u51b2\u51fb\u6ce2\u7684\u4f59\u52b2\u8fd8\u5728\uff0c\u4f60\u54ac\u7259\u7ad9\u7a33\u3002",
+      "yes": "\u5f3a\u653b-9030810",
+      "no": "\u7a33\u5b88-9030811"
+    },
+    {
+      "id": 9030803,
+      "pid": 9030802,
+      "weight": 1,
+      "content": "\u7b2c\u4e8c\u56de\u5408\uff1a\u5bd2\u6c14\u987a\u7740\u5251\u950b\u722c\u6765\uff0c\u961f\u53cb\u5728\u8eab\u540e\u91cd\u6574\u961f\u5f62\u3002",
+      "yes": "\u5f3a\u653b-9030812",
+      "no": "\u7a33\u5b88-9030813"
+    },
+    {
+      "id": 9030804,
+      "pid": 9030803,
+      "weight": 1,
+      "content": "\u7b2c\u4e09\u56de\u5408\uff1a\u6811\u9876\u7684\u51b0\u5c42\u88c2\u5230\u811a\u8fb9\uff0c\u8fd9\u4e00\u8f6e\u5b9a\u751f\u6b7b\u3002",
+      "yes": "\u5f3a\u653b-9030814",
+      "no": "\u7a33\u5b88-9030815"
+    },
+    {
+      "id": 9030810,
+      "pid": 9030802,
+      "weight": 1,
+      "content": "\u4f60\u9876\u7740\u5bd2\u6c14\u51b2\u4e0a\u53bb\u3002",
+      "jump": "9030820,9030821,9030822,9030823,9030824,9030825,9030826,9030827"
+    },
+    {
+      "id": 9030811,
+      "pid": 9030802,
+      "weight": 1,
+      "content": "\u4f60\u5148\u7a33\u4f4f\u961f\u5f62\uff0c\u62a4\u4f4f\u4f24\u5458\u3002",
+      "jump": "9030828,9030829,9030830,9030831,9030832,9030833,9030834,9030835"
+    },
+    {
+      "id": 9030812,
+      "pid": 9030803,
+      "weight": 1,
+      "content": "\u4f60\u8d34\u7740\u51b0\u9762\u903c\u8fd1\uff0c\u6253\u65ad\u4ed6\u7684\u65bd\u6cd5\u3002",
+      "jump": "9030836,9030837,9030838,9030839,9030840,9030841,9030842,9030843"
+    },
+    {
+      "id": 9030813,
+      "pid": 9030803,
+      "weight": 1,
+      "content": "\u4f60\u5b88\u4f4f\u9635\u811a\uff0c\u7b49\u961f\u53cb\u8865\u4f4d\u3002",
+      "jump": "9030844,9030845,9030846,9030847,9030848,9030849,9030850,9030851"
+    },
+    {
+      "id": 9030814,
+      "pid": 9030804,
+      "weight": 1,
+      "content": "\u4f60\u628a\u6240\u6709\u529b\u6c14\u538b\u5728\u6700\u540e\u4e00\u51fb\u4e0a\u3002",
+      "jump": "9030852,9030853,9030854,9030855,9030856,9030857,9030858,9030859"
+    },
+    {
+      "id": 9030815,
+      "pid": 9030804,
+      "weight": 1,
+      "content": "\u4f60\u538b\u4f4f\u547c\u5438\uff0c\u51c6\u5907\u63a5\u4f4f\u4ed6\u6700\u540e\u7684\u53cd\u6251\u3002",
+      "jump": "9030860,9030861,9030862,9030863,9030864,9030865,9030866,9030867"
+    },
+    {
+      "id": 9030820,
+      "pid": 9030810,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u548c\u961f\u53cb\u8f6e\u756a\u4e0a\u524d\uff0c\u786c\u751f\u751f\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 30,
+      "jump": "9030803"
+    },
+    {
+      "id": 9030821,
+      "pid": 9030810,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
+      "lessphy": 30,
+      "jump": "9030803"
+    },
+    {
+      "id": 9030822,
+      "pid": 9030810,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u548c\u961f\u53cb\u8f6e\u756a\u4e0a\u524d\uff0c\u786c\u751f\u751f\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 30,
+      "jump": "9030803"
+    },
+    {
+      "id": 9030823,
+      "pid": 9030810,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
+      "lessphy": 30,
+      "jump": "9030803"
+    },
+    {
+      "id": 9030824,
+      "pid": 9030810,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u548c\u961f\u53cb\u8f6e\u756a\u4e0a\u524d\uff0c\u786c\u751f\u751f\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 30,
+      "jump": "9030803"
+    },
+    {
+      "id": 9030825,
+      "pid": 9030810,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
+      "lessphy": 30,
+      "jump": "9030803"
+    },
+    {
+      "id": 9030826,
+      "pid": 9030810,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u548c\u961f\u53cb\u8f6e\u756a\u4e0a\u524d\uff0c\u786c\u751f\u751f\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
+      "isphy": 30,
+      "jump": "9030803"
+    },
+    {
+      "id": 9030827,
+      "pid": 9030810,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
+      "lessphy": 30,
+      "jump": "9030803"
+    },
+    {
+      "id": 9030828,
+      "pid": 9030811,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u548c\u961f\u53cb\u8f6e\u756a\u4e0a\u524d\uff0c\u786c\u751f\u751f\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 22,
+      "jump": "9030803"
+    },
+    {
+      "id": 9030829,
+      "pid": 9030811,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
+      "lessphy": 22,
+      "jump": "9030803"
+    },
+    {
+      "id": 9030830,
+      "pid": 9030811,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u548c\u961f\u53cb\u8f6e\u756a\u4e0a\u524d\uff0c\u786c\u751f\u751f\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 22,
+      "jump": "9030803"
+    },
+    {
+      "id": 9030831,
+      "pid": 9030811,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
+      "lessphy": 22,
+      "jump": "9030803"
+    },
+    {
+      "id": 9030832,
+      "pid": 9030811,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u548c\u961f\u53cb\u8f6e\u756a\u4e0a\u524d\uff0c\u786c\u751f\u751f\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 22,
+      "jump": "9030803"
+    },
+    {
+      "id": 9030833,
+      "pid": 9030811,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
+      "lessphy": 22,
+      "jump": "9030803"
+    },
+    {
+      "id": 9030834,
+      "pid": 9030811,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u548c\u961f\u53cb\u8f6e\u756a\u4e0a\u524d\uff0c\u786c\u751f\u751f\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
+      "isphy": 22,
+      "jump": "9030803"
+    },
+    {
+      "id": 9030835,
+      "pid": 9030811,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
+      "lessphy": 22,
+      "jump": "9030803"
+    },
+    {
+      "id": 9030836,
+      "pid": 9030812,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u4eec\u54ac\u4f4f\u9635\u578b\uff0c\u628a\u4ed6\u7684\u5251\u52bf\u62d6\u6162\u4e86\u4e00\u62cd\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 30,
+      "jump": "9030804"
+    },
+    {
+      "id": 9030837,
+      "pid": 9030812,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u903c\u9000\u3002",
+      "lessphy": 30,
+      "jump": "9030804"
+    },
+    {
+      "id": 9030838,
+      "pid": 9030812,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u4eec\u54ac\u4f4f\u9635\u578b\uff0c\u628a\u4ed6\u7684\u5251\u52bf\u62d6\u6162\u4e86\u4e00\u62cd\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 30,
+      "jump": "9030804"
+    },
+    {
+      "id": 9030839,
+      "pid": 9030812,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u903c\u9000\u3002",
+      "lessphy": 30,
+      "jump": "9030804"
+    },
+    {
+      "id": 9030840,
+      "pid": 9030812,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u4eec\u54ac\u4f4f\u9635\u578b\uff0c\u628a\u4ed6\u7684\u5251\u52bf\u62d6\u6162\u4e86\u4e00\u62cd\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 30,
+      "jump": "9030804"
+    },
+    {
+      "id": 9030841,
+      "pid": 9030812,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u903c\u9000\u3002",
+      "lessphy": 30,
+      "jump": "9030804"
+    },
+    {
+      "id": 9030842,
+      "pid": 9030812,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u4eec\u54ac\u4f4f\u9635\u578b\uff0c\u628a\u4ed6\u7684\u5251\u52bf\u62d6\u6162\u4e86\u4e00\u62cd\u3002",
+      "isphy": 30,
+      "jump": "9030804"
+    },
+    {
+      "id": 9030843,
+      "pid": 9030812,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u903c\u9000\u3002",
+      "lessphy": 30,
+      "jump": "9030804"
+    },
+    {
+      "id": 9030844,
+      "pid": 9030813,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u4eec\u54ac\u4f4f\u9635\u578b\uff0c\u628a\u4ed6\u7684\u5251\u52bf\u62d6\u6162\u4e86\u4e00\u62cd\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 22,
+      "jump": "9030804"
+    },
+    {
+      "id": 9030845,
+      "pid": 9030813,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u903c\u9000\u3002",
+      "lessphy": 22,
+      "jump": "9030804"
+    },
+    {
+      "id": 9030846,
+      "pid": 9030813,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u4eec\u54ac\u4f4f\u9635\u578b\uff0c\u628a\u4ed6\u7684\u5251\u52bf\u62d6\u6162\u4e86\u4e00\u62cd\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 22,
+      "jump": "9030804"
+    },
+    {
+      "id": 9030847,
+      "pid": 9030813,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u903c\u9000\u3002",
+      "lessphy": 22,
+      "jump": "9030804"
+    },
+    {
+      "id": 9030848,
+      "pid": 9030813,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u4eec\u54ac\u4f4f\u9635\u578b\uff0c\u628a\u4ed6\u7684\u5251\u52bf\u62d6\u6162\u4e86\u4e00\u62cd\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 22,
+      "jump": "9030804"
+    },
+    {
+      "id": 9030849,
+      "pid": 9030813,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u903c\u9000\u3002",
+      "lessphy": 22,
+      "jump": "9030804"
+    },
+    {
+      "id": 9030850,
+      "pid": 9030813,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u4eec\u54ac\u4f4f\u9635\u578b\uff0c\u628a\u4ed6\u7684\u5251\u52bf\u62d6\u6162\u4e86\u4e00\u62cd\u3002",
+      "isphy": 22,
+      "jump": "9030804"
+    },
+    {
+      "id": 9030851,
+      "pid": 9030813,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u903c\u9000\u3002",
+      "lessphy": 22,
+      "jump": "9030804"
+    },
+    {
+      "id": 9030852,
+      "pid": 9030814,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u9000\u4e86\u4e00\u6b65\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 30,
+      "jump": "9030868"
+    },
+    {
+      "id": 9030853,
+      "pid": 9030814,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 30,
+      "jump": "9030868"
+    },
+    {
+      "id": 9030854,
+      "pid": 9030814,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u9000\u4e86\u4e00\u6b65\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 30,
+      "jump": "9030868"
+    },
+    {
+      "id": 9030855,
+      "pid": 9030814,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 30,
+      "jump": "9030868"
+    },
+    {
+      "id": 9030856,
+      "pid": 9030814,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u9000\u4e86\u4e00\u6b65\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 30,
+      "jump": "9030868"
+    },
+    {
+      "id": 9030857,
+      "pid": 9030814,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 30,
+      "jump": "9030868"
+    },
+    {
+      "id": 9030858,
+      "pid": 9030814,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u9000\u4e86\u4e00\u6b65\u3002",
+      "isphy": 30,
+      "jump": "9030868"
+    },
+    {
+      "id": 9030859,
+      "pid": 9030814,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 30,
+      "jump": "9030868"
+    },
+    {
+      "id": 9030860,
+      "pid": 9030815,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u9000\u4e86\u4e00\u6b65\u3002",
+      "deltalent": 9100,
+      "istalent_id": 9101,
+      "isphy": 22,
+      "jump": "9030868"
+    },
+    {
+      "id": 9030861,
+      "pid": 9030815,
+      "weight": 1,
+      "talent_id": 9100,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 22,
+      "jump": "9030868"
+    },
+    {
+      "id": 9030862,
+      "pid": 9030815,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u9000\u4e86\u4e00\u6b65\u3002",
+      "deltalent": 9101,
+      "istalent_id": 9102,
+      "isphy": 22,
+      "jump": "9030868"
+    },
+    {
+      "id": 9030863,
+      "pid": 9030815,
+      "weight": 1,
+      "talent_id": 9101,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 22,
+      "jump": "9030868"
+    },
+    {
+      "id": 9030864,
+      "pid": 9030815,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u9000\u4e86\u4e00\u6b65\u3002",
+      "deltalent": 9102,
+      "istalent_id": 9103,
+      "isphy": 22,
+      "jump": "9030868"
+    },
+    {
+      "id": 9030865,
+      "pid": 9030815,
+      "weight": 1,
+      "talent_id": 9102,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 22,
+      "jump": "9030868"
+    },
+    {
+      "id": 9030866,
+      "pid": 9030815,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u9000\u4e86\u4e00\u6b65\u3002",
+      "isphy": 22,
+      "jump": "9030868"
+    },
+    {
+      "id": 9030867,
+      "pid": 9030815,
+      "weight": 1,
+      "talent_id": 9103,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
+      "lessphy": 22,
+      "jump": "9030868"
+    },
+    {
+      "id": 9030868,
+      "pid": 9030800,
+      "weight": 1,
+      "ismain": 2,
+      "content": "\u4e09\u8f6e\u5df2\u8fc7\uff0c\u88c1\u5224\u4e0e\u89c2\u4f17\u90fd\u5728\u7b49\u6700\u540e\u7684\u7ed3\u679c\u3002",
+      "jump": "9030869,9030870,9030871,9030872"
+    },
+    {
+      "id": 9030869,
+      "pid": 9030868,
+      "weight": 1,
+      "talent_id": 9100,
+      "deltalent": 9100,
+      "istalent_id": 9115,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u5230\u6700\u540e\u3002",
+      "jump": "1210187"
+    },
+    {
+      "id": 9030870,
+      "pid": 9030868,
+      "weight": 1,
+      "talent_id": 9101,
+      "deltalent": 9101,
+      "istalent_id": 9115,
+      "content": "\u4f60\u6ca1\u80fd\u6491\u5230\u6700\u540e\u3002",
+      "jump": "1210187"
+    },
+    {
+      "id": 9030871,
+      "pid": 9030868,
+      "weight": 1,
+      "talent_id": 9102,
+      "deltalent": 9102,
+      "istalent_id": 9114,
+      "content": "\u4f60\u8d62\u4e0b\u4e86\u8fd9\u573a\u6bd4\u8bd5\u3002",
+      "jump": "1210205",
+      "phy": 1
+    },
+    {
+      "id": 9030872,
+      "pid": 9030868,
+      "weight": 1,
+      "talent_id": 9103,
+      "deltalent": 9103,
+      "istalent_id": 9114,
+      "content": "\u4f60\u8d62\u4e0b\u4e86\u8fd9\u573a\u6bd4\u8bd5\u3002",
+      "jump": "1210205",
+      "phy": 1
     }
   ]
 }
