@@ -546,4 +546,20 @@ retiree.proceed();
 assert.equal(currentId(retiree), 9020009, 'refusing the breakthrough trial must hand over and end');
 assert.equal(retiree.finished, true);
 
-console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, and breakthrough lifespan trials');
+// Phase 3 slice: P2 bridge events (尼古拉斯 罗生门 / 命运之石).
+assert.equal(world.get(9011091).jump, '9023100', '9011091 must route through the Nicholas bridge');
+assert.equal(disciplineEvents.get(9023100).yes, '核对押解与入岛记录-9023101');
+assert.equal(disciplineEvents.get(9023100).no, '把两说并排封存-9023102');
+for (const id of [9023101, 9023102]) {
+  const e = disciplineEvents.get(id);
+  assert.equal(e.istalent_id, 9962, `bridge ${id} must grant 9962`);
+  assert.equal(e.jump, '9011100', `bridge ${id} must return to 9011100`);
+}
+assert.equal(world.get(9020010).jump, '9023200', '9020010 must route through the fate-stone bridge');
+assert.equal(disciplineEvents.get(9023200).yes, '把它带在身上，投入最后一次撤离-9023201');
+assert.equal(disciplineEvents.get(9023200).no, '封存碎石，交给教会与各地学馆共管-9023202');
+assert.equal(disciplineEvents.get(9023201).istalent_id, 9963);
+assert.equal(disciplineEvents.get(9023202).istalent_id, 9964);
+for (const id of [9023201, 9023202]) assert.equal(disciplineEvents.get(id).jump, '9011090', `bridge ${id} must return to 9011090`);
+
+console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, breakthrough lifespan trials, and P2 bridge events');
