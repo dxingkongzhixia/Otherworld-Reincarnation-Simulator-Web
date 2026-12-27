@@ -1,5 +1,21 @@
 ﻿# Documentation drift audit
 
+## 2026-12-27 refresh (docs system + Gitee mirror)
+
+Re-audited after the round-12 fiction polish (6,912 events / 160 roots; overlay `magic-bellfall.json` patch 251 / add 587 + `magic-disciplines.json` patch 20 / add 137 = 271 patch entries over 268 unique ids; 87 static + 429 measured POWER claims) and the UI follow-ups (past-lives hidden, GitHub link, Gitee mirror link).
+
+| Area | Drift found | Fix |
+|---|---|---|
+| Test digests | `docs/TESTING.md` §4 still listed the pre-round-12 `EXPECTED_ENGINE_DIGEST` (`61a4dd4c…`) and omitted the flow digests. | Updated to `66d4686d…` / `e9ef9e50…` and documented `test_m0_baseline` flow digests; historical ADRs/reports left untouched. |
+| Punctuation waiver count | `TESTING.md` and `NEW-WORLD-AUTHORING-GUIDE.md` still said 116 events/136 mentions. | Updated to 114 events/132 mentions (round-12 patches cleared `1100112`/`1100113`); `POWER-SYSTEM.md` already had the current value. |
+| Step/event counts | `docs/PROJECT-STATUS.md` still claimed 67 steps (42 fast / 25 full-only) and 6,381 magic events; `docs/PROJECT-OVERVIEW.md` still said 6,381 magic events and 2026-12-22. | Updated to 74 steps (47 fast / 27 full-only), 6,912 events / 160 roots, 47-step fast and 74-step full results, and current overview counts/date. |
+| Cache-busting version | `AGENTS.md` said the current `?v=` was `20261222-3`. | Updated to `20261227-6` after the UI edit. |
+| Current round wording | Tracker still said 第十一轮审计修订; plan said 最新条目（第十一轮） and 第十轮现行口径. | Updated to 第十二轮/现行口径 with matching `test_magic_region_docs` pins. |
+| Repository links | No Gitee mirror link; README did not list either repository URL; README plugin row described the retired manifest+js import. | Added GitHub + Gitee mirror links to `README.md`, `docs/INDEX.md`, `docs/HANDOVER.md`, `docs/HANDOVER-V2.md` and the home UI version line; updated plugin row to the v2 ZIP/ADR-0125 platform. |
+| Historical snapshots | `PLUGIN-WORLDS.md` digest note and `HANDOVER-V2.md` “已记录至 ADR-0109” read as current. | Marked the M5 digest note as a snapshot and updated the ADR/remote header. |
+
+Checks run in this refresh: `node tools/build_knowledge.mjs --check`, `node tools/audit_world.mjs --world magic --full --strict --json` (0/0/0), `test_audit_world`, `test_audit_magic_world`, `test_audit_sim_rs`, `test_magic_bellfall`, `test_magic_combat`, `test_magic_region_docs`, `python tools/test_content_world.py`, `node tools/check.mjs --json` (47 steps: 42 pass + 5 skip), `node tools/check.mjs --all --json` (74 steps: 69 pass + 5 skip), `git diff --check`, `python tools/repo_guard.py --staged`. Relative-link scan over docs/READMEs found only 5 intentional broken links inside the archived `docs/archive/HANDOVER-LEGACY.md` (historical paths, not rewritten).
+
 ## Current findings
 
 | Area | Current shape | Authoritative source | Direction |

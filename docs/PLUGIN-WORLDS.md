@@ -316,7 +316,7 @@ node tools/check.mjs --all --json            # 全量（含浏览器/hosted）
 ```
 
 M0 落地后的本机实测：**fast 30 pass / 5 skip（ok=true）**；**full 52 pass / 5 skip（ok=true）**。M1 运行时层落地后：**fast 31 pass / 5 skip（选中 36 步）**；**full 53 pass / 5 skip（选中 58 步）**。M1 完成后：**fast 32 pass / 5 skip（选中 37 步）**；**full 54 pass / 5 skip（选中 59 步）**。**M2 完成后：fast 33 pass / 5 skip（选中 38 步，ok=true，新增 `plugin-package-library`）；full 56 pass / 5 skip（选中 61 步，ok=true，新增 `extensions-browser`）**。**M3 完成后：fast 34 pass / 5 skip（选中 39 步，ok=true，新增 `plugin-world-runtime`）；full 58 pass / 5 skip（选中 63 步，ok=true，新增 `plugin-world-browser`）**。**M4 完成后：fast 35 pass / 5 skip（选中 40 步，ok=true，新增 `declarative-world`）；full 60 pass / 5 skip（选中 65 步，ok=true，新增 `declarative-world-browser`）**。**M5 完成后：fast 36 pass / 5 skip（选中 41 步，ok=true，新增 `slot-host`）；full 61 pass / 5 skip（选中 66 步，ok=true，扩展 `plugin-world-browser`/`plugin-package-library`/`declarative-world` 覆盖）**（skip 为缺 `source/*.apk` 的 reverse 步骤）。
-`test_core_equivalence.mjs` 中 `EXPECTED_ENGINE_DIGEST = 61a4dd4c…`、`EXPECTED_XIUXIAN_DIGEST = 036b51e2…`、`EXPECTED_META_DIGEST = b2ff63d9…` 保持不变；`test_m0_baseline` 额外锁定 magic/xiuxian 固定种子事件流 digest（`f5c372b5…` / `4497d33e…`）。
+`test_core_equivalence.mjs` 中 `EXPECTED_ENGINE_DIGEST = 61a4dd4c…`、`EXPECTED_XIUXIAN_DIGEST = 036b51e2…`、`EXPECTED_META_DIGEST = b2ff63d9…` 保持不变；`test_m0_baseline` 额外锁定 magic/xiuxian 固定种子事件流 digest（`f5c372b5…` / `4497d33e…`）。（以上为 M5 完成时点的历史快照；2026-12-27 剧情轮次后 engine digest 已更新为 `66d4686d…`、magic flow digest 为 `e9ef9e50…`，当前值以 `docs/TESTING.md` §4 与测试源码为准。）
 
 ## 8. 下一步（M1→M5）
 

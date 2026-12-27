@@ -2,6 +2,8 @@
 
 对 `source/异世界转生模拟器.apk`（33.97 MB）的完整逆向工程，以及在 `web/` 下复刻的可玩网页版。
 
+> **仓库与镜像**：GitHub 主仓库 <https://github.com/dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web> · Gitee 镜像 <https://gitee.com/marseille1/Otherworld-Reincarnation-Simulator-Web>。日常提交推到 `origin`（GitHub），并同步推送到 `gitee` 远端，两个仓库的 `main` 保持一致。
+
 > **开源仓库资源边界**：APK、解包产物、原始素材、`web/assets`、Spine 运行资源、存档和截图不提交；事件/天赋/礼物等文字数据可以直接提交。缺少图片/音频时页面会自动进入程序化「简易模式」，不会白屏。详见 [docs/OPEN-SOURCE-ASSETS.md](docs/OPEN-SOURCE-ASSETS.md)。
 
 **本地开始玩（一键启动，ADR-0109）**：Windows 双击 `start-local.bat`，Linux/macOS 运行 `./start-local.sh`。启动器优先使用系统 Python 3.8+（需可 `import sqlite3`）；没有时自动解压并调用内置的 Windows/Linux x64 Python 运行库（`vendor/python/`，含 sqlite3 与 argon2-cffi），然后启动 `tools/serve.py` 并打开浏览器。直接双击 `web/index.html`（`file://`）不再支持：页面会立即显示静态指引（不加载应用、不发起请求），旧浏览器 IndexedDB 存档按 ADR-0109 不再读取。本地默认 `http://127.0.0.1:8787/`，端口被占用时会明确报错并提示用 `--port` 改端口；macOS 没有系统 Python 时会提示先安装（内置运行库只覆盖 Windows/Linux x64）。
@@ -46,7 +48,7 @@ python tools/restore_assets.py --verify
 | Spine 立绘 | ✅ 3.8.99 骨架（78 骨 / 5 段动画）用 pixi-spine 跑起来，超采样 + 一次性动画回待机 |
 | 架构 | ✅ 两模式（local 一键启动 + hosted 服务器）、v6 单一 Schema、事件投票跨用户统计、Preact 渐进组件化、插件正式入口、reverse-kit/运维模板（详见 `docs/HANDOVER.md` 与 `docs/ARCHITECTURE.md`） |
 | 存档 | ✅ SQLite v6（local/hosted）；browser/IndexedDB、v1 localStorage 与 v4 存档已废弃，v5 自动迁移到 v6 |
-| 插件 | ✅ 页面右上角插件面板：导入 manifest+js、权限确认、启用/禁用/卸载、刷新恢复 |
+| 插件 | ✅ 页面右上角「扩展」面板（ADR-0125）：导入 v2 `.isekai-plugin` ZIP（沙箱世界 / 声明式世界 / UI Slot）、权限确认、启用/禁用/版本切换/卸载、刷新恢复；旧 EventPack 已退役 |
 | 自动化门禁 E2E | `node tools/check.mjs --all` 会运行全部浏览器与 hosted 检查；当前步骤清单见 [CODE-MAP.md](docs/knowledge/CODE-MAP.md)，依赖与排障见 [TESTING.md](docs/TESTING.md)。 |
 
 ## 目录

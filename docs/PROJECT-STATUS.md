@@ -25,12 +25,12 @@ These items are intentionally not active milestones unless the project owner reo
 
 ## Next fiction-content work
 
-- 北陆与南陆地区长线已接入，跨多年低频推进，不限于 60 岁前。北陆以中央大陆飞地对峙、技术剽窃查证、魔力提水、魔导铁路和魔导工业城市推进，并追踪劳动、健康、泄漏、污染与治理代价；南陆追踪粮运、城邦债务、救济航次与灰旗安置。五条主修标记已按事件校正，事件正文中的坏 Unicode 片段、问号覆盖与旧称已清理。详见 [MAGIC-STORY-TRACKER.md](MAGIC-STORY-TRACKER.md)。
+- 五大陆地区长线（中央帝国 / 圣城欧若拉、北陆、南陆、东陆维多利亚与雁潮、西陆精灵王庭与诸族）已全部接入，跨多年低频推进，不限于 60 岁前；五条主修标记、战斗场景、突破寿限与 330 岁终章闭环已完成，并经过 2026-12-27 多轮审计修复与第十二轮叙事润色/施法者术语统一（中央大陆/教会体系称“魔法师”，其余四大陆称“法师”）。当前基线为 **6,912 事件 / 160 根**，`node tools/audit_world.mjs --world magic --full --strict --json` 为 0 P0 / 0 P1 / 0 P2。后续剧情增量按 [NEW-WORLD-AUTHORING-GUIDE.md](NEW-WORLD-AUTHORING-GUIDE.md) 与 [MAGIC-STORY-TRACKER.md](MAGIC-STORY-TRACKER.md) 推进；现行设定见 [MAGIC-WORLD-STORY-OUTLINE.md](MAGIC-WORLD-STORY-OUTLINE.md)。
 
 ## Completed checks
 
-- The gate inventory is generated from `tools/check.mjs` and currently contains 67 steps (42 fast, 25 full-only). The generated magic payload is 6,381 events (6,188 base events plus overlays). Magic discipline growth events grant route-specific attribute effects at the adult, longevity-trial, and final-preparation stages; new arcs add northern magic-machinery industrialization, a five-extinction lecture, independent monster groups, the southern crusade, Qi/Strength knight field work, and faction-bargaining evidence. The standing rule is that the Demon King is sealed and cannot command; the Demon Army is a local-creature flag coalition, while dark-world wizards are politically bound to the Demon King's release goal but do not directly command that coalition. The TapTap topics were reviewed; no specific submission was adopted, so all new side-story text is original; `node tools/test_magic_bellfall.mjs` checks route ownership, readable content, and full story paths.
-- The latest fast gate passed; five APK-dependent reverse steps skipped because `source/*.apk` is absent.
+- The gate inventory is generated from `tools/check.mjs` and currently contains 74 steps (47 fast, 27 full-only). The generated magic payload is 6,912 events / 160 roots (6,188 base events plus 724 overlay adds; 271 patch entries covering 268 unique ids); xiuxian payload is 4,554 events. Magic's measured/stated balance claims are locked in `tools/audit-profiles/magic.mjs` (87 static + 429 measured, 0 mismatches).
+- The latest fast gate passed (47 steps: 42 pass + 5 APK-dependent reverse skips because `source/*.apk` is absent; 0 fail); the full gate passed (74 steps: 69 pass + 5 skips + 0 fail).
 - Knowledge-map freshness, M4 UI static checks, and documentation UTF-8 checks passed in the current workspace.
 
 See [the documentation drift audit](knowledge/DOCUMENTATION-AUDIT.md) for the review history and [the project overview](PROJECT-OVERVIEW.md) for the current feature summary.

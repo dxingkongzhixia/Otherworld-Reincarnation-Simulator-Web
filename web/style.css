@@ -4052,6 +4052,10 @@ html:not(.ui-art-ready) .fallback-banner {
 .home-tools { display: contents; }
 .version :is(.designer-entry, .repo-link) { color: var(--gold); text-decoration: none; border-bottom: 1px dashed rgba(217, 180, 106, .45); margin-left: 4px; }
 .version :is(.designer-entry, .repo-link):hover { color: var(--gold-bright); border-bottom-color: var(--gold-bright); }
+@media (max-width: 480px) {
+  #screen-home .version { font-size: 10px; letter-spacing: 0; white-space: nowrap; }
+  #screen-home .version :is(.designer-entry, .repo-link) { margin-left: 2px; }
+}
 
 @media (min-width: 760px) and (min-height: 540px) {
   :root {

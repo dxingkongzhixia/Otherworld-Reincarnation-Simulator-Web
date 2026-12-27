@@ -2,7 +2,10 @@
 
 > 🔁 **新会话 / 刚接手 → 先读 [HANDOVER.md](HANDOVER.md) 顶部（最新交接）与 `AGENTS.md`（规则/红线）**。
 > 当前口径：**ADR-0109（local 一键启动 + remote 服务器两模式，内置 Python 运行库）**、**ADR-0108（Schema v6）**。下面是按目的分流的导航。
+> 仓库：GitHub 主仓库 <https://github.com/dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web> · Gitee 镜像 <https://gitee.com/marseille1/Otherworld-Reincarnation-Simulator-Web>（`origin` 与 `gitee` 双远端，`main` 同步）。
 
+| **Repository / mirror** | [GitHub](https://github.com/dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web) · [Gitee mirror](https://gitee.com/marseille1/Otherworld-Reincarnation-Simulator-Web) |
+|---|---|
 | **Current code facts / script order / gate inventory** | [Knowledge base](knowledge/README.md) -> [Code map](knowledge/CODE-MAP.md) |
 | **Documentation drift findings** | [Audit](knowledge/DOCUMENTATION-AUDIT.md) |
 | **Unfinished work and deferred items** | [Project status](PROJECT-STATUS.md) |
@@ -41,7 +44,7 @@
 
 | 文件 | 内容 | 谁维护 |
 |---|---|---|
-| `../README.md` | 项目门面：是什么、怎么跑、快速命令 | 人工 |
+| `../README.md` | 项目门面：是什么、怎么跑、快速命令、GitHub / Gitee 仓库链接 | 人工 |
 | `../AGENTS.md` | **项目规则**：目录职责、改动禁令、测试命令、已知偏差 | 人工 |
 | `HANDOVER.md` | **交接单**：最新进度在顶部；下方旧会话记录为历史 | 人工（每轮结束更新顶部） |
 | `HANDOVER-V2.md` | v2 架构重构史（顶部有最新口径；§4 起为阶段记录） | 人工 |

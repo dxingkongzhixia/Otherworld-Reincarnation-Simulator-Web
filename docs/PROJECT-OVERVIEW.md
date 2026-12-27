@@ -1,6 +1,6 @@
-# 项目整体功能清单与评价（2026-12-22 更新）
+# 项目整体功能清单与评价（2026-12-27 更新）
 
-> Audience overview of the current project. As of 2026-12-22; see ADR-0109 and ADR-0126 for storage modes and ADR-0108 for the v6 vote schema.
+> Audience overview of the current project. As of 2026-12-27; see ADR-0109 and ADR-0126 for storage modes, ADR-0108 for the v6 vote schema, and ADR-0125 for the v2 plugin/extension platform.
 > 设计史见 [HANDOVER-V2.md](HANDOVER-V2.md)、[decisions/](decisions/) 与 [HANDOVER.md](HANDOVER.md)。
 >
 > **定位**：同人向 APK 逆向复刻 + v2 架构重构。玩法、本地一键启动、hosted 服务器、插件、AI 预留与工程门禁已落地；
@@ -8,7 +8,7 @@
 
 ## 1. 核心玩法
 
-- Worlds: current playable payloads contain 6,381 magic events (6,188 in the base source pack, plus overlays) and 4,554 xiuxian events; the city world remains disabled as in the original.
+- Worlds: current playable payloads contain 6,912 magic events / 160 roots (6,188 in the base source pack plus 724 overlay adds; 271 patch entries over 268 unique ids) and 4,554 xiuxian events; the city world remains disabled as in the original. The magic world's five-continent story lines, 87 static + 429 measured balance claims and round-12 narrative/terminology pass are locked by `tools/test_magic_bellfall.mjs`, `tools/test_magic_combat.mjs`, `tools/test_magic_region_docs.mjs` and `tools/audit_world.mjs --world magic --full --strict` (0 P0/P1/P2).
 - 一生流程：选世界 → 天赋（10 抽 / 3 选 / 重抽 / 全都要）→ 属性分配（20 点 / 长按 / 随机）→ 事件推进（分支/行内选项/属性变化）→ 结算 → 分享/再次转生。
 - 八维属性与天赋池；羁绊天赋 89–93 按 SR 5/15/20、SSR 5/15 阈值解锁（只进本局天赋 id 集合）。
 - 中途续玩：进行中的一世存 v6 `save_state.data_json.activeRun`，主菜单「继续上一世」。
