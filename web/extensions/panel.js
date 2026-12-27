@@ -45,8 +45,10 @@
     style.textContent = [
       '#isekai-extension-toggle{position:fixed;top:calc(12px + var(--safe-top,0px));right:calc(var(--stage-left,0px) + 56px + var(--safe-right,0px));z-index:60;padding:7px 12px;border-radius:999px;border:1px solid rgba(227,184,115,.55);background:rgba(24,20,38,.88);color:#f1e7d0;font-size:13px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.28)}',
       '#isekai-extension-toggle:hover{border-color:#e3b873}',
+      '#isekai-fullscreen-toggle{position:fixed;top:calc(12px + var(--safe-top,0px));right:calc(var(--stage-left,0px) + 116px + var(--safe-right,0px));z-index:60;padding:7px 12px;border-radius:999px;border:1px solid rgba(227,184,115,.55);background:rgba(24,20,38,.88);color:#f1e7d0;font-size:13px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.28);white-space:nowrap}',
+      '#isekai-fullscreen-toggle:hover{border-color:#e3b873}',
       '#isekai-extension-panel{position:fixed;top:calc(54px + var(--safe-top,0px));right:calc(var(--stage-left,0px) + 12px + var(--safe-right,0px));z-index:61;width:min(420px,calc(var(--stage-w,100vw) - 24px - var(--safe-left,0px) - var(--safe-right,0px)));max-height:min(70vh,620px);overflow:auto;background:#1e1a2e;color:#f1eee7;border:1px solid rgba(227,184,115,.4);border-radius:12px;padding:12px;box-shadow:0 12px 36px rgba(0,0,0,.5);font-size:13px;line-height:1.55}',
-      'body:has(#screen-play.active) #isekai-extension-toggle{top:auto;bottom:calc(12px + var(--safe-bottom,0px))}',
+      'body:has(#screen-play.active) #isekai-extension-toggle,body:has(#screen-play.active) #isekai-fullscreen-toggle{top:auto;bottom:calc(12px + var(--safe-bottom,0px))}',
       'body:has(#screen-play.active) #isekai-extension-panel{top:auto;bottom:calc(56px + var(--safe-bottom,0px));max-height:calc(100dvh - 120px - var(--safe-top,0px) - var(--safe-bottom,0px))}',
       '#isekai-extension-panel[hidden]{display:none}',
       '.isekai-ext-head{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:15px;margin-bottom:8px}',
@@ -268,6 +270,30 @@
   function buildDom() {
     injectStyle();
     const toggle = el('button', { type: 'button', id: 'isekai-extension-toggle', 'aria-label': '扩展管理' }, '扩展');
+    const fullscreen = el('button', { type: 'button', id: 'isekai-fullscreen-toggle', 'aria-label': '进入全屏', 'aria-pressed': 'false' }, '全屏');
+    const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+    const syncFullscreen = () => {
+      const on = !!fsElement();
+      fullscreen.textContent = on ? '退出全屏' : '全屏';
+      fullscreen.setAttribute('aria-label', on ? '退出全屏' : '进入全屏');
+      fullscreen.setAttribute('aria-pressed', on ? 'true' : 'false');
+    };
+    fullscreen.addEventListener('click', async () => {
+      const root = document.documentElement;
+      try {
+        if (fsElement()) {
+          const exit = document.exitFullscreen || document.webkitExitFullscreen;
+          if (exit) await exit.call(document);
+        } else {
+          const request = root.requestFullscreen || root.webkitRequestFullscreen;
+          if (request) await request.call(root);
+        }
+      } catch (e) { /* 浏览器拒绝全屏时保持原状态 */ }
+      syncFullscreen();
+    });
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    syncFullscreen();
     const panel = el('aside', { id: 'isekai-extension-panel', hidden: true, 'aria-label': '扩展管理面板' });
     const head = el('div', { className: 'isekai-ext-head' });
     head.appendChild(el('span', null, '扩展管理'));
@@ -290,6 +316,7 @@
     const confirmBody = el('div', { className: 'isekai-ext-dialog' });
     confirm.appendChild(confirmBody);
     document.body.appendChild(toggle);
+    document.body.appendChild(fullscreen);
     document.body.appendChild(panel);
     document.body.appendChild(confirm);
     toggle.addEventListener('click', () => { panel.hidden = !panel.hidden; if (!panel.hidden) refresh(); });
@@ -303,7 +330,7 @@
         else panel.hidden = true;
       }
     });
-    state.dom = { toggle, panel, status, fileInput, importBtn, error, list, confirm, confirmBody, close };
+    state.dom = { toggle, fullscreen, panel, status, fileInput, importBtn, error, list, confirm, confirmBody, close };
   }
 
   async function init(options) {

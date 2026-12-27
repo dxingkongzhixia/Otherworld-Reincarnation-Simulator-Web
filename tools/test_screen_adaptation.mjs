@@ -427,7 +427,7 @@ try {
       const el = document.querySelector('#screen-play ' + selector);
       if (!el) return '';
       const style = getComputedStyle(el);
-      return el.matches('.event-row') ? style.borderImageSource : style.backgroundImage;
+      return [style.backgroundImage, style.borderImageSource].join(' ');
     }));
     check('修仙游玩保留原版属性牌、纸纹、行卡和按钮',
       ['xiu_str.png', 'xiuxian_content.png', 'boxbgnobtn.png', 'xiuxian_button.png'].every((asset, i) => playArt[i].includes(asset)),
@@ -459,8 +459,10 @@ try {
         `hud=${play.hud.left.toFixed(1)}..${play.hud.right.toFixed(1)} app=${play.app.left.toFixed(1)}..${play.app.right.toFixed(1)}`);
       check('内容卷轴在舞台内', play.log.left >= play.app.left - 1 && play.log.right <= play.app.right + 1,
         `log=${play.log.left.toFixed(1)}..${play.log.right.toFixed(1)}`);
-      check('游玩页静音/插件对齐舞台右侧', play.mute.right <= play.app.right + 1 && play.mute.right >= play.app.right - 24,
-        `muteRight=${play.mute.right.toFixed(1)} appRight=${play.app.right.toFixed(1)}`);
+      check('游玩页静音/扩展按钮移到左下角（避开手机浏览器右下悬浮球）',
+        play.mute.left >= play.app.left - 1 && play.mute.left <= play.app.left + 24 &&
+        play.plugin.left >= play.mute.right - 1 && play.plugin.right <= cfg.width + 1,
+        `mute=${play.mute.left.toFixed(1)}..${play.mute.right.toFixed(1)} plugin=${play.plugin.left.toFixed(1)}..${play.plugin.right.toFixed(1)} app=${play.app.left.toFixed(1)}..${play.app.right.toFixed(1)}`);
     }
     check('游玩页避开顶部安全区', play.firstCell.top >= play.safe.top,
       `cellTop=${play.firstCell.top.toFixed(1)} safeTop=${play.safe.top}`);
@@ -555,6 +557,154 @@ try {
     check('侧边安全区收窄卷轴', near(pl.log.left, wantLogLeft, 2) && near(pl.log.right, wantLogRight, 2),
       `log=${pl.log.left.toFixed(1)}..${pl.log.right.toFixed(1)} want=${wantLogLeft.toFixed(1)}..${wantLogRight.toFixed(1)}`);
     check('无横向溢出', pl.sw <= pl.cw + 1, `sw=${pl.sw} cw=${pl.cw}`);
+    await page.close();
+  }
+
+  // 手机矮视口（393×700 ≈ 手机浏览器扣除地址栏/工具栏后的可视高度）：属性/天赋/游玩三屏回归
+  console.log('\n--- mobile 393×700（浏览器工具栏占用后的可视高度） ---');
+  {
+    const { page, errors } = await openPage(browser, { width: 393, height: 700 });
+    await page.click('#btn-enter');
+    await sleep(160);
+    await page.click('.world-card[data-world="magic"]');
+    await sleep(260);
+    const talentLayout = await page.evaluate(() => {
+      const r = (el) => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height }; };
+      const title = r(document.querySelector('#screen-talents .title-bar'));
+      const plugin = r(document.querySelector('#isekai-extension-toggle'));
+      const mute = r(document.querySelector('#btn-mute'));
+      const list = document.querySelector('#talent-list');
+      const footer = r(document.querySelector('#screen-talents .play-footer'));
+      const cards = [...document.querySelectorAll('#talent-list .talent-card')].map((el) => r(el));
+      return {
+        title, plugin, mute, footer,
+        listScroll: list.scrollHeight > list.clientHeight + 1,
+        cardHeights: cards.map((c) => c.height),
+        cardTops: cards.map((c) => c.top),
+        vh: innerHeight,
+      };
+    });
+    check('天赋页标题避开右上角扩展/音乐按钮',
+      talentLayout.title.top >= talentLayout.plugin.bottom && talentLayout.title.top >= talentLayout.mute.bottom &&
+      talentLayout.title.top >= 50,
+      `titleTop=${talentLayout.title.top.toFixed(1)} pluginBottom=${talentLayout.plugin.bottom.toFixed(1)}`);
+    check('天赋页在矮视口下底部按钮完整可见，列表可内部滚动且卡片不被压扁',
+      talentLayout.footer.bottom <= talentLayout.vh + 1 && talentLayout.listScroll &&
+      talentLayout.cardHeights.length >= 6 && talentLayout.cardHeights.every((h) => h >= 44),
+      `footerBottom=${talentLayout.footer.bottom.toFixed(1)} vh=${talentLayout.vh} cards=${talentLayout.cardHeights.map((h) => h.toFixed(1)).join(',')}`);
+    for (let i = 0; i < 3; i++) {
+      const card = await page.$('#talent-list .talent-card:not(.selected)');
+      if (card) await card.click();
+      await sleep(25);
+    }
+    await page.click('#btn-talent-submit');
+    await sleep(180);
+    const attrsLayout = await page.evaluate(() => {
+      const r = (el) => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height }; };
+      const list = document.querySelector('#attr-list');
+      const lr = r(list);
+      const rows = [...document.querySelectorAll('#attr-list .attr-row')].map((el) => r(el));
+      const title = r(document.querySelector('#screen-attrs .title-bar'));
+      const plugin = r(document.querySelector('#isekai-extension-toggle'));
+      const cards = [...document.querySelectorAll('#talent-preview .talent-card')].map((el) => ({ ...r(el), tag: el.tagName, descDisplay: getComputedStyle(el.querySelector('.talent-desc')).display }));
+      const footer = r(document.querySelector('#screen-attrs .play-footer'));
+      const okBtn = r(document.querySelector('#btn-attrs-ok'));
+      const backBtn = r(document.querySelector('#btn-attrs-back'));
+      return { list: lr, listOverflow: getComputedStyle(list).overflowY, rows, title, plugin, cards, footer, okBtn, backBtn, vh: innerHeight };
+    });
+    check('属性页标题避开右上角扩展按钮',
+      attrsLayout.title.top >= attrsLayout.plugin.bottom && attrsLayout.title.top >= 50,
+      `titleTop=${attrsLayout.title.top.toFixed(1)} pluginBottom=${attrsLayout.plugin.bottom.toFixed(1)}`);
+    check('属性页属性列表完整展示（不因矮屏被裁切/内部滚动）',
+      attrsLayout.listOverflow === 'visible' &&
+      attrsLayout.rows.length >= 4 &&
+      Math.max(...attrsLayout.rows.map((r) => r.bottom)) <= attrsLayout.list.bottom + 1 &&
+      Math.min(...attrsLayout.rows.map((r) => r.top)) >= attrsLayout.list.top - 1,
+      `rows=${attrsLayout.rows.length} lastBottom=${Math.max(...attrsLayout.rows.map((r) => r.bottom)).toFixed(1)} listBottom=${attrsLayout.list.bottom.toFixed(1)} overflow=${attrsLayout.listOverflow}`);
+    const previewOk = attrsLayout.cards.length === 3 && attrsLayout.cards.every((c, i) => {
+      const expected = c.width * 64 / 641;
+      const prev = attrsLayout.cards[i - 1];
+      return c.tag === 'DIV' && c.descDisplay === 'inline' && near(c.height, expected, 1.5) && (!prev || c.top >= prev.bottom - 1);
+    });
+    check('属性页已选天赋卡保持原版比例、不重叠且不被压扁',
+      previewOk &&
+      attrsLayout.cards.every((c) => c.height >= 28 && c.bottom <= attrsLayout.footer.top + 1),
+      attrsLayout.cards.map((c) => `${c.width.toFixed(0)}×${c.height.toFixed(1)}@${c.top.toFixed(0)}..${c.bottom.toFixed(0)}`).join(' | '));
+    check('属性页底部按钮完整可见且保持 Talent_btn 330:68 原图比例',
+      attrsLayout.footer.bottom <= attrsLayout.vh + 1 && attrsLayout.footer.top >= attrsLayout.cards[attrsLayout.cards.length - 1].bottom - 1 &&
+      near(attrsLayout.okBtn.width / attrsLayout.okBtn.height, 330 / 68, 0.06) &&
+      near(attrsLayout.backBtn.width / attrsLayout.backBtn.height, 330 / 68, 0.06) &&
+      attrsLayout.okBtn.left >= attrsLayout.footer.left - 1 && attrsLayout.backBtn.right <= attrsLayout.footer.right + 1 &&
+      attrsLayout.okBtn.right <= attrsLayout.backBtn.left + 1,
+      `footer=${attrsLayout.footer.top.toFixed(1)}..${attrsLayout.footer.bottom.toFixed(1)} vh=${attrsLayout.vh} ` +
+      `ok=${attrsLayout.okBtn.width.toFixed(1)}×${attrsLayout.okBtn.height.toFixed(1)} back=${attrsLayout.backBtn.width.toFixed(1)}×${attrsLayout.backBtn.height.toFixed(1)}`);
+    const attrsNoHScroll = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+    check('属性页无横向溢出', attrsNoHScroll);
+    await page.click('#btn-roll');
+    await sleep(100);
+    await page.click('#btn-attrs-ok');
+    await sleep(600);
+    for (let i = 0; i < 8; i++) {
+      if (await page.$('#screen-play .choices.in-row button')) break;
+      const proceed = await page.$('#btn-proceed');
+      if (proceed) await proceed.click();
+      await sleep(280);
+    }
+    await sleep(220);
+    const playLayout = await page.evaluate(() => {
+      const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height }; };
+      const row = [...document.querySelectorAll('#log .event-row')].reverse().find((el) => el.querySelector('.choices.in-row')) || document.querySelector('#log .event-row:last-child');
+      const age = row ? row.querySelector('.row-age') : null;
+      const content = row ? row.querySelector('.row-content') : null;
+      const choices = row ? row.querySelector('.choices.in-row') : null;
+      const buttons = choices ? [...choices.querySelectorAll('button')] : [];
+      const proceed = document.querySelector('#btn-proceed');
+      const exit = document.querySelector('#btn-exit-world');
+      return {
+        row: r(row), age: r(age), content: r(content), choices: r(choices), log: r(document.querySelector('#log')),
+        buttons: buttons.map((b) => ({ rect: r(b), text: (b.textContent || '').trim() })),
+        proceedDisplay: getComputedStyle(proceed).display,
+        proceedVis: getComputedStyle(proceed).visibility,
+        exit: r(exit), footer: r(document.querySelector('#screen-play .play-footer')),
+        mute: r(document.querySelector('#btn-mute')), plugin: r(document.querySelector('#isekai-extension-toggle')),
+        fullscreen: r(document.querySelector('#isekai-fullscreen-toggle')),
+        logStyle: (() => { const cs = getComputedStyle(document.querySelector('#log')); return { src: cs.borderImageSource, slice: cs.borderImageSlice, width: cs.borderImageWidth }; })(),
+        app: r(document.querySelector('#app')), vw: innerWidth, vh: innerHeight,
+      };
+    });
+    check('行卡年龄列不贴边、不与正文重叠',
+      playLayout.age && playLayout.content && playLayout.age.left >= playLayout.row.left + 8 &&
+      playLayout.age.right <= playLayout.content.left - 4,
+      playLayout.age ? `age=${playLayout.age.left.toFixed(1)}..${playLayout.age.right.toFixed(1)} contentLeft=${playLayout.content.left.toFixed(1)} rowLeft=${playLayout.row.left.toFixed(1)}` : 'no row');
+    check('游玩卷轴用 9-slice 铺满剩余高度且底部按钮贴近控制区（无大块空白）',
+      playLayout.log && playLayout.logStyle.src.includes('fantasy_content.png') &&
+      /^380 60 280( 60)? fill/.test(playLayout.logStyle.slice) &&
+      playLayout.footer.top - playLayout.log.bottom >= 4 && playLayout.footer.top - playLayout.log.bottom <= 14 &&
+      playLayout.vh - playLayout.footer.bottom >= 46 && playLayout.vh - playLayout.footer.bottom <= 64,
+      playLayout.log ? `log=${playLayout.log.width.toFixed(1)}×${playLayout.log.height.toFixed(1)} gap=${(playLayout.footer.top - playLayout.log.bottom).toFixed(1)} ` +
+        `footerBottom=${playLayout.footer.bottom.toFixed(1)} vh=${playLayout.vh} slice=${playLayout.logStyle.slice}` : 'no log');
+    check('行内选项位于行卡内并略向两侧延展、触控高度≥43px且按钮保持 click_btn 203:68 原图比例',
+      playLayout.choices && playLayout.content && playLayout.row &&
+      near(playLayout.choices.left, playLayout.row.left + 6, 2) && near(playLayout.choices.right, playLayout.row.right - 6, 2) &&
+      playLayout.choices.left >= playLayout.row.left + 4 && playLayout.choices.right <= playLayout.row.right - 4 &&
+      playLayout.buttons.length >= 2 && playLayout.buttons.every((b) => b.rect.height >= 42.5 && near(b.rect.width / b.rect.height, 203 / 68, 0.08)) &&
+      playLayout.buttons[0].rect.right <= playLayout.buttons[1].rect.left + 0.5,
+      playLayout.choices ? `choices=${playLayout.choices.left.toFixed(1)}..${playLayout.choices.right.toFixed(1)} row=${playLayout.row.left.toFixed(1)}..${playLayout.row.right.toFixed(1)} buttons=${playLayout.buttons.map((b) => b.rect.width.toFixed(0) + '×' + b.rect.height.toFixed(1)).join('|')}` : 'no choices');
+    check('出现选项时继续按钮让位，保存退出居中且保持 click_btn 203:68 原图比例',
+      playLayout.proceedDisplay === 'none' && playLayout.proceedVis === 'hidden' &&
+      playLayout.exit && near((playLayout.exit.left + playLayout.exit.right) / 2, playLayout.vw / 2, 2.5) &&
+      playLayout.exit.width <= 204 && near(playLayout.exit.width / playLayout.exit.height, 203 / 68, 0.06),
+      playLayout.exit ? `exit=${playLayout.exit.left.toFixed(1)}..${playLayout.exit.right.toFixed(1)} ${playLayout.exit.width.toFixed(1)}×${playLayout.exit.height.toFixed(1)} center=${((playLayout.exit.left + playLayout.exit.right) / 2).toFixed(1)} vw=${playLayout.vw}` : 'no exit');
+    check('游玩页音乐/扩展/全屏按钮位于左下角且不与底部按钮重叠',
+      playLayout.mute.left >= playLayout.app.left - 1 && playLayout.mute.left <= playLayout.app.left + 24 &&
+      playLayout.plugin.left >= playLayout.mute.right - 1 && playLayout.fullscreen &&
+      playLayout.fullscreen.left >= playLayout.plugin.right - 1 && playLayout.fullscreen.right <= playLayout.vw + 1 &&
+      playLayout.mute.top >= playLayout.footer.bottom && playLayout.plugin.top >= playLayout.footer.bottom &&
+      playLayout.fullscreen.top >= playLayout.footer.bottom,
+      `mute=${playLayout.mute.left.toFixed(1)}..${playLayout.mute.right.toFixed(1)} y=${playLayout.mute.top.toFixed(1)}..${playLayout.mute.bottom.toFixed(1)} ` +
+      `plugin=${playLayout.plugin.left.toFixed(1)}..${playLayout.plugin.right.toFixed(1)} fullscreen=${playLayout.fullscreen ? playLayout.fullscreen.left.toFixed(1) + '..' + playLayout.fullscreen.right.toFixed(1) : 'missing'} ` +
+      `footerBottom=${playLayout.footer.bottom.toFixed(1)} vh=${playLayout.vh}`);
+    check('手机矮视口三屏无 JS 运行时报错', errors.length === 0, errors.join(' | '));
     await page.close();
   }
 

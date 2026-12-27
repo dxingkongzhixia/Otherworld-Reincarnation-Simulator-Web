@@ -6068,27 +6068,67 @@ html #screen-talents .talent-card.selected { outline: 2px solid #f5cb82; outline
 html #screen-talents #btn-talent-submit:disabled { opacity: .48; }
 #screen-attrs .attr-head #points { font-variant-numeric: tabular-nums; color: #ffe0a4; }
 #screen-attrs .attr-list .attr-row .val { font-variant-numeric: tabular-nums; }
-@media (max-width: 759px) and (min-height: 540px) {
-  html #screen-talents.active,
+/* 手机竖屏：属性/天赋页不再用固定视口高度硬裁切。
+   - 属性页改为自然文档流：属性列表完整展示，已选天赋卡不再被 flex 压扁，内容超高时整页滚动；
+   - 天赋页保留底部操作栏吸附可见，只让天赋列表内部滚动；
+   - 顶部留出 54px，避开右上角的「扩展」与音乐按钮，不再压住标题横幅。 */
+@media (max-width: 759px) {
+  html #screen-talents.active {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: var(--stage-h);
+    min-height: 0;
+    padding-top: calc(54px + var(--safe-top));
+    padding-bottom: calc(16px + var(--safe-bottom));
+  }
+  html #screen-talents #talent-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: 6px;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  html #screen-talents #talent-list > button { flex-shrink: 0; min-height: 44px; }
+
   html #screen-attrs.active {
     display: flex;
     flex-direction: column;
-    height: var(--stage-h);
-    min-height: 0;
+    align-items: center;
+    height: auto;
+    min-height: var(--stage-h);
+    padding-top: calc(54px + var(--safe-top));
+    padding-bottom: calc(24px + var(--safe-bottom));
   }
-  html #screen-talents #talent-list,
-  html #screen-attrs #attr-list {
-    min-height: 0;
-    overflow-y: auto;
+  html #screen-attrs > :not(.stars) { flex: none; width: 100%; }
+  html.ui-art-ready #screen-attrs .title-bar { height: 64px; margin-bottom: 4px; }
+  html #screen-attrs .attr-head { margin-bottom: 10px; padding: 8px 12px; }
+  html #screen-attrs .attr-list {
+    flex: none;
+    overflow: visible;
+    gap: 6px;
+    padding: 16px 14px;
   }
-  html #screen-talents #talent-list > button { flex-shrink: 0; min-height: 44px; }
+  html #screen-attrs .attr-row { padding: 5px 8px; }
   html #screen-attrs #talent-preview {
-    min-height: 0;
-    max-height: 14vh;
-    overflow-y: auto;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: none;
+    height: auto;
+    overflow: visible;
+    margin: 12px 0 10px;
   }
+  html #screen-attrs #talent-preview .talent-card {
+    flex: 0 0 auto;
+    width: 100%;
+    min-height: 0;
+  }
+  html #screen-attrs #talent-preview .talent-chip { flex: 0 0 auto; }
   html :is(#screen-talents, #screen-attrs) > :is(.title-bar, .attr-head, .play-footer) { flex: none; }
-  html :is(#screen-talents, #screen-attrs) .play-footer { margin-top: auto; }
+  html :is(#screen-talents, #screen-attrs) .play-footer { margin-top: auto; padding-top: 6px; }
   html :is(#screen-talents, #screen-attrs) .play-footer .btn { min-height: 44px; }
 }
 
@@ -6116,4 +6156,141 @@ html:not(.ui-art-ready) #app[data-world="magic"] #screen-play :is(.choices.in-ro
   background: #405c35;
   color: #fff9eb;
   text-shadow: none;
+}
+
+/* =====================================================================
+   手机竖屏游玩页适配（≤759px）：
+   - 行卡年龄列留出内边距与列间距，不再贴边压住边框/正文；
+   - 行内选项与正文列左右对齐、按钮宽度自适应，避免六字选项折成两行；
+   - 出现选项时「继续」退出布局，「保存退出」居中；
+   - 音乐与扩展按钮移到左下角：手机浏览器自带的右下角悬浮球会遮住它们。
+   ===================================================================== */
+@media (max-width: 759px) {
+  html.ui-art-ready body:has(#screen-play.active) #btn-mute {
+    right: auto;
+    left: calc(12px + var(--safe-left));
+    bottom: calc(10px + var(--safe-bottom));
+  }
+  html body:has(#screen-play.active) #isekai-extension-toggle {
+    right: auto;
+    left: calc(56px + var(--safe-left));
+    bottom: calc(12px + var(--safe-bottom));
+  }
+  html body:has(#screen-play.active) #isekai-extension-panel {
+    right: auto;
+    left: calc(12px + var(--safe-left));
+  }
+  html #screen-play:has(.choices.in-row) #btn-proceed { display: none; }
+
+  /* 属性页按钮恢复原图比例：Talent_btn.png 330:68、RandomAttributeBtn.png 167:58，
+     不再用固定高度把按钮贴图横向压扁。 */
+  html.ui-art-ready #screen-attrs .play-footer :is(#btn-attrs-ok, #btn-attrs-back) {
+    min-height: 0;
+    min-width: 0;
+    height: auto;
+    aspect-ratio: 330 / 68;
+    padding: 0 8px;
+    background-size: 100% 100%;
+  }
+  html.ui-art-ready #screen-attrs #btn-roll {
+    width: 112px;
+    min-width: 0;
+    height: auto;
+    aspect-ratio: 167 / 58;
+  }
+
+  /* 游玩页：HUD 顶部固定、卷轴吃掉中间剩余高度、底部按钮贴近左下角控制区，消除矮屏底部大空白。
+     卷轴贴图改为 9-slice：四角与上下卷轴横杆按原图等比，只有中间直边/羊皮纸底纹随高度伸缩。 */
+  html.ui-art-ready #screen-play.active {
+    display: flex;
+    flex-direction: column;
+    height: var(--stage-h);
+    min-height: 0;
+    padding-bottom: calc(54px + var(--safe-bottom));
+  }
+  html.ui-art-ready #screen-play .hud { flex: 0 0 auto; }
+  html.ui-art-ready #app[data-world="magic"] #screen-play .log {
+    flex: 1 1 auto;
+    width: calc(100% - 12% - var(--safe-left) - var(--safe-right));
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    margin: 8px auto 0;
+    padding: 30px 34px 28px;
+    background: none;
+    border: 0 solid transparent;
+    border-image-source: url("assets/fantasy_content.png");
+    border-image-slice: 380 60 280 60 fill;
+    border-image-width: 198px 31px 146px 31px;
+    border-image-repeat: stretch;
+  }
+  html.ui-art-ready #app[data-world="xiuxian"] #screen-play #log.log {
+    flex: 1 1 auto;
+    width: calc(100% - 12% - var(--safe-left) - var(--safe-right));
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    margin: 8px auto 0;
+    padding: 28px 30px 24px;
+    background: none;
+    border: 0 solid transparent;
+    border-image-source: url("assets/xiuxian_content.png");
+    border-image-slice: 48 48 48 48 fill;
+    border-image-width: 18px;
+    border-image-repeat: stretch;
+  }
+  html.ui-art-ready #app:is([data-world="magic"], [data-world="xiuxian"]) #screen-play #log { --scroll-frame-inset: 0px; }
+  /* 不支持 #log.log 以外的通用内容世界（非 magic/xiuxian/city）保持原背景，避免误伤。 */
+  html.ui-art-ready #screen-play .play-footer {
+    flex: 0 0 auto;
+    width: calc(100% - 12% - var(--safe-left) - var(--safe-right));
+    margin: 8px auto 0;
+  }
+  /* 继续/保存退出：click_btn.png 原图 203:68，等宽并排或单独居中，不再按 250×46 拉伸。 */
+  html.ui-art-ready #screen-play .play-footer :is(#btn-proceed, #btn-exit-world) {
+    flex: 0 1 203px;
+    width: 100%;
+    max-width: 203px;
+    height: auto;
+    aspect-ratio: 203 / 68;
+    padding: 0 10px;
+    background-size: 100% 100%;
+  }
+  html body:has(#screen-play.active) #isekai-fullscreen-toggle {
+    right: auto;
+    left: calc(116px + var(--safe-left));
+    bottom: calc(12px + var(--safe-bottom));
+  }
+
+  html.ui-art-ready #app:is([data-world="xiuxian"], [data-world="magic"], [data-world="city"]) #screen-play .event-row.entry,
+  html.ui-art-ready #app[data-world="xiuxian"] #screen-play :is(.event-row.entry, .event-row.entry.is-current) {
+    grid-template-columns: minmax(44px, max-content) minmax(0, 1fr);
+    column-gap: 6px;
+    padding: 12px 12px 10px 12px;
+  }
+  /* 行内选项跨过年龄列，与行内容同宽；按钮按 click_btn.png 203:68 等比，
+     393px 宽时约 135×45px，既不变形也保住触控高度。 */
+  html.ui-art-ready #screen-play .choices.in-row {
+    justify-content: normal;
+    gap: 10px;
+    width: auto;
+    margin: 6px -6px 0 -56px;
+  }
+  html.ui-art-ready #app[data-world="magic"] #screen-play .choices.in-row {
+    margin-left: -56px;
+    margin-right: -6px;
+  }
+  html.ui-art-ready #screen-play .choices.in-row button {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 203 / 68;
+    padding: 4px 3px;
+    background-size: 100% 100%;
+    font-size: 14px;
+    line-height: 1.2;
+    letter-spacing: 0;
+  }
 }
