@@ -193,9 +193,9 @@ for (const [lo, hi] of [[9030200, 9030272], [9030400, 9030472], [9030600, 903067
 assert.equal(sceneEvents.get(9030200).pid, 1000900, 'prison scene must belong to 罗本岛 battle pool');
 assert.equal(sceneEvents.get(9030400).pid, 1210180, 'tree scene must belong to world-tree chain');
 assert.equal(sceneEvents.get(9030600).talent_id, 202, '火炼石 raid scene must require 火炼石 marker');
-assert.equal(sceneEvents.get(9030600).weight, 999999);
+assert.equal(sceneEvents.get(9030600).weight, 2147483647);
 assert.equal(sceneEvents.get(9030800).talent_id, undefined, 'fallback raid scene must not require 火炼石');
-assert.equal(sceneEvents.get(9030800).weight, 100, 'fallback raid scene weight 100: below 202 raid (999999) but above 1210203 (1)');
+assert.equal(sceneEvents.get(9030800).weight, 100, 'fallback raid scene weight 100: below 202 raid (2147483647) but above 1210203 (1)');
 assert.equal(sceneEvents.get(9030400).no, '退守-1210187');
 assert.equal(sceneEvents.get(9030600).no, '退守-1210187');
 assert.equal(sceneEvents.get(9030800).no, '退守-1210187');
@@ -522,7 +522,7 @@ for (const [choice, outcome, marker] of [[false, 9023012, 9960], [true, 9023011,
   assert.ok(session.hasTalent(204), '1210190 must grant the hero token 204');
   assert.ok(!session.hasTalent(229), '1210206 must clear 229');
 }
-// 3d) With 202, 1210191 still resolves 1210192 (weight 999999 vs fallback 1) and keeps the 1210194 battle path.
+// 3d) With 202, 1210191 still resolves 1210192 (weight 2147483647 vs fallback 1) and keeps the 1210194 battle path.
 {
   const { session, visited } = walkRoute(1210191, {
     year: 45,

@@ -23,8 +23,8 @@ const block = (start) => [0, 1, 2, 3, 4, 5, 6, 10, 11, 12, 13, 20, 21, 22, 30, 3
 const docs = [
   {
     file: 'central-continent.md', name: '中央大陆', ids: [...block(9021200), ...block(9021800)],
-    claims: ['250 岁 `9020014` 才确认密磐=欧若拉', '还不能证明那座要塞去了哪里', '`9021813` | 汇合结局，接罗缇链环桥接 | jump `9023300`', '330 岁终章', '61 岁病案调查（`1050041` 为 60 岁入口）', '| `9011080`–`9011082` | 62 岁 |', '| `9011090` | 330 岁 |', '| `9011100` | 330 岁 |', '| `9011120`–`9011122` | 330 岁尾声 |', '是帝国童年港口两座钟，无罗缇', '已改写为静修院战争兵器口径', '60–62 岁病案 `1050041`（60 岁入口）、`9011071`–`9011076`（61 岁）、`9011080`（62 岁）；330 岁终章 `9011100`、`9011120`'],
-    bannedExtra: ['**待清理**', '| `9021813` | 汇合结局 | jump `1055000` |', '`9011230`–`9011232`、`9020014` |', '城镇中心巨大天使雕像', '你触摸“天使的战斗傀儡”', '| `9011090` | 62 岁 |', '| `9011091` | 62 岁 |', '| `9011100` | 63 岁 |', '| `9011110` | 64 岁 |', '| `9011120`–`9011122` | 65 岁尾声 |', '**62–65 岁**', '59 岁病案入口', '| `9011080`–`9011082` | 60 岁 |', '62 岁 `9011080`–`9011082`（密磐=欧若拉）', '证实密磐与欧若拉同一舰体编号', '59 岁病案 `9011071`–`9011076`、`9011080`、`9011100`、`9011120`'],
+    claims: ['250 岁 `9020014` 才确认密磐=欧若拉', '还不能证明那座要塞去了哪里', '`9021813` | 汇合结局，接罗缇链环桥接 | jump `9023300`', '330 岁终章', '61 岁病案调查（`1050041` 为 60 岁入口）', '| `9011080`–`9011082` | 62 岁 |', '| `9011090` | 330 岁 |', '罗缇的后继者', '旧伤已贯通舰体', '舰体已无法安全降落', '| `9011100` | 330 岁 |', '| `9011120`–`9011122` | 330 岁尾声 |', '是帝国童年港口两座钟，无罗缇', '已改写为静修院战争兵器口径', '60–62 岁病案 `1050041`（60 岁入口）、`9011071`–`9011076`（61 岁）、`9011080`（62 岁）；330 岁终章 `9011100`、`9011120`'],
+    bannedExtra: ['**待清理**', '| `9021813` | 汇合结局 | jump `1055000` |', '`9011230`–`9011232`、`9020014` |', '城镇中心巨大天使雕像', '你触摸“天使的战斗傀儡”', '| `9011090` | 62 岁 |', '| `9011091` | 62 岁 |', '| `9011100` | 63 岁 |', '| `9011110` | 64 岁 |', '| `9011120`–`9011122` | 65 岁尾声 |', '**62–65 岁**', '59 岁病案入口', '| `9011080`–`9011082` | 60 岁 |', '62 岁 `9011080`–`9011082`（密磐=欧若拉）', '证实密磐与欧若拉同一舰体编号', '59 岁病案 `9011071`–`9011076`、`9011080`、`9011100`、`9011120`', '最老裂缝贯穿舰梁', '有能撤离的日期', '断成两截', '罗缇拿出历年裂缝图'],
   },
   {
     file: 'north-continent.md', name: '北大陆', ids: [9021000, 9021001, 9021002, 9021003, 9021004, 9021005, 9021006, 9021010, 9021011, 9021012, 9021013, 9021020, 9021021, 9021022, 9021030, 9021031, 9021032, 9021040, 9021041, 9021042],
@@ -151,6 +151,17 @@ for (let id = 1220028; id <= 1220042; id++) {
   assert.ok(!world.get(id).content.includes('作者还没想到'), `${id} placeholder must be rewritten`);
 }
 for (const event of world.events.values()) assert.ok(!String(event.content || '').includes('作者还没想到第三层写什么事件'), `placeholder remains in ${event.id}`);
+// Round-6 P2-5: 9011090 belongs to 罗缇的后继者; 9011112/9011114 only say Aurora fell into the outer bay.
+{
+  const c1090 = String(world.get(9011090).content || '');
+  assert.ok(c1090.includes('罗缇的后继者'), '9011090 must feature 罗缇的后继者');
+  assert.ok(c1090.includes('旧伤已经贯通舰体') && c1090.includes('舰体已无法安全降落'), '9011090 must state hull damage and unsafe landing');
+  assert.ok(!c1090.includes('最老裂缝贯穿舰梁') && !c1090.includes('有能撤离的日期'), '9011090 must not keep the retired裂缝/撤离日期 wording');
+  for (const id of [9011112, 9011114]) {
+    const c = String(world.get(id).content || '');
+    assert.ok(c.includes('坠入外湾') && !c.includes('断成两截'), `event ${id} must only say Aurora fell into the outer bay`);
+  }
+}
 
 // ---- region docs ----
 const readme = fs.readFileSync(new URL('README.md', DIR), 'utf8');
@@ -209,7 +220,7 @@ for (const needle of [
   'phy≥80', 'phy≥115', 'phy≥160', '26/10', '24/16', '38/30', '44/36', '1100143', '1000939',
   '9023013', '9023014', '记录型标记', '死池', '9021200`（独立根池 pid `1000001`，`66-329`，num 35，w2',
   '9020316', '1210207', '250 岁 `9020014` 才确认密磐就是欧若拉', '47 子事件', '79.7%/14.4%/6.0%', '721/130/54', '`1210207`→`1210189`（授 `203`）→`1210190`（授 `204`）→`1210206`', '328-328',
-  '212`/`215`/`218`/`225`/`236`/`241`/`249', '第五轮审计修复（2026-12-27）',
+  '212`/`215`/`218`/`225`/`236`/`241`/`249', '第五轮审计修复（2026-12-27）', '第六轮审计修复（2026-12-27）',
 ]) {
   assert.ok(tracker.includes(needle), `tracker must mention ${needle}`);
 }
@@ -231,6 +242,7 @@ for (const needle of [
   '576 独立通过 / 262 付代价（68.7%/31.3%）', '50%（200/400）', '`1220142` 各 131 人', '839 名', '838 人', '479 人走完 330 岁',
   '386/386', '胜 193（65.2%）/负 103（34.8%）', '胜 460（54.1%）/负 391（45.9%）', '（体质-5，等级+1）', '2147483647',
   '1210207`（w1）→`1210189`（授 `203`）→`1210190`（授 `204`）→`1210206`', '无 202 警告与退路',
+  '第六轮审计补充补丁', '1210210', '1210212', '1050204', '目标 1 拒绝 `1100103`–`1100106`', '目标 2 在 `9020300` 接受贺迭契约', '目标 3 选力宗', '目标 4 选气宗', '空正文死池登记',
 ]) {
   assert.ok(power.includes(needle), `POWER-SYSTEM must mention ${needle}`);
 }
@@ -244,23 +256,26 @@ for (const banned of ['女皇', '停征后三天', '6,904 事件', '6,910 事件
 
 // Plan: phases closed, 1240020 not wired, second + third + fourth audit entries present, links fixed.
 const plan = fs.readFileSync(new URL('REMEDIATION-PLAN.md', DIR), 'utf8');
-for (const needle of ['Phase 3：已完成', '第二轮审计修复（2026-12-27 完成）', '第三轮审计修复（2026-12-27 完成）', '第四轮审计修复（2026-12-27 完成）', '第五轮审计修复（2026-12-27 完成）', '罗本岛二/三层自然可达（P1-1）', '`1260366` 父节点 `mag/phy` 清零', 'jump `1210187→1210189`', '权重提到 `2147483647`', '1000 自然种子 + 500 无主修种子', '`1240020` 原底本决斗保持原样', '110/150→100/140', '93.8%', '分母是进入西陆世界之树线', '6,912', '9020316', '1210207', '1220028`–`1220042', 'str/wit/phy/fam/mag/charm/agi/lick'])
+for (const needle of ['Phase 3：已完成', '第二轮审计修复（2026-12-27 完成）', '第三轮审计修复（2026-12-27 完成）', '第四轮审计修复（2026-12-27 完成）', '第五轮审计修复（2026-12-27 完成）', '第六轮审计修复（2026-12-27 完成）', '罗本岛二/三层自然可达（P1-1）', '`1260366` 父节点 `mag/phy` 清零', 'jump `1210187→1210189`', '权重提到 `2147483647`', '1000 自然种子 + 500 无主修种子', '`1240020` 原底本决斗保持原样', '110/150→100/140', '93.8%', '分母是进入西陆世界之树线', '6,912', '9020316', '1210207', '1220028`–`1220042', 'str/wit/phy/fam/mag/charm/agi/lick'])
   assert.ok(plan.includes(needle), `REMEDIATION-PLAN must mention ${needle}`);
 for (const banned of ['Phase 3：进行中', 'Phase 2：已开始', '下一批待接：学院决斗 `1240020`', '女皇', '](magic-regions/POWER-SYSTEM.md)', '(str/wit/phy/fam/mag/charm/agi/luck)', '并做选择的人生中约 93.8%（分母'])
   assert.ok(!plan.includes(banned), `REMEDIATION-PLAN must not contain stale claim ${banned}`);
 
 // HANDOVER top: latest bullet carries current state.
 const handoverTop = fs.readFileSync(new URL('HANDOVER.md', DOCS), 'utf8').split('\n').slice(0, 20).join('\n');
-for (const needle of ['第五轮审计修复（2026-12-27）', '第四轮审计修复（2026-12-27）', '6,912 事件 / 160 根', '1000939', '1100143', '1303760', '9023013', '9023014', '女王', 'CODE-MAP', '9020316', '1210207', '1220028`–`1220042', '2147483647', '1220142', '1220175', '1260367', '`1210207` jump→`1210189`', '1000 自然 + 500 无主修'])
+for (const needle of ['第六轮审计修复（2026-12-27）', '第五轮审计修复（2026-12-27）', '第四轮审计修复（2026-12-27）', '6,912 事件 / 160 根', '1000939', '1100143', '1303760', '9023013', '9023014', '女王', 'CODE-MAP', '9020316', '1210207', '1220028`–`1220042', '2147483647', '1220142', '1220175', '1260367', '`1210207` jump→`1210189`', '1000 自然 + 500 无主修'])
   assert.ok(handoverTop.includes(needle), `HANDOVER top must mention ${needle}`);
 for (const banned of ['女皇', '6,906 事件 / 160 根**（engine', '`web/data/meta-data.js` 仍是预先存在的用户工作区改动', '`web/data/meta-data.js` 仍是预先存在的换行差异', 'Prior HEAD before this round was `870fe95`', 'fourth-audit fix commit on top of it (not pushed)', 'latest completed fast-gate run passed before the remote update', 'five full 330-year lives, eight childhood choices, 32 late paths'])
   assert.ok(!handoverTop.includes(banned), `HANDOVER top must not keep stale state ${banned}`);
 assert.ok(!handoverTop.includes('HEAD is `e2d1c9da02f756311409deafb65dfc6fe4256f16`'), 'HANDOVER must not present the 2026-12-22 HEAD as current');
 const handoverFull = fs.readFileSync(new URL('HANDOVER.md', DOCS), 'utf8');
 assert.ok(handoverFull.includes('870fe95'), 'HANDOVER must name earlier checkpoint 870fe95');
-assert.ok(handoverFull.includes('2e578c4') && handoverFull.includes('origin/main'), 'HANDOVER must record round-4 HEAD 2e578c4 as origin/main');
-assert.ok(!handoverFull.includes('Prior HEAD before this round was `870fe95`'), 'HANDOVER must not present 870fe95 as the prior HEAD');
+assert.ok(handoverFull.includes('2e578c4') && handoverFull.includes('origin/main'), 'HANDOVER must preserve the historical 2e578c4 / origin/main context');
+assert.ok(!handoverFull.includes('Prior HEAD before this round was `2e578c4`'), 'HANDOVER must not present 2e578c4 as the current prior HEAD');
 assert.ok(!handoverFull.includes('fourth-audit fix commit on top of it (not pushed)'), 'HANDOVER must not claim the fourth-audit fix is unpushed');
+assert.ok(!handoverFull.includes('round-5 audit fix commit sits locally on top of `2e578c4`'), 'HANDOVER must not claim the round-5 audit fix is unpushed');
+assert.ok(handoverFull.includes('HEAD == origin/main == 8b6144a'), 'HANDOVER must record actual HEAD == origin/main == 8b6144a');
+assert.ok(handoverFull.includes('62 pass + 5 APK-dependent skips + 0 fail'), 'HANDOVER must record the full gate 62 pass / 5 skip / 0 fail');
 assert.ok(!handoverFull.includes('`web/data/meta-data.js` has a pre-existing working-tree change'), 'HANDOVER must not claim meta-data.js is dirty');
 assert.ok(!handoverFull.includes('`web/data/meta-data.js` 仍是预先存在的用户工作区改动'), 'HANDOVER must not claim meta-data.js is dirty');
 

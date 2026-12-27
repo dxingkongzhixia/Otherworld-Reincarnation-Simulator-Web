@@ -31,9 +31,9 @@ for (const [source, events] of [
   for (const source of [disciplineOverlay, bellfallOverlay]) {
     for (const rec of [...source.add, ...source.patch]) overlayCovered.add(Number(rec.id));
   }
-  const bannedTypos = ['砫手', '清剔', '强硕', '智力地下', '你被的心智被', '剥窃', '僀机', '剑上遍凝聚', '怕魔化的你用摧毁了'];
-  const ATTR_TEXT = { 力量: 'str', 体质: 'mag', 智慧: 'wit', 家境: 'fam', 等级: 'phy', 敏捷: 'agi', 声望: 'charm', 修为: 'phy' };
-  const attrToken = /^(力量|体质|智慧|家境|等级|敏捷|声望|修为)([+-]\d+)$/;
+  const bannedTypos = ['砫手', '清剔', '强硕', '智力地下', '你被的心智被', '剥窃', '僀机', '剑上遍凝聚', '怕魔化的你用摧毁了', '范尔克的派来传话的', '炸的灰头土脸'];
+  const ATTR_TEXT = { 力量: 'str', 体质: 'mag', 智慧: 'wit', 智力: 'wit', 家境: 'fam', 等级: 'phy', 敏捷: 'agi', 声望: 'charm', 修为: 'phy' };
+  const attrToken = /^(力量|体质|智慧|智力|家境|等级|敏捷|声望|修为)([+-]\d+)$/;
   for (const id of overlayCovered) {
     const event = world.get(id);
     assert.ok(event, `overlay-covered event ${id} must exist in merged world`);
@@ -53,9 +53,18 @@ for (const [source, events] of [
       }
     }
   }
+  // Round-6 P2-3/P2-6: typos in base reachable events must be caught too, not only overlay-covered ones.
+  for (const event of world.events.values()) {
+    const text = `${event.content || ''} ${event.yes || ''} ${event.no || ''}`;
+    for (const typo of bannedTypos) assert.ok(!text.includes(typo), `event ${event.id} still contains typo ${typo}`);
+  }
   assert.ok(!world.get(9020820).content.includes('砫手') && world.get(9020820).content.includes('压手'), '9020820 typo must be fixed');
   assert.ok(!world.get(9021105).content.includes('清剔') && world.get(9021105).content.includes('清剿'), '9021105 typo must be fixed');
   assert.ok(!world.get(1220135).content.includes('强硕') && (world.get(1220135).content.includes('强壮') || world.get(1220135).content.includes('健硕')), '1220135 typo must be fixed');
+  assert.ok(world.get(1220170).content.includes('范尔克派来传话的') && !world.get(1220170).content.includes('范尔克的派来传话的'), '1220170 typo must be fixed');
+  assert.ok(world.get(1260367).content.includes('炸得灰头土脸') && !world.get(1260367).content.includes('炸的灰头土脸'), '1260367 typo must be fixed');
+  assert.ok(world.get(1202218).content.includes('（智力-5，等级+1）') && world.get(1202218).deltaByKey('wit') === -5 && world.get(1202218).deltaByKey('phy') === 1,
+    '1202218 智力-5 / 等级+1 text must match wit -5 / phy +1 delta');
 }
 for (const [marker, stageIds] of [
   [9901, [9020105, 9020106, 9020107]],
@@ -755,7 +764,9 @@ function playNaturalLife({ seed, allocation = {}, overrides = {}, maxSteps = 600
   assert.equal(lockedDoor.jump, '', '1220141 must be a choice node');
   assert.equal(lockedDoor.yes, '撬开旧锁，溜进二层-1220142');
   assert.equal(lockedDoor.no, '沿原路回去-1220005');
+  assert.ok(!lockedDoor.content.includes('杂役') && !lockedDoor.content.includes('送饭'), '1220141 must not mention an option that does not exist');
   assert.equal(world.get(1220142).talentId, 0, '1220142 must not require key 207');
+  assert.ok(world.get(1220142).content.includes('撬') && world.get(1220142).content.includes('钥匙'), '1220142 must cover both lockpick and key paths');
   assert.equal(world.get(1220142).issite, 22, '1220142 must set site 22');
   assert.equal(world.get(1220142).jump, '1220143');
   assert.equal(world.get(1220170).weight, 120, '1220170 weight must make third-floor entry naturally reachable');
@@ -1258,7 +1269,7 @@ for (const t of genericTrials) {
   const pay = disciplineEvents.get(t.pay);
   assert.ok(gate && success && hub && fallback && pay, `missing generic breakthrough node for ${t.gate}`);
   assert.equal(success.isphy, t.threshold, `generic success ${t.success} must require phy>=${t.threshold}`);
-  assert.equal(success.weight, 999999, `generic success ${t.success} must outrank its fallback`);
+  assert.equal(success.weight, 2147483647, `generic success ${t.success} must use INT_MAX so the w1 fallback cannot leak at max roll`);
   assert.equal(success.istalent_id, t.grant);
   assert.equal(success.jump, t.jump);
   assert.equal(hub.ismain, 2, `generic hub ${t.hub} must auto-route`);
@@ -1324,7 +1335,7 @@ const discipline110 = [
 for (const [marker, attrKey, threshold, successId] of discipline110) {
   const success = disciplineEvents.get(successId);
   assert.equal(success['is' + attrKey], threshold, `discipline trial ${successId} must require ${attrKey}>=${threshold}`);
-  assert.equal(success.weight, 999999);
+  assert.equal(success.weight, 2147483647, `discipline trial ${successId} must use INT_MAX so the w1 fallback cannot leak at max roll`);
   assert.ok(success.jump === '9022059');
   // Below threshold -> fallback 9022084 -> pay 9022093 or retire.
   const zero = { wit: 0, mag: 0, str: 0, agi: 0, phy: 10 };
@@ -1383,7 +1394,7 @@ for (const [hubId, year, markers, threshold, successId, fallbackId, payId, jumpI
   const success = disciplineEvents.get(successId);
   assert.equal(hub.jump, `${successId},${fallbackId}`, `discipline hub ${hubId} must offer success/fallback`);
   assert.equal(success.isphy, threshold, `discipline success ${successId} must require phy>=${threshold}`);
-  assert.equal(success.weight, 999999);
+  assert.equal(success.weight, 2147483647, `discipline success ${successId} must use INT_MAX so the w1 fallback cannot leak at max roll`);
   assert.equal(success.istalent_id, followId);
   assert.equal(success.jump, String(jumpId));
   assert.equal(success.mag, rewardMag);
@@ -1422,7 +1433,7 @@ for (const [hubId, year, markers, threshold, successId, fallbackId, payId, jumpI
 for (const finaleId of [9020107, 9020209, 9020307, 9020409, 9020509]) {
   const finale = disciplineEvents.get(finaleId);
   assert.equal(finale.isphy, 160, `discipline finale ${finaleId} must require phy>=160`);
-  assert.equal(finale.weight, 999999);
+  assert.equal(finale.weight, 2147483647, `discipline finale ${finaleId} must use INT_MAX so the w1 fallback cannot leak at max roll`);
   assert.equal(finale.jump, '9020010');
 }
 assert.ok(disciplineEvents.get(9020006).jump.endsWith(',9022091'), 'discipline 328 hub 9020006 must include fallback 9022091');
@@ -1553,6 +1564,79 @@ assert.equal(world.get(1210201).jump, '9030600,9030800,1210202,1210203');
   assert.equal(currentId(s), 9030600, '202 holder must enter 9030600 raid scene');
 }
 
+// Round-6 P2-1: max-roll weight regression. Every magic priority branch with an
+// ungated weight-1 fallback uses INT_MAX so pickWeighted's top roll never leaks.
+{
+  const maxRoll = () => 0.9999999999;
+  const pickAtMax = (hubId, attrs, talents) => {
+    const s = new Session(world, {}, 1);
+    Object.assign(s.attrs, attrs);
+    s.talentIds = new Set(talents);
+    s.rng = maxRoll;
+    const nxt = s.pickJumpTarget(world.get(hubId));
+    return nxt ? Number(nxt.id) : 0;
+  };
+  for (const [hubId, attrs, talents, expected] of [
+    [9022066, { phy: 30 }, [], 9022001],
+    [9022069, { phy: 45 }, [], 9022011],
+    [9022073, { phy: 75 }, [], 9022021],
+    [9022077, { phy: 100 }, [], 9022031],
+    [9022081, { phy: 140 }, [], 9022041],
+    [9022005, { phy: 80 }, [9955], 9022085],
+    [9022006, { phy: 115 }, [9955], 9022088],
+    [9020006, { phy: 160 }, [9901, 9955], 9020107],
+    [9020006, { phy: 160 }, [9902, 9955], 9020209],
+    [9020006, { phy: 160 }, [9903, 9955], 9020307],
+    [9020006, { phy: 160 }, [9904, 9955], 9020409],
+    [9020006, { phy: 160 }, [9905, 9955], 9020509],
+    [9020007, { wit: 40 }, [9901], 9020106],
+    [9020007, { wit: 40 }, [9902], 9020208],
+    [9020007, { mag: 26 }, [9903], 9020306],
+    [9020007, { str: 18 }, [9904], 9020408],
+    [9020007, { agi: 10 }, [9905], 9020508],
+    [1210191, {}, [202], 1210192],
+    [1210201, {}, [202], 9030600],
+  ]) {
+    assert.equal(pickAtMax(hubId, attrs, talents), expected, `hub ${hubId} at max roll must resolve to priority branch ${expected}`);
+  }
+  // Without 202, 1210201 still falls back to 9030800 (w100) instead of dead-weight 1210202/1210203 (w0).
+  assert.equal(pickAtMax(1210201, {}, []), 9030800, '1210201 without 202 must resolve to 9030800');
+  // Terminal marker echoes (same priority/fallback pattern).
+  const terminalMarkers = [9923, 9927, 9931, 9935, 9939, 9943, 9947];
+  for (let k = 0; k < terminalMarkers.length; k++) {
+    const hub = 9031020 + k * 3;
+    const echo = hub + 1;
+    const fallback = hub + 2;
+    assert.equal(world.get(echo).weight, 2147483647, `terminal echo ${echo} must use INT_MAX`);
+    const s = new Session(world, {}, 1);
+    s.talentIds = new Set([terminalMarkers[k]]);
+    s.rng = maxRoll;
+    assert.equal(Number(s.pickJumpTarget(world.get(hub)).id), echo, `terminal hub ${hub} at max roll must resolve to echo ${echo}`);
+    const s2 = new Session(world, {}, 1);
+    s2.rng = maxRoll;
+    assert.equal(Number(s2.pickJumpTarget(world.get(hub)).id), fallback, `terminal hub ${hub} without marker must resolve to fallback ${fallback}`);
+  }
+}
+
+// Round-6 P2-2/P2-6: "换一个" option labels must return to 1071002 (other tasks),
+// never directly accept another base bounty.
+{
+  for (const event of world.events.values()) {
+    for (const raw of [event.yes, event.no]) {
+      const label = String(raw || '');
+      if (!label.startsWith('换一个-')) continue;
+      const target = Number(label.slice(label.lastIndexOf('-') + 1));
+      assert.equal(target, 1071002, `event ${event.id} option "${label}" must return to 1071002 (other tasks)`);
+    }
+  }
+  for (const id of [1071065, 1071067, 1071069, 1071071, 1071073, 1071075, 1071077, 1071079, 1071081, 1071083, 1071085, 1071087]) {
+    const e = world.get(id);
+    assert.equal(e.yes, '换一个-1071002', `${id} 换一个 must jump to 1071002`);
+    assert.ok(e.no && e.no.startsWith('接受-'), `${id} must keep its accept option`);
+  }
+  assert.ok(world.get(1071002).content.includes('其他任务'), '1071002 must remain the other-tasks event');
+}
+
 // Phase 3 slice 3: 贺迭档案 bridge (9011111/9011113 grant 9966/9967, 9011112/9011114 route through 9031000/9031010).
 const hediePatches = new Map(bellfallOverlay.patch.map((p) => [p.id, p.set || {}]));
 assert.equal(hediePatches.get(9011111).istalent_id, 9966, '9011111 must grant 9966 for missing pages');
@@ -1598,7 +1682,7 @@ for (let k = 0; k < terminalMarkers.length; k++) {
   assert.equal(h.ismain, 2, `terminal hub ${hub} must auto-continue`);
   assert.equal(h.jump, `${echo},${fallback}`, `terminal hub ${hub} must offer echo/fallback`);
   assert.equal(e.talent_id, terminalMarkers[k], `terminal echo ${echo} must require marker ${terminalMarkers[k]}`);
-  assert.equal(e.weight, 999999, `terminal echo ${echo} must outrank fallback`);
+  assert.equal(e.weight, 2147483647, `terminal echo ${echo} must use INT_MAX so the w1 fallback cannot leak at max roll`);
   assert.equal(e.jump, String(next), `terminal echo ${echo} must continue to ${next}`);
   assert.ok(String(e.content || '').length > 10, `terminal echo ${echo} must have readable text`);
   assert.equal(f.talent_id, undefined, `terminal fallback ${fallback} must be ungated`);
