@@ -3643,9 +3643,10 @@ html.ui-art-ready #screen-play #btn-giveup {
 html.ui-art-ready #screen-play .play-footer {
   justify-content: center;
 }
-html.ui-art-ready #screen-play #btn-proceed {
-  flex: 0 0 58%;
+html.ui-art-ready #screen-play :is(#btn-proceed, #btn-exit-world) {
+  flex: 1 1 0;
   max-width: 250px;
+  min-width: 0;
 }
 
 /* 旧 dark-theme 规则残留清理（选择器优先级覆盖） */
@@ -4245,7 +4246,7 @@ html:not(.ui-art-ready) .fallback-banner {
     width: min(520px, calc(100% - 64px - var(--safe-left) - var(--safe-right)));
     margin: 12px auto 0;
   }
-  html.ui-art-ready #screen-play #btn-proceed { flex: 0 1 320px; max-width: 320px; }
+  html.ui-art-ready #screen-play :is(#btn-proceed, #btn-exit-world) { flex: 1 1 0; max-width: 250px; min-width: 0; }
   html.ui-art-ready #screen-play .event-row .row-content { font-size: 17px; }
 
   /* ---------- 灵魂强化：左属性面板 + 右加点列表 ---------- */
