@@ -84,7 +84,14 @@
     };
   }
 
-  function buildLog(session) {
+  function isInternalLogEntry(entry) {
+  const content = entry && entry.content != null ? String(entry.content).trim() : '';
+  if (!content) return false;
+  if (content === '_（传授技能，判定职业）' || content === '（火雷系' || content === '——翻译家天赋判定') return true;
+  return /^判定(?:火|冰|雷|剑|盾|刺)系\d+$/.test(content);
+}
+
+function buildLog(session) {
     const history = Array.isArray(session.history) ? session.history : [];
     const start = Math.max(0, history.length - MAX_LOG_ITEMS);
     const cur = session.current;
@@ -98,6 +105,7 @@
     const out = [];
     for (let i = start; i < history.length; i++) {
       const h = history[i];
+      if (isInternalLogEntry(h)) continue;
       const item = {
         seq: i,
         year: Number(h.year) || 0,

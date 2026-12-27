@@ -5,8 +5,8 @@
   "sdkVersion": "2.0.0",
   "apiVersion": 2,
   "entry": "isekai-engine-v1.js",
-  "bundleSha256": "62c6dd0332131122a31572b08c836d5f094d17cc6af8a53cd8c47c8651bc4ea7",
-  "bundleBytes": 80469,
+  "bundleSha256": "9069d7dc4b5d1c8c5d0393e7743126821ef73f618ac7292b833b0a5f0c0bee9c",
+  "bundleBytes": 80880,
   "sources": [
     {
       "path": "web/core/engine/engine-core.js",
@@ -25,8 +25,8 @@
     },
     {
       "path": "web/core/engine/runtime.js",
-      "sha256": "9d30dd0527738f795ac6ec803a86fa7296714b4ed1915f1994c46d9bbb078b8a",
-      "bytes": 18917
+      "sha256": "157b6950dfe7250c2570e40dc07ce9df78f402420ab2e08b29af2dd52951f7f2",
+      "bytes": 19328
     }
   ]
 }
