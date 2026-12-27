@@ -3,6 +3,7 @@
 > 适用范围：在 `isekai-rebirth-simulator-web` 中新增内容型世界（`content/worlds/<id>.json` + `content/events/*.json`），以及为现有世界追加/修订剧情 overlay。
 > 本文把魔幻世界多轮开发、审计和返工中验证过的流程沉淀为通用规范。具体世界仍以该世界自己的总纲/台账为准；通用工程规则以 `AGENTS.md` 为准。
 > **先读**：`AGENTS.md` → `docs/CONTENT-WORLDS.md` → 本文件 → 目标世界的 `docs/<WORLD>-OUTLINE.md` / `TRACKER.md`。
+> 魔幻世界的自动化辅助审查 `tools/audit_magic_world.mjs` 属于**测试/质检/新世界验证体系**（fast gate 步骤 `magic-audit`），不属于逆向工具链。
 
 ## 一、总原则
 
@@ -95,6 +96,11 @@ node tools/test_<world>_combat.mjs          # 战斗/场景测试（如有）
 node tools/test_<world>_region_docs.mjs     # 文档索引/引用 ID/断言
 python tools/test_content_world.py          # overlay 构建、逐字节重建、lint
 
+# 2b) 自动化辅助审查（魔幻世界 v1；测试/质检工具，不属于逆向工具链）
+node tools/audit_magic_world.mjs            # 文本报告；有 P0 退出码 1
+node tools/audit_magic_world.mjs --json --out D:\dshWork\_tmp\magic-audit  # JSON + report.md
+node tools/test_audit_magic_world.mjs       # 审查工具自测（schema / 0 P0 / 任意 cwd）
+
 # 3) 全量 digest/count 测试（改事件数/内容摘要后按需更新）
 node tools/test_core_equivalence.mjs
 node tools/test_m0_baseline.mjs
@@ -110,6 +116,12 @@ node tools/build_knowledge.mjs --check
 git diff --check
 python tools/repo_guard.py --staged
 ```
+
+### 自动化辅助审查（魔幻世界 v1）
+`tools/audit_magic_world.mjs` 是测试/质检体系里的**辅助**工具（不是逆向工具，也不替代人工/子线程审计），已作为 `magic-audit` 步骤进入 `tools/check.mjs` 的 fast gate（`node tools/check.mjs --json` 默认运行，仅 P0 阻断；`--all` 同样包含）。它读取合并后的 `web/data/magic.js`、`content/worlds/magic.json`、`content/events/magic-*.json` 与 `docs/magic-regions/*.md`，按 P0/P1/P2 输出八段报告：数据完整性 / 可达性与权重 / 标记 / 模拟 / 文本与数值一致性 / 平衡统计 / 文档漂移 / 结论。
+- 选项：`--strict`（P0 或 P1 退出 1）、`--json`、`--out <dir>`（写 `report.json` + `report.md`，默认不落盘）、`--seeds N`（默认 60）、`--help`；可从任意 cwd 运行。
+- 检查项：底本/overlay 计数与重复 ID、jump/yes/no 缺失目标、branchyears/number、空正文（忽略 w0/死池）、孤儿 pid、overlay add 从根池静态可达、w999999 最大 roll 漏出（overlay 逐条、底本遗留聚合）、标记授予/需求/未读取分类（记录型白名单见脚本注释）、自然种子模拟（伪事件/死循环/超年/残留）、退役词与「魔王」主动句启发式、错字、括号奖励与数值字段、属性正负统计与 |Δ|>20 离群、门槛使用与年龄覆盖、分册 7 位 ID/链接/HANDOVER HEAD 漂移。
+- 结果口径：当前干净仓库应为 **0 P0 / 0 P1**；P2 是待人工判断的遗留或卫生项（底本 w999999 聚合、overlay 权重漏出、底本括号奖励/错字、无来源标记、HANDOVER HEAD 声明滞后等）。启发式命中只作线索，需人工复核；白名单与误报边界写在脚本文件头注释里。
 
 ### 测试设计清单（缺一项就容易返工）
 - [ ] **自然流程回归**：从真实出生事件/真实入口开始（不是只手写 checkpoint），覆盖四出生地/童年分支/职业/主修/无主修。

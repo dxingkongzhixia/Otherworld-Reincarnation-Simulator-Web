@@ -64,7 +64,7 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 
 `tools/check.mjs` is the source of truth for gate ids, commands, categories, and fast/full selection. The generated [code map](knowledge/CODE-MAP.md#-automatic-gate-inventory) contains the complete current inventory; `node tools/check.mjs --json` and `--all --json` reports record actual results and dependency skips.
 
-Fast-gate coverage includes contract validation, simulation and engine behavior, designer and app logic, restoration/UI static checks, store/runtime behavior, embedded Python, extension contracts/runtime, AI policy/service, backup/restore, resource policy, deployment templates, and reverse-tool checks. Reverse checks requiring `source/*.apk` skip when those inputs are absent.
+Fast-gate coverage includes contract validation, simulation and engine behavior, the magic-world auxiliary audit (`magic-audit`, `tools/audit_magic_world.mjs`; test/QA tooling, not reverse tooling), designer and app logic, restoration/UI static checks, store/runtime behavior, embedded Python, extension contracts/runtime, AI policy/service, backup/restore, resource policy, deployment templates, and reverse-tool checks. Reverse checks requiring `source/*.apk` skip when those inputs are absent.
 
 The full gate adds hosted API/store integration and browser end-to-end tests. Browser tests require Chrome and `puppeteer-core`; hosted integration tests also require `argon2-cffi`. Missing dependencies on full-only steps are reported as skips; missing dependencies on fast steps fail the gate. See section 1.1 for dependency setup.
 
@@ -72,7 +72,7 @@ Focused commands use `node tools/check.mjs --only <step-id>` or `--category <nam
 
 ## 3. Gate lookup by area
 
-- **玩法规则**：`simulate`、`core-equivalence`、`restoration-m1/m2/bond/m3`、`gen` 后的真实数据回归。
+- **玩法规则**：`simulate`、`magic-audit`（魔幻世界辅助审查，fast；仅 P0 阻断，`--strict` 才阻断 P1）、`core-equivalence`、`restoration-m1/m2/bond/m3`、`gen` 后的真实数据回归。
 - **存储/存档**：`store-default`、`store-compat`、`store-runtime`、`store-ports`、`save-transfer`、`app-boot`、`app-flow`。
 - **本地入口/运维**：`embedded-python`、`local-entry`、`e2e-local`、`backup-restore`、`deploy-templates`、`resource-guard`。
 - **Hosted/安全/投票**：`hosted-policy`、`api-v1`、`remote-store`、`export-import`、`hosted-votes`、`remote-entry`、`hosted-browser`。
@@ -112,7 +112,7 @@ Historical milestone notes and old results remain in their dated ADRs and archiv
 
 - Clean checkouts without restored UI resources are evaluated in the procedural fallback mode.
 - To verify original art, restore the current manifest resources, run `python tools/restore_assets.py --verify`, and confirm the page has `html.ui-art-ready`. Relevant browser checks include `restoration-strengthen`, `restoration-bond-ui`, and `screen-adaptation`.
-- For magic-story changes, also run `node tools/test_magic_bellfall.mjs`; this focused route test is not part of `tools/check.mjs`.
+- For magic-story changes, `node tools/audit_magic_world.mjs` (gate step `magic-audit`) runs in the fast gate as an auxiliary data/text/simulation audit; it reports P0/P1/P2 and only P0 blocks the gate. Also run the focused suites `node tools/test_magic_bellfall.mjs`, `node tools/test_magic_combat.mjs`, `node tools/test_magic_region_docs.mjs` and `node tools/test_audit_magic_world.mjs`; those focused tests are not part of `tools/check.mjs`. The audit tool belongs to test/QA tooling, not the reverse-engineering toolchain.
 
 ## 7. Troubleshooting
 
