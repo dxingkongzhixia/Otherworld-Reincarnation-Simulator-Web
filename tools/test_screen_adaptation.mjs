@@ -192,6 +192,15 @@ try {
     check('主页一屏内（不超出视口高度）', home.home.height <= cfg.height + 1, `homeH=${home.home.height.toFixed(1)} vh=${cfg.height}`);
     check('主页附加按钮在视口内', home.saveTransfer.bottom <= cfg.height + 1,
       `bottom=${home.saveTransfer.bottom.toFixed(1)}`);
+    if (!cfg.desktop) {
+      check('手机端存档导入/导出位于礼包码右侧、同一行且整体居中',
+        home.saveTransfer.left >= home.gift.right - 1 &&
+        home.saveTransfer.left - home.gift.right <= 20 &&
+        Math.abs((home.saveTransfer.top + home.saveTransfer.bottom) / 2 - (home.gift.top + home.gift.bottom) / 2) <= 4 &&
+        Math.abs((home.gift.left + home.saveTransfer.right) / 2 - cfg.width / 2) <= 2.5,
+        `gift=${home.gift.left.toFixed(1)}..${home.gift.right.toFixed(1)} save=${home.saveTransfer.left.toFixed(1)}..${home.saveTransfer.right.toFixed(1)} ` +
+        `giftY=${((home.gift.top + home.gift.bottom) / 2).toFixed(1)} saveY=${((home.saveTransfer.top + home.saveTransfer.bottom) / 2).toFixed(1)} center=${((home.gift.left + home.saveTransfer.right) / 2).toFixed(1)} vw=${cfg.width}`);
+    }
 
     if (cfg.desktop) {
       check('桌面舞台铺满视口宽（不再居中窄条）', near(home.app.width, cfg.width, 1.5), `appW=${home.app.width.toFixed(1)} vw=${cfg.width}`);
