@@ -21,7 +21,7 @@
 | **开源资源边界 / 恢复素材** | [OPEN-SOURCE-ASSETS.md](OPEN-SOURCE-ASSETS.md)、`tools/restore_assets.py` |
 | **服务器部署 / 运维** | [deploy/README.md](../deploy/README.md)、[server/README.md](../server/README.md)、[CI.md](../deploy/CI.md) |
 | **美术/UI 优化** | [近期视觉调整](VISUAL-DIRECTION-2026-12-20.md) → [1.5.9 版式证据](LATEST-APK-1.5.9-REVERSE.md)；早期规格见 [UI-SPEC.md](UI-SPEC.md) |
-| **新增内容型新世界 / 事件 overlay** | [CONTENT-WORLDS.md](CONTENT-WORLDS.md)（world pack / overlay / 注册表 / 步骤） |
+| **新增内容型新世界 / 事件 overlay** | [CONTENT-WORLDS.md](CONTENT-WORLDS.md)（world pack / overlay / 注册表 / 步骤）；新世界制作规范、流程与测试清单见 [NEW-WORLD-AUTHORING-GUIDE.md](NEW-WORLD-AUTHORING-GUIDE.md) |
 | **魔幻剧情《钟停之后》现行设定** | [剧情总纲](MAGIC-WORLD-STORY-OUTLINE.md) → [五陆地区索引（分大陆剧情/事件/人物）](magic-regions/README.md) → [战力与属性平衡（POWER-SYSTEM）](magic-regions/POWER-SYSTEM.md) → [接入台账](MAGIC-STORY-TRACKER.md) → [原版素材参考](MAGIC-STORY-AND-CHARACTERS.md) → [制作复盘](fiction-content-production-lessons.md) → [通用事件规则](EVENT-AUTHORING-AND-RUNTIME-REVIEW.md) |
 | **改造引擎 / 机制钩子（E1）** | [ENGINE-MECHANICS.md](ENGINE-MECHANICS.md)（Mechanics 注册表 / 世界 `mechanics` / 钩子契约 / E2–E3 与扩展平台去向） |
 | **自定义属性 / 资源 / HUD（E2）** | [ENGINE-ATTRIBUTES.md](ENGINE-ATTRIBUTES.md)（世界包 attributes/resources/property/hud、事件通用字段、存档与页面适配） |
@@ -53,6 +53,7 @@
 | `ARCHITECTURE.md` | **网页版现行架构**：两模式、目录职责、加载顺序、引擎/元进度、Preact 边界、v6 存储链路、插件、hosted | 人工 |
 | `SAVE-FORMAT.md` | **存档格式**：原版三文件实证 + 网页 v6 Schema、`save_state.data_json`、local RPC / hosted API、迁移 | 人工 |
 | `CONTENT-WORLDS.md` | 内容型新世界：World Pack manifest、Overlay、id 保留段、构建/模拟/浏览器测试 | 人工 |
+| `NEW-WORLD-AUTHORING-GUIDE.md` | 新世界制作公共规范：设定/事件/触发/战斗/属性平衡/文档/完整测试流程与交付清单 | 人工 |
 | `ENGINE-MECHANICS.md` | 引擎 E1：Mechanics 注册表、属性定义、钩子契约、世界包 `mechanics` 透传与测试 | 人工 |
 | `ENGINE-ATTRIBUTES.md` | 引擎 E2：数据驱动自定义属性/资源/属性页/HUD、事件通用 effects/gates、扩展存档与旧存档兼容 | 人工 |
 | `ENGINE-SCRIPTS.md` | 引擎 E3：世界包 mechanics.script/ minVersion、IsekaiMechanicsLoader 白名单加载与校验、模拟器加载、可信脚本权限边界 | 人工 |
