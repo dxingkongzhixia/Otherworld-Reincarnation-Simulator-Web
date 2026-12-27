@@ -7,3 +7,7 @@ web/data/*.js text eol=lf
 web/extensions/sdk/isekai-engine-v1.js text eol=lf
 web/extensions/sdk/kernel-manifest.json text eol=lf
 web/extensions/sdk/isekai-world-sdk.js text eol=lf
+
+# Shell scripts and systemd units are executed on Linux servers; keep LF even on Windows checkouts/deploy archives.
+*.sh text eol=lf
+deploy/*.service text eol=lf
