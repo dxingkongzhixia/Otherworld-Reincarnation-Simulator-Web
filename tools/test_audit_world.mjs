@@ -122,8 +122,8 @@ assert.equal(magic.stats.text.bracketsSeparatorless, 9, '9 separator-less legacy
 assert.equal(magic.stats.text.legacyMismatchWaiver.separatorlessMentions, 21, 'separator-less waiver locks 21 attribute mentions');
 assert.ok(magic.stats.text.legacyPunctuationWaived, 'legacy punctuation documented waiver active');
 assert.equal(magic.stats.text.punctuation.coveredHits, 0, 'overlay-covered punctuation typos are zero after round-9 patches');
-assert.equal(magic.stats.text.punctuation.legacyEvents, 116, 'legacy punctuation waiver locks 116 base events');
-assert.equal(magic.stats.text.punctuation.legacyMentions, 136, 'legacy punctuation waiver locks 136 mentions');
+assert.equal(magic.stats.text.punctuation.legacyEvents, 114, 'legacy punctuation waiver locks 114 base events (1100112/1100113 cleaned by round-12 term patches)');
+assert.equal(magic.stats.text.punctuation.legacyMentions, 132, 'legacy punctuation waiver locks 132 mentions');
 assert.deepEqual(magic.stats.semantics.options.legacyVerifiedFalsePositives, [1000510, 1001011, 1210120, 1240180, 1260100, 1260150], '6 legacy option heuristic false positives verified');
 assert.equal(magic.stats.semantics.options.legacyMismatches, 0, 'no unlisted legacy option mismatches');
 assert.deepEqual(magic.stats.data.deadPoolsAllowlisted.slice().sort((a, b) => a - b), [1050212, 1050221]);

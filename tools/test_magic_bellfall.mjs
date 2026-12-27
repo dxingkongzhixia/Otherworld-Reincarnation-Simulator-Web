@@ -1803,6 +1803,57 @@ for (const [id, word] of [[9021410, '延寿'], [9021420, '延寿'], [9021430, '�
   for (const id of [1210211, 1210213]) assert.ok(/消耗体力/.test(String(world.get(id).content || '')), `${id} body-only cost note stays`);
 }
 
+// Terminology rule (2026-12-27, clarified): only 中央大陆/教会体系 (incl. 职业鉴定所/教会文书/official titles)
+// calls the occupation 魔法师; the other four continents call it 法师. Ordinary compounds (魔法, 法师塔, 法师学徒,
+// 大法师, 亡灵法师, 勇者法师 ...) and existing character titles are NOT mechanically replaced.
+// 1260002 is the one in-world event that explains the distinction, so it legitimately contains both terms.
+{
+  const isCentralContext = (id) => (id >= 1260000 && id <= 1260999)
+    || (id >= 9021200 && id <= 9021232) || (id >= 9021800 && id <= 9021832)
+    || (id >= 1100100 && id <= 1100115) || id === 1101151
+    || [1050221, 1050222, 1050223, 1260001, 1260002, 1260003, 1260004].includes(id);
+  const stripShiFa = (s) => String(s || '').replace(/施法/g, '');
+  for (const event of world.events.values()) {
+    const id = Number(event.id);
+    const text = `${event.content || ''} ${event.yes || ''} ${event.no || ''}`;
+    const plain = stripShiFa(text);
+    const withoutMage = plain.replace(/魔法师/g, '');
+    if (isCentralContext(id)) {
+      if (id !== 1260002) assert.ok(!withoutMage.includes('法师'), `central/Church event ${id} must call the occupation 魔法师, not 法师`);
+    } else {
+      assert.ok(!plain.includes('魔法师'), `non-central event ${id} must call the occupation 法师, not 魔法师`);
+    }
+    for (const banned of ['职业所', '作者目前只开放', '骷髅魔法师', '法师执照']) {
+      assert.ok(!text.includes(banned), `event ${id} still contains retired/unified term ${banned}`);
+    }
+  }
+  const explain = String(world.get(1260002).content || '');
+  assert.ok(explain.includes('魔法师') && explain.includes('法师'), '1260002 must explain 魔法师 (central/Church) vs 法师 (other continents)');
+  for (const id of [1100110, 1100111, 1100112, 1100113]) {
+    const c = String(world.get(id).content || '');
+    assert.ok(c.includes('职业鉴定所') && !c.includes('小姐姐'), `career office event ${id} must use 职业鉴定所 without 小姐姐`);
+  }
+  for (const id of [1100104, 1100111, 1100112, 1100113, 1100115, 1101151, 1100114]) {
+    const c = String(world.get(id).content || '');
+    assert.ok(c.includes('魔法师') && !stripShiFa(c).replace(/魔法师/g, '').includes('法师'), `central career/Church event ${id} must use 魔法师`);
+  }
+  for (const id of [1001115, 1000027, 1000406, 1000420, 1000605, 1000606, 1200009, 1200011, 1202179, 1210101, 1301403, 1302107, 1800701, 1800721, 1800765]) {
+    const c = String(world.get(id).content || '');
+    assert.ok(!stripShiFa(c).includes('魔法师') && c.includes('法师'), `base event ${id} must be unified to 法师`);
+  }
+  assert.ok(String(world.get(1800701).content).includes('骷髅法师') && String(world.get(1800721).content).includes('骷髅法师'), 'skeleton battle chain must use 骷髅法师');
+  assert.ok(String(world.get(1100112).content).includes('游侠') && String(world.get(1100113).content).includes('刺客'), '1100112/1100113 must keep the ranger/assassin joke in-world');
+  // Ordinary compounds / existing titles are deliberately left alone.
+  for (const [id, word] of [[1000050, '法师塔'], [1210019, '大法师'], [1000710, '亡灵法师'], [1230030, '勇者法师'], [1000044, '法师'], [1303829, '黄金高级法师']]) {
+    assert.ok(String(world.get(id).content || '').includes(word), `existing title/compound ${word} in ${id} must stay untouched`);
+  }
+  // Content-only overlay patches on base events with legacy w999999 leaks must not touch weight/jump.
+  for (const id of [1301403, 1800701, 1800706, 1800708, 1800718]) {
+    const patches = bellfallOverlay.patch.filter((p) => p.id === id);
+    assert.ok(patches.length > 0 && patches.every((p) => Object.keys(p.set).every((k) => ['content', 'yes', 'no'].includes(k))), `contentOnlyOverlayIds event ${id} must only patch text fields`);
+  }
+}
+
 // Author labeling: all overlay-added (newly authored) events use 大肥鱼; base event authors stay untouched.
 for (const [source, events] of [['magic-bellfall add', bellfallOverlay.add], ['magic-disciplines add', disciplineOverlay.add]]) {
   for (const event of events) assert.equal(event.author, '大肥鱼', `${source} event ${event.id} must be authored by 大肥鱼`);

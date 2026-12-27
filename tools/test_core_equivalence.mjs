@@ -28,7 +28,7 @@ import { runSchemaConsistency } from './schema_consistency.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXED_NOW = '2026-12-14T04:00:00.000Z';
 // Update only for an intended gameplay change (and say so in the ADR).
-const EXPECTED_ENGINE_DIGEST = 'f2724b4aa5e3709ac267e4d70813c4deec8600b82b8debfd0f7a0ecf21d586ed'; // 2026-12-27 round-10 audit fixes: base legacy text patches (1302305/1302308/1302114/1302309/1230330/1240143) (6,912 events)
+const EXPECTED_ENGINE_DIGEST = '66d4686d3b7cbb9efc1eec22225834969082de96d54f72e12376acbd0760efbf'; // 2026-12-27 narrative polish + mage terminology unification (6,912 events)
 // ADR-0122: xiuxian (4554 events, long lives, heavy branch-year usage) is pinned
 // separately so engine/mechanics refactors get branch-path regression coverage.
 const EXPECTED_XIUXIAN_DIGEST = '036b51e23ed3df72226eb5fdf46d4c3b63e8e4ffc2345157eb76fa3a12326097';

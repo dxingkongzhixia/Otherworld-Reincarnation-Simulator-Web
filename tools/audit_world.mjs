@@ -970,12 +970,13 @@ export function audit(opts = {}) {
       if (liveUnreachAdds.length) add('P1', 'UNREACHABLE_OVERLAY_ADD', 'reach', `overlay 新增事件从根池静态不可达（weight>=1）${liveUnreachAdds.length} 条`, { ids: liveUnreachAdds, files: overlayFiles });
       if (deadUnreachAdds.length) add('P2', 'DEAD_OVERLAY_ADD', 'reach', `overlay 新增事件 weight<1 且不可达（停用记录）${deadUnreachAdds.length} 条`, { ids: deadUnreachAdds, files: overlayFiles });
 
+      const contentOnlyLeakIds = new Set((profile.legacyWeightLeakWaiver && profile.legacyWeightLeakWaiver.contentOnlyOverlayIds) || []);
       const coveredLeaks = []; const legacyLeaks = [];
       for (const e of world.events.values()) {
         const leak = weightLeakOf(world, e);
         if (!leak) continue;
         const row = { sourceId: Number(e.id), ...leak };
-        if (overlayCovered.has(Number(e.id))) coveredLeaks.push(row); else legacyLeaks.push(row);
+        if (overlayCovered.has(Number(e.id)) && !contentOnlyLeakIds.has(Number(e.id))) coveredLeaks.push(row); else legacyLeaks.push(row);
       }
       coveredLeaks.sort((a, b) => b.leakRatio - a.leakRatio || a.sourceId - b.sourceId);
       for (const l of coveredLeaks) {
