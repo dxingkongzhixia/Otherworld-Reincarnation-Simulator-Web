@@ -4050,8 +4050,8 @@ html:not(.ui-art-ready) .fallback-banner {
 .home-hero,
 .home-side,
 .home-tools { display: contents; }
-.version .designer-entry { color: var(--gold); text-decoration: none; border-bottom: 1px dashed rgba(217, 180, 106, .45); margin-left: 4px; }
-.version .designer-entry:hover { color: var(--gold-bright); border-bottom-color: var(--gold-bright); }
+.version :is(.designer-entry, .repo-link) { color: var(--gold); text-decoration: none; border-bottom: 1px dashed rgba(217, 180, 106, .45); margin-left: 4px; }
+.version :is(.designer-entry, .repo-link):hover { color: var(--gold-bright); border-bottom-color: var(--gold-bright); }
 
 @media (min-width: 760px) and (min-height: 540px) {
   :root {

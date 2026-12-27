@@ -105,12 +105,8 @@
               <button class="btn small ghost" type="button" id="remote-account-logout">退出云端</button>
             </div>
           </div>
-          <div class="version">网页复刻 v0.1 · 原版 v1.6.0 · <a class="designer-entry" id="btn-designer" href="designer.html">事件设计器</a></div>
+          <div class="version">网页复刻 v0.1 · 原版 v1.6.0 · <a class="designer-entry" id="btn-designer" href="designer.html">事件设计器</a> · <a class="repo-link" id="btn-repo" href="https://github.com/dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web" target="_blank" rel="noopener noreferrer">GitHub 仓库</a></div>
           <div class="storage" id="storage-badge"></div>
-          <div class="life-history" id="life-history" hidden=${true}>
-            <div class="history-title">过往人生</div>
-            <div id="life-history-list"></div>
-          </div>
           <div class="isekai-slot-anchor isekai-slot-home" data-isekai-slot="home.panel"></div>
         </div>
       </div>`;
