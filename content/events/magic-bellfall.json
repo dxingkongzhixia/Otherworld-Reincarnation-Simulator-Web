@@ -783,7 +783,7 @@
     {
       "id": 1210141,
       "set": {
-        "content": "\u72d0\u65cf\u517d\u4eba\u7684\u5c0f\u961f\u957f\u5e26\u7740\u4e00\u8138\u6c89\u91cd\u544a\u8bc9\u4f60\uff0c\u6218\u51b5\u975e\u5e38\u4e25\u5cfb\uff0c\u5355\u9760\u4ed6\u4eec\u517d\u4eba\u8054\u5408\u8d77\u6765\u7684\u519b\u961f\u5df2\u7ecf\u5f88\u96be\u62b5\u6321\u9b54\u7269\u5927\u519b\u4e86..\u53ea\u80fd\u7948\u7977\u5176\u4ed6\u79cd\u65cf\u53ef\u4ee5\u53ca\u65f6\u51fa\u624b\u3002\uff08\u529b\u91cf+1\uff09\r\n\u2014\u2014\u2014\u2014\uff08\u6d88\u8017\u4f53\u529b13)\u2014\u2014\u2014\u2014"
+        "content": "\u72d0\u65cf\u517d\u4eba\u7684\u5c0f\u961f\u957f\u5e26\u7740\u4e00\u8138\u6c89\u91cd\u544a\u8bc9\u4f60\uff0c\u6218\u51b5\u975e\u5e38\u4e25\u5cfb\uff0c\u5355\u9760\u4ed6\u4eec\u517d\u4eba\u8054\u5408\u8d77\u6765\u7684\u519b\u961f\u5df2\u7ecf\u5f88\u96be\u62b5\u6321\u9b54\u7269\u5927\u519b\u4e86\uff0c\u53ea\u80fd\u7948\u7977\u5176\u4ed6\u79cd\u65cf\u53ef\u4ee5\u53ca\u65f6\u51fa\u624b\u3002\uff08\u529b\u91cf+1\uff09\r\n\u2014\u2014\u2014\u2014\uff08\u6d88\u8017\u4f53\u529b13)\u2014\u2014\u2014\u2014"
       }
     },
     {
@@ -837,7 +837,8 @@
     {
       "id": 1210203,
       "set": {
-        "weight": 0
+        "weight": 0,
+        "content": "\u4f60\u5b8c\u5168\u65e0\u6cd5\u62b5\u6297\uff0c\u8eab\u4f53\u9010\u6e10\u88ab\u51b0\u51bb\uff0c\u52c7\u8005\u4e00\u8fb9\u62b5\u6297\u4e00\u8fb9\u4e0d\u89e3\u5730\u81ea\u8a00\u81ea\u8bed\u9053\uff1a\u201c\u600e\u4e48\u53ef\u80fd\uff0c\u660e\u660e\u8001\u5e08\u4e5f\u662f\u4f20\u8bf4\u7ea7\uff0c\u5dee\u8ddd\u600e\u4e48\u8fd9\u4e48\u5927\uff1f\u201d\u5bd2\u51ac\u9a91\u58eb\u7528\u4f4e\u6c89\u7684\u58f0\u97f3\u56de\u7b54\u9053\uff1a\u201c\u4f20\u8bf4\u7ea7\uff0c\u53ea\u662f\u4e16\u95f4\u5bf9\u529b\u91cf\u6240\u7406\u89e3\u7684\u6700\u9ad8\u7a0b\u5ea6\u7f62\u4e86\uff0c\u4f20\u8bf4\u4e4b\u95f4\u4ea6\u6709\u5dee\u5f02\u3002\u201d\r\n\u52c7\u8005\u7684\u9632\u5fa1\u8d8a\u6765\u8d8a\u5f31\uff0c\u4f60\u8eab\u4f53\u4e5f\u9010\u6e10\u88ab\u51b0\u51bb\uff0c\u4f60\u6162\u6162\u5931\u53bb\u4e86\u610f\u8bc6\uff0c\u5760\u5165\u4e86\u8f6e\u56de\u3002"
       }
     },
     {
@@ -955,7 +956,7 @@
       "id": 1220135,
       "set": {
         "wit": -5,
-        "content": "\u867d\u7136\u6709\u4e9b\u8fdf\u7591\u3001\u6709\u4e9b\u5192\u6627\uff0c\u4f46\u4f60\u4ecd\u65e7\u5c0f\u5fc3\u7ffc\u7ffc\u7684\u95ee\u51fa\u4e86\u8fd9\u53e5\u8bdd\u201c\u80fd\u9020\u4e2a\u6cd5\u6756\u5417\uff1f\u201d\r\n\u5bf9\u9762\u7684\u94c1\u5320\u987f\u65f6\u66b4\u8df3\u5982\u96f7\uff0c\u5377\u8d77\u77ed\u8896\uff0c\u9732\u51fa\u5f3a\u58ee\u7684\u808c\u8089\u5bf9\u4f60\u56b7\u9053\u201c\u8001\u5b50\u662f\u94c1\u5320\uff01\u4e0d\u662f\u70bc\u91d1\u672f\u5e08\uff01\u201d\u8bf4\u7740\u8bf4\u7740\uff0c\u8fd9\u94c1\u5320\u597d\u4f3c\u8fd8\u4e0d\u8fc7\u763e\uff0c\u987a\u624b\u5c31\u62ff\u7740\u9b54\u6cd5\u5251\u72e0\u72e0\u6572\u4e86\u4f60\u8111\u95e8\u4e00\u4e0b\u3002\r\n\u6700\u540e\u94c1\u5320\u5c06\u9b54\u6cd5\u5251\u548c\u4e00\u74f6\u836f\u6c34\u6254\u7ed9\u4e86\u4f60\uff0c\u5e76\u8bf4\u9053\u201c\u8fd9\u7b97\u662f\u8865\u507f\u4e86\uff0c\u4ee5\u540e\u4e0d\u8981\u8ba9\u6211\u89c1\u5230\u4f60\uff01\u201d\uff08\u667a\u6167-5\uff0c\u7b49\u7ea7+3\uff09\r\n\u2014\u2014\u2014\u2014\uff08\u6d88\u8017\u4f53\u529b5)\u2014\u2014\u2014\u2014"
+        "content": "\u867d\u7136\u6709\u4e9b\u8fdf\u7591\u3001\u6709\u4e9b\u5192\u6627\uff0c\u4f46\u4f60\u4ecd\u65e7\u5c0f\u5fc3\u7ffc\u7ffc\u5730\u95ee\u51fa\u4e86\u8fd9\u53e5\u8bdd\u201c\u80fd\u9020\u4e2a\u6cd5\u6756\u5417\uff1f\u201d\r\n\u5bf9\u9762\u7684\u94c1\u5320\u987f\u65f6\u66b4\u8df3\u5982\u96f7\uff0c\u5377\u8d77\u77ed\u8896\uff0c\u9732\u51fa\u5f3a\u58ee\u7684\u808c\u8089\u5bf9\u4f60\u56b7\u9053\u201c\u8001\u5b50\u662f\u94c1\u5320\uff01\u4e0d\u662f\u70bc\u91d1\u672f\u5e08\uff01\u201d\u8bf4\u7740\u8bf4\u7740\uff0c\u8fd9\u94c1\u5320\u597d\u4f3c\u8fd8\u4e0d\u8fc7\u763e\uff0c\u987a\u624b\u5c31\u62ff\u7740\u9b54\u6cd5\u5251\u72e0\u72e0\u6572\u4e86\u4f60\u8111\u95e8\u4e00\u4e0b\u3002\r\n\u6700\u540e\u94c1\u5320\u5c06\u9b54\u6cd5\u5251\u548c\u4e00\u74f6\u836f\u6c34\u6254\u7ed9\u4e86\u4f60\uff0c\u5e76\u8bf4\u9053\u201c\u8fd9\u7b97\u662f\u8865\u507f\u4e86\uff0c\u4ee5\u540e\u4e0d\u8981\u8ba9\u6211\u89c1\u5230\u4f60\uff01\u201d\uff08\u667a\u6167-5\uff0c\u7b49\u7ea7+3\uff09\r\n\u2014\u2014\u2014\u2014\uff08\u6d88\u8017\u4f53\u529b5)\u2014\u2014\u2014\u2014"
       }
     },
     {
@@ -4580,7 +4581,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030403",
-      "isphy": 24
+      "isphy": 20
     },
     {
       "id": 9030421,
@@ -4589,7 +4590,7 @@
       "talent_id": 9100,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u9707\u4e0b\u4e86\u6811\u9876\u3002",
       "jump": "9030403",
-      "lessphy": 24
+      "lessphy": 20
     },
     {
       "id": 9030422,
@@ -4600,7 +4601,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030403",
-      "isphy": 24
+      "isphy": 20
     },
     {
       "id": 9030423,
@@ -4609,7 +4610,7 @@
       "talent_id": 9101,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u9707\u4e0b\u4e86\u6811\u9876\u3002",
       "jump": "9030403",
-      "lessphy": 24
+      "lessphy": 20
     },
     {
       "id": 9030424,
@@ -4620,7 +4621,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030403",
-      "isphy": 24
+      "isphy": 20
     },
     {
       "id": 9030425,
@@ -4629,7 +4630,7 @@
       "talent_id": 9102,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u9707\u4e0b\u4e86\u6811\u9876\u3002",
       "jump": "9030403",
-      "lessphy": 24
+      "lessphy": 20
     },
     {
       "id": 9030426,
@@ -4638,7 +4639,7 @@
       "talent_id": 9103,
       "content": "\u4f60\u7684\u653b\u51fb\u6495\u5f00\u4e86\u4ed6\u7684\u51b0\u7532\uff0c\u5bd2\u51ac\u9a91\u58eb\u7b2c\u4e00\u6b21\u540e\u9000\u3002",
       "jump": "9030403",
-      "isphy": 24
+      "isphy": 20
     },
     {
       "id": 9030427,
@@ -4647,7 +4648,7 @@
       "talent_id": 9103,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u9707\u4e0b\u4e86\u6811\u9876\u3002",
       "jump": "9030403",
-      "lessphy": 24
+      "lessphy": 20
     },
     {
       "id": 9030428,
@@ -4658,7 +4659,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030403",
-      "isphy": 16
+      "iswit": 32
     },
     {
       "id": 9030429,
@@ -4667,7 +4668,7 @@
       "talent_id": 9100,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u9707\u4e0b\u4e86\u6811\u9876\u3002",
       "jump": "9030403",
-      "lessphy": 16
+      "lesswit": 32
     },
     {
       "id": 9030430,
@@ -4678,7 +4679,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030403",
-      "isphy": 16
+      "iswit": 32
     },
     {
       "id": 9030431,
@@ -4687,7 +4688,7 @@
       "talent_id": 9101,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u9707\u4e0b\u4e86\u6811\u9876\u3002",
       "jump": "9030403",
-      "lessphy": 16
+      "lesswit": 32
     },
     {
       "id": 9030432,
@@ -4698,7 +4699,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030403",
-      "isphy": 16
+      "iswit": 32
     },
     {
       "id": 9030433,
@@ -4707,7 +4708,7 @@
       "talent_id": 9102,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u9707\u4e0b\u4e86\u6811\u9876\u3002",
       "jump": "9030403",
-      "lessphy": 16
+      "lesswit": 32
     },
     {
       "id": 9030434,
@@ -4716,7 +4717,7 @@
       "talent_id": 9103,
       "content": "\u4f60\u7684\u653b\u51fb\u6495\u5f00\u4e86\u4ed6\u7684\u51b0\u7532\uff0c\u5bd2\u51ac\u9a91\u58eb\u7b2c\u4e00\u6b21\u540e\u9000\u3002",
       "jump": "9030403",
-      "isphy": 16
+      "iswit": 32
     },
     {
       "id": 9030435,
@@ -4725,7 +4726,7 @@
       "talent_id": 9103,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u9707\u4e0b\u4e86\u6811\u9876\u3002",
       "jump": "9030403",
-      "lessphy": 16
+      "lesswit": 32
     },
     {
       "id": 9030436,
@@ -4736,7 +4737,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030404",
-      "isphy": 24
+      "isphy": 20
     },
     {
       "id": 9030437,
@@ -4745,7 +4746,7 @@
       "talent_id": 9100,
       "content": "\u4ed6\u7684\u5251\u52bf\u538b\u5f97\u4f60\u62ac\u4e0d\u8d77\u624b\uff0c\u4f60\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030404",
-      "lessphy": 24
+      "lessphy": 20
     },
     {
       "id": 9030438,
@@ -4756,7 +4757,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030404",
-      "isphy": 24
+      "isphy": 20
     },
     {
       "id": 9030439,
@@ -4765,7 +4766,7 @@
       "talent_id": 9101,
       "content": "\u4ed6\u7684\u5251\u52bf\u538b\u5f97\u4f60\u62ac\u4e0d\u8d77\u624b\uff0c\u4f60\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030404",
-      "lessphy": 24
+      "lessphy": 20
     },
     {
       "id": 9030440,
@@ -4776,7 +4777,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030404",
-      "isphy": 24
+      "isphy": 20
     },
     {
       "id": 9030441,
@@ -4785,7 +4786,7 @@
       "talent_id": 9102,
       "content": "\u4ed6\u7684\u5251\u52bf\u538b\u5f97\u4f60\u62ac\u4e0d\u8d77\u624b\uff0c\u4f60\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030404",
-      "lessphy": 24
+      "lessphy": 20
     },
     {
       "id": 9030442,
@@ -4794,7 +4795,7 @@
       "talent_id": 9103,
       "content": "\u4f60\u903c\u5f97\u4ed6\u56de\u5251\u683c\u6321\uff0c\u6811\u9876\u7684\u5bd2\u6c14\u88ab\u706b\u5149\u903c\u6563\u3002",
       "jump": "9030404",
-      "isphy": 24
+      "isphy": 20
     },
     {
       "id": 9030443,
@@ -4803,7 +4804,7 @@
       "talent_id": 9103,
       "content": "\u4ed6\u7684\u5251\u52bf\u538b\u5f97\u4f60\u62ac\u4e0d\u8d77\u624b\uff0c\u4f60\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030404",
-      "lessphy": 24
+      "lessphy": 20
     },
     {
       "id": 9030444,
@@ -4814,7 +4815,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030404",
-      "isphy": 16
+      "iswit": 32
     },
     {
       "id": 9030445,
@@ -4823,7 +4824,7 @@
       "talent_id": 9100,
       "content": "\u4ed6\u7684\u5251\u52bf\u538b\u5f97\u4f60\u62ac\u4e0d\u8d77\u624b\uff0c\u4f60\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030404",
-      "lessphy": 16
+      "lesswit": 32
     },
     {
       "id": 9030446,
@@ -4834,7 +4835,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030404",
-      "isphy": 16
+      "iswit": 32
     },
     {
       "id": 9030447,
@@ -4843,7 +4844,7 @@
       "talent_id": 9101,
       "content": "\u4ed6\u7684\u5251\u52bf\u538b\u5f97\u4f60\u62ac\u4e0d\u8d77\u624b\uff0c\u4f60\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030404",
-      "lessphy": 16
+      "lesswit": 32
     },
     {
       "id": 9030448,
@@ -4854,7 +4855,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030404",
-      "isphy": 16
+      "iswit": 32
     },
     {
       "id": 9030449,
@@ -4863,7 +4864,7 @@
       "talent_id": 9102,
       "content": "\u4ed6\u7684\u5251\u52bf\u538b\u5f97\u4f60\u62ac\u4e0d\u8d77\u624b\uff0c\u4f60\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030404",
-      "lessphy": 16
+      "lesswit": 32
     },
     {
       "id": 9030450,
@@ -4872,7 +4873,7 @@
       "talent_id": 9103,
       "content": "\u4f60\u903c\u5f97\u4ed6\u56de\u5251\u683c\u6321\uff0c\u6811\u9876\u7684\u5bd2\u6c14\u88ab\u706b\u5149\u903c\u6563\u3002",
       "jump": "9030404",
-      "isphy": 16
+      "iswit": 32
     },
     {
       "id": 9030451,
@@ -4881,7 +4882,7 @@
       "talent_id": 9103,
       "content": "\u4ed6\u7684\u5251\u52bf\u538b\u5f97\u4f60\u62ac\u4e0d\u8d77\u624b\uff0c\u4f60\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030404",
-      "lessphy": 16
+      "lesswit": 32
     },
     {
       "id": 9030452,
@@ -4892,7 +4893,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030468",
-      "isphy": 24
+      "isphy": 20
     },
     {
       "id": 9030453,
@@ -4901,7 +4902,7 @@
       "talent_id": 9100,
       "content": "\u4f60\u6ca1\u80fd\u6491\u8fc7\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u51b0\u6d6a\u6380\u51fa\u4e86\u6218\u5708\u3002",
       "jump": "9030468",
-      "lessphy": 24
+      "lessphy": 20
     },
     {
       "id": 9030454,
@@ -4912,7 +4913,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030468",
-      "isphy": 24
+      "isphy": 20
     },
     {
       "id": 9030455,
@@ -4921,7 +4922,7 @@
       "talent_id": 9101,
       "content": "\u4f60\u6ca1\u80fd\u6491\u8fc7\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u51b0\u6d6a\u6380\u51fa\u4e86\u6218\u5708\u3002",
       "jump": "9030468",
-      "lessphy": 24
+      "lessphy": 20
     },
     {
       "id": 9030456,
@@ -4932,7 +4933,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030468",
-      "isphy": 24
+      "isphy": 20
     },
     {
       "id": 9030457,
@@ -4941,7 +4942,7 @@
       "talent_id": 9102,
       "content": "\u4f60\u6ca1\u80fd\u6491\u8fc7\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u51b0\u6d6a\u6380\u51fa\u4e86\u6218\u5708\u3002",
       "jump": "9030468",
-      "lessphy": 24
+      "lessphy": 20
     },
     {
       "id": 9030458,
@@ -4950,7 +4951,7 @@
       "talent_id": 9103,
       "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u4ed6\u7684\u5251\u810a\u4e0a\uff0c\u4ed6\u7684\u5934\u76d4\u88c2\u5f00\u4e86\u4e00\u9053\u7f1d\u3002",
       "jump": "9030468",
-      "isphy": 24
+      "isphy": 20
     },
     {
       "id": 9030459,
@@ -4959,7 +4960,7 @@
       "talent_id": 9103,
       "content": "\u4f60\u6ca1\u80fd\u6491\u8fc7\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u51b0\u6d6a\u6380\u51fa\u4e86\u6218\u5708\u3002",
       "jump": "9030468",
-      "lessphy": 24
+      "lessphy": 20
     },
     {
       "id": 9030460,
@@ -4970,7 +4971,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030468",
-      "isphy": 16
+      "iswit": 32
     },
     {
       "id": 9030461,
@@ -4979,7 +4980,7 @@
       "talent_id": 9100,
       "content": "\u4f60\u6ca1\u80fd\u6491\u8fc7\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u51b0\u6d6a\u6380\u51fa\u4e86\u6218\u5708\u3002",
       "jump": "9030468",
-      "lessphy": 16
+      "lesswit": 32
     },
     {
       "id": 9030462,
@@ -4990,7 +4991,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030468",
-      "isphy": 16
+      "iswit": 32
     },
     {
       "id": 9030463,
@@ -4999,7 +5000,7 @@
       "talent_id": 9101,
       "content": "\u4f60\u6ca1\u80fd\u6491\u8fc7\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u51b0\u6d6a\u6380\u51fa\u4e86\u6218\u5708\u3002",
       "jump": "9030468",
-      "lessphy": 16
+      "lesswit": 32
     },
     {
       "id": 9030464,
@@ -5010,7 +5011,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030468",
-      "isphy": 16
+      "iswit": 32
     },
     {
       "id": 9030465,
@@ -5019,7 +5020,7 @@
       "talent_id": 9102,
       "content": "\u4f60\u6ca1\u80fd\u6491\u8fc7\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u51b0\u6d6a\u6380\u51fa\u4e86\u6218\u5708\u3002",
       "jump": "9030468",
-      "lessphy": 16
+      "lesswit": 32
     },
     {
       "id": 9030466,
@@ -5028,7 +5029,7 @@
       "talent_id": 9103,
       "content": "\u6700\u540e\u4e00\u51fb\u843d\u5728\u4ed6\u7684\u5251\u810a\u4e0a\uff0c\u4ed6\u7684\u5934\u76d4\u88c2\u5f00\u4e86\u4e00\u9053\u7f1d\u3002",
       "jump": "9030468",
-      "isphy": 16
+      "iswit": 32
     },
     {
       "id": 9030467,
@@ -5037,7 +5038,7 @@
       "talent_id": 9103,
       "content": "\u4f60\u6ca1\u80fd\u6491\u8fc7\u6700\u540e\u4e00\u8f6e\uff0c\u88ab\u51b0\u6d6a\u6380\u51fa\u4e86\u6218\u5708\u3002",
       "jump": "9030468",
-      "lessphy": 16
+      "lesswit": 32
     },
     {
       "id": 9030468,
@@ -5185,7 +5186,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030603",
-      "isphy": 38
+      "isphy": 32
     },
     {
       "id": 9030621,
@@ -5194,7 +5195,7 @@
       "talent_id": 9100,
       "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
       "jump": "9030603",
-      "lessphy": 38
+      "lessphy": 32
     },
     {
       "id": 9030622,
@@ -5205,7 +5206,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030603",
-      "isphy": 38
+      "isphy": 32
     },
     {
       "id": 9030623,
@@ -5214,7 +5215,7 @@
       "talent_id": 9101,
       "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
       "jump": "9030603",
-      "lessphy": 38
+      "lessphy": 32
     },
     {
       "id": 9030624,
@@ -5225,7 +5226,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030603",
-      "isphy": 38
+      "isphy": 32
     },
     {
       "id": 9030625,
@@ -5234,7 +5235,7 @@
       "talent_id": 9102,
       "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
       "jump": "9030603",
-      "lessphy": 38
+      "lessphy": 32
     },
     {
       "id": 9030626,
@@ -5243,7 +5244,7 @@
       "talent_id": 9103,
       "content": "\u706b\u70bc\u77f3\u7684\u5149\u538b\u4f4f\u4e86\u5bd2\u971c\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u5251\u52bf\u88ab\u4f60\u548c\u961f\u53cb\u4e00\u8d77\u6253\u65ad\u3002",
       "jump": "9030603",
-      "isphy": 38
+      "isphy": 32
     },
     {
       "id": 9030627,
@@ -5252,7 +5253,7 @@
       "talent_id": 9103,
       "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
       "jump": "9030603",
-      "lessphy": 38
+      "lessphy": 32
     },
     {
       "id": 9030628,
@@ -5263,7 +5264,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030603",
-      "isphy": 30
+      "isstr": 18
     },
     {
       "id": 9030629,
@@ -5272,7 +5273,7 @@
       "talent_id": 9100,
       "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
       "jump": "9030603",
-      "lessphy": 30
+      "lessstr": 18
     },
     {
       "id": 9030630,
@@ -5283,7 +5284,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030603",
-      "isphy": 30
+      "isstr": 18
     },
     {
       "id": 9030631,
@@ -5292,7 +5293,7 @@
       "talent_id": 9101,
       "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
       "jump": "9030603",
-      "lessphy": 30
+      "lessstr": 18
     },
     {
       "id": 9030632,
@@ -5303,7 +5304,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030603",
-      "isphy": 30
+      "isstr": 18
     },
     {
       "id": 9030633,
@@ -5312,7 +5313,7 @@
       "talent_id": 9102,
       "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
       "jump": "9030603",
-      "lessphy": 30
+      "lessstr": 18
     },
     {
       "id": 9030634,
@@ -5321,7 +5322,7 @@
       "talent_id": 9103,
       "content": "\u706b\u70bc\u77f3\u7684\u5149\u538b\u4f4f\u4e86\u5bd2\u971c\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u5251\u52bf\u88ab\u4f60\u548c\u961f\u53cb\u4e00\u8d77\u6253\u65ad\u3002",
       "jump": "9030603",
-      "isphy": 30
+      "isstr": 18
     },
     {
       "id": 9030635,
@@ -5330,7 +5331,7 @@
       "talent_id": 9103,
       "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
       "jump": "9030603",
-      "lessphy": 30
+      "lessstr": 18
     },
     {
       "id": 9030636,
@@ -5341,7 +5342,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030604",
-      "isphy": 38
+      "isphy": 32
     },
     {
       "id": 9030637,
@@ -5350,7 +5351,7 @@
       "talent_id": 9100,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u706b\u70bc\u77f3\u7684\u5149\uff0c\u4f60\u88ab\u903c\u9000\u3002",
       "jump": "9030604",
-      "lessphy": 38
+      "lessphy": 32
     },
     {
       "id": 9030638,
@@ -5361,7 +5362,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030604",
-      "isphy": 38
+      "isphy": 32
     },
     {
       "id": 9030639,
@@ -5370,7 +5371,7 @@
       "talent_id": 9101,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u706b\u70bc\u77f3\u7684\u5149\uff0c\u4f60\u88ab\u903c\u9000\u3002",
       "jump": "9030604",
-      "lessphy": 38
+      "lessphy": 32
     },
     {
       "id": 9030640,
@@ -5381,7 +5382,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030604",
-      "isphy": 38
+      "isphy": 32
     },
     {
       "id": 9030641,
@@ -5390,7 +5391,7 @@
       "talent_id": 9102,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u706b\u70bc\u77f3\u7684\u5149\uff0c\u4f60\u88ab\u903c\u9000\u3002",
       "jump": "9030604",
-      "lessphy": 38
+      "lessphy": 32
     },
     {
       "id": 9030642,
@@ -5399,7 +5400,7 @@
       "talent_id": 9103,
       "content": "\u4f60\u4eec\u8f6e\u756a\u4e0a\u524d\uff0c\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
       "jump": "9030604",
-      "isphy": 38
+      "isphy": 32
     },
     {
       "id": 9030643,
@@ -5408,7 +5409,7 @@
       "talent_id": 9103,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u706b\u70bc\u77f3\u7684\u5149\uff0c\u4f60\u88ab\u903c\u9000\u3002",
       "jump": "9030604",
-      "lessphy": 38
+      "lessphy": 32
     },
     {
       "id": 9030644,
@@ -5419,7 +5420,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030604",
-      "isphy": 30
+      "isstr": 18
     },
     {
       "id": 9030645,
@@ -5428,7 +5429,7 @@
       "talent_id": 9100,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u706b\u70bc\u77f3\u7684\u5149\uff0c\u4f60\u88ab\u903c\u9000\u3002",
       "jump": "9030604",
-      "lessphy": 30
+      "lessstr": 18
     },
     {
       "id": 9030646,
@@ -5439,7 +5440,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030604",
-      "isphy": 30
+      "isstr": 18
     },
     {
       "id": 9030647,
@@ -5448,7 +5449,7 @@
       "talent_id": 9101,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u706b\u70bc\u77f3\u7684\u5149\uff0c\u4f60\u88ab\u903c\u9000\u3002",
       "jump": "9030604",
-      "lessphy": 30
+      "lessstr": 18
     },
     {
       "id": 9030648,
@@ -5459,7 +5460,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030604",
-      "isphy": 30
+      "isstr": 18
     },
     {
       "id": 9030649,
@@ -5468,7 +5469,7 @@
       "talent_id": 9102,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u706b\u70bc\u77f3\u7684\u5149\uff0c\u4f60\u88ab\u903c\u9000\u3002",
       "jump": "9030604",
-      "lessphy": 30
+      "lessstr": 18
     },
     {
       "id": 9030650,
@@ -5477,7 +5478,7 @@
       "talent_id": 9103,
       "content": "\u4f60\u4eec\u8f6e\u756a\u4e0a\u524d\uff0c\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
       "jump": "9030604",
-      "isphy": 30
+      "isstr": 18
     },
     {
       "id": 9030651,
@@ -5486,7 +5487,7 @@
       "talent_id": 9103,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u706b\u70bc\u77f3\u7684\u5149\uff0c\u4f60\u88ab\u903c\u9000\u3002",
       "jump": "9030604",
-      "lessphy": 30
+      "lessstr": 18
     },
     {
       "id": 9030652,
@@ -5497,7 +5498,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030668",
-      "isphy": 38
+      "isphy": 32
     },
     {
       "id": 9030653,
@@ -5506,7 +5507,7 @@
       "talent_id": 9100,
       "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030668",
-      "lessphy": 38
+      "lessphy": 32
     },
     {
       "id": 9030654,
@@ -5517,7 +5518,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030668",
-      "isphy": 38
+      "isphy": 32
     },
     {
       "id": 9030655,
@@ -5526,7 +5527,7 @@
       "talent_id": 9101,
       "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030668",
-      "lessphy": 38
+      "lessphy": 32
     },
     {
       "id": 9030656,
@@ -5537,7 +5538,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030668",
-      "isphy": 38
+      "isphy": 32
     },
     {
       "id": 9030657,
@@ -5546,7 +5547,7 @@
       "talent_id": 9102,
       "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030668",
-      "lessphy": 38
+      "lessphy": 32
     },
     {
       "id": 9030658,
@@ -5555,7 +5556,7 @@
       "talent_id": 9103,
       "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u51b0\u7532\u788e\u4e86\u3002",
       "jump": "9030668",
-      "isphy": 38
+      "isphy": 32
     },
     {
       "id": 9030659,
@@ -5564,7 +5565,7 @@
       "talent_id": 9103,
       "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030668",
-      "lessphy": 38
+      "lessphy": 32
     },
     {
       "id": 9030660,
@@ -5575,7 +5576,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030668",
-      "isphy": 30
+      "isstr": 18
     },
     {
       "id": 9030661,
@@ -5584,7 +5585,7 @@
       "talent_id": 9100,
       "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030668",
-      "lessphy": 30
+      "lessstr": 18
     },
     {
       "id": 9030662,
@@ -5595,7 +5596,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030668",
-      "isphy": 30
+      "isstr": 18
     },
     {
       "id": 9030663,
@@ -5604,7 +5605,7 @@
       "talent_id": 9101,
       "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030668",
-      "lessphy": 30
+      "lessstr": 18
     },
     {
       "id": 9030664,
@@ -5615,7 +5616,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030668",
-      "isphy": 30
+      "isstr": 18
     },
     {
       "id": 9030665,
@@ -5624,7 +5625,7 @@
       "talent_id": 9102,
       "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030668",
-      "lessphy": 30
+      "lessstr": 18
     },
     {
       "id": 9030666,
@@ -5633,7 +5634,7 @@
       "talent_id": 9103,
       "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u7684\u51b0\u7532\u788e\u4e86\u3002",
       "jump": "9030668",
-      "isphy": 30
+      "isstr": 18
     },
     {
       "id": 9030667,
@@ -5642,7 +5643,7 @@
       "talent_id": 9103,
       "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030668",
-      "lessphy": 30
+      "lessstr": 18
     },
     {
       "id": 9030668,
@@ -5789,7 +5790,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030803",
-      "isphy": 44
+      "isphy": 34
     },
     {
       "id": 9030821,
@@ -5798,7 +5799,7 @@
       "talent_id": 9100,
       "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
       "jump": "9030803",
-      "lessphy": 44
+      "lessphy": 34
     },
     {
       "id": 9030822,
@@ -5809,7 +5810,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030803",
-      "isphy": 44
+      "isphy": 34
     },
     {
       "id": 9030823,
@@ -5818,7 +5819,7 @@
       "talent_id": 9101,
       "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
       "jump": "9030803",
-      "lessphy": 44
+      "lessphy": 34
     },
     {
       "id": 9030824,
@@ -5829,7 +5830,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030803",
-      "isphy": 44
+      "isphy": 34
     },
     {
       "id": 9030825,
@@ -5838,7 +5839,7 @@
       "talent_id": 9102,
       "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
       "jump": "9030803",
-      "lessphy": 44
+      "lessphy": 34
     },
     {
       "id": 9030826,
@@ -5847,7 +5848,7 @@
       "talent_id": 9103,
       "content": "\u4f60\u548c\u961f\u53cb\u8f6e\u756a\u4e0a\u524d\uff0c\u786c\u751f\u751f\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
       "jump": "9030803",
-      "isphy": 44
+      "isphy": 34
     },
     {
       "id": 9030827,
@@ -5856,7 +5857,7 @@
       "talent_id": 9103,
       "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
       "jump": "9030803",
-      "lessphy": 44
+      "lessphy": 34
     },
     {
       "id": 9030828,
@@ -5867,7 +5868,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030803",
-      "isphy": 36
+      "isstr": 20
     },
     {
       "id": 9030829,
@@ -5876,7 +5877,7 @@
       "talent_id": 9100,
       "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
       "jump": "9030803",
-      "lessphy": 36
+      "lessstr": 20
     },
     {
       "id": 9030830,
@@ -5887,7 +5888,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030803",
-      "isphy": 36
+      "isstr": 20
     },
     {
       "id": 9030831,
@@ -5896,7 +5897,7 @@
       "talent_id": 9101,
       "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
       "jump": "9030803",
-      "lessphy": 36
+      "lessstr": 20
     },
     {
       "id": 9030832,
@@ -5907,7 +5908,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030803",
-      "isphy": 36
+      "isstr": 20
     },
     {
       "id": 9030833,
@@ -5916,7 +5917,7 @@
       "talent_id": 9102,
       "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
       "jump": "9030803",
-      "lessphy": 36
+      "lessstr": 20
     },
     {
       "id": 9030834,
@@ -5925,7 +5926,7 @@
       "talent_id": 9103,
       "content": "\u4f60\u548c\u961f\u53cb\u8f6e\u756a\u4e0a\u524d\uff0c\u786c\u751f\u751f\u628a\u4ed6\u903c\u79bb\u6811\u9876\u4e2d\u5fc3\u3002",
       "jump": "9030803",
-      "isphy": 36
+      "isstr": 20
     },
     {
       "id": 9030835,
@@ -5934,7 +5935,7 @@
       "talent_id": 9103,
       "content": "\u51b2\u51fb\u6ce2\u628a\u4f60\u6380\u7ffb\u5728\u5730\uff0c\u961f\u4f0d\u88ab\u51b2\u6563\u3002",
       "jump": "9030803",
-      "lessphy": 36
+      "lessstr": 20
     },
     {
       "id": 9030836,
@@ -5945,7 +5946,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030804",
-      "isphy": 44
+      "isphy": 34
     },
     {
       "id": 9030837,
@@ -5954,7 +5955,7 @@
       "talent_id": 9100,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u903c\u9000\u3002",
       "jump": "9030804",
-      "lessphy": 44
+      "lessphy": 34
     },
     {
       "id": 9030838,
@@ -5965,7 +5966,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030804",
-      "isphy": 44
+      "isphy": 34
     },
     {
       "id": 9030839,
@@ -5974,7 +5975,7 @@
       "talent_id": 9101,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u903c\u9000\u3002",
       "jump": "9030804",
-      "lessphy": 44
+      "lessphy": 34
     },
     {
       "id": 9030840,
@@ -5985,7 +5986,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030804",
-      "isphy": 44
+      "isphy": 34
     },
     {
       "id": 9030841,
@@ -5994,7 +5995,7 @@
       "talent_id": 9102,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u903c\u9000\u3002",
       "jump": "9030804",
-      "lessphy": 44
+      "lessphy": 34
     },
     {
       "id": 9030842,
@@ -6003,7 +6004,7 @@
       "talent_id": 9103,
       "content": "\u4f60\u4eec\u54ac\u4f4f\u9635\u578b\uff0c\u628a\u4ed6\u7684\u5251\u52bf\u62d6\u6162\u4e86\u4e00\u62cd\u3002",
       "jump": "9030804",
-      "isphy": 44
+      "isphy": 34
     },
     {
       "id": 9030843,
@@ -6012,7 +6013,7 @@
       "talent_id": 9103,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u903c\u9000\u3002",
       "jump": "9030804",
-      "lessphy": 44
+      "lessphy": 34
     },
     {
       "id": 9030844,
@@ -6023,7 +6024,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030804",
-      "isphy": 36
+      "isstr": 20
     },
     {
       "id": 9030845,
@@ -6032,7 +6033,7 @@
       "talent_id": 9100,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u903c\u9000\u3002",
       "jump": "9030804",
-      "lessphy": 36
+      "lessstr": 20
     },
     {
       "id": 9030846,
@@ -6043,7 +6044,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030804",
-      "isphy": 36
+      "isstr": 20
     },
     {
       "id": 9030847,
@@ -6052,7 +6053,7 @@
       "talent_id": 9101,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u903c\u9000\u3002",
       "jump": "9030804",
-      "lessphy": 36
+      "lessstr": 20
     },
     {
       "id": 9030848,
@@ -6063,7 +6064,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030804",
-      "isphy": 36
+      "isstr": 20
     },
     {
       "id": 9030849,
@@ -6072,7 +6073,7 @@
       "talent_id": 9102,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u903c\u9000\u3002",
       "jump": "9030804",
-      "lessphy": 36
+      "lessstr": 20
     },
     {
       "id": 9030850,
@@ -6081,7 +6082,7 @@
       "talent_id": 9103,
       "content": "\u4f60\u4eec\u54ac\u4f4f\u9635\u578b\uff0c\u628a\u4ed6\u7684\u5251\u52bf\u62d6\u6162\u4e86\u4e00\u62cd\u3002",
       "jump": "9030804",
-      "isphy": 36
+      "isstr": 20
     },
     {
       "id": 9030851,
@@ -6090,7 +6091,7 @@
       "talent_id": 9103,
       "content": "\u5bd2\u6c14\u5c01\u4f4f\u4e86\u4f60\u7684\u9000\u8def\uff0c\u4f60\u88ab\u903c\u9000\u3002",
       "jump": "9030804",
-      "lessphy": 36
+      "lessstr": 20
     },
     {
       "id": 9030852,
@@ -6101,7 +6102,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030868",
-      "isphy": 44
+      "isphy": 34
     },
     {
       "id": 9030853,
@@ -6110,7 +6111,7 @@
       "talent_id": 9100,
       "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030868",
-      "lessphy": 44
+      "lessphy": 34
     },
     {
       "id": 9030854,
@@ -6121,7 +6122,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030868",
-      "isphy": 44
+      "isphy": 34
     },
     {
       "id": 9030855,
@@ -6130,7 +6131,7 @@
       "talent_id": 9101,
       "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030868",
-      "lessphy": 44
+      "lessphy": 34
     },
     {
       "id": 9030856,
@@ -6141,7 +6142,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030868",
-      "isphy": 44
+      "isphy": 34
     },
     {
       "id": 9030857,
@@ -6150,7 +6151,7 @@
       "talent_id": 9102,
       "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030868",
-      "lessphy": 44
+      "lessphy": 34
     },
     {
       "id": 9030858,
@@ -6159,7 +6160,7 @@
       "talent_id": 9103,
       "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u9000\u4e86\u4e00\u6b65\u3002",
       "jump": "9030868",
-      "isphy": 44
+      "isphy": 34
     },
     {
       "id": 9030859,
@@ -6168,7 +6169,7 @@
       "talent_id": 9103,
       "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030868",
-      "lessphy": 44
+      "lessphy": 34
     },
     {
       "id": 9030860,
@@ -6179,7 +6180,7 @@
       "deltalent": 9100,
       "istalent_id": 9101,
       "jump": "9030868",
-      "isphy": 36
+      "isstr": 20
     },
     {
       "id": 9030861,
@@ -6188,7 +6189,7 @@
       "talent_id": 9100,
       "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030868",
-      "lessphy": 36
+      "lessstr": 20
     },
     {
       "id": 9030862,
@@ -6199,7 +6200,7 @@
       "deltalent": 9101,
       "istalent_id": 9102,
       "jump": "9030868",
-      "isphy": 36
+      "isstr": 20
     },
     {
       "id": 9030863,
@@ -6208,7 +6209,7 @@
       "talent_id": 9101,
       "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030868",
-      "lessphy": 36
+      "lessstr": 20
     },
     {
       "id": 9030864,
@@ -6219,7 +6220,7 @@
       "deltalent": 9102,
       "istalent_id": 9103,
       "jump": "9030868",
-      "isphy": 36
+      "isstr": 20
     },
     {
       "id": 9030865,
@@ -6228,7 +6229,7 @@
       "talent_id": 9102,
       "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030868",
-      "lessphy": 36
+      "lessstr": 20
     },
     {
       "id": 9030866,
@@ -6237,7 +6238,7 @@
       "talent_id": 9103,
       "content": "\u6700\u540e\u4e00\u51fb\u843d\u4e0b\uff0c\u5bd2\u51ac\u9a91\u58eb\u9000\u4e86\u4e00\u6b65\u3002",
       "jump": "9030868",
-      "isphy": 36
+      "isstr": 20
     },
     {
       "id": 9030867,
@@ -6246,7 +6247,7 @@
       "talent_id": 9103,
       "content": "\u4f60\u6ca1\u80fd\u6491\u4f4f\u6700\u540e\u4e00\u8f6e\uff0c\u53ea\u80fd\u9000\u51fa\u6811\u9876\u3002",
       "jump": "9030868",
-      "lessphy": 36
+      "lessstr": 20
     },
     {
       "id": 9030868,
@@ -6637,7 +6638,7 @@
       "weight": 1,
       "talent_id": 9968,
       "istalent_id": 9961,
-      "content": "\u4f60\u628a\u6811\u9876\u4e00\u6218\u91cc\u706b\u70bc\u77f3\u538b\u5236\u5bd2\u51ac\u9a91\u58eb\u3001\u4f17\u4eba\u5408\u529b\u5c06\u4ed6\u903c\u9000\u7684\u7ecf\u8fc7\u544a\u8bc9\u4e86\u5979\u3002\u767d\u6d1b\u7af9\u628a\u534a\u5757\u706b\u70bc\u77f3\u6536\u8fdb\u8896\u4e2d\uff0c\u8bf4\u4e0d\u7ba1\u4ed6\u662f\u9003\u4e86\u8fd8\u662f\u7559\u4e0b\u4e86\uff0c\u4e0b\u4e00\u6b21\u5979\u4f1a\u81ea\u5df1\u95ee\u6e05\u695a\u3002",
+      "content": "\u4f60\u628a\u6811\u9876\u4e00\u6218\u91cc\u4f17\u4eba\u5408\u529b\u903c\u9000\u5bd2\u51ac\u9a91\u58eb\u7684\u7ecf\u8fc7\u544a\u8bc9\u4e86\u5979\u3002\u767d\u6d1b\u7af9\u628a\u534a\u5757\u706b\u70bc\u77f3\u6536\u8fdb\u8896\u4e2d\uff0c\u8bf4\u4e0d\u7ba1\u4ed6\u662f\u9003\u4e86\u8fd8\u662f\u7559\u4e0b\u4e86\uff0c\u4e0b\u4e00\u6b21\u5979\u4f1a\u81ea\u5df1\u95ee\u6e05\u695a\u3002",
       "jump": "1210206"
     },
     {

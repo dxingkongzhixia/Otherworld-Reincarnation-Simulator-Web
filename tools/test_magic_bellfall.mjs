@@ -416,11 +416,11 @@ for (let mask = 0; mask < 32; mask++) {
 
 const careerOffers = new Set([1100103, 1100104, 1100105, 1100106, 1100107]);
 for (const [marker, seed, attrs, trial, finale] of [
-  [9901, 7, { mag: 12, wit: 8, charm: 5 }, 9020106, 9020107],
-  [9902, 3, { wit: 12, mag: 10, charm: 10 }, 9020208, 9020209],
+  [9901, 7, { mag: 12, wit: 70, charm: 5 }, 9020106, 9020107],
+  [9902, 3, { wit: 70, mag: 10, charm: 10 }, 9020208, 9020209],
   [9903, 2, { str: 12, mag: 12 }, 9020306, 9020307],
-  [9904, 2, { str: 12, mag: 12 }, 9020408, 9020409],
-  [9905, 2, { str: 12, mag: 12 }, 9020508, 9020509],
+  [9904, 2, { str: 25, mag: 12 }, 9020408, 9020409],
+  [9905, 2, { str: 12, mag: 12, agi: 15 }, 9020508, 9020509],
 ]) {
   const life = new Session(world, {}, seed);
   Object.assign(life.attrs, attrs);
@@ -565,8 +565,8 @@ function playNaturalLife({ seed, allocation = {}, overrides = {}, maxSteps = 600
   }
   assert.ok(offered >= 80, `natural birth->15 runs must offer 1100107 (got ${offered}/${SEEDS})`);
   assert.ok(converted >= 80, `natural runs must reach 9902 via 1100114 (got ${converted}/${SEEDS})`);
-  assert.ok(trial >= 80, `natural 9902 runs must reach 110 trial 9020208 (got ${trial}/${SEEDS})`);
-  assert.ok(finale >= 60, `natural 9902 runs must reach 329 finale 9020209 (got ${finale}/${SEEDS})`);
+  assert.ok(trial >= 60, `natural 9902 runs must reach 110 trial 9020208 (got ${trial}/${SEEDS})`);
+  assert.ok(finale >= 45, `natural 9902 runs must reach 329 finale 9020209 (got ${finale}/${SEEDS})`);
   assert.ok(finished330 >= 100, `natural 9902-capable runs must still reach 330 (got ${finished330}/${SEEDS})`);
 }
 
@@ -928,6 +928,10 @@ function testLateDiscipline(marker, trial, finale) {
 
   let session = checkpoint(9020003, 110, 0, [marker, 9906, 9950]);
   session.consumed = new Set(baseRandomRoots);
+  // Raised 110 school gates (wit 68/64, str 22, agi 12): ensure this success-path checkpoint clears them.
+  session.attrs.wit = Math.max(session.attrs.wit || 0, 70);
+  session.attrs.str = Math.max(session.attrs.str || 0, 25);
+  session.attrs.agi = Math.max(session.attrs.agi || 0, 15);
   assert.ok(session.choose(true));
   const visits = new Map();
   for (let steps = 0; !session.finished && steps < 1200; steps++) {
@@ -1328,11 +1332,11 @@ assert.equal(payEvents.size, 5);
 
 // Discipline path 110 gates: primary attribute per discipline, with fallback pay/retire.
 const discipline110 = [
-  [9901, 'wit', 40, 9020106],
-  [9902, 'wit', 40, 9020208],
+  [9901, 'wit', 68, 9020106],
+  [9902, 'wit', 64, 9020208],
   [9903, 'mag', 26, 9020306],
-  [9904, 'str', 18, 9020408],
-  [9905, 'agi', 10, 9020508],
+  [9904, 'str', 22, 9020408],
+  [9905, 'agi', 12, 9020508],
 ];
 for (const [marker, attrKey, threshold, successId] of discipline110) {
   const success = disciplineEvents.get(successId);
@@ -1525,6 +1529,11 @@ for (const [id, pid, req, jump] of baiBridge) {
   assert.ok(String(e.content || '').length > 10 && !String(e.content).includes('?'), `Bai bridge ${id} must have readable text`);
 }
 for (const id of [9023011, 9023012, 9023013]) assert.equal(disciplineEvents.get(id).istalent_id, 9961, `Bai bridge ${id} must grant 9961`);
+assert.ok(!world.get(9023013).content.includes('火炼石压制') && world.get(9023013).content.includes('众人合力逼退寒冬骑士'), '9023013 must read coherently for both 202 and no-202 raid wins');
+assert.ok(!world.get(1210141).content.includes('..'), '1210141 double period fixed');
+assert.ok(world.get(1220135).content.includes('小心翼翼地问') && !world.get(1220135).content.includes('小心翼翼的问'), '1220135 的->地 fixed');
+assert.equal(world.get(1210203).weight, 0, '1210203 remains disabled');
+assert.ok(world.get(1210203).content.includes('传说之间亦有差异') && !world.get(1210203).content.includes('也亦') && !world.get(1210203).content.includes('慢慢地'), '1210203 disabled record text nits fixed');
 assert.equal(world.get(1210206).deltalent, 229, '1210206 must still clear 229');
 // Raid-win fallback: 9030600/9030800 wins route through 9023014 (grants 9968) into 1210205,
 // so 9023010 picks 9023013 instead of falling back to the pool without clearing 229.
@@ -1591,11 +1600,11 @@ assert.equal(world.get(1210201).jump, '9030600,9030800,1210202,1210203');
     [9020006, { phy: 160 }, [9903, 9955], 9020307],
     [9020006, { phy: 160 }, [9904, 9955], 9020409],
     [9020006, { phy: 160 }, [9905, 9955], 9020509],
-    [9020007, { wit: 40 }, [9901], 9020106],
-    [9020007, { wit: 40 }, [9902], 9020208],
+    [9020007, { wit: 68 }, [9901], 9020106],
+    [9020007, { wit: 64 }, [9902], 9020208],
     [9020007, { mag: 26 }, [9903], 9020306],
-    [9020007, { str: 18 }, [9904], 9020408],
-    [9020007, { agi: 10 }, [9905], 9020508],
+    [9020007, { str: 22 }, [9904], 9020408],
+    [9020007, { agi: 12 }, [9905], 9020508],
     [1210191, {}, [202], 1210192],
     [1210201, {}, [202], 9030600],
   ]) {

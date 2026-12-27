@@ -175,11 +175,11 @@ export function growthKeysOf(world) {
   return out;
 }
 
-/** AttrAtAge distribution keys (legacy magic uses phy/wit/mag). */
+/** AttrAtAge distribution keys: every declared attr except the `lick` resource (all ages/bands). */
 export function distKeysOf(world) {
   const keys = worldAttrKeys(world);
-  if (keys.includes('phy') && keys.includes('wit') && keys.includes('mag')) return ['phy', 'wit', 'mag'];
-  return keys.slice(0, Math.min(3, keys.length));
+  const out = keys.filter((k) => k !== 'lick');
+  return out.length ? out : keys.slice(0, 3);
 }
 
 /**

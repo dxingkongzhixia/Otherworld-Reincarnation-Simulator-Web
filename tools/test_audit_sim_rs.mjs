@@ -304,6 +304,9 @@ function main() {
     for (const [key, expectedVal] of Object.entries(reportExtras)) {
       assert.deepEqual(r30.extras[key], expectedVal, `${w}: Rust extras.${key} vs audit report stats.balance extras`);
     }
+    if (w === 'magic') {
+      assert.deepEqual(Object.keys(r30.extras.attrAtAge['60'] || {}).filter((k) => k !== 'n').sort(), ['agi', 'charm', 'fam', 'mag', 'phy', 'str', 'wit'], 'attrAtAge covers all non-lick attributes at age 60');
+    }
     assert.deepEqual(r30.simulation, nodeExpected.get(`${w}/natural-30`).simulation);
     log(`rust --world ${w} single-run vs audit_world.mjs --seeds 30: ok (simulation + overlay counts + ${Object.keys(reportExtras).length} balance extras identical)`);
   }

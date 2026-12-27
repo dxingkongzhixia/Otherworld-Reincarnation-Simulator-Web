@@ -6,6 +6,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { DEMON_FRAME_RE, DEMON_NEGATION_RE, DEMON_ACTIVE_RE, LEGACY_UNREACHABLE_9103 } from './audit-profiles/magic.mjs';
+
+// Tightened 魔王 framing: broad tokens are no longer blanket frames; negation is same-clause only.
+for (const broad of ['没有', '没', '知道', '证据', '借']) {
+  assert.ok(!DEMON_FRAME_RE.test(broad), `DEMON_FRAME_RE must not use broad token ${broad}`);
+}
+assert.ok(DEMON_ACTIVE_RE.test('魔王本人下令'), 'active 魔王 verb still detected');
+assert.ok(!DEMON_FRAME_RE.test('没有证据能证明魔王本人下令') && DEMON_NEGATION_RE.test('没有证据能证明魔王本人下令'), 'same-clause negation handled separately');
+assert.equal(LEGACY_UNREACHABLE_9103.size, 6, 'six legacy 9103 record nodes allowlisted as unreachable by design');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'tools', 'audit_magic_world.mjs');
@@ -65,7 +74,7 @@ assert.equal(report.stats.reach.unreachableOverlayAdds, 0, 'all overlay adds sta
 assert.ok(report.simulation && report.simulation.seeds === 12 && report.simulation.pass === true, 'simulation pass');
 assert.ok(Array.isArray(report.stats.probability.routes) && report.stats.probability.routes.length >= 8, 'key routes analysed');
 assert.ok(report.stats.probability.routes.every((r) => r.reachable === r.total), 'all key routes statically reachable on clean repo');
-assert.ok(report.stats.balance.claims && report.stats.balance.claims.staticChecked > 30 && report.stats.balance.claims.staticMismatches === 0, 'POWER static claims pass on clean repo');
+assert.ok(report.stats.balance.claims && report.stats.balance.claims.staticChecked >= 78 && report.stats.balance.claims.staticMismatches === 0, 'POWER static claims pass on clean repo');
 assert.ok(report.boundary && Array.isArray(report.boundary.variants) && report.boundary.variants.length === 3, 'boundary simulation variants present');
 assert.ok(report.stats.semantics && report.stats.semantics.options.mismatches === 0, 'no overlay option label mismatches on clean repo');
 

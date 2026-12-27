@@ -265,9 +265,9 @@ function sceneGate(E, stance) {
 }
 const SCENE_THRESHOLDS = {
   9030200: { attack: ['phy', 26], defend: ['str', 10] },
-  9030400: { attack: ['phy', 24], defend: ['phy', 16] },
-  9030600: { attack: ['phy', 38], defend: ['phy', 30] },
-  9030800: { attack: ['phy', 44], defend: ['phy', 36] },
+  9030400: { attack: ['phy', 20], defend: ['wit', 32] },
+  9030600: { attack: ['phy', 32], defend: ['str', 18] },
+  9030800: { attack: ['phy', 34], defend: ['str', 20] },
 };
 {
   for (const E of sceneEntries) {
@@ -304,10 +304,11 @@ const SCENE_THRESHOLDS = {
   assert.ok(SCENE_THRESHOLDS[9030600].attack[1] < SCENE_THRESHOLDS[9030800].attack[1]);
   assert.ok(SCENE_THRESHOLDS[9030600].defend[1] < SCENE_THRESHOLDS[9030800].defend[1]);
   // Thresholds are calibrated to measured trigger-age attrs of engaged natural lives:
-  // 9030400 participants phy 5-27 (median 16), 9030600 raid entrants phy 28-39 (median 29),
-  // 9030800 no-stone fallback entrants phy 28-46 (median 32), 9030200 prison phy 13-37 (median 22-24).
+  // 9030400 participants phy 8-27 (median 17) / wit 19-47 (median 31); 9030600 raid entrants
+  // phy 28-39 (median 29) / str 4-22 (median 17); 9030800 no-stone fallback entrants phy 28-62
+  // (median 30-32) / str 1-25 (median 9); 9030200 prison phy 12-38 (median 24) / str 1-22.
   for (const E of [9030400, 9030600, 9030800]) {
-    assert.ok(SCENE_THRESHOLDS[E].attack[1] <= 44 && SCENE_THRESHOLDS[E].defend[1] <= 36, `scene ${E} thresholds must stay in natural range`);
+    assert.ok(SCENE_THRESHOLDS[E].attack[1] <= 34 && SCENE_THRESHOLDS[E].defend[1] <= 32, `scene ${E} thresholds must stay in natural range`);
   }
   assert.ok(SCENE_THRESHOLDS[9030200].attack[1] <= 26, 'prison attack threshold must remain calibrated to age-51 natural phy');
 }
@@ -336,9 +337,9 @@ function runScene(entryId, { attrs = {}, pattern = [true, true, true], markers =
 const sceneReached = (session, target) => Number(sceneCurrentId(session)) === target || session.history.some((h) => Number(h.id) === target);
 for (const [entryId, winMarker, loseMarker, winTarget, loseTarget, highAttrs, lowAttrs, markers] of [
   [9030200, 9112, 9113, 1000939, 1000939, { phy: 26, str: 10 }, { phy: 24, str: 8 }, []],
-  [9030400, 9114, 9115, 1210195, 1210187, { phy: 24 }, { phy: 12 }, []],
-  [9030600, 9114, 9115, 1210205, 1210187, { phy: 38 }, { phy: 24 }, [202]],
-  [9030800, 9114, 9115, 1210205, 1210187, { phy: 44 }, { phy: 28 }, []],
+  [9030400, 9114, 9115, 1210195, 1210187, { phy: 20, wit: 32 }, { phy: 12, wit: 12 }, []],
+  [9030600, 9114, 9115, 1210205, 1210187, { phy: 32, str: 18 }, { phy: 24, str: 10 }, [202]],
+  [9030800, 9114, 9115, 1210205, 1210187, { phy: 34, str: 20 }, { phy: 28, str: 10 }, []],
 ]) {
   const win = runScene(entryId, { attrs: highAttrs, markers });
   assert.ok(sceneReached(win.session, winTarget), `scene ${entryId} win must reach ${winTarget}`);
@@ -373,29 +374,32 @@ assert.deepEqual(sceneWin(9030200, { phy: 30, str: 9 }, [false, false, false]), 
 assert.equal(sceneWin(9030200, { phy: 24, str: 12 }, [false, false, false]).won, true, 'median prisoner with str 12 wins by defending');
 assert.equal(sceneWin(9030200, { phy: 22, str: 6 }, [true, true, true]).lost, true, 'median prisoner without str or high phy loses');
 // Academy: attack phy 12 / defend wit 16 already exercised in fight() above.
-// World-tree first battle: attack phy 24 / defend phy 16 (natural phy 5-27, median 16).
-assert.deepEqual(sceneWin(9030400, { phy: 24 }, [true, true, true]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030400, { phy: 23 }, [true, true, true]), { round: 3, won: false, lost: true });
-assert.deepEqual(sceneWin(9030400, { phy: 16 }, [false, false, false]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030400, { phy: 15 }, [false, false, false]), { round: 3, won: false, lost: true });
-// 火炼石 raid: attack phy 38 / defend phy 30, gated by marker 202 on entry (raid entrants phy 28-39).
-assert.deepEqual(sceneWin(9030600, { phy: 38 }, [true, true, true], [202]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030600, { phy: 37 }, [true, true, true], [202]), { round: 3, won: false, lost: true });
-assert.deepEqual(sceneWin(9030600, { phy: 30 }, [false, false, false], [202]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030600, { phy: 29 }, [false, false, false], [202]), { round: 3, won: false, lost: true });
-// Fallback raid (no 火炼石): attack phy 44 / defend phy 36.
-assert.deepEqual(sceneWin(9030800, { phy: 44 }, [true, true, true]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030800, { phy: 43 }, [true, true, true]), { round: 3, won: false, lost: true });
-assert.deepEqual(sceneWin(9030800, { phy: 36 }, [false, false, false]), { round: 3, won: true, lost: false });
-assert.deepEqual(sceneWin(9030800, { phy: 35 }, [false, false, false]), { round: 3, won: false, lost: true });
-// Realistic stats: a median 9030400 participant (phy 16) wins by defending; a lower decoy
-// (phy 12) loses. A 9030600 raid entrant at the rebalanced entry line (phy 30) wins with the
-// fire stone, while the same phy 30 would lose the no-stone 9030800 fallback (needs 36 defend).
-assert.equal(sceneWin(9030400, { phy: 16 }, [false, false, false]).won, true);
-assert.equal(sceneWin(9030400, { phy: 12 }, [true, true, true]).lost, true);
-assert.equal(sceneWin(9030600, { phy: 30 }, [false, false, false], [202]).won, true);
-assert.equal(sceneWin(9030800, { phy: 30 }, [false, false, false]).lost, true);
-assert.equal(sceneWin(9030800, { phy: 36 }, [false, false, false]).won, true);
+// World-tree first battle: attack phy 20 / defend wit 32 (natural phy 8-27, wit 19-47).
+assert.deepEqual(sceneWin(9030400, { phy: 20 }, [true, true, true]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030400, { phy: 19 }, [true, true, true]), { round: 3, won: false, lost: true });
+assert.deepEqual(sceneWin(9030400, { wit: 32 }, [false, false, false]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030400, { wit: 31 }, [false, false, false]), { round: 3, won: false, lost: true });
+// 火炼石 raid: attack phy 32 / defend str 18, gated by marker 202 on entry (raid entrants phy 28-39, str 4-22).
+assert.deepEqual(sceneWin(9030600, { phy: 32 }, [true, true, true], [202]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030600, { phy: 31 }, [true, true, true], [202]), { round: 3, won: false, lost: true });
+assert.deepEqual(sceneWin(9030600, { str: 18 }, [false, false, false], [202]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030600, { str: 17 }, [false, false, false], [202]), { round: 3, won: false, lost: true });
+// Fallback raid (no 火炼石): attack phy 34 / defend str 20.
+assert.deepEqual(sceneWin(9030800, { phy: 34 }, [true, true, true]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030800, { phy: 33 }, [true, true, true]), { round: 3, won: false, lost: true });
+assert.deepEqual(sceneWin(9030800, { str: 20 }, [false, false, false]), { round: 3, won: true, lost: false });
+assert.deepEqual(sceneWin(9030800, { str: 19 }, [false, false, false]), { round: 3, won: false, lost: true });
+// Realistic stats: a 9030400 participant with wit 32 wins by defending; a lower decoy (phy 12,
+// wit 12) loses. The fire stone remains a meaningful advantage: phy 32 / str 18 wins the 202 raid
+// (9030600) but loses the no-stone 9030800 fallback (needs phy 34 / str 20).
+assert.equal(sceneWin(9030400, { wit: 32 }, [false, false, false]).won, true);
+assert.equal(sceneWin(9030400, { phy: 12, wit: 12 }, [true, true, true]).lost, true);
+assert.equal(sceneWin(9030600, { phy: 32 }, [true, true, true], [202]).won, true);
+assert.equal(sceneWin(9030800, { phy: 32 }, [true, true, true]).lost, true);
+assert.equal(sceneWin(9030600, { str: 18 }, [false, false, false], [202]).won, true);
+assert.equal(sceneWin(9030800, { str: 18 }, [false, false, false]).lost, true);
+assert.equal(sceneWin(9030800, { phy: 34 }, [true, true, true]).won, true);
+assert.equal(sceneWin(9030800, { str: 20 }, [false, false, false]).won, true);
 
 // Real entry routes (P1-1/P1-2/P2-10): deterministic walks through the actual merged event graph.
 function walkRoute(startId, { year = 45, attrs = {}, markers = [], choices = {}, stopAt = [], maxSteps = 240 } = {}) {
@@ -434,12 +438,12 @@ const defendRounds = (roundIds) => Object.fromEntries(roundIds.map((id) => [id, 
 
 // 1) Full 1050203 -> 1210058 -> 1210060 -> 1210062 -> 1210180 -> 1210181 -> 1210184 ->
 //    1210200 -> 1210201 -> 9030600 -> win -> 9023014 -> 1210205 -> 9023010 -> 9023013 ->
-//    1210206, with realistic raid-entry attrs (phy 30, within measured 28-39 entrant range),
+//    1210206, with realistic raid-entry attrs (str 18, within measured 4-22 entrant range),
 //    202/246 markers, 9961 granted and 229 cleared.
 {
   const { session, visited } = walkRoute(1050203, {
     year: 30,
-    attrs: { phy: 30, str: 10, mag: 18, wit: 25, fam: 2, agi: 8, charm: 4 },
+    attrs: { phy: 30, str: 18, mag: 18, wit: 25, fam: 2, agi: 8, charm: 4 },
     markers: [227, 228],
     choices: { 1210058: true, 1210060: true, ...defendRounds([9030602, 9030603, 9030604]) },
     stopAt: [1210206],
@@ -454,11 +458,11 @@ const defendRounds = (roundIds) => Object.fromEntries(roundIds.map((id) => [id, 
 }
 
 // 2) Non-202 fallback raid: 1210201 -> 9030800 -> win -> 9023014 -> 1210205 -> 9023010 ->
-//    9023013 -> 1210206, also clearing 229 and granting 9961. phy 36 is the fallback defend line.
+//    9023013 -> 1210206, also clearing 229 and granting 9961. str 20 is the fallback defend line.
 {
   const { session, visited } = walkRoute(1210201, {
     year: 45,
-    attrs: { phy: 36, str: 6 },
+    attrs: { phy: 30, str: 20 },
     markers: [229],
     choices: defendRounds([9030802, 9030803, 9030804]),
     stopAt: [1210206],
@@ -472,11 +476,11 @@ const defendRounds = (roundIds) => Object.fromEntries(roundIds.map((id) => [id, 
 
 // 3) 1210194 -> 9030400 -> 1210195 -> 1210196 branch to 1210197 (9960 -> 9023012) and
 //    1210198 (205 -> 9023011), both back to 1210206 with 9961 granted and 229 cleared.
-//    phy 16 is the measured median at 9030400: wins by defending (defend threshold 16).
+//    wit 32 is the defend line at 9030400.
 for (const [choice, outcome, marker] of [[false, 9023012, 9960], [true, 9023011, 205]]) {
   const { session, visited } = walkRoute(1210194, {
     year: 45,
-    attrs: { phy: 16 },
+    attrs: { phy: 17, wit: 32 },
     markers: [202, 229],
     choices: { 1210196: choice, ...defendRounds([9030402, 9030403, 9030404]) },
     stopAt: [1210206],
@@ -488,12 +492,12 @@ for (const [choice, outcome, marker] of [[false, 9023012, 9960], [true, 9023011,
   assert.ok(session.hasTalent(9114));
 }
 
-// 3b) Realistic losing tree run: phy 12 (< defend 16 and < attack 24) loses 9030400,
+// 3b) Realistic losing tree run: phy 12 / wit 12 (< attack 20 and < defend 32) loses 9030400,
 //     gets 9115 + 203 and skips 1210195 entirely.
 {
   const { session, visited } = walkRoute(1210194, {
     year: 45,
-    attrs: { phy: 12 },
+    attrs: { phy: 12, wit: 12 },
     markers: [202, 229],
     choices: { 9030402: true, 9030403: true, 9030404: true },
     stopAt: [1210206],
@@ -526,7 +530,7 @@ for (const [choice, outcome, marker] of [[false, 9023012, 9960], [true, 9023011,
 {
   const { session, visited } = walkRoute(1210191, {
     year: 45,
-    attrs: { phy: 16 },
+    attrs: { phy: 17, wit: 32 },
     markers: [202, 229],
     choices: { 1210196: true, ...defendRounds([9030402, 9030403, 9030404]) },
     stopAt: [1210206],
@@ -644,11 +648,11 @@ for (const [label, attrs, expectWinMarker] of [
   assert.ok(sawHelp > 0, `arc ${label}: 帮他 -> 1000932 branch must be exercised`);
 }
 
-// 6) Fixed-seed natural birth->scene run (seed 7932, allocation wit+15/mag+5, no manual attrs):
-//    reaches 9030300-era tree first battle 9030400 at natural phy 16 (median) in decoy group 1210182,
-//    wins it by defending, and also enters prison 9030200 at phy 25/str 5 -> realistic lose (9113).
+// 6) Fixed-seed natural birth->scene run (seed 7, allocation wit+15/mag+5, no manual attrs):
+//    reaches tree first battle 9030400 at natural phy 14 / wit 32 in decoy group 1210182,
+//    wins it by defending (wit>=32), and also enters prison 9030200 and resolves it naturally.
 {
-  const s = new Session(world, {}, 7932);
+  const s = new Session(world, {}, 7);
   Object.assign(s.attrs, { wit: 15, mag: 5 });
   const actionWins = (actionId) => {
     const a = world.get(actionId);
@@ -701,9 +705,9 @@ for (const [label, attrs, expectWinMarker] of [
     } else if (!s.proceed() && !s.finished) break;
   }
   const ids = s.history.map((h) => Number(h.id));
-  assert.equal(treePhy, 16, 'fixed-seed natural run must reach 9030400 with realistic phy 16');
-  assert.ok(ids.includes(1210182), 'phy 16 must be sorted into decoy group 1210182');
-  assert.ok(ids.includes(9030400) && ids.includes(1210195), 'fixed-seed natural run must win 9030400 via defend and reach 1210195');
+  assert.equal(treePhy, 14, 'fixed-seed natural run must reach 9030400 with realistic phy 14');
+  assert.ok(ids.includes(1210182), 'phy 14 must be sorted into decoy group 1210182');
+  assert.ok(ids.includes(9030400) && ids.includes(1210195), 'fixed-seed natural run must win 9030400 via wit defend and reach 1210195');
   assert.ok(ids.includes(9030200) && ids.includes(1000991), 'fixed-seed natural run must enter 9030200 and reach 1000991');
   assert.ok(s.hasTalent(9112) || s.hasTalent(9113), 'prison scene must resolve naturally');
   assert.ok(!s.history.some((h) => String(h.content || '').startsWith('事件目标不可用')), 'fixed-seed run must not produce error pseudo-events');
@@ -711,4 +715,4 @@ for (const [label, attrs, expectWinMarker] of [
   assert.equal(s.finished, true);
 }
 
-console.log('PASS magic combat: academy (phy 12/wit 16), 4 three-round scenes (prison phy 26/str 10; world-tree 24/16; 火炼石 38/30; fallback 44/36), score markers, win/lose/retreat settlement, mid-fight restore, realistic entry routes (1050203->202->9030600->1210206, 9030800 fallback, 1210194->9030400), hub weights + full prison arc without error pseudo-events (1000928->9030200->1000939->1000991), fixed-seed natural birth->scene run');
+console.log('PASS magic combat: academy (phy 12/wit 16), 4 three-round scenes (prison phy 26/str 10; world-tree phy 20/wit 32; 火炼石 phy 32/str 18; fallback phy 34/str 20), score markers, win/lose/retreat settlement, mid-fight restore, realistic entry routes (1050203->202->9030600->1210206, 9030800 fallback, 1210194->9030400), hub weights + full prison arc without error pseudo-events (1000928->9030200->1000939->1000991), fixed-seed natural birth->scene run');

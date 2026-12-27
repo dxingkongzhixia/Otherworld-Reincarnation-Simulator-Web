@@ -1032,6 +1032,7 @@ export function audit(opts = {}) {
       const retiredTerms = profile.retiredTerms || [];
       const hardTypos = profile.hardTypos || [];
       const demonFrameRe = profile.demonFrameRe || null;
+      const demonNegationRe = profile.demonNegationRe || null;
       const demonActiveRe = profile.demonActiveRe || null;
       const retiredHits = []; const typoHits = []; const mwFlagged = [];
       let mwEvents = 0; let bracketsChecked = 0;
@@ -1061,7 +1062,8 @@ export function audit(opts = {}) {
             if (!clause.includes('魔王')) continue;
             const m = demonActiveRe.exec(clause);
             if (!m) continue;
-            if (demonFrameRe.test(clause)) continue;
+            if (demonFrameRe && demonFrameRe.test(clause)) continue;
+            if (demonNegationRe && demonNegationRe.test(clause)) continue;
             mwFlagged.push([id, clause.trim().slice(0, 80)]);
             break;
           }
@@ -1462,27 +1464,31 @@ export function audit(opts = {}) {
     for (const [file, targets] of byLink) {
       add('P2', 'DOC_BROKEN_LINK', 'docs', `${file} 存在失效相对链接 ${targets.length} 个：${targets.slice(0, 5).join('，')}`, { files: [file] });
     }
-    // HANDOVER HEAD 声明与实际 git 状态
+    // HANDOVER HEAD / origin-main 声明与实际 git 状态（兼容旧 `HEAD == origin/main == sha` 与现行
+    // "`origin/main` is `sha`; local `HEAD` is ..." 两种写法；只校验文档里明确写出的 7-40 位 sha 声明）
     let headClaim = '';
+    let originClaim = '';
     const handoverPath = path.join(ROOT, 'docs', 'HANDOVER.md');
     if (git.head && fs.existsSync(handoverPath)) {
       const handover = fs.readFileSync(handoverPath, 'utf8');
-      const m = /HEAD\s*==\s*origin\/main\s*==\s*`?([0-9a-f]{7,40})`?/.exec(handover);
-      if (m) {
-        headClaim = m[1];
-        const headOk = git.head.startsWith(headClaim) || headClaim.startsWith(git.head.slice(0, headClaim.length));
-        const originOk = !git.originMain || git.originMain.startsWith(headClaim) || headClaim.startsWith(git.originMain.slice(0, headClaim.length));
-        if (!headOk || !originOk) {
-          add('P2', 'DOC_HEAD_STALE', 'docs',
-            `docs/HANDOVER.md 声明 HEAD == origin/main == ${headClaim}，实际 HEAD=${shortSha(git.head)}、origin/main=${shortSha(git.originMain) || '未知'}`,
-            { files: ['docs/HANDOVER.md'] });
-        }
+      const claims = parseHandoverHeadClaims(handover);
+      headClaim = claims.headClaim;
+      originClaim = claims.originClaim;
+      const headOk = !headClaim || git.head.startsWith(headClaim) || headClaim.startsWith(git.head.slice(0, headClaim.length));
+      const originOk = !originClaim || !git.originMain || git.originMain.startsWith(originClaim) || originClaim.startsWith(git.originMain.slice(0, originClaim.length));
+      if (!headOk || !originOk) {
+        const parts = [];
+        if (headClaim) parts.push(`HEAD=${headClaim}`);
+        if (originClaim) parts.push(`origin/main=${originClaim}`);
+        add('P2', 'DOC_HEAD_STALE', 'docs',
+          `docs/HANDOVER.md 声明的 ${parts.join('、')} 与实际不符（实际 HEAD=${shortSha(git.head)}、origin/main=${shortSha(git.originMain) || '未知'}）`,
+          { files: ['docs/HANDOVER.md'] });
       }
     }
     stats.docs = {
       files: docFiles.length, citedIds: cited, missingIds: missingDocs.length,
       linksChecked, brokenLinks: brokenLinks.length,
-      headClaim, head: git.head, originMain: git.originMain,
+      headClaim, originClaim, head: git.head, originMain: git.originMain,
     };
   } catch (e) {
     add('P2', 'DOC_SCAN_ERROR', 'docs', `文档扫描失败: ${e.message}`);
@@ -1764,6 +1770,21 @@ export function main(argv = process.argv.slice(2), opts = {}) {
 
 export { ROOT, TOOL_VERSION, REPORT_SCHEMA, REPORT_SCHEMA_VERSION, FAST_SEEDS, FULL_SEEDS, SECTIONS };
 export { loadWorldById, readWorldRegistry };
+
+/**
+ * Parse HANDOVER git-state claims.
+ * - legacy: `HEAD == origin/main == <sha>` claims both HEAD and origin/main
+ * - current: `` `origin/main` is `<sha>` `` and/or `` local `HEAD` is `<sha>` `` (only literal shas are claims;
+ *   prose such as "local HEAD is the round-8 audit-fix commit" is intentionally not a sha claim)
+ */
+export function parseHandoverHeadClaims(text) {
+  const t = String(text || '');
+  const legacy = /HEAD\s*==\s*origin\/main\s*==\s*`?([0-9a-f]{7,40})`?/.exec(t);
+  if (legacy) return { headClaim: legacy[1], originClaim: legacy[1] };
+  const om = /`?origin\/main`?\s*(?:is|==|=)\s*`?([0-9a-f]{7,40})`?/i.exec(t);
+  const hm = /`?local\s+`?HEAD`?`?\s*(?:is|==|=)\s*(?:commit\s+)?`?([0-9a-f]{7,40})`?/i.exec(t);
+  return { headClaim: hm ? hm[1] : '', originClaim: om ? om[1] : '' };
+}
 
 const IS_MAIN = (() => {
   try {

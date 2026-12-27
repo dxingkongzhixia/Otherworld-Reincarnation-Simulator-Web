@@ -356,7 +356,7 @@
       "wit": 2,
       "mag": 1,
       "istalent_id": 9951,
-      "iswit": 40
+      "iswit": 68
     },
     {
       "id": 9020107,
@@ -448,7 +448,7 @@
       "phy": 1,
       "charm": 1,
       "istalent_id": 9951,
-      "iswit": 40
+      "iswit": 64
     },
     {
       "id": 9020209,
@@ -659,7 +659,7 @@
       "str": 2,
       "phy": 1,
       "istalent_id": 9951,
-      "isstr": 18
+      "isstr": 22
     },
     {
       "id": 9020409,
@@ -734,7 +734,7 @@
       "agi": 2,
       "wit": 1,
       "istalent_id": 9951,
-      "isagi": 10
+      "isagi": 12
     },
     {
       "id": 9020509,

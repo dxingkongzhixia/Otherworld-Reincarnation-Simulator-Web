@@ -22,7 +22,8 @@ audit's unified simulation policy (`tools/audit-lib/sim.mjs` + world profiles).
     (`d9902`, `visited1100107`, `r180*`, `hub1000928*`, `groups1210181`).
   - `generic` (`xiuxian`, new worlds): generic policy — same allocation / choice heuristics /
     boundary variants, **no** magic override table, **no** lifespan gates/combat scenes/progression
-    counters; extras contain `lifespan: {}`, `combat: {}`, `growth`, `topGrowthEvents`, `attrAtAge`.
+    counters; extras contain `lifespan: {}`, `combat: {}`, `growth`, `topGrowthEvents`, `attrAtAge`
+    (all declared non-`lick` attributes at ages 15/60/110/180/250/328, same keys as Node `distKeysOf`).
 - **Named policy scenarios** (`--scenario <name>`; declarative in `tools/audit-profiles/magic.mjs`
   `sim.scenarios`, mirrored here):
   - `natural` (default) / `noschool` — available to every profile.
@@ -52,7 +53,7 @@ audit's unified simulation policy (`tools/audit-lib/sim.mjs` + world profiles).
   `minroll` / `alt` variants, per-seed histories/years/final state, pseudo-event / dead-loop /
   year>330 detection, residue detection only for finished lives with `300 <= year <= 330` (over-year boundary
   runs are counted by `over330` only, matching `tools/audit-lib/sim.mjs`), and `collect` balance extras
-  identical to `summarizeExtras`.
+  identical to `summarizeExtras` (including `attrAtAge` for every declared non-`lick` attr key).
 
 **Intentional limits (fail loudly, never silently diverge):**
 

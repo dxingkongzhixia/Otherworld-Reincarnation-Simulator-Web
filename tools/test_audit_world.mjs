@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseHandoverHeadClaims } from './audit_world.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'tools', 'audit_world.mjs');
@@ -59,6 +60,11 @@ const codesOf = (r) => new Set(r.findings.map((f) => f.code));
   assert.ok(tplDoc.includes('tools/audit-profiles/_template.mjs'), 'authoring guide documents the profile template');
 }
 
+// ---- HANDOVER HEAD/origin-main claim parser (current + legacy formats) ----
+assert.deepEqual(parseHandoverHeadClaims('HEAD == origin/main == `4f1b49d`'), { headClaim: '4f1b49d', originClaim: '4f1b49d' }, 'legacy HEAD == origin/main form');
+assert.deepEqual(parseHandoverHeadClaims('`origin/main` is `4f1b49d`; local `HEAD` is the round-8 audit-fix commit on top of local `c572c11`'), { headClaim: '', originClaim: '4f1b49d' }, 'current form: only literal shas are claims');
+assert.deepEqual(parseHandoverHeadClaims('`origin/main` is `4f1b49d`; local `HEAD` is `c572c11`'), { headClaim: 'c572c11', originClaim: '4f1b49d' }, 'current form with explicit HEAD sha');
+
 // ---- CLI basics ----
 const help = run(['--help']);
 assert.equal(help.status, 0, '--help exits 0');
@@ -88,7 +94,8 @@ assert.ok(magic.stats.data.mergedEvents > 6000);
 assert.equal(magic.stats.data.attributes.length, 8);
 assert.equal(magic.stats.data.rebuildDrift, 0, 'magic payload matches manifest/overlay rebuild fields');
 assert.ok(magic.stats.probability.routes.length >= 8, 'magic profile key routes still analysed');
-assert.ok(magic.stats.balance.claims.staticChecked > 30 && magic.stats.balance.claims.staticMismatches === 0, 'magic POWER static claims pass');
+assert.ok(magic.stats.balance.claims.staticChecked >= 78 && magic.stats.balance.claims.staticMismatches === 0, 'magic POWER static claims pass');
+assert.ok(magic.stats.docs && magic.stats.docs.originClaim === '4f1b49d', 'HANDOVER origin/main claim parsed from current format');
 assert.equal(magic.simulation.seeds, Number(magicSeeds));
 assert.equal(magic.simulation.pass, true);
 assert.equal(magic.stats.semantics.options.mismatches, 0);
@@ -109,9 +116,14 @@ assert.ok(magic.stats.reach.placeholders.unlisted.length === 0 && [1001042, 1001
 if (FULL) {
   assert.equal(magic.mode, 'full');
   assert.equal(magic.options.full, true);
-  assert.ok(magic.stats.balance.claims.measuredChecked >= 150, 'full magic checks 170 measured POWER claims');
+  assert.ok(magic.stats.balance.claims.measuredChecked >= 384, 'full magic checks 384 measured POWER claims');
   assert.equal(magic.stats.balance.claims.mismatches, 0, 'full magic POWER claims match');
   assert.ok(magic.stats.balance.claims.measuredTolerance.includes('exact'), 'measured tolerance is tight/exact');
+  for (const key of ['str', 'wit', 'mag', 'fam', 'phy', 'agi', 'charm']) {
+    assert.ok(magic.stats.balance.attrAtAge['60'] && magic.stats.balance.attrAtAge['60'][key], `attrAtAge 60 includes ${key}`);
+    assert.ok(magic.stats.balance.attrAtAge['328'] && magic.stats.balance.attrAtAge['328'][key], `attrAtAge 328 includes ${key}`);
+  }
+  assert.equal(magic.stats.balance.attrAtAge['60'].lick, undefined, 'attrAtAge excludes the lick resource');
   assert.equal(magic.summary.P2, 0, 'full magic audit clean');
 }
 

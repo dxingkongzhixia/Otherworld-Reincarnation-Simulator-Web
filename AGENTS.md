@@ -101,7 +101,7 @@ cd D:\dshWork\isekai-rebirth-simulator-web
 node tools/check.mjs --json     # fast 总门禁（选中 47 步：42 pass / 5 skip）
 node tools/check.mjs --all --json  # 全量门禁（选中 74 步：69 pass / 5 skip，含浏览器/hosted、magic-audit-full 与 world-audit-full）
 node tools/simulate.mjs 60      # 引擎无头模拟（不需要浏览器）
-node tools/audit_world.mjs --world magic --json   # 通用内容世界辅助审查 v4（schema isekai-world-audit-report；magic profile 由 tools/audit-profiles/magic.mjs 自动发现；--full 核对静态 73 + 实测 170 项 POWER 声明并登记底本遗留白名单）
+node tools/audit_world.mjs --world magic --json   # 通用内容世界辅助审查 v4（schema isekai-world-audit-report；magic profile 由 tools/audit-profiles/magic.mjs 自动发现；--full 核对静态 78 + 实测 384 项 POWER 声明并登记底本遗留白名单）
 node tools/audit_world.mjs --world xiuxian --json # 通用审查跑修仙世界（fast gate 步骤 world-audit-xiuxian；不套用魔幻专属规则）
 node tools/audit_world.mjs --world city --json    # 非可玩世界输出 WORLD_NO_EVENTS(P2) 并退出 0
 node tools/audit_world.mjs --world magic --scenario contract200 --json  # 命名策略场景（通用含 natural/noschool；魔幻另含 contract200/firestone-found/firestone-absorb；默认仍是 natural）

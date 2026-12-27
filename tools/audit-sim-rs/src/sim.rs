@@ -35,13 +35,13 @@ pub fn growth_keys(world: &World) -> Vec<String> {
     out
 }
 
-/// AttrAtAge distribution keys: legacy magic uses phy/wit/mag; otherwise first up to 3 attrs.
+/// AttrAtAge distribution keys: every declared attr except the `lick` resource (matches Node distKeysOf).
 pub fn dist_keys(world: &World) -> Vec<String> {
-    let has = |k: &str| world.attr_keys.iter().any(|x| x == k);
-    if has("phy") && has("wit") && has("mag") {
-        vec!["phy".to_string(), "wit".to_string(), "mag".to_string()]
-    } else {
+    let out: Vec<String> = world.attr_keys.iter().filter(|k| k.as_str() != "lick").cloned().collect();
+    if out.is_empty() {
         world.attr_keys.iter().take(3).cloned().collect()
+    } else {
+        out
     }
 }
 
@@ -533,8 +533,8 @@ pub struct Extras {
     /// [band][growth_keys(world) order]
     pub growth: Vec<Vec<i64>>,
     pub growth_events: HashMap<i64, (i64, u64)>,
-    /// [snapshot][dist_keys(world) order, max 3]
-    pub attr_at_age: Vec<Vec<[i64; 3]>>,
+    /// [snapshot][dist_keys(world) order]
+    pub attr_at_age: Vec<Vec<Vec<i64>>>,
     pub d9902: u64,
     pub visited1100107: u64,
     pub r180: u64,
@@ -911,7 +911,7 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
         apply_allocation_world(seed, opts.mode, &mut session.attrs, world);
 
         let mut seen: HashSet<i64> = HashSet::new();
-        let mut snapshots: [Option<[i64; 3]>; 6] = [None; 6];
+        let mut snapshots: [Option<Vec<i64>>; 6] = std::array::from_fn(|_| None);
         let mut prev_attrs = session.attrs.clone();
         let mut steps: u64 = 0;
         let mut failed = false;
@@ -1033,7 +1033,7 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
                 }
                 for (ai, &age) in AGE_SNAPSHOTS.iter().enumerate() {
                     if session.year >= age && snapshots[ai].is_none() {
-                        let mut snap = [0i64; 3];
+                        let mut snap = vec![0i64; dist_idx.len()];
                         for (k, idx) in dist_idx.iter().enumerate() {
                             if let Some(i) = idx {
                                 snap[k] = session.attrs[*i];
@@ -1185,8 +1185,8 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
                 }
             }
             for ai in 0..AGE_SNAPSHOTS.len() {
-                if let Some(snap) = snapshots[ai] {
-                    ex.attr_at_age[ai].push(snap);
+                if let Some(snap) = &snapshots[ai] {
+                    ex.attr_at_age[ai].push(snap.clone());
                 }
             }
             if magic {
