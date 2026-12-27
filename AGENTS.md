@@ -98,12 +98,14 @@
 
 ```powershell
 cd D:\dshWork\isekai-rebirth-simulator-web
-node tools/check.mjs --json     # fast 总门禁（选中 44 步：39 pass / 5 skip）
-node tools/check.mjs --all --json  # 全量门禁（选中 70 步：65 pass / 5 skip，含浏览器/hosted 与 magic-audit-full）
+node tools/check.mjs --json     # fast 总门禁（选中 45 步：40 pass / 5 skip）
+node tools/check.mjs --all --json  # 全量门禁（选中 71 步：66 pass / 5 skip，含浏览器/hosted 与 magic-audit-full）
 node tools/simulate.mjs 60      # 引擎无头模拟（不需要浏览器）
 node tools/audit_magic_world.mjs  # 魔幻世界自动化辅助审查 v3（fast gate 步骤 magic-audit，fast 模式 60 种子；仅 P0 阻断，--strict 阻断 P1；测试/质检工具）
 node tools/audit_magic_world.mjs --full --json  # 重型本地审查（1000 自然 + 500 无主修种子 + POWER 实测声明核对；full gate 步骤 magic-audit-full）
 node tools/test_audit_magic_world.mjs  # 魔幻世界辅助审查工具自测（schema/退出码/夹具反例；fast gate 步骤 magic-audit-selftest）
+node tools/test_audit_sim_rs.mjs  # 可选 Rust 高吞吐模拟器差分测试（tools/audit-sim-rs/，纯 std；构建+cargo test+与 Node 引擎/审查 v3 逐种子对拍；fast gate 步骤 magic-audit-sim-rs；缺 cargo 显式 SKIP，有 cargo 时失败即失败；引擎语义/统一口径变更须同步 Node+Rust+fixtures，用 --update-fixtures 重新生成夹具）
+cd tools\audit-sim-rs; cargo test --release  # Rust 单测 + fixtures/*.json 离线校验（测试/质检工具链，非逆向工具；详见 tools/audit-sim-rs/README.md）
 node tools/e2e.mjs xiuxian      # 主流程（Chrome 真实点击）
 node tools/e2e_meta.mjs         # 灵魂强化 + 灵魂羁绊
 node tools/e2e_gift.mjs         # 礼包码

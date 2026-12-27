@@ -3,7 +3,7 @@
 > 适用范围：在 `isekai-rebirth-simulator-web` 中新增内容型世界（`content/worlds/<id>.json` + `content/events/*.json`），以及为现有世界追加/修订剧情 overlay。
 > 本文把魔幻世界多轮开发、审计和返工中验证过的流程沉淀为通用规范。具体世界仍以该世界自己的总纲/台账为准；通用工程规则以 `AGENTS.md` 为准。
 > **先读**：`AGENTS.md` → `docs/CONTENT-WORLDS.md` → 本文件 → 目标世界的 `docs/<WORLD>-OUTLINE.md` / `TRACKER.md`。
-> 魔幻世界的自动化辅助审查 `tools/audit_magic_world.mjs`（v3）属于**测试/质检/新世界验证体系**（fast gate 步骤 `magic-audit` + `magic-audit-selftest`，full-only 步骤 `magic-audit-full`），不属于逆向工具链。
+> 魔幻世界的自动化辅助审查 `tools/audit_magic_world.mjs`（v3）属于**测试/质检/新世界验证体系**（fast gate 步骤 `magic-audit` + `magic-audit-selftest`，full-only 步骤 `magic-audit-full`），不属于逆向工具链。可选的高吞吐伴随模拟器 `tools/audit-sim-rs/`（Rust，纯 std，fast gate 步骤 `magic-audit-sim-rs`）同属测试/质检工具链，与 Node 审查 v3 统一口径逐种子差分对拍；Node 审查仍是默认/CI 回退。
 
 ## 一、总原则
 
@@ -103,6 +103,11 @@ node tools/audit_magic_world.mjs --format markdown   # stdout 直接输出 Markd
 node tools/audit_magic_world.mjs --full     # 重型本地审查（1000 自然 + 500 无主修种子，实测声明核对）
 node tools/test_audit_magic_world.mjs       # 审查工具自测（schema/退出码/夹具反例；fast gate 步骤 magic-audit-selftest）
 
+# 2c) 可选 Rust 高吞吐模拟器（测试/质检工具链，非逆向工具；cargo 缺失时测试脚本明确 SKIP）
+cd tools\audit-sim-rs && cargo test --release && cd ..\..
+node tools/test_audit_sim_rs.mjs             # 构建 Rust + cargo test + 与 Node 引擎/审查 v3 逐种子差分（fast gate 步骤 magic-audit-sim-rs）
+node tools/test_audit_sim_rs.mjs --update-fixtures  # 引擎语义/统一口径变更后，从 Node 重新生成 fixtures/*.json 的 expected
+
 # 3) 全量 digest/count 测试（改事件数/内容摘要后按需更新）
 node tools/test_core_equivalence.mjs
 node tools/test_m0_baseline.mjs
@@ -110,10 +115,10 @@ node tools/test_restoration_m2.mjs
 node tools/test_local_core_runtime.mjs
 
 # 4) 快速门禁（fast）
-node tools/check.mjs --json                  # 当前基线：44 步，39 pass / 5 skip（仅 APK 缺失）/ 0 fail
+node tools/check.mjs --json                  # 当前基线：45 步，40 pass / 5 skip（仅 APK 缺失）/ 0 fail
 
 # 5) 交付前全量门禁（full，含浏览器/hosted 与 magic-audit-full）
-node tools/check.mjs --all --json            # 当前基线：70 步，65 pass / 5 skip / 0 fail
+node tools/check.mjs --all --json            # 当前基线：71 步，66 pass / 5 skip / 0 fail
 node tools/build_knowledge.mjs --check
 git diff --check
 python tools/repo_guard.py --staged
@@ -121,7 +126,7 @@ python tools/repo_guard.py --staged
 
 ### 自动化辅助审查（魔幻世界 v3）
 `tools/audit_magic_world.mjs` 是测试/质检体系里的**辅助**工具（不是逆向工具，也不替代人工/子线程审计）。它读取合并后的 `web/data/magic.js`、`content/worlds/magic.json`、`content/events/magic-*.json` 与 `docs/magic-regions/*.md`，按 P0/P1/P2 输出八段报告：数据完整性 / 可达性与权重 / 标记 / 模拟 / 文本与数值一致性 / 平衡统计 / 文档漂移 / 结论。只依赖 Node 标准库，可从任意 cwd 运行，不依赖 `_tmp` 或未跟踪数据。
-- **CI/门禁集成**：fast gate 跑 `magic-audit`（默认 fast 模式 60 种子，约 2–4 秒；仅 P0 阻断，`--strict` 才阻断 P1）与 `magic-audit-selftest`（自测 + 夹具反例）；全量门禁（`--all`）另跑 full-only 的 `magic-audit-full`（`--full --json`，1000 自然 + 500 无主修种子，约 6–10 秒）。`tools/check.mjs` 的步骤清单与计数以 `docs/knowledge/CODE-MAP.md` 为准（当前 fast 44 步 / 全量 70 步）。
+- **CI/门禁集成**：fast gate 跑 `magic-audit`（默认 fast 模式 60 种子，约 2–4 秒；仅 P0 阻断，`--strict` 才阻断 P1）、`magic-audit-selftest`（自测 + 夹具反例）与 `magic-audit-sim-rs`（Rust 差分测试，见下）；全量门禁（`--all`）另跑 full-only 的 `magic-audit-full`（`--full --json`，1000 自然 + 500 无主修种子，约 6–10 秒）。`tools/check.mjs` 的步骤清单与计数以 `docs/knowledge/CODE-MAP.md` 为准（当前 fast 45 步 / 全量 71 步）。
 - **选项**：`--full`（别名 `--all-gates`；默认 1000 种子并启用 POWER-SYSTEM 实测声明核对）、`--strict`、`--json`、`--format text|json|markdown`、`--out <dir>`（写 `report.json` + `report.md`，默认不落盘）、`--seeds N`（1..2000；>=500 启用实测核对）、`--help`。
 - **JSON 契约与退出码**：`schema: "isekai-magic-audit-report"`、`schemaVersion: 1`、`version: 3`、`mode: "fast"|"full"`；finding 形状 `{severity, code, section, message, ids?, files?}`，`code` 为稳定大写标识。退出码：0 通过；1 存在 P0（或 `--strict` 下存在 P1）；2 参数/写入错误；3 内部异常。
 - **v2/v3 检查项**：
@@ -134,6 +139,22 @@ python tools/repo_guard.py --staged
   - 文档：分册 7 位 ID/相对链接/HANDOVER HEAD 漂移。
 - **结果口径**：当前干净仓库应为 **0 P0 / 0 P1**；P2 是待人工判断的遗留或卫生项（底本 w999999 聚合、overlay 权重漏出、底本括号奖励/选项语义、死池、无来源/移除未授予标记、HANDOVER HEAD 声明滞后等）。启发式命中只作线索，需人工复核；白名单与误报边界写在脚本文件头注释里。
 - **局限（仍需人工/子线程复核）**：工具无法判断设定/叙事语义、伏笔质量与文风，也不能替代人工通读；选项语义只覆盖机械矛盾，未登记的有意措辞需人工确认；POWER 实测声明按容差核对，模拟随机流细节可能与文档实测略有差异；`stone=found`/`absorb` 各 500 种子与 200 种子契约路线不由审查脚本模拟（由 `test_magic_bellfall` 等专项覆盖）；文档中的历史审计结论、P2 取舍与设定边界仍需人工/只读子线程审计。
+
+### 可选 Rust 高吞吐模拟器（`tools/audit-sim-rs/`，测试/质检工具链）
+
+- **定位**：`tools/audit-sim-rs/` 是魔幻世界审查工具的**可选**伴随模拟器（纯 Rust 标准库、无第三方 crate；fast gate 步骤 `magic-audit-sim-rs` = `node tools/test_audit_sim_rs.mjs`）。它只做两件事：大批量 Monte Carlo（十万级种子）与作为独立实现对拍 Node 引擎语义；**不是逆向工具**，不放进 `reverse-kit/`，也不替代 Node 审查 v3——Node 审查仍是默认/CI 回退，所有静态检查、文本/语义/标记/文档/POWER 声明核对只在 Node 侧。
+- **语义镜像**：与 `web/core/engine/engine-core.js`（默认 `base` 机制）及 `tools/audit_magic_world.mjs` 的统一口径逐项一致：Unity `System.Random(seed)`、紧凑行解析、`pickFatherEvent`（weight≥1 / 已消耗 / `years` 或 `branchyears` 窗口 + `number` / `canUse`：八维门槛 + `talent_id` / `isprofession` / `site`）、`pickJumpTarget`、`pickWeighted`（含 `total > 0x7ffffffe` 最大值规则）、`applyEvent`（属性、`istalent_id`/`deltalent`、`ismain=1` 消耗、职业/地点）、`enter`（`ismain=2` 自动连播与同年回池）、`choose`/`proceed`/`yearChange`/`finish`、`事件目标不可用` 伪事件检测；以及审查策略 `simAllocation`/`simOverrides`/`simChoice`/`simActionWinsFor`、`natural|noschool` 模式、`natural|maxroll|minroll|alt` 变体、伪事件/死循环/超年/残留计数与 `collect` 平衡统计（寿限门、战斗、成长、attrAtAge、路线计数）。
+- **输入与用法**：`--input <web/data/magic.js 或抽出的纯 JSON>`（自动剥离 `window.__WORLD_MAGIC__=...;`）、`--seeds N`、`--seed-base B`（逻辑种子 `B+1..B+N`，默认 0 即 Node 的 `1..N`；RNG 种子仍为 `seed*7919+13`）、`--mode natural|noschool`、`--variant natural|maxroll|minroll|alt`、`--json`、`--strict`（模拟失败或夹具不符退出码 1）、`--no-collect`、`--no-lives`、`--fixtures <dir|file>`、`--help`。退出码 0 通过 / 1 严格失败 / 2 参数或 IO 错误；JSON 契约 `schema: isekai-audit-sim-rs-report`、`schemaVersion: 1`、`version: 1`（夹具模式 `isekai-audit-sim-fixture-run`）。
+  ```powershell
+  cd tools\audit-sim-rs; cargo build --release; cargo test --release; cd ..\..
+  tools\audit-sim-rs\target\release\audit-sim-rs.exe --input web/data/magic.js --seeds 60 --json
+  tools\audit-sim-rs\target\release\audit-sim-rs.exe --input web/data/magic.js --seeds 100000 --seed-base 1000 --json --no-lives --no-collect
+  tools\audit-sim-rs\target\release\audit-sim-rs.exe --input web/data/magic.js --fixtures tools/audit-sim-rs/fixtures --json --strict
+  node tools/test_audit_sim_rs.mjs              # 差分测试（fast gate 步骤 magic-audit-sim-rs）
+  ```
+- **固定种子夹具与差分**：`tools/audit-sim-rs/fixtures/*.json` 含 6 个夹具 / 127 条命（`natural-30`、`noschool-20`、`natural-seedbase500-25`、`maxroll-20`、`minroll-12`、`alt-20`），`expected` 由 Node 引擎 + 审查统一口径生成（`node tools/test_audit_sim_rs.mjs --update-fixtures`）。`cargo test` 离线校验夹具；`tools/test_audit_sim_rs.mjs` 构建 Rust 二进制、跑 `cargo test`、用 `--fixtures` 对拍每条命的历史/年份/终态/模拟指标/平衡统计，并把单次运行结果与 `audit_magic_world.mjs --json --seeds 30` 报告的 `simulation` 与 `stats.balance` 统计逐项比较（无学校、`--seed-base 500`、纯 JSON 输入、CLI 退出码也在覆盖内）。Windows 上若缺 MSVC 链接器/Windows SDK，测试脚本自动回退到 `x86_64-pc-windows-gnu` + `rust-lld` + rust-mingw 自带导入库；`cargo` 不存在时脚本打印明确的 `SKIP test_audit_sim_rs` 并退出 0（`--require-rust` 可改为失败）；cargo 存在但构建/测试失败一律失败。
+- **同步要求（必须遵守）**：Rust 是镜像不是源头。改动 `engine-core.js` 语义（RNG、`Rec` 解析、抽池/跳转/权重、`canUse`、`applyEvent`、`yearChange`、`enter`、`choose`、`proceed`、错误伪事件文案前缀）或审查统一口径/统计（`simAllocation`/`simOverrides`/`simChoice`/`simulate` 循环与计数、`LIFESPAN_GATES`/`COMBAT_SCENES`/`AGE_BANDS`/`AGE_SNAPSHOTS`/`TEMP_MARKERS`/`summarizeExtras`）时，必须在同一提交里同步 `tools/audit-sim-rs/src/`、用 `--update-fixtures` 重新生成夹具并让 `node tools/test_audit_sim_rs.mjs` 通过；夹具 `expected` 随 Node 改动一起变更是真实内容变更，必须一并提交，不要手改历史。若魔幻 payload 开始使用 `mechanics`/`attributes`/`resources` 或 E2 扩展列（45..48），Rust 会明确报错拒绝而不是静默分叉——先移植对应特性。
+- **边界**：`overlayAddsVisited/overlayAddsTotal` 在 Rust 侧恒为 0（不读 overlay 文件，overlay 覆盖仍由 Node 审查统计）；`minroll` 常量变体按设计会死循环/超过 330 岁，其边界运行不收集平衡统计（与 Node 审查边界模拟一致）；200 种子契约路线与火炼石 `stone=found|absorb` 不在统一口径内，Node/Rust 都不模拟（仍由 `test_magic_bellfall` 与 POWER 声明覆盖）；Rust 历史只记录 `(year, id)`，不算 UI 变化文案。详见 `tools/audit-sim-rs/README.md`。
 
 ### 测试设计清单（缺一项就容易返工）
 - [ ] **自然流程回归**：从真实出生事件/真实入口开始（不是只手写 checkpoint），覆盖四出生地/童年分支/职业/主修/无主修。

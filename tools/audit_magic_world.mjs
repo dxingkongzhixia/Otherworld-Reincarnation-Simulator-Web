@@ -539,7 +539,26 @@ function emptyGateCounts() {
 }
 
 function simulate(world, Session, opts) {
-  const { seeds, mode = 'natural', variant = 'natural', overlayAddIds, collect = false } = opts;
+  const { seeds, mode = 'natural', variant = 'natural', overlayAddIds, collect = false, lives = false, seedBase = 0 } = opts;
+  const recordLives = !!lives;
+  const lifeRows = recordLives ? [] : null;
+  const lifeRecord = (seed, status, session, steps, extra = {}) => {
+    if (!recordLives) return;
+    const attrs = {};
+    for (const k of ATTR_KEYS) attrs[k] = session.attrs[k] || 0;
+    lifeRows.push({
+      seed, rngSeed: seed * 7919 + 13, status,
+      finished: !!session.finished, reason: session.reason || '', year: session.year, steps,
+      pseudo: status === 'pseudo', deadLoop: status === 'deadloop', over330: !!extra.over330,
+      history: Array.from(session.history, (h) => Number(h.id)),
+      attrs,
+      talents: [...session.talentIds].sort((a, b) => a - b),
+      consumed: [...session.consumed].map(Number).sort((a, b) => a - b),
+      profession: session.profession, site: session.site,
+      eventsPlayed: session.eventsPlayed,
+      finalId: session.current ? Number(session.current.id) : null,
+    });
+  };
   const res = {
     seeds, mode, variant, pass: true, finished: 0, reached330: 0, earlyEnded: 0, earlyTeen: 0,
     pseudoEvents: 0, deadLoops: 0, over330: 0, residue: 0,
@@ -562,7 +581,8 @@ function simulate(world, Session, opts) {
   let stepSum = 0;
   const increment = (map, key, n = 1) => map.set(key, (map.get(key) || 0) + n);
 
-  for (let seed = 1; seed <= seeds; seed++) {
+  for (let i = 1; i <= seeds; i++) {
+    const seed = seedBase + i; // seedBase=0（默认）时即 1..N；Rust 模拟器 --seed-base 与此一致
     const session = new Session(world, {}, seed * 7919 + 13);
     Object.assign(session.attrs, simAllocation(seed, mode));
     if (variant === 'maxroll') session.rng = () => 0.9999999;
@@ -573,10 +593,12 @@ function simulate(world, Session, opts) {
     let prevAttrs = collect ? Object.assign({}, session.attrs) : null;
     let steps = 0;
     let failed = false;
+    let failStatus = 'failed';
     let overFlagged = false;
     if (!session.start(ROOT_ID)) {
       res.pseudoEvents += 1;
       res.samples.pseudo.push({ seed, id: ROOT_ID, reason: 'start-failed' });
+      lifeRecord(seed, 'pseudo', session, 0);
       continue;
     }
     for (; !session.finished && steps < MAX_SIM_STEPS; steps++) {
@@ -586,6 +608,7 @@ function simulate(world, Session, opts) {
         res.pseudoEvents += 1;
         if (res.samples.pseudo.length < 8) res.samples.pseudo.push({ seed, id: Number(cur.id) });
         failed = true;
+        failStatus = 'pseudo';
         break;
       }
       if (session.year > MAX_YEAR && !overFlagged) {
@@ -635,6 +658,7 @@ function simulate(world, Session, opts) {
           res.pseudoEvents += 1;
           if (res.samples.pseudo.length < 8) res.samples.pseudo.push({ seed, id: curId, reason: 'choose-failed' });
           failed = true;
+          failStatus = 'pseudo';
           break;
         }
       } else if (!session.proceed() && !session.finished) {
@@ -642,12 +666,14 @@ function simulate(world, Session, opts) {
         break;
       }
     }
-    if (failed) continue;
+    if (failed) { lifeRecord(seed, failStatus, session, steps, { over330: overFlagged }); continue; }
     if (!session.finished && steps >= MAX_SIM_STEPS) {
       res.deadLoops += 1;
       if (res.samples.loops.length < 8) res.samples.loops.push({ seed, lastId: Number(session.current && session.current.id) });
+      lifeRecord(seed, 'deadloop', session, steps);
       continue;
     }
+    lifeRecord(seed, 'finished', session, steps, { over330: overFlagged });
     stepSum += steps;
     res.finished += 1;
     const year = session.year;
@@ -711,7 +737,21 @@ function simulate(world, Session, opts) {
     res._visitsTotal = visitsTotal;
     res._extras = extras;
   }
+  if (recordLives) res._lives = lifeRows;
   return res;
+}
+
+// 用与审查相同的 vm 方式加载合并后的魔幻世界（web/data/magic.js + engine-core.js）。
+function loadMagicWorld(root = ROOT) {
+  const ctx = vm.createContext({ window: {} });
+  for (const p of ['web/data/magic.js', 'web/core/engine/engine-core.js']) {
+    const file = path.join(root, p);
+    if (!fs.existsSync(file)) throw new Error('缺少引擎/数据文件: ' + p);
+    vm.runInContext(fs.readFileSync(file, 'utf8'), ctx);
+  }
+  const { World, Session } = ctx.window.IsekaiCore || {};
+  if (!World || !Session || !ctx.window.__WORLD_MAGIC__) throw new Error('web/data/magic.js 或 engine-core.js 未导出 World/Session/__WORLD_MAGIC__');
+  return { World, Session, payload: ctx.window.__WORLD_MAGIC__ };
 }
 
 function summarizeExtras(res) {
@@ -1077,16 +1117,10 @@ function audit(opts) {
     }
 
     // 用测试同款 vm 方式加载合并世界
-    const ctx = vm.createContext({ window: {} });
-    for (const p of ['web/data/magic.js', 'web/core/engine/engine-core.js']) {
-      const file = path.join(ROOT, p);
-      if (!fs.existsSync(file)) throw new Error('缺少引擎/数据文件: ' + p);
-      vm.runInContext(fs.readFileSync(file, 'utf8'), ctx);
-    }
-    const { World, Session } = ctx.window.IsekaiCore || {};
-    if (!World || !Session || !ctx.window.__WORLD_MAGIC__) throw new Error('web/data/magic.js 或 engine-core.js 未导出 World/Session/__WORLD_MAGIC__');
-    const payload = ctx.window.__WORLD_MAGIC__;
-    world = new World(payload);
+    const loaded = loadMagicWorld();
+    const payload = loaded.payload;
+    const Session = loaded.Session;
+    world = new loaded.World(payload);
 
     // 计数 / 根 / 行结构
     const expectedCount = baseIds.size + [...addCounts.keys()].filter((id) => !baseIds.has(id)).length;
@@ -1980,4 +2014,17 @@ function main() {
   process.exitCode = result.summary.exitCode;
 }
 
-main();
+// 作为脚本直接运行时才执行审查；被 tools/test_audit_sim_rs.mjs 等导入时只暴露策略/模拟函数。
+const IS_MAIN = (() => {
+  try {
+    return !!process.argv[1] && path.resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();
+  } catch (e) {
+    return false;
+  }
+})();
+if (IS_MAIN) main();
+
+export {
+  TOOL_VERSION, ROOT_ID, MAX_SIM_STEPS, MAX_YEAR, ATTR_KEYS, TEMP_MARKERS, LIFESPAN_GATES, COMBAT_SCENES, AGE_BANDS, AGE_SNAPSHOTS,
+  simAllocation, simOverrides, simActionWinsFor, simChoice, simulate, summarizeExtras, loadMagicWorld, audit, parseArgs, usage,
+};

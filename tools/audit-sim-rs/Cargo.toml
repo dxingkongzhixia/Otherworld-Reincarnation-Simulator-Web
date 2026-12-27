@@ -1,0 +1,22 @@
+[package]
+name = "audit-sim-rs"
+version = "0.1.0"
+edition = "2021"
+description = "Optional Rust high-throughput simulator for the magic-world audit (test/QA tooling, not reverse tooling)"
+license = "MIT"
+publish = false
+
+[lib]
+name = "audit_sim_rs"
+path = "src/lib.rs"
+
+[[bin]]
+name = "audit-sim-rs"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

@@ -14,7 +14,7 @@
   3. 安装依赖到 `$ISEKAI_DEPS_ROOT`：
      - `STORE_DEPS=$ISEKAI_DEPS_ROOT/sqlite-wasm-validation`: `fake-indexeddb@6` for the `plugin-package-library` fast test
      - `CONTRACT_DEPS=$ISEKAI_DEPS_ROOT/contract-check`：`ajv@8.20.0` + `ajv-formats@3.0.1`
-   4. Run `node tools/check.mjs --json > check-summary.json`; current selected steps are listed in the generated code map（含魔幻世界辅助审查 fast 步骤 `magic-audit` 与 `magic-audit-selftest`）。
+   4. Run `node tools/check.mjs --json > check-summary.json`; current selected steps are listed in the generated code map（含魔幻世界辅助审查 fast 步骤 `magic-audit`、`magic-audit-selftest` 与可选 Rust 模拟器差分测试 `magic-audit-sim-rs`；ubuntu runner 自带 cargo 时构建 `tools/audit-sim-rs/` 并运行，缺 cargo 时该步骤打印显式 `SKIP test_audit_sim_rs`）。
   5. 上传 artifact：`check-summary.json`、`_tmp/check/**`
 
 ### 1.2 `embedded-python-windows`（windows-latest，15 分钟超时）
@@ -68,6 +68,8 @@ $env:CONTRACT_DEPS = "D:\dshWork\_tmp\contract-check"
 node tools/check.mjs --json
 node tools/check.mjs --all --json
 node tools/audit_magic_world.mjs --full --json   # 重型魔幻审查（全量门禁步骤 magic-audit-full 的本地等价命令）
+node tools/test_audit_sim_rs.mjs                 # 可选 Rust 模拟器差分测试（fast gate 步骤 magic-audit-sim-rs；缺 cargo 显式 SKIP）
+cd tools\audit-sim-rs && cargo test --release && cd ..\..   # Rust 单测 + 夹具离线校验（需要 cargo；Windows 缺 MSVC SDK 时见 docs/TESTING.md §7）
 python tools/test_embedded_python.py
 python tools/repo_guard.py
 ```

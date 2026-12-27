@@ -27,6 +27,7 @@ const STEPS = [
   { id: 'simulate', category: 'logic', fast: true, cmd: 'node', args: ['tools/simulate.mjs', '60'] },
   { id: 'magic-audit', category: 'logic', fast: true, cmd: 'node', args: ['tools/audit_magic_world.mjs', '--json'] },
   { id: 'magic-audit-selftest', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_audit_magic_world.mjs'] },
+  { id: 'magic-audit-sim-rs', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_audit_sim_rs.mjs'] },
   { id: 'magic-audit-full', category: 'logic', fast: false, cmd: 'node', args: ['tools/audit_magic_world.mjs', '--full', '--json'] },
   { id: 'core-equivalence', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_core_equivalence.mjs'] },
   { id: 'engine-mechanics', category: 'logic', fast: true, cmd: 'node', args: ['tools/test_engine_mechanics.mjs'] },
