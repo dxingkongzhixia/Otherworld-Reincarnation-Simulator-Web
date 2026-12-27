@@ -1140,7 +1140,7 @@ body.gift-panel-open { overflow: hidden; }
 }
 #screen-death .death-actions #btn-again {
   border-color: #f5cb82;
-  background: #f5cb82;
+  background-color: #f5cb82;
   color: #281b29;
   font-weight: 700;
 }
