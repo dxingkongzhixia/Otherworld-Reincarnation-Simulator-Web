@@ -317,8 +317,8 @@ assert.ok(!handoverFull.includes('Prior HEAD before this round was `2e578c4`'), 
 assert.ok(!handoverFull.includes('fourth-audit fix commit on top of it (not pushed)'), 'HANDOVER must not claim the fourth-audit fix is unpushed');
 assert.ok(!handoverFull.includes('round-5 audit fix commit sits locally on top of `2e578c4`'), 'HANDOVER must not claim the round-5 audit fix is unpushed');
 assert.ok(!/HEAD\s*==\s*origin\/main\s*==/.test(handoverFull), 'HANDOVER must not claim local HEAD equals origin/main');
-assert.ok(handoverFull.includes('`origin/main` is `4f1b49d`') && handoverFull.includes('`035ec0b`'), 'HANDOVER must record origin/main 4f1b49d and local base 035ec0b');
-assert.ok(handoverFull.includes('ahead of `origin/main` by four commits') && handoverFull.includes('`c572c11`') && handoverFull.includes('`b23f8c1`'), 'HANDOVER must record the accurate 4-commit ahead list (035ec0b, c572c11, b23f8c1, round-9)');
+assert.ok(handoverFull.includes('`origin/main` is `1b1c286`') && handoverFull.includes('`035ec0b`'), 'HANDOVER must record origin/main 1b1c286 and local base 035ec0b');
+assert.ok(handoverFull.includes('all in `origin/main`') && handoverFull.includes('`c572c11`') && handoverFull.includes('`b23f8c1`'), 'HANDOVER must record the accurate pushed checkpoints (035ec0b, c572c11, b23f8c1, 1b1c286)');
 assert.ok(handoverFull.includes('69 pass + 5 APK-dependent skips + 0 fail'), 'HANDOVER must record the full gate 69 pass / 5 skip / 0 fail');
 assert.ok(handoverFull.includes('fast gate selects **47 steps**') && handoverFull.includes('full gate selects **74 steps**'), 'HANDOVER must record current fast 47 / full 74 step counts');
 assert.ok(!handoverFull.includes('`web/data/meta-data.js` has a pre-existing working-tree change'), 'HANDOVER must not claim meta-data.js is dirty');

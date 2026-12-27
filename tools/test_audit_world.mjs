@@ -95,7 +95,7 @@ assert.equal(magic.stats.data.attributes.length, 8);
 assert.equal(magic.stats.data.rebuildDrift, 0, 'magic payload matches manifest/overlay rebuild fields');
 assert.ok(magic.stats.probability.routes.length >= 8, 'magic profile key routes still analysed');
 assert.ok(magic.stats.balance.claims.staticChecked >= 81 && magic.stats.balance.claims.staticMismatches === 0, 'magic POWER static claims pass');
-assert.ok(magic.stats.docs && magic.stats.docs.originClaim === '4f1b49d', 'HANDOVER origin/main claim parsed from current format');
+assert.ok(magic.stats.docs && magic.stats.docs.originClaim === '1b1c286', 'HANDOVER origin/main claim parsed from current format');
 assert.equal(magic.simulation.seeds, Number(magicSeeds));
 assert.equal(magic.simulation.pass, true);
 assert.equal(magic.stats.semantics.options.mismatches, 0);

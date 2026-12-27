@@ -1794,4 +1794,15 @@ for (const [id, word] of [[9021410, '延寿'], [9021420, '延寿'], [9021430, '�
   for (const id of [1210211, 1210213]) assert.ok(/消耗体力/.test(String(world.get(id).content || '')), `${id} body-only cost note stays`);
 }
 
-console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, breakthrough lifespan trials + Phase 4 attribute/gate/pay-cost balance, Phase 1B long-life root-pool sampling, P2 bridges, Bai Luozhu/winter knight bridge, Hedie archive bridge, Luoti chain bridge, and terminal epilogues');
+// Author labeling: all overlay-added (newly authored) events use 大肥鱼; base event authors stay untouched.
+for (const [source, events] of [['magic-bellfall add', bellfallOverlay.add], ['magic-disciplines add', disciplineOverlay.add]]) {
+  for (const event of events) assert.equal(event.author, '大肥鱼', `${source} event ${event.id} must be authored by 大肥鱼`);
+}
+for (const [source, patches] of [['magic-bellfall patch', bellfallOverlay.patch], ['magic-disciplines patch', disciplineOverlay.patch]]) {
+  for (const patch of patches) assert.ok(!('author' in (patch.set || {})), `${source} ${patch.id} must not override the original author`);
+}
+{
+  const baseRaw = JSON.parse(fs.readFileSync(new URL('../data/fdd8e736__blob0__0.json', import.meta.url), 'utf8'));
+  assert.equal(baseRaw.filter((e) => e.author === '大肥鱼').length, 0, 'base events must keep their original authors');
+}
+console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, breakthrough lifespan trials + Phase 4 attribute/gate/pay-cost balance, Phase 1B long-life root-pool sampling, P2 bridges, Bai Luozhu/winter knight bridge, Hedie archive bridge, Luoti chain bridge, terminal epilogues, and 大肥鱼 author labeling');
