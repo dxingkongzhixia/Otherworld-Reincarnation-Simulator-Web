@@ -105,7 +105,7 @@
               <button class="btn small ghost" type="button" id="remote-account-logout">退出云端</button>
             </div>
           </div>
-          <div class="version">网页复刻 v0.1 · 原版 v1.6.0 · <a class="designer-entry" id="btn-designer" href="designer.html">事件设计器</a> · <a class="repo-link" id="btn-repo" href="https://github.com/dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web" target="_blank" rel="noopener noreferrer">GitHub 仓库</a> · <a class="repo-link" id="btn-gitee" href="https://gitee.com/marseille1/Otherworld-Reincarnation-Simulator-Web" target="_blank" rel="noopener noreferrer">Gitee 镜像</a></div>
+          <div class="version"><span class="version-meta">网页复刻 v0.1 · 原版 v1.6.0</span><span class="version-links"><a class="designer-entry" id="btn-designer" href="designer.html">事件设计器</a><span class="version-sep">·</span><a class="repo-link" id="btn-repo" href="https://github.com/dxingkongzhixia/Otherworld-Reincarnation-Simulator-Web" target="_blank" rel="noopener noreferrer">GitHub 仓库</a><span class="version-sep">·</span><a class="repo-link" id="btn-gitee" href="https://gitee.com/marseille1/Otherworld-Reincarnation-Simulator-Web" target="_blank" rel="noopener noreferrer">Gitee 镜像</a></span></div>
           <div class="storage" id="storage-badge"></div>
           <div class="isekai-slot-anchor isekai-slot-home" data-isekai-slot="home.panel"></div>
         </div>

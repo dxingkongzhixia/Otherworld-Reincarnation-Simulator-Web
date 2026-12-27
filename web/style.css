@@ -4052,6 +4052,8 @@ html:not(.ui-art-ready) .fallback-banner {
 .home-tools { display: contents; }
 .version :is(.designer-entry, .repo-link) { color: var(--gold); text-decoration: none; border-bottom: 1px dashed rgba(217, 180, 106, .45); margin-left: 4px; }
 .version :is(.designer-entry, .repo-link):hover { color: var(--gold-bright); border-bottom-color: var(--gold-bright); }
+.version .version-links :is(.designer-entry, .repo-link) { margin-left: 0; }
+.version .version-sep { margin: 0 4px; color: #8a7aa8; }
 @media (max-width: 480px) {
   #screen-home .version { font-size: 10px; letter-spacing: 0; white-space: nowrap; }
   #screen-home .version :is(.designer-entry, .repo-link) { margin-left: 2px; }
@@ -6293,4 +6295,31 @@ html:not(.ui-art-ready) #app[data-world="magic"] #screen-play :is(.choices.in-ro
     line-height: 1.2;
     letter-spacing: 0;
   }
+}
+
+/* 手机竖屏首页：只把版本信息与链接分成两行（窄屏可自动换行）；存档导入/导出保持原来的透明幽灵按钮样式。 */
+@media (max-width: 759px) {
+  html #screen-home { padding-bottom: calc(24px + var(--safe-bottom)); }
+  #screen-home .logo-img { max-height: clamp(90px, calc(20vh - 16px), 154px); }
+  #screen-home .version {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin-top: 12px;
+    white-space: normal;
+    font-size: 11px;
+    line-height: 1.65;
+    letter-spacing: .5px;
+  }
+  #screen-home .version-meta { color: #a99bc8; }
+  #screen-home .version-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    row-gap: 2px;
+  }
+  #screen-home .version :is(.designer-entry, .repo-link) { margin-left: 0; }
+  #screen-home .version .version-sep { margin: 0 5px; }
 }
