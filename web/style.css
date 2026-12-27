@@ -3662,7 +3662,7 @@ html.ui-art-ready body:has(#screen-play.active) #btn-mute {
   height: 36px;
   border-radius: 50%;
   border-color: rgba(217, 180, 106, .55);
-  background: rgba(20, 14, 42, .82);
+  background-color: rgba(20, 14, 42, .82);
   color: #ffe2a6;
 }
 
