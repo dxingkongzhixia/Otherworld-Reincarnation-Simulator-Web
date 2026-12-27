@@ -3,6 +3,7 @@
   "version": 1,
   "name": "natural-seedbase500-25",
   "description": "Natural unified policy, seeds 501-525 (locks --seed-base semantics)",
+  "world": "magic",
   "mode": "natural",
   "variant": "natural",
   "seedBase": 500,

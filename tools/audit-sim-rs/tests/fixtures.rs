@@ -1,41 +1,59 @@
 //! Integration tests: every committed fixture must match the Node-engine-derived `expected` block
-//! (histories, years, final state, simulation metrics, extras).
+//! (histories, years, final state, simulation metrics, extras) for its target world.
 
 use audit_sim_rs::engine::{Variant, World};
 use audit_sim_rs::fixture::{fixture_files, parse_fixture, run_fixture};
 use audit_sim_rs::json::Json;
 use audit_sim_rs::sim::Mode;
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
-fn repo_magic_js() -> PathBuf {
-    if let Ok(p) = std::env::var("ISEKAI_MAGIC_JS") {
-        return PathBuf::from(p);
-    }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("web").join("data").join("magic.js")
+fn repo_file(rel: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join(rel)
 }
 
-fn load_world() -> World {
-    let path = repo_magic_js();
+fn load_world(env_var: &str, default_rel: &str) -> World {
+    let path = match std::env::var(env_var) {
+        Ok(p) => PathBuf::from(p),
+        Err(_) => repo_file(default_rel),
+    };
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {}: {}", path.display(), e));
-    let payload = audit_sim_rs::parse_payload(&text).expect("magic payload parse");
-    World::from_payload(&payload).expect("magic world")
+    let payload = audit_sim_rs::parse_payload(&text).expect("world payload parse");
+    World::from_payload(&payload).expect("world")
+}
+
+struct WorldCase {
+    world: World,
+    root_id: i64,
+    min_events: usize,
+    roots: usize,
 }
 
 #[test]
 fn fixtures_match_node_engine_expectations() {
-    let world = load_world();
-    assert!(world.events.len() > 6000, "merged magic world should have >6000 events, got {}", world.events.len());
-    assert_eq!(world.roots.len(), 160, "magic world roots");
+    let mut worlds: HashMap<String, WorldCase> = HashMap::new();
+    let magic = load_world("ISEKAI_MAGIC_JS", "web/data/magic.js");
+    assert!(magic.events.len() > 6000, "merged magic world should have >6000 events, got {}", magic.events.len());
+    assert_eq!(magic.roots.len(), 160, "magic world roots");
+    worlds.insert("magic".to_string(), WorldCase { world: magic, root_id: 1000001, min_events: 6000, roots: 160 });
+    let xiuxian = load_world("ISEKAI_XIUXIAN_JS", "web/data/xiuxian.js");
+    assert!(xiuxian.events.len() > 4000, "xiuxian world should have >4000 events, got {}", xiuxian.events.len());
+    assert_eq!(xiuxian.roots.len(), 3, "xiuxian world roots");
+    worlds.insert("xiuxian".to_string(), WorldCase { world: xiuxian, root_id: 2000001, min_events: 4000, roots: 3 });
 
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fixtures");
     let files = fixture_files(&dir).expect("fixture files");
-    assert!(files.len() >= 5, "expected at least 5 fixtures, got {}", files.len());
+    assert!(files.len() >= 10, "expected at least 10 fixtures (magic + xiuxian), got {}", files.len());
     let mut total_lives = 0usize;
+    let mut per_world: HashMap<String, usize> = HashMap::new();
     for file in files {
         let text = fs::read_to_string(&file).expect("read fixture");
         let fx = parse_fixture(&text).unwrap_or_else(|e| panic!("{}: {}", file.display(), e));
-        let out = run_fixture(&world, &fx);
+        let case = worlds.get(&fx.world).unwrap_or_else(|| panic!("fixture {} targets unknown world {}", fx.name, fx.world));
+        assert!(case.world.events.len() >= case.min_events);
+        assert_eq!(case.world.roots.len(), case.roots);
+        let out = run_fixture(&case.world, &fx, &fx.world, case.root_id);
         let checked = out.get("expectedChecked").and_then(|v| match v {
             Json::Bool(b) => Some(*b),
             _ => None,
@@ -61,7 +79,10 @@ fn fixtures_match_node_engine_expectations() {
         }
         if let Some(Json::Arr(lives)) = out.get("lives") {
             total_lives += lives.len();
+            *per_world.entry(fx.world.clone()).or_insert(0) += lives.len();
         }
     }
-    assert!(total_lives >= 100, "expected >=100 fixture lives, got {}", total_lives);
+    assert!(total_lives >= 180, "expected >=180 fixture lives across worlds, got {}", total_lives);
+    assert!(per_world.get("magic").copied().unwrap_or(0) >= 100, "magic fixtures should keep >=100 lives");
+    assert!(per_world.get("xiuxian").copied().unwrap_or(0) >= 60, "xiuxian fixtures should cover >=60 lives");
 }

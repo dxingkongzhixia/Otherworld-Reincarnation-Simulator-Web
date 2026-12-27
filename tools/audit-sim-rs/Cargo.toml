@@ -2,7 +2,7 @@
 name = "audit-sim-rs"
 version = "0.1.0"
 edition = "2021"
-description = "Optional Rust high-throughput simulator for the magic-world audit (test/QA tooling, not reverse tooling)"
+description = "Optional Rust high-throughput simulator for the content-world audit tooling (test/QA tooling, not reverse tooling)"
 license = "MIT"
 publish = false
 

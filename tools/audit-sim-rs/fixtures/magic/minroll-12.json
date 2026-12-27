@@ -3,6 +3,7 @@
   "version": 1,
   "name": "minroll-12",
   "description": "Boundary variant: constant rng=0, seeds 1-12, no extras (may dead-loop / pass year 330 by design)",
+  "world": "magic",
   "mode": "natural",
   "variant": "minroll",
   "seedBase": 0,

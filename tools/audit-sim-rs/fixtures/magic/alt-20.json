@@ -3,6 +3,7 @@
   "version": 1,
   "name": "alt-20",
   "description": "Boundary variant: alternate-choice policy (always no unless a dead-end is avoided), seeds 1-20",
+  "world": "magic",
   "mode": "natural",
   "variant": "alt",
   "seedBase": 0,

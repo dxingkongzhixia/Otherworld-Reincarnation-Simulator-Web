@@ -14,7 +14,7 @@
   3. 安装依赖到 `$ISEKAI_DEPS_ROOT`：
      - `STORE_DEPS=$ISEKAI_DEPS_ROOT/sqlite-wasm-validation`: `fake-indexeddb@6` for the `plugin-package-library` fast test
      - `CONTRACT_DEPS=$ISEKAI_DEPS_ROOT/contract-check`：`ajv@8.20.0` + `ajv-formats@3.0.1`
-   4. Run `node tools/check.mjs --json > check-summary.json`; current selected steps are listed in the generated code map（含魔幻世界辅助审查 fast 步骤 `magic-audit`、`magic-audit-selftest` 与可选 Rust 模拟器差分测试 `magic-audit-sim-rs`；ubuntu runner 自带 cargo 时构建 `tools/audit-sim-rs/` 并运行，缺 cargo 时该步骤打印显式 `SKIP test_audit_sim_rs`）。
+   4. Run `node tools/check.mjs --json > check-summary.json`; current selected steps are listed in the generated code map（含通用世界辅助审查 fast 步骤 `world-audit-selftest`、`world-audit-xiuxian`，魔幻世界辅助审查 fast 步骤 `magic-audit`、`magic-audit-selftest` 与可选 Rust 模拟器差分测试 `magic-audit-sim-rs`；ubuntu runner 自带 cargo 时构建 `tools/audit-sim-rs/` 并运行，缺 cargo 时该步骤打印显式 `SKIP test_audit_sim_rs`）。
   5. 上传 artifact：`check-summary.json`、`_tmp/check/**`
 
 ### 1.2 `embedded-python-windows`（windows-latest，15 分钟超时）
@@ -31,7 +31,7 @@
   2. 若配置了 `ISEKAI_ASSET_RELAY`：`python3 tools/restore_assets.py --auto --relay-base "$ISEKAI_ASSET_RELAY" --json`
   3. `python3 tools/restore_assets.py --verify`（强制完整资源）
   4. 安装依赖：`STORE_DEPS`（同上）、`CONTRACT_DEPS`（同上）、`E2E_DEPS=$ISEKAI_DEPS_ROOT/e2e` 的 `puppeteer-core`、`API_LIBS=$ISEKAI_DEPS_ROOT/api-v1/pylibs` 的 `pip install --target ... -r server/requirements.txt`（argon2-cffi）
-  5. Run `node tools/check.mjs --all --json > check-summary.json`; current full selection is listed in the generated code map（另含 full-only 的 `magic-audit-full` = `node tools/audit_magic_world.mjs --full --json`）。
+  5. Run `node tools/check.mjs --all --json > check-summary.json`; current full selection is listed in the generated code map（另含 full-only 的 `magic-audit-full` = `node tools/audit_magic_world.mjs --full --json` 与 `world-audit-full` = `node tools/test_audit_world.mjs --full`）。
   6. 上传 `check-summary.json`、`_tmp/check/**`、`docs/shots/**`
 
 ## 2. 环境变量
@@ -67,8 +67,10 @@ $env:CONTRACT_DEPS = "D:\dshWork\_tmp\contract-check"
 
 node tools/check.mjs --json
 node tools/check.mjs --all --json
+node tools/audit_world.mjs --world magic --json   # 通用辅助审查 v4（fast gate 步骤 world-audit-selftest / world-audit-xiuxian 的同一实现）
+node tools/audit_world.mjs --world xiuxian --json
 node tools/audit_magic_world.mjs --full --json   # 重型魔幻审查（全量门禁步骤 magic-audit-full 的本地等价命令）
-node tools/test_audit_sim_rs.mjs                 # 可选 Rust 模拟器差分测试（fast gate 步骤 magic-audit-sim-rs；缺 cargo 显式 SKIP）
+node tools/test_audit_sim_rs.mjs                 # 可选 Rust 模拟器差分测试（fast gate 步骤 magic-audit-sim-rs；magic+xiuxian；缺 cargo 显式 SKIP）
 cd tools\audit-sim-rs && cargo test --release && cd ..\..   # Rust 单测 + 夹具离线校验（需要 cargo；Windows 缺 MSVC SDK 时见 docs/TESTING.md §7）
 python tools/test_embedded_python.py
 python tools/repo_guard.py

@@ -3,6 +3,7 @@
   "version": 1,
   "name": "natural-30",
   "description": "Natural unified policy, seeds 1-30 (mirrors magic-audit --seeds 30)",
+  "world": "magic",
   "mode": "natural",
   "variant": "natural",
   "seedBase": 0,

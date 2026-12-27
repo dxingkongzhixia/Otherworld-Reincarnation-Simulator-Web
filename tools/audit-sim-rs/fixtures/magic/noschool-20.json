@@ -3,6 +3,7 @@
   "version": 1,
   "name": "noschool-20",
   "description": "No-school unified policy, seeds 1-20",
+  "world": "magic",
   "mode": "noschool",
   "variant": "natural",
   "seedBase": 0,

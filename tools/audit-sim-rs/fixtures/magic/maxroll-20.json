@@ -3,6 +3,7 @@
   "version": 1,
   "name": "maxroll-20",
   "description": "Boundary variant: constant rng=0.9999999, seeds 1-20, no extras (audit boundary run)",
+  "world": "magic",
   "mode": "natural",
   "variant": "maxroll",
   "seedBase": 0,

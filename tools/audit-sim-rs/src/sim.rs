@@ -1,7 +1,12 @@
 //! Unified-policy simulation mirroring `simulate()` / `simAllocation()` / `simOverrides()` /
-//! `simChoice()` / `simActionWinsFor()` / `summarizeExtras()` in `tools/audit_magic_world.mjs`.
+//! `simChoice()` / `simActionWinsFor()` / `summarizeExtras()` in `tools/audit-lib/sim.mjs`
+//! (used by `tools/audit_world.mjs` and the legacy `tools/audit_magic_world.mjs` wrapper).
+//!
+//! The magic profile (`world_id == "magic"`) keeps the magic choice-override table, lifespan gates,
+//! combat scenes, temporary-marker residue list and progression counters. Other worlds use the
+//! generic policy: same allocation / choice heuristics / boundary variants, no magic assertions.
 
-use crate::engine::{sim_option_id, Cur, Rec, Session, Variant, World};
+use crate::engine::{Cur, Rec, Session, Variant, World};
 use crate::json::{arr, js_parse_int, num, obj, opt_num, s, Json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -12,17 +17,45 @@ pub const RETIRE_EVENT: i64 = 9020009;
 pub const TEMP_MARKERS: [i64; 6] = [9100, 9101, 9102, 9103, 229, 228];
 
 pub const ATTR_KEYS: [&str; 8] = ["str", "wit", "mag", "fam", "phy", "lick", "agi", "charm"];
-/// Growth accumulation order = GROWTH_KEYS + lick; values index into Session.attrs.
-const GROWTH_ATTR_IDX: [usize; 8] = [0, 1, 2, 3, 4, 6, 7, 5];
-/// Growth keys in output order.
-const GROWTH_OUT_KEYS: [&str; 8] = ["str", "wit", "mag", "fam", "phy", "agi", "charm", "lick"];
-/// Combat/attrAtAge attr order in the audit's dist output; values index into Session.attrs.
-const DIST_ATTR_KEYS: [&str; 7] = ["phy", "str", "wit", "mag", "agi", "fam", "charm"];
-const DIST_ATTR_IDX: [usize; 7] = [4, 0, 1, 2, 6, 3, 7];
+const COMBAT_ATTR_ORDER: [&str; 7] = ["phy", "str", "wit", "mag", "agi", "fam", "charm"];
 
 pub const AGE_BANDS: [(i64, i64); 7] = [(0, 15), (16, 47), (48, 65), (66, 110), (111, 180), (181, 250), (251, 330)];
 const AGE_BAND_LABELS: [&str; 7] = ["0-15", "16-47", "48-65", "66-110", "111-180", "181-250", "251-330"];
 pub const AGE_SNAPSHOTS: [i64; 6] = [15, 60, 110, 180, 250, 328];
+
+/// Growth accumulation order: all declared attrs except `lick`, then `lick` if present.
+pub fn growth_keys(world: &World) -> Vec<String> {
+    let mut out: Vec<String> = world.attr_keys.iter().filter(|k| k.as_str() != "lick").cloned().collect();
+    if world.attr_keys.iter().any(|k| k == "lick") {
+        out.push("lick".to_string());
+    }
+    out
+}
+
+/// AttrAtAge distribution keys: legacy magic uses phy/wit/mag; otherwise first up to 3 attrs.
+pub fn dist_keys(world: &World) -> Vec<String> {
+    let has = |k: &str| world.attr_keys.iter().any(|x| x == k);
+    if has("phy") && has("wit") && has("mag") {
+        vec!["phy".to_string(), "wit".to_string(), "mag".to_string()]
+    } else {
+        world.attr_keys.iter().take(3).cloned().collect()
+    }
+}
+
+/// Combat entry attribute distribution keys (magic legacy order phy,str,wit,mag,agi,fam,charm).
+pub fn combat_attr_keys(world: &World) -> Vec<String> {
+    let mut out: Vec<String> = COMBAT_ATTR_ORDER
+        .iter()
+        .filter(|k| world.attr_keys.iter().any(|x| x == *k))
+        .map(|k| k.to_string())
+        .collect();
+    for k in &world.attr_keys {
+        if k != "lick" && !out.contains(k) {
+            out.push(k.clone());
+        }
+    }
+    out
+}
 
 pub struct GateDef {
     pub id: &'static str,
@@ -106,6 +139,8 @@ pub struct SimOptions {
     pub variant: Variant,
     pub collect: bool,
     pub lives: bool,
+    pub world_id: String,
+    pub root_id: i64,
 }
 
 impl Default for SimOptions {
@@ -117,13 +152,15 @@ impl Default for SimOptions {
             variant: Variant::Natural,
             collect: true,
             lives: false,
+            world_id: "magic".to_string(),
+            root_id: ROOT_ID,
         }
     }
 }
 
-// ---- Policy (must stay in sync with tools/audit_magic_world.mjs) ----
+// ---- Policy (must stay in sync with tools/audit-lib/sim.mjs + tools/audit-profiles/magic.mjs) ----
 
-/// `simAllocation(seed, mode)` written into `session.attrs`.
+/// `simAllocation(seed, mode)` for the fixed 8 legacy attrs (kept for unit tests).
 pub fn apply_allocation(seed: u64, mode: Mode, attrs: &mut [i64; 8]) {
     if mode == Mode::NoSchool {
         attrs[1] = 20; // wit
@@ -142,8 +179,36 @@ pub fn apply_allocation(seed: u64, mode: Mode, attrs: &mut [i64; 8]) {
     }
 }
 
-/// `simOverrides(seed, mode)[id]` (the audit's unified policy table).
-pub fn override_choice(seed: u64, mode: Mode, id: i64) -> Option<bool> {
+/// Apply the unified allocation to the attributes the world actually declares.
+pub fn apply_allocation_world(seed: u64, mode: Mode, attrs: &mut [i64], world: &World) {
+    let mut pairs: Vec<(&str, i64)> = Vec::new();
+    if mode == Mode::NoSchool {
+        pairs.push(("wit", 20));
+    } else {
+        let t = seed % 5;
+        if t == 1 {
+            pairs.push(("wit", 10));
+            pairs.push(("mag", 10));
+        } else if t == 0 || t == 2 {
+            pairs.push(("wit", 15));
+            pairs.push(("mag", 5));
+        } else {
+            pairs.push(("str", 10));
+            pairs.push(("mag", 10));
+        }
+    }
+    for (key, val) in pairs {
+        if let Some(&idx) = world.attr_pos.get(key) {
+            attrs[idx] = val;
+        }
+    }
+}
+
+/// `simOverrides(seed, mode)[id]` (the magic audit's unified policy table; generic worlds have none).
+pub fn override_choice_for(seed: u64, mode: Mode, id: i64, magic: bool) -> Option<bool> {
+    if !magic {
+        return None;
+    }
     let t = seed % 5;
     match mode {
         Mode::NoSchool => match id {
@@ -181,8 +246,13 @@ pub fn override_choice(seed: u64, mode: Mode, id: i64) -> Option<bool> {
     }
 }
 
+/// Backward-compatible helper: magic policy table lookup.
+pub fn override_choice(seed: u64, mode: Mode, id: i64) -> Option<bool> {
+    override_choice_for(seed, mode, id, true)
+}
+
 /// `simActionWinsFor`: does the action (8-way jump of combat outcomes) have a winning gated outcome?
-pub fn action_wins_for(world: &World, attrs: &[i64; 8], action_id: i64) -> bool {
+pub fn action_wins_for(world: &World, attrs: &[i64], action_id: i64) -> bool {
     let idx = match world.get(action_id) {
         Some(i) => i,
         None => return false,
@@ -202,18 +272,19 @@ pub fn action_wins_for(world: &World, attrs: &[i64; 8], action_id: i64) -> bool 
         let mut ok = true;
         let mut has_gate = false;
         for k in 0..8 {
+            let v = attrs.get(k).copied().unwrap_or(0);
             let isv = outcome.is_for[k];
             let lessv = outcome.less_for[k];
             if isv > -100000 {
                 has_gate = true;
-                if !(attrs[k] >= isv) {
+                if !(v >= isv) {
                     ok = false;
                 }
             }
             if lessv < 100000 {
                 has_gate = true;
                 is_win = false;
-                if !(attrs[k] < lessv) {
+                if !(v < lessv) {
                     ok = false;
                 }
             }
@@ -233,20 +304,20 @@ fn is_action_rec(rec: Option<&Rec>) -> bool {
 }
 
 /// `simChoice(world, session, overrides, variant)`.
-pub fn sim_choice(world: &World, session: &Session, seed: u64, mode: Mode, variant: Variant) -> bool {
+pub fn sim_choice(world: &World, session: &Session, seed: u64, mode: Mode, variant: Variant, magic: bool) -> bool {
     let rec = match &session.current {
         Some(Cur::World(i)) => &world.events[*i],
         Some(Cur::Error(r)) => r,
         None => return true,
     };
-    if let Some(rule) = override_choice(seed, mode, rec.id) {
+    if let Some(rule) = override_choice_for(seed, mode, rec.id, magic) {
         return rule;
     }
     if !rec.has_choice {
         return true;
     }
-    let y_id = sim_option_id(&rec.yes);
-    let n_id = sim_option_id(&rec.no);
+    let y_id = crate::engine::sim_option_id(&rec.yes);
+    let n_id = crate::engine::sim_option_id(&rec.no);
     let y_rec = y_id.and_then(|id| world.get(id).map(|i| &world.events[i]));
     let n_rec = n_id.and_then(|id| world.get(id).map(|i| &world.events[i]));
     if is_action_rec(y_rec) || is_action_rec(n_rec) {
@@ -259,7 +330,7 @@ pub fn sim_choice(world: &World, session: &Session, seed: u64, mode: Mode, varia
         return false;
     }
     let dead = |r: Option<&Rec>, tid: Option<i64>| match r {
-        Some(rec) => rec.r#type == 1 || rec.r#type == 2 || tid == Some(RETIRE_EVENT),
+        Some(rec) => rec.r#type == 1 || rec.r#type == 2 || (magic && tid == Some(RETIRE_EVENT)),
         None => false,
     };
     if dead(y_rec, y_id) && !dead(n_rec, n_id) {
@@ -331,7 +402,7 @@ pub struct LifespanRow {
 
 #[derive(Debug, Clone, Default)]
 pub struct CombatRow {
-    /// Entries stored in DIST_ATTR_IDX order: phy, str, wit, mag, agi, fam, charm.
+    /// Entries stored in COMBAT_ATTR_ORDER order: phy, str, wit, mag, agi, fam, charm.
     pub entries: Vec<[i64; 7]>,
     pub atk_pass: u64,
     pub def_pass: u64,
@@ -340,13 +411,14 @@ pub struct CombatRow {
 
 #[derive(Debug, Clone)]
 pub struct Extras {
+    pub magic: bool,
     pub lifespan: Vec<LifespanRow>,
     pub gate_visits: Vec<u64>,
     pub combat: Vec<CombatRow>,
-    /// [band][GROWTH_OUT_KEYS order]
-    pub growth: Vec<[i64; 8]>,
+    /// [band][growth_keys(world) order]
+    pub growth: Vec<Vec<i64>>,
     pub growth_events: HashMap<i64, (i64, u64)>,
-    /// [snapshot][phy, wit, mag]
+    /// [snapshot][dist_keys(world) order, max 3]
     pub attr_at_age: Vec<Vec<[i64; 3]>>,
     pub d9902: u64,
     pub visited1100107: u64,
@@ -361,12 +433,16 @@ pub struct Extras {
 }
 
 impl Extras {
-    pub fn new() -> Extras {
+    pub fn new(world: &World, magic: bool) -> Extras {
+        let gate_count = if magic { LIFESPAN_GATES.len() } else { 0 };
+        let scene_count = if magic { COMBAT_SCENES.len() } else { 0 };
+        let gk = growth_keys(world).len();
         Extras {
-            lifespan: vec![LifespanRow::default(); LIFESPAN_GATES.len()],
-            gate_visits: vec![0; LIFESPAN_GATES.len()],
-            combat: vec![CombatRow::default(); COMBAT_SCENES.len()],
-            growth: vec![[0; 8]; AGE_BANDS.len()],
+            magic,
+            lifespan: vec![LifespanRow::default(); gate_count],
+            gate_visits: vec![0; gate_count],
+            combat: vec![CombatRow::default(); scene_count],
+            growth: vec![vec![0; gk]; AGE_BANDS.len()],
             growth_events: HashMap::new(),
             attr_at_age: vec![Vec::new(); AGE_SNAPSHOTS.len()],
             d9902: 0,
@@ -382,72 +458,82 @@ impl Extras {
         }
     }
 
-    pub fn to_json(&self) -> Json {
-        let lifespan = Json::Obj(
-            LIFESPAN_GATES
-                .iter()
-                .enumerate()
-                .map(|(i, g)| {
-                    let row = &self.lifespan[i];
-                    (
-                        g.id.to_string(),
-                        obj(vec![
-                            ("route", s(g.route)),
-                            ("age", num(g.age)),
-                            ("visited", num(row.visited as i64)),
-                            ("pass", num(row.pass as i64)),
-                            ("pay", num(row.pay as i64)),
-                            ("retire", num(row.retire as i64)),
-                            ("other", num(row.other as i64)),
-                        ]),
-                    )
-                })
-                .collect(),
-        );
-        let combat = Json::Obj(
-            COMBAT_SCENES
-                .iter()
-                .enumerate()
-                .map(|(i, sc)| {
-                    let c = &self.combat[i];
-                    let n = c.entries.len() as i64;
-                    let attrs = Json::Obj(
-                        DIST_ATTR_KEYS
-                            .iter()
-                            .enumerate()
-                            .map(|(k, key)| {
-                                let col: Vec<i64> = c.entries.iter().map(|e| e[k]).collect();
-                                (key.to_string(), dist_json(&col).unwrap_or(Json::Null))
-                            })
-                            .collect(),
-                    );
-                    (
-                        sc.id.to_string(),
-                        obj(vec![
-                            ("name", s(sc.name)),
-                            ("entry", num(sc.entry)),
-                            ("entered", num(n)),
-                            ("attrs", attrs),
-                            ("atkPass", num(c.atk_pass as i64)),
-                            ("defPass", num(c.def_pass as i64)),
-                            ("eitherWin", num(c.either_win as i64)),
-                            ("atkPct", if n > 0 { Json::Num(round1(c.atk_pass as f64 / n as f64 * 100.0)) } else { Json::Null }),
-                            ("defPct", if n > 0 { Json::Num(round1(c.def_pass as f64 / n as f64 * 100.0)) } else { Json::Null }),
-                            ("winPct", if n > 0 { Json::Num(round1(c.either_win as f64 / n as f64 * 100.0)) } else { Json::Null }),
-                        ]),
-                    )
-                })
-                .collect(),
-        );
+    pub fn to_json(&self, world: &World) -> Json {
+        let lifespan = if self.magic {
+            Json::Obj(
+                LIFESPAN_GATES
+                    .iter()
+                    .enumerate()
+                    .map(|(i, g)| {
+                        let row = &self.lifespan[i];
+                        (
+                            g.id.to_string(),
+                            obj(vec![
+                                ("route", s(g.route)),
+                                ("age", num(g.age)),
+                                ("visited", num(row.visited as i64)),
+                                ("pass", num(row.pass as i64)),
+                                ("pay", num(row.pay as i64)),
+                                ("retire", num(row.retire as i64)),
+                                ("other", num(row.other as i64)),
+                            ]),
+                        )
+                    })
+                    .collect(),
+            )
+        } else {
+            Json::Obj(Vec::new())
+        };
+        let combat_keys = combat_attr_keys(world);
+        let combat = if self.magic {
+            Json::Obj(
+                COMBAT_SCENES
+                    .iter()
+                    .enumerate()
+                    .map(|(i, sc)| {
+                        let c = &self.combat[i];
+                        let n = c.entries.len() as i64;
+                        let attrs = Json::Obj(
+                            combat_keys
+                                .iter()
+                                .enumerate()
+                                .map(|(k, key)| {
+                                    let col: Vec<i64> = c.entries.iter().map(|e| e[k]).collect();
+                                    (key.clone(), dist_json(&col).unwrap_or(Json::Null))
+                                })
+                                .collect(),
+                        );
+                        (
+                            sc.id.to_string(),
+                            obj(vec![
+                                ("name", s(sc.name)),
+                                ("entry", num(sc.entry)),
+                                ("entered", num(n)),
+                                ("attrs", attrs),
+                                ("atkPass", num(c.atk_pass as i64)),
+                                ("defPass", num(c.def_pass as i64)),
+                                ("eitherWin", num(c.either_win as i64)),
+                                ("atkPct", if n > 0 { Json::Num(round1(c.atk_pass as f64 / n as f64 * 100.0)) } else { Json::Null }),
+                                ("defPct", if n > 0 { Json::Num(round1(c.def_pass as f64 / n as f64 * 100.0)) } else { Json::Null }),
+                                ("winPct", if n > 0 { Json::Num(round1(c.either_win as f64 / n as f64 * 100.0)) } else { Json::Null }),
+                            ]),
+                        )
+                    })
+                    .collect(),
+            )
+        } else {
+            Json::Obj(Vec::new())
+        };
+        let gkeys = growth_keys(world);
         let growth = Json::Obj(
             AGE_BAND_LABELS
                 .iter()
                 .enumerate()
                 .map(|(b, label)| {
-                    let row = self.growth[b];
+                    let row = &self.growth[b];
                     (
                         label.to_string(),
-                        Json::Obj(GROWTH_OUT_KEYS.iter().enumerate().map(|(k, key)| (key.to_string(), num(row[k]))).collect()),
+                        Json::Obj(gkeys.iter().enumerate().map(|(k, key)| (key.clone(), num(row[k]))).collect()),
                     )
                 })
                 .collect(),
@@ -466,6 +552,7 @@ impl Extras {
                 ])
             })
             .collect();
+        let dkeys = dist_keys(world);
         let attr_at_age = Json::Obj(
             AGE_SNAPSHOTS
                 .iter()
@@ -475,41 +562,41 @@ impl Extras {
                     let value = if rows.is_empty() {
                         Json::Null
                     } else {
-                        let phy: Vec<i64> = rows.iter().map(|r| r[0]).collect();
-                        let wit: Vec<i64> = rows.iter().map(|r| r[1]).collect();
-                        let mag: Vec<i64> = rows.iter().map(|r| r[2]).collect();
-                        obj(vec![
-                            ("n", num(rows.len() as i64)),
-                            ("phy", dist_json(&phy).unwrap_or(Json::Null)),
-                            ("wit", dist_json(&wit).unwrap_or(Json::Null)),
-                            ("mag", dist_json(&mag).unwrap_or(Json::Null)),
-                        ])
+                        let mut entries: Vec<(String, Json)> = vec![("n".to_string(), num(rows.len() as i64))];
+                        for (k, key) in dkeys.iter().enumerate() {
+                            let col: Vec<i64> = rows.iter().map(|r| r[k]).collect();
+                            entries.push((key.clone(), dist_json(&col).unwrap_or(Json::Null)));
+                        }
+                        Json::Obj(entries)
                     };
                     (age.to_string(), value)
                 })
                 .collect(),
         );
-        obj(vec![
-            ("lifespan", lifespan),
-            ("combat", combat),
-            ("growth", growth),
-            ("topGrowthEvents", arr(top_growth)),
-            ("attrAtAge", attr_at_age),
-            ("d9902", num(self.d9902 as i64)),
-            ("visited1100107", num(self.visited1100107 as i64)),
-            ("r180", num(self.r180 as i64)),
-            ("r180With202", num(self.r180_with202 as i64)),
-            ("hub1000928", num(self.hub1000928 as i64)),
-            ("hub1000928Ok", num(self.hub1000928_ok as i64)),
-            (
-                "groups1210181",
+        let mut entries: Vec<(String, Json)> = vec![
+            ("lifespan".to_string(), lifespan),
+            ("combat".to_string(), combat),
+            ("growth".to_string(), growth),
+            ("topGrowthEvents".to_string(), arr(top_growth)),
+            ("attrAtAge".to_string(), attr_at_age),
+        ];
+        if self.magic {
+            entries.push(("d9902".to_string(), num(self.d9902 as i64)));
+            entries.push(("visited1100107".to_string(), num(self.visited1100107 as i64)));
+            entries.push(("r180".to_string(), num(self.r180 as i64)));
+            entries.push(("r180With202".to_string(), num(self.r180_with202 as i64)));
+            entries.push(("hub1000928".to_string(), num(self.hub1000928 as i64)));
+            entries.push(("hub1000928Ok".to_string(), num(self.hub1000928_ok as i64)));
+            entries.push((
+                "groups1210181".to_string(),
                 obj(vec![
                     ("1210182", num(self.visits1210182 as i64)),
                     ("1210183", num(self.visits1210183 as i64)),
                     ("1210184", num(self.visits1210184 as i64)),
                 ]),
-            ),
-        ])
+            ));
+        }
+        Json::Obj(entries)
     }
 }
 
@@ -528,7 +615,8 @@ pub struct LifeRow {
     pub dead_loop: bool,
     pub over330: bool,
     pub history: Vec<i64>,
-    pub attrs: [i64; 8],
+    pub attrs: Vec<i64>,
+    pub resources: Option<Vec<i64>>,
     pub talents: Vec<i64>,
     pub consumed: Vec<i64>,
     pub profession: i64,
@@ -538,30 +626,51 @@ pub struct LifeRow {
 }
 
 impl LifeRow {
-    pub fn to_json(&self) -> Json {
-        obj(vec![
-            ("seed", num(self.seed as i64)),
-            ("rngSeed", num(self.rng_seed as i64)),
-            ("status", s(self.status)),
-            ("finished", Json::Bool(self.finished)),
-            ("reason", s(&self.reason)),
-            ("year", num(self.year)),
-            ("steps", num(self.steps as i64)),
-            ("pseudo", Json::Bool(self.pseudo)),
-            ("deadLoop", Json::Bool(self.dead_loop)),
-            ("over330", Json::Bool(self.over330)),
-            ("history", arr(self.history.iter().map(|&id| num(id)).collect())),
+    pub fn to_json(&self, world: &World) -> Json {
+        let mut entries: Vec<(String, Json)> = vec![
+            ("seed".to_string(), num(self.seed as i64)),
+            ("rngSeed".to_string(), num(self.rng_seed as i64)),
+            ("status".to_string(), s(self.status)),
+            ("finished".to_string(), Json::Bool(self.finished)),
+            ("reason".to_string(), s(&self.reason)),
+            ("year".to_string(), num(self.year)),
+            ("steps".to_string(), num(self.steps as i64)),
+            ("pseudo".to_string(), Json::Bool(self.pseudo)),
+            ("deadLoop".to_string(), Json::Bool(self.dead_loop)),
+            ("over330".to_string(), Json::Bool(self.over330)),
+            ("history".to_string(), arr(self.history.iter().map(|&id| num(id)).collect())),
             (
-                "attrs",
-                Json::Obj(ATTR_KEYS.iter().enumerate().map(|(i, k)| (k.to_string(), num(self.attrs[i]))).collect()),
+                "attrs".to_string(),
+                Json::Obj(
+                    world
+                        .attr_keys
+                        .iter()
+                        .enumerate()
+                        .map(|(i, k)| (k.clone(), num(self.attrs.get(i).copied().unwrap_or(0))))
+                        .collect(),
+                ),
             ),
-            ("talents", arr(self.talents.iter().map(|&t| num(t)).collect())),
-            ("consumed", arr(self.consumed.iter().map(|&c| num(c)).collect())),
-            ("profession", num(self.profession)),
-            ("site", num(self.site)),
-            ("eventsPlayed", num(self.events_played as i64)),
-            ("finalId", opt_num(self.final_id)),
-        ])
+        ];
+        if let Some(res) = &self.resources {
+            entries.push((
+                "resources".to_string(),
+                Json::Obj(
+                    world
+                        .resource_keys
+                        .iter()
+                        .enumerate()
+                        .map(|(i, k)| (k.clone(), num(res.get(i).copied().unwrap_or(0))))
+                        .collect(),
+                ),
+            ));
+        }
+        entries.push(("talents".to_string(), arr(self.talents.iter().map(|&t| num(t)).collect())));
+        entries.push(("consumed".to_string(), arr(self.consumed.iter().map(|&c| num(c)).collect())));
+        entries.push(("profession".to_string(), num(self.profession)));
+        entries.push(("site".to_string(), num(self.site)));
+        entries.push(("eventsPlayed".to_string(), num(self.events_played as i64)));
+        entries.push(("finalId".to_string(), opt_num(self.final_id)));
+        Json::Obj(entries)
     }
 }
 
@@ -629,20 +738,26 @@ impl SimResult {
         ])
     }
 
-    pub fn to_json(&self) -> Json {
-        let mut entries = vec![("simulation", self.simulation_json())];
+    pub fn to_json(&self, world: &World) -> Json {
+        let mut entries = vec![("simulation".to_string(), self.simulation_json())];
         if let Some(ex) = &self.extras {
-            entries.push(("extras", ex.to_json()));
+            entries.push(("extras".to_string(), ex.to_json(world)));
         }
         if let Some(lives) = &self.lives {
-            entries.push(("lives", arr(lives.iter().map(|l| l.to_json()).collect())));
+            entries.push(("lives".to_string(), arr(lives.iter().map(|l| l.to_json(world)).collect())));
         }
-        Json::Obj(entries.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+        Json::Obj(entries)
     }
 }
 
 /// Run the unified-policy simulation for seeds `seed_base+1 ..= seed_base+seeds`.
 pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
+    let magic = opts.world_id == "magic";
+    let gates: &[GateDef] = if magic { &LIFESPAN_GATES } else { &[] };
+    let scenes: &[SceneDef] = if magic { &COMBAT_SCENES } else { &[] };
+    let gkeys = growth_keys(world);
+    let dkeys = dist_keys(world);
+    let dist_idx: Vec<Option<usize>> = dkeys.iter().map(|k| world.attr_pos.get(k).copied()).collect();
     let mut res = SimResult {
         seeds: opts.seeds,
         mode: opts.mode,
@@ -666,7 +781,7 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
         samples_loops: Vec::new(),
         samples_over330: Vec::new(),
         samples_residue: Vec::new(),
-        extras: if opts.collect { Some(Extras::new()) } else { None },
+        extras: if opts.collect { Some(Extras::new(world, magic)) } else { None },
         lives: if opts.lives { Some(Vec::new()) } else { None },
     };
     let mut visited_lives: HashMap<i64, u64> = HashMap::new();
@@ -677,11 +792,11 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
         let seed = opts.seed_base + i;
         let rng_seed = (seed as i64 * 7919 + 13) as i32;
         let mut session = Session::new(world, rng_seed, opts.variant);
-        apply_allocation(seed, opts.mode, &mut session.attrs);
+        apply_allocation_world(seed, opts.mode, &mut session.attrs, world);
 
         let mut seen: HashSet<i64> = HashSet::new();
         let mut snapshots: [Option<[i64; 3]>; 6] = [None; 6];
-        let mut prev_attrs = session.attrs;
+        let mut prev_attrs = session.attrs.clone();
         let mut steps: u64 = 0;
         let mut failed = false;
         let mut fail_status: &'static str = "failed";
@@ -708,7 +823,8 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
                 dead_loop: status == "deadloop",
                 over330,
                 history: session.history.iter().map(|h| h.id).collect(),
-                attrs: session.attrs,
+                attrs: session.attrs.clone(),
+                resources: if world.resource_defs.is_empty() { None } else { Some(session.resources.clone()) },
                 talents,
                 consumed,
                 profession: session.profession,
@@ -718,11 +834,11 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
             }
         };
 
-        if !session.start(ROOT_ID) {
+        if !session.start(opts.root_id) {
             res.pseudo_events += 1;
             res.samples_pseudo.push(obj(vec![
                 ("seed", num(seed as i64)),
-                ("id", num(ROOT_ID)),
+                ("id", num(opts.root_id)),
                 ("reason", s("start-failed")),
             ]));
             if let Some(lives) = res.lives.as_mut() {
@@ -769,19 +885,19 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
             if let Some(ex) = res.extras.as_mut() {
                 if seen.insert(cur_id) {
                     *visited_lives.entry(cur_id).or_insert(0) += 1;
-                    for (gi, g) in LIFESPAN_GATES.iter().enumerate() {
+                    for (gi, g) in gates.iter().enumerate() {
                         if g.hubs.contains(&cur_id) || g.pass.contains(&cur_id) || g.pay.contains(&cur_id) {
                             ex.gate_visits[gi] += 1;
                         }
                     }
                 }
-                if let Some(si) = COMBAT_SCENES.iter().position(|sc| sc.entry == cur_id) {
+                if let Some(si) = scenes.iter().position(|sc| sc.entry == cur_id) {
                     let mut row = [0i64; 7];
-                    for (k, &aidx) in DIST_ATTR_IDX.iter().enumerate() {
-                        row[k] = session.attrs[aidx];
+                    for (k, key) in COMBAT_ATTR_ORDER.iter().enumerate() {
+                        row[k] = world.attr_pos.get(*key).map(|&idx| session.attrs[idx]).unwrap_or(0);
                     }
-                    let atk = COMBAT_SCENES[si].atk;
-                    let def = COMBAT_SCENES[si].def;
+                    let atk = scenes[si].atk;
+                    let def = scenes[si].def;
                     let atk_ok = action_wins_for(world, &session.attrs, atk);
                     let def_ok = action_wins_for(world, &session.attrs, def);
                     let c = &mut ex.combat[si];
@@ -798,17 +914,27 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
                 }
                 for (ai, &age) in AGE_SNAPSHOTS.iter().enumerate() {
                     if session.year >= age && snapshots[ai].is_none() {
-                        snapshots[ai] = Some([session.attrs[4], session.attrs[1], session.attrs[2]]);
+                        let mut snap = [0i64; 3];
+                        for (k, idx) in dist_idx.iter().enumerate() {
+                            if let Some(i) = idx {
+                                snap[k] = session.attrs[*i];
+                            }
+                        }
+                        snapshots[ai] = Some(snap);
                     }
                 }
                 if let Some(bi) = band_index(session.year) {
                     let mut event_gain: i64 = 0;
-                    for (ki, &aidx) in GROWTH_ATTR_IDX.iter().enumerate() {
+                    for (ki, key) in gkeys.iter().enumerate() {
+                        let aidx = match world.attr_pos.get(key) {
+                            Some(&i) => i,
+                            None => continue,
+                        };
                         let d = session.attrs[aidx] - prev_attrs[aidx];
                         if d != 0 {
                             ex.growth[bi][ki] += d;
                         }
-                        if ki != 7 && d > 0 {
+                        if key != "lick" && d > 0 {
                             event_gain += d;
                         }
                     }
@@ -818,7 +944,7 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
                         ge.1 += 1;
                     }
                 }
-                prev_attrs = session.attrs;
+                prev_attrs = session.attrs.clone();
             }
 
             let has_choice = match &cur {
@@ -826,7 +952,7 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
                 Cur::Error(r) => r.has_choice,
             };
             if has_choice {
-                let yes = sim_choice(world, &session, seed, opts.mode, opts.variant);
+                let yes = sim_choice(world, &session, seed, opts.mode, opts.variant, magic);
                 if !session.choose(yes) {
                     res.pseudo_events += 1;
                     if res.samples_pseudo.len() < 8 {
@@ -892,7 +1018,7 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
         res.max_year = res.max_year.max(year);
         *res.reasons.entry(session.reason.clone()).or_insert(0) += 1;
 
-        if year >= 300 {
+        if magic && year >= 300 {
             let mut left: Vec<Json> = TEMP_MARKERS
                 .iter()
                 .filter(|&&m| session.has_talent(m))
@@ -919,7 +1045,7 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
                     *visited_lives.entry(h.id).or_insert(0) += 1;
                 }
             }
-            for (gi, g) in LIFESPAN_GATES.iter().enumerate() {
+            for (gi, g) in gates.iter().enumerate() {
                 let detected = g.hubs.iter().any(|id| seen.contains(id))
                     || g.pass.iter().any(|id| seen.contains(id))
                     || g.pay.iter().any(|id| seen.contains(id));
@@ -943,32 +1069,34 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
                     ex.attr_at_age[ai].push(snap);
                 }
             }
-            if session.has_talent(9902) {
-                ex.d9902 += 1;
-            }
-            if seen.contains(&1100107) {
-                ex.visited1100107 += 1;
-            }
-            if seen.contains(&1210180) {
-                ex.visits1210180 += 1;
-                ex.r180 += 1;
-                if session.has_talent(202) {
-                    ex.r180_with202 += 1;
+            if magic {
+                if session.has_talent(9902) {
+                    ex.d9902 += 1;
                 }
-            }
-            if seen.contains(&1210182) {
-                ex.visits1210182 += 1;
-            }
-            if seen.contains(&1210183) {
-                ex.visits1210183 += 1;
-            }
-            if seen.contains(&1210184) {
-                ex.visits1210184 += 1;
-            }
-            if seen.contains(&1000928) {
-                ex.hub1000928 += 1;
-                if seen.contains(&1000991) && seen.contains(&1000997) {
-                    ex.hub1000928_ok += 1;
+                if seen.contains(&1100107) {
+                    ex.visited1100107 += 1;
+                }
+                if seen.contains(&1210180) {
+                    ex.visits1210180 += 1;
+                    ex.r180 += 1;
+                    if session.has_talent(202) {
+                        ex.r180_with202 += 1;
+                    }
+                }
+                if seen.contains(&1210182) {
+                    ex.visits1210182 += 1;
+                }
+                if seen.contains(&1210183) {
+                    ex.visits1210183 += 1;
+                }
+                if seen.contains(&1210184) {
+                    ex.visits1210184 += 1;
+                }
+                if seen.contains(&1000928) {
+                    ex.hub1000928 += 1;
+                    if seen.contains(&1000991) && seen.contains(&1000997) {
+                        ex.hub1000928_ok += 1;
+                    }
                 }
             }
         }
@@ -1012,6 +1140,9 @@ mod tests {
         assert_eq!(override_choice(3, Mode::NoSchool, 1100100), Some(false));
         assert_eq!(override_choice(3, Mode::NoSchool, 9020003), Some(true));
         assert_eq!(override_choice(3, Mode::NoSchool, 1234567), None);
+        // Generic worlds have no magic override table.
+        assert_eq!(override_choice_for(1, Mode::Natural, 1100100, false), None);
+        assert_eq!(override_choice_for(3, Mode::NoSchool, 9020003, false), None);
     }
 
     #[test]

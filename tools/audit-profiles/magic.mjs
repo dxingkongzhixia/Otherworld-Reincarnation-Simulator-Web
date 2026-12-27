@@ -1,0 +1,328 @@
+/**
+ * tools/audit-profiles/magic.mjs
+ *
+ * Magic world (《钟停之后》) audit profile: canon/retired terms, key routes, lifespan gates,
+ * combat scenes, marker whitelist, POWER-SYSTEM claim checks and the unified simulation policy.
+ * All magic-only assertions live here so other worlds never see magic false positives.
+ */
+import { ATTR_KEYS, INT_MAX, GATE_MIN } from '../audit-lib/constants.mjs';
+import { summarizeExtras, dist, round1, round2 } from '../audit-lib/sim.mjs';
+
+const rangeIds = (a, b) => { const out = []; for (let i = a; i <= b; i++) out.push(i); return out; };
+const jumpIdsOf = (e) => String(e.jump || '').split(',').map((s) => s.trim()).filter((s) => /^\d+$/.test(s)).map(Number);
+const gateIs = (world, id, key, value) => { const e = world.get(id); return !!e && e.isForByKey(key) === value; };
+const deltaIs = (world, id, key, value) => { const e = world.get(id); return !!e && e.deltaByKey(key) === value; };
+
+export const RECORD_ONLY_MARKERS = new Set([
+  207, 212, 215, 218, 225, 236, 241, 249,
+  9110, 9111, 9112, 9113, 9114, 9115,
+  9950, 9951, 9952, 9961, 9962, 9963, 9964, 9965,
+]);
+export const RETIRED_TERMS = [
+  '维多利亚帝国', '四片大陆', '四个大陆', '四块大陆', '天使族', '天空之城', '中心大陆', '曜岬',
+  '欧若拉教会', '维多利亚王廷', '剥窃', '僀机', '天使战斗傀儡', '天使雕像', '天使的战斗傀儡',
+  '天使已经几百年没有出现', '讨伐魔王', '魔王单挑', '和魔王', '立过誓', '教会成员转化', '虔诚信徒',
+  '停征后三天', '魔王大军', '魔王抓走', '女皇',
+];
+export const HARD_TYPOS = [
+  '砫手', '清剔', '强硕', '智力地下', '你被的心智被', '剥窃', '僀机', '剑上遍凝聚',
+  '怕魔化的你用摧毁了', '范尔克的派来传话的', '炸的灰头土脸', '炸的',
+];
+export const ATTR_TEXT = {
+  力量: 'str', 体质: 'mag', 智慧: 'wit', 智力: 'wit', 家境: 'fam', 等级: 'phy',
+  敏捷: 'agi', 声望: 'charm', 修为: 'phy', 体力: 'lick', 运气: 'lick',
+};
+export const DEMON_FRAME_RE = /战报|传闻|传言|谣言|传说|故事|告示|封印|伪造|童话|戏文|记载|据说|听说|声称|自称|冒称|旗号|旗挂|借|旧说|流言|神话|说书|谎|杜撰|捏造|没有|没|从未|并非|不是|无从|无法|不能|不可能|不得|不会|不曾|并未|尚未|被封印|封印着|仍被封印|早已|已经|终会破封|破封而出|母世界|知道|证据|旗下大军/;
+export const DEMON_ACTIVE_RE = /魔王(?:本人|亲自)?(?:派|下令|命令|建造|抓走|魔化|入侵|单挑|亲征|率领|带领|扔|把|将|杀|攻击|发动|传话|现身|降临|破封|苏醒|复活)/;
+
+export const INTENTIONAL_OPTION_CASES = new Map([
+  [1210186, '逃跑→1210187 授 203（退守线，POWER-SYSTEM §三 已登记）'],
+  [1210199, '逃跑→1210187 授 203（退守线，POWER-SYSTEM §三 已登记）'],
+]);
+export const ADD_PID_ANCESTOR_EXEMPT = new Map([
+  [9023014, '突袭胜线桥接：pid=1210205，但由突袭胜场结算进入 1210205'],
+  [9011090, '主线终章组：pid=9020000 仅作分组，由 9020010/9023300 等进入'],
+  [9011100, '主线终章组：pid=9020000 仅作分组，由 9020010/9023300 等进入'],
+  [9011110, '主线终章组：pid=9020000 仅作分组，由 9020010/9023300 等进入'],
+  [9011120, '主线终章组：pid=9020000 仅作分组，由 9020010/9023300 等进入'],
+]);
+
+export const KEY_ROUTES = [
+  { id: 'firestone-202', title: '火炼石 202 路线', ids: [1050203, 1210058, 1210060, 1210062, 1210192, 9030600] },
+  { id: 'prison-2f-3f', title: '罗本岛二层/三层', ids: [1220140, 1220141, 1220142, 1220143, 1220170, 1220172, 1220173, 1220174, 1220175, ...rangeIds(1220028, 1220042)] },
+  { id: 'worldtree-bai-bridge', title: '世界之树/白洛竹桥接', ids: [1210205, 9023010, 9023011, 9023012, 9023013, 9023014, 1210206] },
+  { id: 'terminal-epilogues', title: '终章标记回声', ids: rangeIds(9031020, 9031040) },
+  { id: 'side-arcs', title: '短支线（9020800–9020975）', idRange: [9020800, 9020975] },
+  { id: 'long-life-entries', title: '九条长线入口', ids: [9021000, 9021100, 9021200, 9021300, 9021400, 9021500, 9021600, 9021700, 9021800] },
+  { id: 'long-life-milestones', title: '长线里程碑', ids: [9021010, 9021020, 9021030, 9021040, 9021110, 9021120, 9021210, 9021220, 9021230, 9021310, 9021320, 9021330, 9021410, 9021420, 9021430, 9021510, 9021520, 9021530, 9021610, 9021620, 9021630, 9021710, 9021720, 9021730, 9021810, 9021820, 9021830] },
+  { id: 'lifespan-generic', title: '通用寿限门', ids: [9022000, 9022066, 9022010, 9022069, 9022020, 9022073, 9022030, 9022077, 9022058, 9022081] },
+  { id: 'lifespan-discipline', title: '主修寿限门', ids: [9020003, 9020007, 9022005, 9022006, 9020006] },
+  { id: 'combat-scenes', title: '战斗场景入口', ids: [9030000, 9030200, 9030400, 9030600, 9030800] },
+];
+
+export const LIFESPAN_GATES = [
+  { id: 'generic-70', route: 'generic', age: 70, hubs: [9022066], pass: [9022001], pay: [9022068] },
+  { id: 'generic-110', route: 'generic', age: 110, hubs: [9022069], pass: [9022011], pay: [9022072] },
+  { id: 'generic-180', route: 'generic', age: 180, hubs: [9022073], pass: [9022021], pay: [9022076] },
+  { id: 'generic-250', route: 'generic', age: 250, hubs: [9022077], pass: [9022031], pay: [9022080] },
+  { id: 'generic-329', route: 'generic', age: 329, hubs: [9022081], pass: [9022041], pay: [9022083] },
+  { id: 'discipline-110', route: 'discipline', age: 110, hubs: [9020007, 9022084], pass: [9020106, 9020208, 9020306, 9020408, 9020508], pay: [9022093] },
+  { id: 'discipline-180', route: 'discipline', age: 180, hubs: [9022005], pass: [9022085], pay: [9022087] },
+  { id: 'discipline-250', route: 'discipline', age: 250, hubs: [9022006], pass: [9022088], pay: [9022090] },
+  { id: 'discipline-329', route: 'discipline', age: 329, hubs: [9020006], pass: [9020107, 9020209, 9020307, 9020409, 9020509], pay: [9022092] },
+];
+export const RETIRE_EVENT = 9020009;
+export const COMBAT_SCENES = [
+  { id: 'academy', name: '学院演武', entry: 9030000, atk: 9030003, def: 9030004, range: [9030000, 9030063] },
+  { id: 'prison', name: '罗本岛越狱', entry: 9030200, atk: 9030210, def: 9030211, range: [9030200, 9030272] },
+  { id: 'tree-first', name: '世界之树首战', entry: 9030400, atk: 9030410, def: 9030411, range: [9030400, 9030472] },
+  { id: 'firestone-raid', name: '火炼石突袭', entry: 9030600, atk: 9030610, def: 9030611, range: [9030600, 9030672] },
+  { id: 'tree-fallback', name: '世界之树突袭兜底', entry: 9030800, atk: 9030810, def: 9030811, range: [9030800, 9030872] },
+];
+export const COMBAT_ENTRY_BY_ID = new Map(COMBAT_SCENES.map((s) => [s.entry, s]));
+export const TEMP_MARKERS = [9100, 9101, 9102, 9103, 229, 228];
+
+export function simOverrides(seed, mode) {
+  const t = seed % 5;
+  const o = {};
+  if (mode === 'noschool') {
+    o[1100100] = false;
+    o[9020300] = false;
+  } else {
+    o[1100100] = true;
+    for (const id of [1100103, 1100104, 1100105, 1100106]) o[id] = t === 1; // t1 拒绝邀请（是=不当），其余接受（否=成为）
+    o[1100107] = t !== 1; // t1 去教区见习（否），其余继续职业鉴定（是）
+    o[9020300] = t === 2; // t2 接受贺迭契约转修 9903
+    o[9020400] = t === 3; // t3 力宗（是），其余否（气宗/默认）
+  }
+  o[1000903] = false; // 不跟白洛竹下第四层
+  o[1000907] = true; // 拒绝白洛竹
+  o[1000931] = seed % 2 === 1; // 按 seed%2 交替不帮/帮他
+  o[1210058] = true; o[1210060] = true; // 世界之树 202 路线：白洛竹送的→先不吸收
+  o[1210186] = seed % 4 === 0; o[1210199] = seed % 4 === 0; // seed%4==0 逃跑，否则留下
+  o[1210188] = seed % 5 !== 0; // seed%5==0 继续前进（否），否则撤退（是）
+  o[1210196] = seed % 2 === 0; o[1050041] = seed % 2 === 0;
+  o[9023200] = seed % 2 === 0; o[9011120] = seed % 2 === 0;
+  o[9011110] = seed % 3 === 0;
+  for (const id of [9020003, 9022000, 9022010, 9022020, 9022030, 9022040]) o[id] = true; // 不交棒
+  return o;
+}
+
+// ---- POWER-SYSTEM.md 声明核对 ----
+export function buildStaticClaims(world) {
+  const claims = [];
+  const add = (claim, ok, actual) => claims.push({ kind: 'static', claim, ok: !!ok, actual });
+  add('合并后事件 6,912 / 160 根', world.events.size === 6912 && world.roots.length === 160, `${world.events.size} 事件 / ${world.roots.length} 根`);
+  for (const [id, key, val] of [
+    [9022001, 'phy', 30], [9022011, 'phy', 45], [9022021, 'phy', 75], [9022031, 'phy', 100], [9022041, 'phy', 140],
+  ]) add(`通用寿限门槛 ${id} ${key}≥${val}`, gateIs(world, id, key, val), world.get(id) ? world.get(id).isForByKey(key) : 'missing');
+  for (const [id, key, val] of [
+    [9020106, 'wit', 40], [9020208, 'wit', 40], [9020306, 'mag', 26], [9020408, 'str', 18], [9020508, 'agi', 10],
+    [9022085, 'phy', 80], [9022088, 'phy', 115],
+  ]) add(`主修寿限门槛 ${id} ${key}≥${val}`, gateIs(world, id, key, val), world.get(id) ? world.get(id).isForByKey(key) : 'missing');
+  for (const id of [9020107, 9020209, 9020307, 9020409, 9020509]) add(`主修 329 终章 ${id} phy≥160`, gateIs(world, id, 'phy', 160), world.get(id) ? world.get(id).isForByKey('phy') : 'missing');
+  for (const [id, key, val] of [
+    [9022068, 'phy', -3], [9022068, 'mag', -2], [9022072, 'phy', -4], [9022072, 'mag', -3],
+    [9022076, 'phy', -5], [9022076, 'mag', -4], [9022076, 'str', -2],
+    [9022080, 'phy', -6], [9022080, 'mag', -5], [9022080, 'fam', -3],
+    [9022083, 'phy', -8], [9022083, 'mag', -6],
+  ]) add(`通用付代价 ${id} ${key}${val}`, deltaIs(world, id, key, val), world.get(id) ? world.get(id).deltaByKey(key) : 'missing');
+  for (const [label, id, key, val] of [
+    ['学院演武强攻', 9030003, 'phy', 12], ['学院演武稳守', 9030004, 'wit', 16],
+    ['罗本岛越狱强攻', 9030210, 'phy', 26], ['罗本岛越狱稳守', 9030211, 'str', 10],
+    ['世界之树首战强攻', 9030410, 'phy', 24], ['世界之树首战稳守', 9030411, 'phy', 16],
+    ['火炼石突袭强攻', 9030610, 'phy', 38], ['火炼石突袭稳守', 9030611, 'phy', 30],
+    ['突袭兜底强攻', 9030810, 'phy', 44], ['突袭兜底稳守', 9030811, 'phy', 36],
+  ]) {
+    const action = world.get(id);
+    let actual = 'missing';
+    if (action) {
+      const wins = [];
+      for (const tid of jumpIdsOf(action)) {
+        const t = world.get(tid);
+        if (!t) continue;
+        for (const k of ATTR_KEYS) if (t.isForByKey(k) > GATE_MIN) wins.push(`${k}≥${t.isForByKey(k)}`);
+      }
+      actual = wins[0] || '无门槛';
+      add(`${label} ${key}≥${val}`, wins.includes(`${key}≥${val}`), actual);
+    } else add(`${label} ${key}≥${val}`, false, actual);
+  }
+  {
+    const pool = world.get(1220005);
+    add('1220005 列出 47 个子事件', !!pool && jumpIdsOf(pool).length === 47, pool ? jumpIdsOf(pool).length : 'missing');
+    add('1220004 权重 200', world.get(1220004)?.weight === 200, world.get(1220004)?.weight);
+    const badThird = rangeIds(1220028, 1220042).filter((id) => world.get(id)?.weight !== 10 || !pool || !jumpIdsOf(pool).includes(id));
+    add('1220028–1220042 权重 10 且列入 1220005', badThird.length === 0, badThird.length ? `异常 ${badThird.join(',')}` : 'ok');
+    add('1220140 权重 40 且 jump 1220141', world.get(1220140)?.weight === 40 && world.get(1220140)?.jump === '1220141', `${world.get(1220140)?.weight}/${world.get(1220140)?.jump}`);
+    add('1220142 设 site 22 且 jump 1220143', world.get(1220142)?.issite === 22 && world.get(1220142)?.jump === '1220143', `${world.get(1220142)?.issite}/${world.get(1220142)?.jump}`);
+    add('1220170 权重 120', world.get(1220170)?.weight === 120, world.get(1220170)?.weight);
+    add('1220175 设 site 23 且 jump 1220005', world.get(1220175)?.issite === 23 && world.get(1220175)?.jump === '1220005', `${world.get(1220175)?.issite}/${world.get(1220175)?.jump}`);
+  }
+  add('1210201 jump 为 9030600,9030800,1210202,1210203', world.get(1210201)?.jump === '9030600,9030800,1210202,1210203', world.get(1210201)?.jump);
+  add('1210202/1210203 停用为 weight 0', world.get(1210202)?.weight === 0 && world.get(1210203)?.weight === 0, `${world.get(1210202)?.weight}/${world.get(1210203)?.weight}`);
+  add('1210191 jump 为 1210192,1210207', world.get(1210191)?.jump === '1210192,1210207', world.get(1210191)?.jump);
+  add('1210193 停用为 weight 0', world.get(1210193)?.weight === 0, world.get(1210193)?.weight);
+  add('1210207→1210189→1210190→1210206 且 1210190 读取 203', world.get(1210207)?.jump === '1210189' && world.get(1210189)?.jump === '1210190' && world.get(1210190)?.talentId === 203, `${world.get(1210207)?.jump}/${world.get(1210189)?.jump}/${world.get(1210190)?.talentId}`);
+  add('9023010 jump 为 9023011,9023012,9023013', world.get(9023010)?.jump === '9023011,9023012,9023013', world.get(9023010)?.jump);
+  add('9023014 授予 9968 且 9023013 读取 9968', world.get(9023014)?.isTalentId === 9968 && world.get(9023013)?.talentId === 9968, `${world.get(9023014)?.isTalentId}/${world.get(9023013)?.talentId}`);
+  {
+    const intMaxIds = [9022001, 9022011, 9022021, 9022031, 9022041, 9020106, 9020208, 9020306, 9020408, 9020508, 9022085, 9022088, 9020107, 9020209, 9020307, 9020409, 9020509, 1210192, 9030600, 9031021, 9031024, 9031027, 9031030, 9031033, 9031036, 9031039];
+    const bad = intMaxIds.filter((id) => world.get(id)?.weight !== INT_MAX);
+    add('优先分支权重均为 2147483647', bad.length === 0, bad.length ? `非 INT_MAX: ${bad.join(',')}` : 'ok');
+  }
+  add('9020301 jump 含 9020316', jumpIdsOf(world.get(9020301) || {}).includes(9020316), world.get(9020301)?.jump);
+  add('9020316 无条件回 9020302', world.get(9020316)?.talentId === 0 && world.get(9020316)?.jump === '9020302', `${world.get(9020316)?.talentId}/${world.get(9020316)?.jump}`);
+  add('328 岁门 9020006/9022058 branchyears=328-328', world.get(9020006)?.branchyears === '328-328' && world.get(9022058)?.branchyears === '328-328', `${world.get(9020006)?.branchyears}/${world.get(9022058)?.branchyears}`);
+  add('202 由 1210062 授予、1210192/9030600 读取', world.get(1210062)?.isTalentId === 202 && world.get(1210192)?.talentId === 202 && world.get(9030600)?.talentId === 202, `${world.get(1210062)?.isTalentId}/${world.get(1210192)?.talentId}/${world.get(9030600)?.talentId}`);
+  add('1210206 清除 229', world.get(1210206)?.deltalent === 229, world.get(1210206)?.deltalent);
+  for (const [id, key, val] of [[9020004, 'phy', 1], [9020005, 'mag', 1], [9022050, 'phy', 1], [9022051, 'wit', 1]]) {
+    add(`年度填充 ${id} ${key}+1`, deltaIs(world, id, key, val), world.get(id) ? world.get(id).deltaByKey(key) : 'missing');
+  }
+  return claims;
+}
+
+export function withinTolerance(claimed, actual, kind) {
+  if (typeof actual !== 'number' || !Number.isFinite(actual)) return false;
+  if (kind === 'rate') return Math.abs(actual - claimed) <= 3;
+  return Math.abs(actual - claimed) <= Math.max(3, Math.abs(claimed) * 0.15);
+}
+export function buildMeasuredClaims(world, natural, noSchool) {
+  const claims = [];
+  const add = (claim, claimed, actual, kind = 'count', ok = withinTolerance(claimed, actual, kind)) => claims.push({ kind: 'measured', claim, claimed, actual, ok });
+  const vl = natural._visitedLives;
+  const ex = natural._extras;
+  add('自然 1000 种子抵达 1210180 人数', 905, vl.get(1210180) || 0);
+  add('1210181 分组 1210182 诱敌组', 721, ex.visits1210182);
+  add('1210181 分组 1210183 攻坚组', 130, ex.visits1210183);
+  add('1210181 分组 1210184 奇袭队', 54, ex.visits1210184);
+  add('自然 1000 种子活到 330 岁人数', 838, natural.reached330);
+  add('15–16 岁止步人数', 71, natural.earlyTeen);
+  add('最终持有 9902 人数', 129, ex.d9902);
+  add('见过 1100107 人数', 213, ex.visited1100107);
+  add('1220142 到达人生数', 131, vl.get(1220142) || 0);
+  add('1220175 到达人生数', 70, vl.get(1220175) || 0);
+  add('9030000 学院演武触发人数', 437, vl.get(9030000) || 0);
+  const acad = summarizeExtras(natural, MAGIC_SIM_POLICY, world).combat.academy;
+  if (acad.entered > 0) {
+    add('学院演武强攻 phy≥12 通过率 %', 52.4, acad.atkPct, 'rate');
+    add('学院演武稳守 wit≥16 通过率 %', 57.7, acad.defPct, 'rate');
+    add('学院演武选能赢姿态胜率 %', 84.0, acad.winPct, 'rate');
+  }
+  add('抵达 1210180 者持 202 比例 %', 100, ex.r180 ? round1((ex.r180With202 / ex.r180) * 100) : 0, 'rate');
+  add('进入 1000928 枢纽者到达 1000991/1000997 比例 %', 100, ex.hub1000928 ? round1((ex.hub1000928Ok / ex.hub1000928) * 100) : 0, 'rate');
+  if (noSchool) {
+    add('无主修 500 种子走完 330 岁人数', 479, noSchool.reached330);
+    add('无主修 1220142 到达人生数', 54, noSchool._visitedLives.get(1220142) || 0);
+    add('无主修 1220175 到达人生数', 32, noSchool._visitedLives.get(1220175) || 0);
+  }
+  return claims;
+}
+
+export function lifespanThresholdCheck(world) {
+  const thresholdOrderIssues = [];
+  const genericThresholds = [[9022001, 70], [9022011, 110], [9022021, 180], [9022031, 250], [9022041, 329]];
+  let prevGeneric = null;
+  for (const [id, age] of genericThresholds) {
+    const v = world.get(id)?.isForByKey('phy');
+    if (v === undefined || v <= GATE_MIN) thresholdOrderIssues.push(`${id} 缺少 phy 门槛`);
+    else if (prevGeneric !== null && v <= prevGeneric) thresholdOrderIssues.push(`${age} 岁通用门槛 ${v} 未高于上一关 ${prevGeneric}`);
+    if (v > GATE_MIN) prevGeneric = v;
+  }
+  const discThresholds = [[9022085, 180], [9022088, 250]];
+  let prevDisc = null;
+  for (const [id, age] of discThresholds) {
+    const v = world.get(id)?.isForByKey('phy');
+    if (v === undefined || v <= -100000) thresholdOrderIssues.push(`${id} 缺少 phy 门槛`);
+    else if (prevDisc !== null && !(v > prevDisc)) thresholdOrderIssues.push(`${age} 岁主修门槛 ${v} 未高于上一关 ${prevDisc}`);
+    if (v > -100000) prevDisc = v;
+  }
+  const discFinale = [9020107, 9020209, 9020307, 9020409, 9020509].map((id) => world.get(id)?.isForByKey('phy'));
+  if (discFinale.some((v) => !(v > (world.get(9022088)?.isForByKey('phy') ?? 0)))) thresholdOrderIssues.push('主修 329 终章门槛未高于 250 岁门槛');
+  return {
+    issues: thresholdOrderIssues,
+    ids: [9022001, 9022011, 9022021, 9022031, 9022041, 9022085, 9022088],
+    generic: genericThresholds.map(([id, age]) => ({ id, age, phy: world.get(id)?.isForByKey('phy') ?? null })),
+    discipline: discThresholds.map(([id, age]) => ({ id, age, phy: world.get(id)?.isForByKey('phy') ?? null })),
+  };
+}
+
+export const MAGIC_SIM_POLICY = {
+  rootId: 1000001,
+  overrides: simOverrides,
+  tempMarkers: TEMP_MARKERS,
+  retireEvent: RETIRE_EVENT,
+  lifespanGates: LIFESPAN_GATES,
+  combatScenes: COMBAT_SCENES,
+  residueCheck(session, left) {
+    if (session.hasTalent(9955) && session.hasTalent(9956)) left.push('9955+9956');
+  },
+  collectLife({ session, seen, extras }) {
+    if (session.hasTalent(9902)) extras.d9902 = (extras.d9902 || 0) + 1;
+    if (seen.has(1100107)) extras.visited1100107 = (extras.visited1100107 || 0) + 1;
+    if (seen.has(1210180)) {
+      extras.visits1210180 = (extras.visits1210180 || 0) + 1;
+      extras.r180 = (extras.r180 || 0) + 1;
+      if (session.hasTalent(202)) extras.r180With202 = (extras.r180With202 || 0) + 1;
+    }
+    if (seen.has(1210182)) extras.visits1210182 = (extras.visits1210182 || 0) + 1;
+    if (seen.has(1210183)) extras.visits1210183 = (extras.visits1210183 || 0) + 1;
+    if (seen.has(1210184)) extras.visits1210184 = (extras.visits1210184 || 0) + 1;
+    if (seen.has(1000928)) {
+      extras.hub1000928 = (extras.hub1000928 || 0) + 1;
+      if (seen.has(1000991) && seen.has(1000997)) extras.hub1000928Ok = (extras.hub1000928Ok || 0) + 1;
+    }
+  },
+  summarizeExtra(ex, out) {
+    out.d9902 = ex.d9902 || 0;
+    out.visited1100107 = ex.visited1100107 || 0;
+    out.r180 = ex.r180 || 0;
+    out.r180With202 = ex.r180With202 || 0;
+    out.hub1000928 = ex.hub1000928 || 0;
+    out.hub1000928Ok = ex.hub1000928Ok || 0;
+    out.groups1210181 = { '1210182': ex.visits1210182 || 0, '1210183': ex.visits1210183 || 0, '1210184': ex.visits1210184 || 0 };
+  },
+  progressionKeys: ['d9902', 'visited1100107', 'r180', 'r180With202', 'hub1000928', 'hub1000928Ok', 'groups1210181'],
+};
+
+export const magicProfile = {
+  id: 'magic',
+  title: '魔幻世界',
+  displayName: '魔幻世界',
+  reportTitle: '魔幻世界辅助审查报告',
+  legacyTool: 'audit_magic_world',
+  legacyVersion: 3,
+  rootId: 1000001,
+  docsDir: 'docs/magic-regions',
+  recordOnlyMarkers: RECORD_ONLY_MARKERS,
+  addPidAncestorExempt: ADD_PID_ANCESTOR_EXEMPT,
+  keyRoutes: KEY_ROUTES,
+  retiredTerms: RETIRED_TERMS,
+  hardTypos: HARD_TYPOS,
+  demonFrameRe: DEMON_FRAME_RE,
+  demonActiveRe: DEMON_ACTIVE_RE,
+  attrTextAliases: ATTR_TEXT,
+  intentionalOptionCases: INTENTIONAL_OPTION_CASES,
+  optionLabelRules: [
+    { test: (label, tid) => label.includes('换一个') && tid !== 1071002, message: (tid) => `「换一个」未指向 1071002（其他任务），实际 ${tid}` },
+  ],
+  textHeuristics: { demon: true, typoDouble: true },
+  balance: {
+    lifespanThresholds: lifespanThresholdCheck,
+    staticClaims: buildStaticClaims,
+    measuredClaims: buildMeasuredClaims,
+    claimFiles: ['docs/magic-regions/POWER-SYSTEM.md'],
+    measuredSkippedReason: (seeds) => seeds >= 500 ? null : `需要 --full 或 --seeds>=500（当前 ${seeds}）`,
+    progressionSummary: (simExtras, noSchoolSummary) => ({
+      d9902: simExtras.d9902, visited1100107: simExtras.visited1100107,
+      r180: simExtras.r180, r180With202: simExtras.r180With202,
+      hub1000928: simExtras.hub1000928, hub1000928Ok: simExtras.hub1000928Ok,
+      groups1210181: simExtras.groups1210181,
+      noSchool: noSchoolSummary,
+    }),
+  },
+  sim: MAGIC_SIM_POLICY,
+  // Optional markdown report sections rendered when present in stats.
+  markdown: { routes: true, lifespan: true, claims: true },
+};
+
+export default magicProfile;

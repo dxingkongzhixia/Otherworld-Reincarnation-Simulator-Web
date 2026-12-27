@@ -1,10 +1,12 @@
-//! Exact port of the magic-world subset of `web/core/engine/engine-core.js`:
+//! Exact port of the generic base subset of `web/core/engine/engine-core.js`:
 //! `Rec`, `World`, `Session` (start/enter/choose/proceed/year_change/apply/pickFatherEvent/
 //! pickJumpTarget/pickWeighted/baseCanUse) with the default `base` mechanics.
 //!
-//! The magic payload (`web/data/magic.js`) has no `mechanics`/`attributes`/`resources` and
-//! every row is 45 columns, so this port intentionally rejects payloads that use E1/E2
-//! extensions instead of silently diverging from the JS engine.
+//! Supported payload shape: any built-in world payload with the default 8 attributes or E2
+//! `attributes` / `resources` definitions, event `effects` / `resourceEffects` / `gates` /
+//! `resourceGates` maps in extra columns 45..48, and 45-column rows for legacy worlds.
+//! E1 `mechanics` (hooks/custom attrs) and E3 `mechanics.script` are NOT implemented: payloads /
+//! manifests that declare them are rejected loudly instead of silently diverging from the JS engine.
 
 use crate::json::{format_js_number, js_parse_int, js_to_number, Json};
 use crate::rng::{Rng, UnityRandom};
@@ -36,6 +38,40 @@ const F_ATTR_BASE: usize = 17;
 const F_LESS_BASE: usize = 25;
 const F_IS_BASE: usize = 33;
 const F_NUMBER: usize = 41;
+// ADR-0113 E2 optional extension columns (only present when the event declares them).
+const F_EFFECTS: usize = 45;
+const F_RESOURCE_EFFECTS: usize = 46;
+const F_GATES: usize = 47;
+const F_RESOURCE_GATES: usize = 48;
+
+pub fn attr_legacy_index(key: &str) -> Option<usize> {
+    ATTR_KEYS.iter().position(|&k| k == key)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyDef {
+    pub key: String,
+    pub initial: i64,
+    pub min: Option<i64>,
+    pub max: Option<i64>,
+}
+
+impl KeyDef {
+    pub fn clamp(&self, value: i64) -> i64 {
+        let mut n = value;
+        if let Some(min) = self.min {
+            if n < min {
+                n = min;
+            }
+        }
+        if let Some(max) = self.max {
+            if n > max {
+                n = max;
+            }
+        }
+        n
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Variant {
@@ -80,6 +116,53 @@ pub fn parse_branch_range(s: &str) -> Option<(i64, i64)> {
     Some((a, b))
 }
 
+/// `parseJsonMapCell` in engine-core.js: object cell or JSON object string; anything else -> empty.
+fn parse_map_cell(cell: &Json) -> Option<Json> {
+    match cell {
+        Json::Obj(_) => Some(cell.clone()),
+        Json::Str(s) => {
+            let t = s.trim();
+            if t.is_empty() {
+                return None;
+            }
+            match crate::json::parse(t) {
+                Ok(v @ Json::Obj(_)) => Some(v),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+fn parse_int_map(cell: &Json) -> HashMap<String, i64> {
+    let mut out = HashMap::new();
+    if let Some(Json::Obj(entries)) = parse_map_cell(cell) {
+        for (k, v) in entries {
+            out.insert(k, v.to_int(0));
+        }
+    }
+    out
+}
+
+fn parse_gate_map(cell: &Json) -> HashMap<String, (Option<i64>, Option<i64>)> {
+    let mut out = HashMap::new();
+    if let Some(Json::Obj(entries)) = parse_map_cell(cell) {
+        for (k, gate) in entries {
+            if let Json::Obj(fields) = gate {
+                let bound = |which: &str| -> Option<i64> {
+                    let raw = fields.iter().find(|(name, _)| name == which).map(|(_, v)| v)?;
+                    if raw.is_blank() {
+                        return None;
+                    }
+                    raw.to_int_opt(0)
+                };
+                out.insert(k, (bound("min"), bound("max")));
+            }
+        }
+    }
+    out
+}
+
 #[derive(Debug, Clone)]
 pub struct Rec {
     pub id: i64,
@@ -108,6 +191,10 @@ pub struct Rec {
     pub delta: [i64; 8],
     pub is_for: [i64; 8],
     pub less_for: [i64; 8],
+    pub effects: HashMap<String, i64>,
+    pub resource_effects: HashMap<String, i64>,
+    pub gates: HashMap<String, (Option<i64>, Option<i64>)>,
+    pub resource_gates: HashMap<String, (Option<i64>, Option<i64>)>,
 }
 
 impl Rec {
@@ -166,6 +253,10 @@ impl Rec {
             delta,
             is_for,
             less_for,
+            effects: parse_int_map(cell(F_EFFECTS)),
+            resource_effects: parse_int_map(cell(F_RESOURCE_EFFECTS)),
+            gates: parse_gate_map(cell(F_GATES)),
+            resource_gates: parse_gate_map(cell(F_RESOURCE_GATES)),
         }
     }
 
@@ -198,21 +289,105 @@ pub struct World {
     pub index: HashMap<i64, usize>,
     pub pools: HashMap<String, Vec<usize>>,
     pub roots: Vec<i64>,
+    pub attr_defs: Vec<KeyDef>,
+    pub resource_defs: Vec<KeyDef>,
+    pub attr_keys: Vec<String>,
+    pub resource_keys: Vec<String>,
+    pub attr_pos: HashMap<String, usize>,
+    pub resource_pos: HashMap<String, usize>,
+}
+
+fn parse_key_defs(raw: &Json, where_name: &str) -> Result<Vec<KeyDef>, String> {
+    let items = raw.as_arr().ok_or_else(|| format!("{} must be an array", where_name))?;
+    if items.is_empty() {
+        return Err(format!("{} must be a non-empty array", where_name));
+    }
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut out = Vec::with_capacity(items.len());
+    for (i, item) in items.iter().enumerate() {
+        if item.as_obj().is_none() {
+            return Err(format!("{}[{}] must be an object", where_name, i));
+        }
+        let key = item
+            .get("key")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string())
+            .ok_or_else(|| format!("{}[{}]: key is required", where_name, i))?;
+        if key.is_empty() || key.len() > 32 {
+            return Err(format!("{}[{}]: invalid key \"{}\"", where_name, i, key));
+        }
+        if !seen.insert(key.clone()) {
+            return Err(format!("{}: duplicate key \"{}\"", where_name, key));
+        }
+        let initial = item.get("initial").map(|v| v.to_int(0)).unwrap_or(0);
+        let bound = |name: &str| -> Option<i64> {
+            let raw = item.get(name)?;
+            if raw.is_null() || raw.is_blank() {
+                return None;
+            }
+            raw.to_int_opt(0)
+        };
+        let min = bound("min");
+        let max = bound("max");
+        if let (Some(a), Some(b)) = (min, max) {
+            if a > b {
+                return Err(format!("{}: min must be <= max", where_name));
+            }
+        }
+        out.push(KeyDef { key, initial, min, max });
+    }
+    Ok(out)
 }
 
 impl World {
     pub fn from_payload(payload: &Json) -> Result<World, String> {
-        for key in ["mechanics", "attributes", "resources"] {
-            match payload.get(key) {
-                None | Some(Json::Null) => {}
-                Some(_) => {
+        // E1 mechanics: only absent/null/`base` (without hooks/attrs/custom config) is supported.
+        match payload.get("mechanics") {
+            None | Some(Json::Null) => {}
+            Some(Json::Str(id)) if id == "base" => {}
+            Some(Json::Obj(entries)) => {
+                let id = payload.get("mechanics").and_then(|m| m.get("id")).and_then(|v| v.as_str()).unwrap_or("");
+                let forbidden = ["hooks", "attrs", "script", "config", "version"];
+                let has_forbidden = entries.iter().any(|(k, v)| forbidden.contains(&k.as_str()) && !v.is_null());
+                if id != "base" || has_forbidden {
                     return Err(format!(
-                        "payload.{} is set: audit-sim-rs only implements the magic base world (8 attrs, no resources/mechanics)",
-                        key
-                    ))
+                        "payload.mechanics is set (id='{}'): audit-sim-rs only implements the default base mechanics (no E1 hooks/custom attrs/E3 scripts)",
+                        id
+                    ));
                 }
             }
+            Some(_) => {
+                return Err("payload.mechanics is set: audit-sim-rs only implements the default base mechanics (no E1 hooks/custom attrs/E3 scripts)".to_string())
+            }
         }
+
+        let attr_defs = match payload.get("attributes") {
+            None | Some(Json::Null) => ATTR_KEYS
+                .iter()
+                .map(|k| KeyDef { key: k.to_string(), initial: 0, min: None, max: None })
+                .collect::<Vec<_>>(),
+            Some(raw) => parse_key_defs(raw, "attributes")?,
+        };
+        let resource_defs = match payload.get("resources") {
+            None | Some(Json::Null) => Vec::new(),
+            Some(raw) => parse_key_defs(raw, "resources")?,
+        };
+        let attr_keys: Vec<String> = attr_defs.iter().map(|d| d.key.clone()).collect();
+        let resource_keys: Vec<String> = resource_defs.iter().map(|d| d.key.clone()).collect();
+        for rk in &resource_keys {
+            if attr_keys.contains(rk) {
+                return Err(format!("resource key \"{}\" collides with an attribute key", rk));
+            }
+        }
+        let mut attr_pos = HashMap::new();
+        for (i, k) in attr_keys.iter().enumerate() {
+            attr_pos.insert(k.clone(), i);
+        }
+        let mut resource_pos = HashMap::new();
+        for (i, k) in resource_keys.iter().enumerate() {
+            resource_pos.insert(k.clone(), i);
+        }
+
         let events_obj = payload
             .get("events")
             .and_then(|e| e.as_obj())
@@ -225,15 +400,8 @@ impl World {
             let row = value
                 .as_arr()
                 .ok_or_else(|| format!("event {} row is not an array", key))?;
-            if row.len() > 45 {
-                for extra in &row[45..] {
-                    if !extra.is_blank() {
-                        return Err(format!(
-                            "event {} uses E2 extension columns (effects/resourceEffects/gates/resourceGates) not implemented by audit-sim-rs",
-                            key
-                        ));
-                    }
-                }
+            if row.len() < 45 {
+                return Err(format!("event {} row has {} columns (<45)", key, row.len()));
             }
             rows.push((id, key.clone(), row));
         }
@@ -252,7 +420,7 @@ impl World {
             index.insert(*id, pos);
             events.push(rec);
         }
-        Ok(World { events, index, pools, roots })
+        Ok(World { events, index, pools, roots, attr_defs, resource_defs, attr_keys, resource_keys, attr_pos, resource_pos })
     }
 
     pub fn get(&self, id: i64) -> Option<usize> {
@@ -294,7 +462,8 @@ pub struct Session<'a> {
     pub seed: i32,
     pub rng: Rng,
     pub year: i64,
-    pub attrs: [i64; 8],
+    pub attrs: Vec<i64>,
+    pub resources: Vec<i64>,
     pub talent_ids: HashSet<i64>,
     pub profession: i64,
     pub site: i64,
@@ -315,12 +484,15 @@ impl<'a> Session<'a> {
             Variant::MinRoll => Rng::ConstMin,
             _ => Rng::Unity(UnityRandom::new(seed)),
         };
+        let attrs = world.attr_defs.iter().map(|d| d.clamp(d.initial)).collect();
+        let resources = world.resource_defs.iter().map(|d| d.clamp(d.initial)).collect();
         Session {
             world,
             seed,
             rng,
             year: 0,
-            attrs: [0; 8],
+            attrs,
+            resources,
             talent_ids: HashSet::new(),
             profession: 0,
             site: 0,
@@ -351,15 +523,49 @@ impl<'a> Session<'a> {
         self.talent_ids.remove(&id);
     }
 
-    /// `baseCanUse`: eight attr lower/upper gates + talent_id / isprofession / site.
+    /// `baseCanUse`: declared attrs (legacy is/less for the 8 standard keys + E2 gates) +
+    /// E2 resource gates + talent_id / isprofession / site.
     pub fn base_can_use(&self, rec: &Rec) -> bool {
-        for i in 0..8 {
+        for (i, def) in self.world.attr_defs.iter().enumerate() {
             let v = self.attrs[i];
-            if v < rec.is_for[i] {
-                return false;
+            if let Some(idx) = attr_legacy_index(&def.key) {
+                if v < rec.is_for[idx] {
+                    return false;
+                }
+                if v >= rec.less_for[idx] {
+                    return false;
+                }
             }
-            if v >= rec.less_for[i] {
-                return false;
+            if !rec.gates.is_empty() {
+                if let Some((min, max)) = rec.gates.get(&def.key) {
+                    if let Some(m) = min {
+                        if v < *m {
+                            return false;
+                        }
+                    }
+                    if let Some(m) = max {
+                        if v >= *m {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+        if !rec.resource_gates.is_empty() {
+            for (i, def) in self.world.resource_defs.iter().enumerate() {
+                if let Some((min, max)) = rec.resource_gates.get(&def.key) {
+                    let v = self.resources[i];
+                    if let Some(m) = min {
+                        if v < *m {
+                            return false;
+                        }
+                    }
+                    if let Some(m) = max {
+                        if v >= *m {
+                            return false;
+                        }
+                    }
+                }
             }
         }
         if rec.talent_id >= 1 && !self.has_talent(rec.talent_id) {
@@ -460,36 +666,39 @@ impl<'a> Session<'a> {
         }
     }
 
-    /// `game_state.apply` + `apply_effects` (default base mechanics).
+    /// `game_state.apply` + `apply_effects` (default base mechanics, incl. E2 effects/resources).
     pub fn apply_event(&mut self, cur: &Cur) {
         let w = self.world;
         let rec = cur_rec(w, cur);
-        let delta = rec.delta;
-        let is_talent_id = rec.is_talent_id;
-        let deltalent = rec.deltalent;
-        let profession = rec.profession;
-        let issite = rec.issite;
-        let ismain = rec.ismain;
-        let id = rec.id;
-        for i in 0..8 {
-            if delta[i] != 0 {
-                self.attrs[i] += delta[i];
+        for (i, def) in w.attr_defs.iter().enumerate() {
+            let mut delta = rec.effects.get(&def.key).copied().unwrap_or(0);
+            if let Some(idx) = attr_legacy_index(&def.key) {
+                delta += rec.delta[idx];
+            }
+            if delta != 0 {
+                self.attrs[i] = def.clamp(self.attrs[i] + delta);
             }
         }
-        if is_talent_id >= 1 {
-            self.add_talent_id(is_talent_id);
+        for (i, def) in w.resource_defs.iter().enumerate() {
+            let delta = rec.resource_effects.get(&def.key).copied().unwrap_or(0);
+            if delta != 0 {
+                self.resources[i] = def.clamp(self.resources[i] + delta);
+            }
         }
-        if deltalent >= 1 {
-            self.remove_talent_id(deltalent);
+        if rec.is_talent_id >= 1 {
+            self.add_talent_id(rec.is_talent_id);
         }
-        if profession >= 1 {
-            self.profession = profession;
+        if rec.deltalent >= 1 {
+            self.remove_talent_id(rec.deltalent);
         }
-        if issite >= 1 {
-            self.site = issite;
+        if rec.profession >= 1 {
+            self.profession = rec.profession;
         }
-        if ismain == 1 {
-            self.consumed.insert(id);
+        if rec.issite >= 1 {
+            self.site = rec.issite;
+        }
+        if rec.ismain == 1 {
+            self.consumed.insert(rec.id);
         }
     }
 
@@ -684,6 +893,10 @@ pub fn make_error_event(source: &Rec, target: &str) -> Rec {
         delta: [0; 8],
         is_for: [GATE_MIN; 8],
         less_for: [100000; 8],
+        effects: HashMap::new(),
+        resource_effects: HashMap::new(),
+        gates: HashMap::new(),
+        resource_gates: HashMap::new(),
     }
 }
 
@@ -736,5 +949,67 @@ mod tests {
         assert_eq!(sim_option_id("无编号"), None);
         assert_eq!(sim_option_id("接受-0"), None);
         assert_eq!(sim_option_id("接受-abc"), None);
+    }
+
+    #[test]
+    fn rejects_e1_mechanics_but_accepts_base() {
+        let base = crate::json::parse(r#"{"events":{},"mechanics":"base"}"#).unwrap();
+        assert!(World::from_payload(&base).is_ok());
+        let inline = crate::json::parse(r#"{"events":{},"mechanics":{"id":"base","hooks":{"canUse":1}}}"#).unwrap();
+        assert!(World::from_payload(&inline).is_err());
+        let custom = crate::json::parse(r#"{"events":{},"mechanics":{"id":"demo_rules"}}"#).unwrap();
+        assert!(World::from_payload(&custom).is_err());
+    }
+
+    fn blank_row() -> Vec<Json> {
+        vec![Json::Str(String::new()); 45]
+    }
+
+    #[test]
+    fn e2_attributes_resources_and_extra_columns() {
+        let mut root_row = blank_row();
+        root_row[0] = Json::Str("1".to_string());
+        root_row[1] = Json::Str("root".to_string());
+        root_row[2] = Json::Str("1".to_string());
+        let mut row2 = blank_row();
+        row2[0] = Json::Str("1".to_string());
+        row2[1] = Json::Str("gain".to_string());
+        row2[2] = Json::Str("1".to_string());
+        row2[3] = Json::Str("1".to_string());
+        row2[7] = Json::Str("2".to_string());
+        // E2 extension columns 45..48.
+        row2.push(Json::Str("{\"qi\":4}".to_string()));
+        row2.push(Json::Str("{\"stone\":3}".to_string()));
+        row2.push(Json::Str("{\"qi\":{\"min\":3}}".to_string()));
+        row2.push(Json::Str("{\"stone\":{\"min\":2}}".to_string()));
+        let payload = crate::json::parse(r#"{"attributes":[{"key":"str","initial":1},{"key":"qi","initial":2,"min":0,"max":5}],"resources":[{"key":"stone","initial":1,"min":0}]}"#).unwrap();
+        let events = Json::Obj(vec![
+            ("1".to_string(), Json::Arr(root_row)),
+            ("2".to_string(), Json::Arr(row2)),
+        ]);
+        let payload = match payload {
+            Json::Obj(mut entries) => {
+                entries.push(("events".to_string(), events));
+                Json::Obj(entries)
+            }
+            _ => unreachable!(),
+        };
+        let world = World::from_payload(&payload).unwrap();
+        assert_eq!(world.attr_keys, vec!["str".to_string(), "qi".to_string()]);
+        assert_eq!(world.resource_keys, vec!["stone".to_string()]);
+        let ev2 = &world.events[world.get(2).unwrap()];
+        assert_eq!(ev2.effects.get("qi"), Some(&4));
+        assert_eq!(ev2.resource_effects.get("stone"), Some(&3));
+        assert_eq!(ev2.gates.get("qi"), Some(&(Some(3), None)));
+        assert_eq!(ev2.resource_gates.get("stone"), Some(&(Some(2), None)));
+        let mut s = Session::new(&world, 1, Variant::Natural);
+        assert_eq!(s.attrs, vec![1, 2]);
+        assert_eq!(s.resources, vec![1]);
+        // Gate: qi>=3 fails at 2; after applying event 2, qi=5 (clamped max 5) and stone=3.
+        assert!(!s.base_can_use(ev2));
+        s.apply_event(&Cur::World(world.get(2).unwrap()));
+        assert_eq!(s.attrs, vec![1, 5]);
+        assert_eq!(s.resources, vec![4]);
+        assert!(s.base_can_use(ev2));
     }
 }

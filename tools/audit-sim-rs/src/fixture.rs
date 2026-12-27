@@ -1,7 +1,7 @@
 //! Fixed-seed fixture loading/comparison shared by the CLI (`--fixtures`) and `cargo test`.
 //!
-//! Fixture files live in `tools/audit-sim-rs/fixtures/*.json` and are generated/refreshed from the
-//! Node engine by `node tools/test_audit_sim_rs.mjs --update-fixtures`.
+//! Fixture files live in `tools/audit-sim-rs/fixtures/<world>/*.json` and are generated/refreshed
+//! from the Node engine by `node tools/test_audit_sim_rs.mjs --update-fixtures`.
 
 use crate::engine::{Variant, World};
 use crate::json::{arr, json_eq, num, obj, s, Json};
@@ -15,6 +15,8 @@ pub const FIXTURE_VERSION: i64 = 1;
 pub struct Fixture {
     pub name: String,
     pub description: String,
+    /// Target world id (`magic`, `xiuxian`, ...); optional in old fixtures, defaults to "magic".
+    pub world: String,
     pub mode: Mode,
     pub variant: Variant,
     pub seed_base: u64,
@@ -39,6 +41,7 @@ pub fn parse_fixture(text: &str) -> Result<Fixture, String> {
         return Err("fixture.name is required".to_string());
     }
     let description = root.get("description").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let world = root.get("world").and_then(|v| v.as_str()).unwrap_or("magic").to_string();
     let mode = root
         .get("mode")
         .and_then(|v| v.as_str())
@@ -67,6 +70,7 @@ pub fn parse_fixture(text: &str) -> Result<Fixture, String> {
     Ok(Fixture {
         name,
         description,
+        world,
         mode,
         variant,
         seed_base: seed_base as u64,
@@ -76,6 +80,8 @@ pub fn parse_fixture(text: &str) -> Result<Fixture, String> {
     })
 }
 
+/// Collect `*.json` fixtures: a single file, `*.json` directly in a directory, plus one level of
+/// immediate subdirectories (`fixtures/<world>/*.json`), sorted deterministically.
 pub fn fixture_files(path: &Path) -> Result<Vec<PathBuf>, String> {
     if path.is_file() {
         return Ok(vec![path.to_path_buf()]);
@@ -83,11 +89,21 @@ pub fn fixture_files(path: &Path) -> Result<Vec<PathBuf>, String> {
     if !path.is_dir() {
         return Err(format!("fixtures path does not exist: {}", path.display()));
     }
-    let mut files: Vec<PathBuf> = fs::read_dir(path)
-        .map_err(|e| format!("cannot read fixtures dir {}: {}", path.display(), e))?
-        .filter_map(|entry| entry.ok().map(|e| e.path()))
-        .filter(|p| p.is_file() && p.extension().and_then(|x| x.to_str()) == Some("json"))
-        .collect();
+    let mut files: Vec<PathBuf> = Vec::new();
+    let entries = fs::read_dir(path).map_err(|e| format!("cannot read fixtures dir {}: {}", path.display(), e))?;
+    for entry in entries.filter_map(|entry| entry.ok().map(|e| e.path())) {
+        if entry.is_file() && entry.extension().and_then(|x| x.to_str()) == Some("json") {
+            files.push(entry);
+        } else if entry.is_dir() {
+            if let Ok(sub) = fs::read_dir(&entry) {
+                for child in sub.filter_map(|e| e.ok().map(|e| e.path())) {
+                    if child.is_file() && child.extension().and_then(|x| x.to_str()) == Some("json") {
+                        files.push(child);
+                    }
+                }
+            }
+        }
+    }
     files.sort();
     if files.is_empty() {
         return Err(format!("no *.json fixtures found in {}", path.display()));
@@ -145,8 +161,8 @@ fn compare_into(prefix: &str, expected: &Json, actual: &Json, mismatches: &mut V
     }
 }
 
-/// Run one fixture and compare against its embedded `expected` block (if any).
-pub fn run_fixture(world: &World, fixture: &Fixture) -> Json {
+/// Run one fixture against `world` and compare against its embedded `expected` block (if any).
+pub fn run_fixture(world: &World, fixture: &Fixture, world_id: &str, root_id: i64) -> Json {
     let opts = SimOptions {
         seeds: fixture.seeds,
         seed_base: fixture.seed_base,
@@ -154,9 +170,11 @@ pub fn run_fixture(world: &World, fixture: &Fixture) -> Json {
         variant: fixture.variant,
         collect: fixture.collect,
         lives: true,
+        world_id: world_id.to_string(),
+        root_id,
     };
     let result = simulate(world, &opts);
-    let actual = result.to_json();
+    let actual = result.to_json(world);
     let mut mismatches: Vec<String> = Vec::new();
     let expected_checked = fixture.expected.is_some();
     if let Some(expected) = &fixture.expected {
@@ -182,6 +200,7 @@ pub fn run_fixture(world: &World, fixture: &Fixture) -> Json {
     let mut entries: Vec<(&str, Json)> = vec![
         ("name", s(&fixture.name)),
         ("description", s(&fixture.description)),
+        ("world", s(&fixture.world)),
         ("mode", s(fixture.mode.as_str())),
         ("variant", s(fixture.variant.as_str())),
         ("seedBase", num(fixture.seed_base as i64)),

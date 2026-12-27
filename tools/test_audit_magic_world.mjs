@@ -137,7 +137,9 @@ function makeFixtureRepo() {
     fs.copyFileSync(src, dst);
   };
   for (const rel of [
-    'tools/audit_magic_world.mjs',
+    'tools/audit_magic_world.mjs', 'tools/audit_world.mjs',
+    'tools/audit-lib/constants.mjs', 'tools/audit-lib/sim.mjs', 'tools/audit-lib/world.mjs',
+    'tools/audit-profiles/magic.mjs', 'tools/audit-profiles/xiuxian.mjs',
     'web/data/magic.js', 'web/core/engine/engine-core.js',
     'content/worlds/magic.json',
   ]) copy(rel);
