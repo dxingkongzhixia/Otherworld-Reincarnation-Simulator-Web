@@ -4,7 +4,7 @@
 > Regenerate after source changes; the fast gate verifies freshness with `--check`. See ADRs for design rationale.
 
 - Page scripts: 65.
-- Gate steps: 67 (fast 42, full-only 25).
+- Gate steps: 68 (fast 43, full-only 25).
 
 ## Page script loading order
 
@@ -112,6 +112,7 @@
 | `knowledge-map` | ops | fast | `node tools/build_knowledge.mjs --check` |
 | `contracts` | contract | fast | `node tools/contract-check.mjs --all` |
 | `simulate` | logic | fast | `node tools/simulate.mjs 60` |
+| `magic-audit` | logic | fast | `node tools/audit_magic_world.mjs --json` |
 | `core-equivalence` | logic | fast | `node tools/test_core_equivalence.mjs` |
 | `engine-mechanics` | logic | fast | `node tools/test_engine_mechanics.mjs` |
 | `engine-attributes` | logic | fast | `node tools/test_engine_attributes.mjs` |
