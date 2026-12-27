@@ -719,6 +719,34 @@ try {
   }
 
   {
+    console.log('\n--- mobile advice 393×700 ---');
+    const ap = await browser.newPage();
+    await ap.setViewport({ width: 393, height: 700, deviceScaleFactor: 1 });
+    await ap.goto(PAGE_URL.replace('intro=0&fast=1', 'intro=1&fast=1'), { waitUntil: 'load' });
+    await ap.waitForSelector('#screen-advice.active', { timeout: 20000 });
+    await sleep(180);
+    const adv = await ap.evaluate(() => {
+      const el = document.getElementById('advice-art');
+      const b = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      const fs = document.getElementById('isekai-fullscreen-toggle');
+      return {
+        vw: innerWidth, vh: innerHeight,
+        left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height,
+        fit: cs.objectFit, intro: document.getElementById('app').classList.contains('intro-mode'),
+        fsDisplay: fs ? getComputedStyle(fs).display : 'missing',
+      };
+    });
+    check('手机健康游戏忠告居中完整显示，不被浏览器顶栏/底栏裁切，启动期间隐藏全屏按钮',
+      adv.left >= 0 && adv.right <= adv.vw + 1 && adv.top >= 15 && adv.bottom <= adv.vh - 15 &&
+      Math.abs((adv.left + adv.right) / 2 - adv.vw / 2) <= 2 &&
+      Math.abs((adv.top + adv.bottom) / 2 - adv.vh / 2) <= 20 &&
+      adv.fit === 'contain' && adv.intro && adv.fsDisplay === 'none',
+      `art=${adv.left.toFixed(1)},${adv.top.toFixed(1)} ${adv.width.toFixed(1)}×${adv.height.toFixed(1)} centerY=${((adv.top + adv.bottom) / 2).toFixed(1)} vh=${adv.vh} fit=${adv.fit} fs=${adv.fsDisplay}`);
+    await ap.close();
+  }
+
+  {
     const { page } = await openPage(browser, { width: 360, height: 800, normalSpeed: true });
     const home = await rects(page);
     check('轮回标题和进入转生适配 360×800', home.sw <= home.cw + 1 && home.enter.bottom <= 800);

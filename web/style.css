@@ -6359,3 +6359,28 @@ html:not(.ui-art-ready) #app[data-world="magic"] #screen-play :is(.choices.in-ro
     font-size: 13px;
   }
 }
+
+/* 健康游戏忠告：手机竖屏/矮横屏也按安全区居中完整显示，不再因 min-height:100vh + top 对齐被浏览器顶栏裁掉标题。 */
+@media (max-width: 759px), (max-height: 539px) {
+  #screen-advice.active {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--stage-h);
+    min-height: 0;
+    padding: calc(16px + var(--safe-top)) calc(12px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(12px + var(--safe-left));
+    overflow: hidden;
+  }
+  #screen-advice .advice-art {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 100%;
+    min-height: 0;
+    margin: 0 auto;
+    object-fit: contain;
+    object-position: center;
+  }
+}
+/* 启动健康忠告/加载期间不显示全屏按钮（与静音/扩展按钮一致）。 */
+body:has(#app.intro-mode) #isekai-fullscreen-toggle { display: none; }

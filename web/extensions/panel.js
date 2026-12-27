@@ -278,15 +278,35 @@
       fullscreen.setAttribute('aria-label', on ? '退出全屏' : '进入全屏');
       fullscreen.setAttribute('aria-pressed', on ? 'true' : 'false');
     };
+    const isTouchMobile = () => {
+      try {
+        return window.matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+      } catch (e) { return false; }
+    };
+    // 全屏只铺满浏览器窗口，不进入横屏模式：触屏设备进入全屏后锁定竖屏，退出时解除。
+    const lockPortraitFullscreen = async () => {
+      const orientation = screen.orientation;
+      if (!isTouchMobile() || !orientation || typeof orientation.lock !== 'function') return;
+      try { await orientation.lock('portrait'); } catch (e) { /* 桌面/浏览器不支持时忽略 */ }
+    };
+    const unlockOrientation = () => {
+      const orientation = screen.orientation;
+      if (!isTouchMobile() || !orientation || typeof orientation.unlock !== 'function') return;
+      try { orientation.unlock(); } catch (e) { /* ignore */ }
+    };
     fullscreen.addEventListener('click', async () => {
       const root = document.documentElement;
       try {
         if (fsElement()) {
           const exit = document.exitFullscreen || document.webkitExitFullscreen;
           if (exit) await exit.call(document);
+          unlockOrientation();
         } else {
           const request = root.requestFullscreen || root.webkitRequestFullscreen;
-          if (request) await request.call(root);
+          if (request) {
+            await request.call(root);
+            await lockPortraitFullscreen();
+          }
         }
       } catch (e) { /* 浏览器拒绝全屏时保持原状态 */ }
       syncFullscreen();
