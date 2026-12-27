@@ -193,13 +193,14 @@ try {
     check('主页附加按钮在视口内', home.saveTransfer.bottom <= cfg.height + 1,
       `bottom=${home.saveTransfer.bottom.toFixed(1)}`);
     if (!cfg.desktop) {
-      check('手机端存档导入/导出位于礼包码右侧、同一行且整体居中',
+      check('手机端礼包保持靠左，存档导入/导出位于礼包右侧并自身水平居中',
         home.saveTransfer.left >= home.gift.right - 1 &&
-        home.saveTransfer.left - home.gift.right <= 20 &&
+        home.gift.left >= home.app.left - 1 && home.gift.left <= home.app.left + 24 &&
         Math.abs((home.saveTransfer.top + home.saveTransfer.bottom) / 2 - (home.gift.top + home.gift.bottom) / 2) <= 4 &&
-        Math.abs((home.gift.left + home.saveTransfer.right) / 2 - cfg.width / 2) <= 2.5,
+        Math.abs((home.saveTransfer.left + home.saveTransfer.right) / 2 - cfg.width / 2) <= 2.5,
         `gift=${home.gift.left.toFixed(1)}..${home.gift.right.toFixed(1)} save=${home.saveTransfer.left.toFixed(1)}..${home.saveTransfer.right.toFixed(1)} ` +
-        `giftY=${((home.gift.top + home.gift.bottom) / 2).toFixed(1)} saveY=${((home.saveTransfer.top + home.saveTransfer.bottom) / 2).toFixed(1)} center=${((home.gift.left + home.saveTransfer.right) / 2).toFixed(1)} vw=${cfg.width}`);
+        `giftY=${((home.gift.top + home.gift.bottom) / 2).toFixed(1)} saveY=${((home.saveTransfer.top + home.saveTransfer.bottom) / 2).toFixed(1)} ` +
+        `saveCenter=${((home.saveTransfer.left + home.saveTransfer.right) / 2).toFixed(1)} vw=${cfg.width}`);
     }
 
     if (cfg.desktop) {

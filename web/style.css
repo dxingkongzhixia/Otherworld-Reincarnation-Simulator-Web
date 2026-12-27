@@ -6323,35 +6323,38 @@ html:not(.ui-art-ready) #app[data-world="magic"] #screen-play :is(.choices.in-ro
   #screen-home .version :is(.designer-entry, .repo-link) { margin-left: 0; }
   #screen-home .version .version-sep { margin: 0 5px; }
 
-  /* 手机端把礼包（52×52 图标）与透明「存档导入 / 导出」排在同一行并整体居中：
-     #screen-home 改 flex-wrap 流式布局，#screen-home .menu 展开为透明内容容器，
-     其余主菜单按钮/版本信息保持各占整行。 */
+  /* 手机端礼包保持原来的靠左位置；透明「存档导入 / 导出」放在礼包右边并自身水平居中。
+     #screen-home 改三列网格（52px / 1fr / 52px，右侧空列配平）：gift 占第 1 列靠左，
+     存档按钮在第 2 列居中即整个视口居中；其余主菜单按钮/版本信息各占整行。 */
   html #screen-home.active {
-    display: flex;
-    flex-flow: row wrap;
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) 52px;
     align-items: center;
-    align-content: flex-start;
-    justify-content: center;
-    column-gap: 12px;
+    justify-items: center;
+    align-content: start;
   }
-  html #screen-home .home-hero { flex: 0 0 100%; width: 100%; }
+  html #screen-home .home-hero { grid-column: 1 / -1; width: 100%; }
   html #screen-home .menu { display: contents; }
   html #screen-home #btn-resume,
   html #screen-home .menu > :is(#btn-enter, #btn-strengthen, #btn-bond),
   html #screen-home .remote-account,
   html #screen-home .version,
   html #screen-home .storage,
-  html #screen-home .isekai-slot-anchor { flex: 0 0 100%; width: 100%; }
+  html #screen-home .isekai-slot-anchor { grid-column: 1 / -1; width: 100%; }
   html #screen-home .menu > :is(#btn-enter, #btn-strengthen, #btn-bond) { margin: 0 0 6px; }
-  html #screen-home .menu #btn-giftcode { flex: 0 0 auto; margin: 0; }
+  html #screen-home .menu #btn-giftcode {
+    grid-column: 1;
+    justify-self: start;
+    margin: 0;
+  }
   html #screen-home #btn-save-transfer {
-    flex: 0 0 auto;
+    grid-column: 2;
+    justify-self: center;
     width: auto;
     min-width: 0;
     min-height: 36px;
     margin: 0;
     padding: 6px 14px;
-    align-self: center;
     text-align: center;
     font-size: 13px;
   }
