@@ -94,8 +94,12 @@ assert.ok(magic.stats.data.mergedEvents > 6000);
 assert.equal(magic.stats.data.attributes.length, 8);
 assert.equal(magic.stats.data.rebuildDrift, 0, 'magic payload matches manifest/overlay rebuild fields');
 assert.ok(magic.stats.probability.routes.length >= 8, 'magic profile key routes still analysed');
-assert.ok(magic.stats.balance.claims.staticChecked >= 81 && magic.stats.balance.claims.staticMismatches === 0, 'magic POWER static claims pass');
-assert.ok(magic.stats.docs && magic.stats.docs.originClaim === '1b1c286', 'HANDOVER origin/main claim parsed from current format');
+assert.ok(magic.stats.balance.claims.staticChecked >= 87 && magic.stats.balance.claims.staticMismatches === 0, 'magic POWER static claims pass');
+{
+  const originShort = spawnSync('git', ['rev-parse', '--short', 'origin/main'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
+  const claim = magic.stats.docs && magic.stats.docs.originClaim;
+  assert.ok(claim === '' || (originShort && originShort.startsWith(claim)), `HANDOVER origin/main claim must be absent or match actual origin/main (${claim} vs ${originShort})`);
+}
 assert.equal(magic.simulation.seeds, Number(magicSeeds));
 assert.equal(magic.simulation.pass, true);
 assert.equal(magic.stats.semantics.options.mismatches, 0);
@@ -108,11 +112,14 @@ assert.ok(magic.stats.markers.unobtainableAllowlisted.length === 3 && magic.stat
 assert.deepEqual(magic.stats.markers.removesUngrantedAllowlisted.slice().sort((a, b) => a - b), [10, 407]);
 assert.deepEqual(magic.stats.markers.unreachableGrantsAllowlisted.slice().sort((a, b) => a - b), [425, 426, 431]);
 assert.ok(magic.stats.reach.legacyLeakWaived, 'legacy weight leaks documented waiver active');
+assert.deepEqual(magic.stats.reach.unreachableBasePositive.allowlisted.slice().sort((a, b) => a - b), [1050101, 1050211, 1210211, 1210212, 1210213, 1220104], 'legacy positive-weight unreachable base events allowlisted');
+assert.equal(magic.stats.reach.unreachableBasePositive.unlisted.length, 0, 'no unlisted positive-weight unreachable base events');
+assert.equal(magic.stats.reach.unreachableBasePositive.stale.length, 0, 'no stale entries in unreachable-base allowlist');
 assert.ok(magic.stats.text.legacyMismatchWaived, 'legacy bracket mismatches documented waiver active');
-assert.equal(magic.stats.text.legacyMismatch, 121, 'legacy bracket mismatches include separator-less base text');
-assert.equal(magic.stats.text.legacyMismatchEvents, 100, 'legacy bracket mismatch events include separator-less base text');
-assert.equal(magic.stats.text.bracketsSeparatorless, 10, '10 separator-less legacy brackets parsed');
-assert.equal(magic.stats.text.legacyMismatchWaiver.separatorlessMentions, 23, 'separator-less waiver locks 23 attribute mentions');
+assert.equal(magic.stats.text.legacyMismatch, 120, 'legacy bracket mismatches include separator-less base text');
+assert.equal(magic.stats.text.legacyMismatchEvents, 99, 'legacy bracket mismatch events include separator-less base text');
+assert.equal(magic.stats.text.bracketsSeparatorless, 9, '9 separator-less legacy brackets parsed');
+assert.equal(magic.stats.text.legacyMismatchWaiver.separatorlessMentions, 21, 'separator-less waiver locks 21 attribute mentions');
 assert.ok(magic.stats.text.legacyPunctuationWaived, 'legacy punctuation documented waiver active');
 assert.equal(magic.stats.text.punctuation.coveredHits, 0, 'overlay-covered punctuation typos are zero after round-9 patches');
 assert.equal(magic.stats.text.punctuation.legacyEvents, 116, 'legacy punctuation waiver locks 116 base events');
@@ -124,7 +131,7 @@ assert.ok(magic.stats.reach.placeholders.unlisted.length === 0 && [1001042, 1001
 if (FULL) {
   assert.equal(magic.mode, 'full');
   assert.equal(magic.options.full, true);
-  assert.ok(magic.stats.balance.claims.measuredChecked >= 393, 'full magic checks 393 measured POWER claims');
+  assert.ok(magic.stats.balance.claims.measuredChecked >= 429, 'full magic checks 429 measured POWER claims');
   assert.equal(magic.stats.balance.claims.mismatches, 0, 'full magic POWER claims match');
   assert.ok(magic.stats.balance.claims.measuredTolerance.includes('exact'), 'measured tolerance is tight/exact');
   for (const key of ['str', 'wit', 'mag', 'fam', 'phy', 'agi', 'charm']) {

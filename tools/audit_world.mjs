@@ -110,6 +110,8 @@ function normalizeProfile(p, worldId) {
   merged.markerRemoveAllowlist = (p && p.markerRemoveAllowlist) || new Map();
   merged.markerUnreachableGrantAllowlist = (p && p.markerUnreachableGrantAllowlist) || new Map();
   merged.placeholderAllowlist = (p && p.placeholderAllowlist) || new Map();
+  merged.unreachableBasePositiveAudit = !!(p && p.unreachableBasePositiveAudit);
+  merged.unreachableBasePositiveAllowlist = (p && p.unreachableBasePositiveAllowlist) || new Map();
   merged.legacyOptionLabelFalsePositives = (p && p.legacyOptionLabelFalsePositives) || new Map();
   merged.legacyBracketMismatchWaiver = (p && p.legacyBracketMismatchWaiver) || null;
   merged.legacyWeightLeakWaiver = (p && p.legacyWeightLeakWaiver) || null;
@@ -224,6 +226,41 @@ function computeReach(world, rootId) {
       if (t.kind === 'jump' && r.weight < 1) continue;
       addReach(t.id);
     }
+  }
+  return reach;
+}
+
+// 从 payload 全部根（world.roots）出发的静态可达性：jump/选项只走正权重目标，根池同 pid 正权重事件互达，
+// ismain=2 自动连播事件并入同 pid 池（与独立审计口径一致；用于“底本正权重不可达事件”检查）
+function computeReachFromAllRoots(world) {
+  const byPid = new Map();
+  for (const e of world.events.values()) {
+    if ((e.weight ?? 0) < 1) continue;
+    const p = String(e.pid);
+    if (!byPid.has(p)) byPid.set(p, []);
+    byPid.get(p).push(Number(e.id));
+  }
+  const reach = new Set();
+  const stack = [];
+  const add = (id) => { if (world.get(id) && !reach.has(id)) { reach.add(id); stack.push(id); } };
+  for (const r of world.roots) {
+    const rid = Number(r && typeof r === 'object' ? r.id : r);
+    const rootRec = world.get(rid);
+    if (!rootRec || (rootRec.weight ?? 0) < 1) continue; // 停用根（weight<1）不构成人生入口
+    for (const id of byPid.get(String(rid)) || []) add(id);
+    add(rid);
+  }
+  while (stack.length) {
+    const e = world.get(stack.pop());
+    if (!e) continue;
+    const { targets } = eventTargets(e);
+    for (const t of targets) {
+      if (t.malformed) continue;
+      const r = world.get(t.id);
+      if (!r || (r.weight ?? 0) < 1) continue;
+      add(t.id);
+    }
+    if (e.ismain === 2) for (const id of byPid.get(String(e.pid)) || []) add(id);
   }
   return reach;
 }
@@ -993,6 +1030,33 @@ export function audit(opts = {}) {
         add('P2', 'PLACEHOLDER_UNREGISTERED', 'reach', `不可达的底本占位事件未在 profile 登记 ${placeholderUnlisted.length} 个：${fmtIds(placeholderUnlisted)}`, { ids: placeholderUnlisted });
       }
       stats.reach.placeholders = { allowlisted: placeholderAllowlisted, unlisted: placeholderUnlisted };
+
+      // 底本正权重但静态不可达事件（仅 profile 开启审计时检查；从 payload 全部根出发的 BFS 口径；
+      // 登记白名单并锁定基线，未登记或基线变化即报 P2）
+      if (profile.unreachableBasePositiveAudit) {
+        const allRootsReach = computeReachFromAllRoots(world);
+        const unreachBasePositive = uniqSorted([...world.events.values()]
+          .filter((e) => {
+            const id = Number(e.id);
+            return !overlayAddIds.has(id) && !allRootsReach.has(id) && (e.weight ?? 0) >= 1;
+          })
+          .map((e) => Number(e.id)));
+        const baseAllow = profile.unreachableBasePositiveAllowlist;
+        const unreachBaseUnlisted = unreachBasePositive.filter((id) => !baseAllow.has(id));
+        const unreachBaseAllowlisted = unreachBasePositive.filter((id) => baseAllow.has(id));
+        const unreachBaseStale = uniqSorted([...baseAllow.keys()].filter((id) => !unreachBasePositive.includes(id)));
+        if (unreachBaseUnlisted.length) {
+          add('P2', 'UNREACHABLE_BASE_POSITIVE', 'reach',
+            `底本正权重事件从默认根池静态不可达且未在 profile 登记 ${unreachBaseUnlisted.length} 条：${fmtIds(unreachBaseUnlisted)}`,
+            { ids: unreachBaseUnlisted });
+        }
+        if (unreachBaseStale.length) {
+          add('P2', 'UNREACHABLE_BASE_POSITIVE_STALE', 'reach',
+            `profile 登记的底本正权重不可达事件已变化（不再不可达或不存在）${unreachBaseStale.length} 条：${fmtIds(unreachBaseStale)}`,
+            { ids: unreachBaseStale });
+        }
+        stats.reach.unreachableBasePositive = { allowlisted: unreachBaseAllowlisted, unlisted: unreachBaseUnlisted, stale: unreachBaseStale };
+      }
 
       // 关键路线（静态部分；模拟到达数稍后填入）；没有路线的世界为空
       const routeRows = analyzeRoutes(world, reach, null, 0, null, profile.keyRoutes, rootId);

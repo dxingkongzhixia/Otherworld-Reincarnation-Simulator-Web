@@ -27,6 +27,7 @@ export const RETIRED_TERMS = [
 export const HARD_TYPOS = [
   '砫手', '清剔', '强硕', '智力地下', '你被的心智被', '剥窃', '僀机', '剑上遍凝聚',
   '怕魔化的你用摧毁了', '范尔克的派来传话的', '炸的灰头土脸', '炸的',
+  '震惊的一目', '更本', '漫无目的的', '紧紧的更在',
 ];
 export const ATTR_TEXT = {
   力量: 'str', 体质: 'mag', 智慧: 'wit', 智力: 'wit', 家境: 'fam', 等级: 'phy',
@@ -89,6 +90,16 @@ export const MARKER_UNREACHABLE_GRANT_ALLOWLIST = new Map([
   [426, '仅 1071042（1060003 不可达悬赏池）授予，旧任务链残留（POWER §5.4）'],
   [431, '仅 1071052（1060003 不可达悬赏池）授予，旧任务链残留（POWER §5.4）'],
 ]);
+// 底本正权重但静态不可达事件（非 overlay add）：均为 data/ 底本遗留、无任何入边或仅挂在 w0 父节点下；
+// 保留底本原样不接线（批量接线会改变底本分支分布与历史平衡），登记后 audit_world 仅在基线变化时报 P2（POWER §5.4）。
+export const LEGACY_UNREACHABLE_BASE_POSITIVE = new Map([
+  [1050101, '底本北陆分支（pid 1050028，w999999，jump 1240005）：无任何 jump/选项入边且非根池，底本遗留不可达，保留原字段（POWER §5.4）'],
+  [1050211, '底本北陆再访事件（pid 1050207，w30，ismain=1，jump 1240005）：父 1050207 为 w0“留给特殊岛屿的位置”，无入边，底本遗留不可达（POWER §5.4）'],
+  [1220104, '底本罗本岛魅魔支线离开结果（pid 1220100，w10，jump 1220005）：1220100 选项只指向 1220101/1220102，无入边，底本遗留不可达（POWER §5.4）'],
+  [1210211, '底本空正文死池子事件（pid 1210210，w10，仅含体力消耗行）：父 1210210 为 w0 空正文停用入口，默认 1000001 根池不可达，保留原文不接线（POWER §5.3/§5.4）'],
+  [1210212, '底本空正文死池子事件（pid 1210210，w10，空正文）：父 1210210 为 w0 空正文停用入口，默认 1000001 根池不可达；仅以 1210210 为根时可抽到，保留原字段不补文不接线（POWER §5.3/§5.4）'],
+  [1210213, '底本空正文死池子事件（pid 1210210，w10，仅含体力消耗行）：父 1210210 为 w0 空正文停用入口，默认 1000001 根池不可达，保留原文不接线（POWER §5.3/§5.4）'],
+]);
 export const LEGACY_OPTION_LABEL_FALSE_POSITIVES = new Map([
   [1000510, '太危险了→制止 / 一起出去→跟去：叙述性选择，非“否定→奖励/结束”启发式场景'],
   [1001011, '无视→买药装镇定 / 打招呼：两条都是正常结果，无奖励语义冲突'],
@@ -98,8 +109,8 @@ export const LEGACY_OPTION_LABEL_FALSE_POSITIVES = new Map([
   [1260150, '不买→1260152 / 买→1260151：两目标均为普通商店结果，非奖励/结束误判'],
 ]);
 export const LEGACY_BRACKET_MISMATCH_WAIVER = {
-  events: 100, mismatches: 121, separatorlessEvents: 10, separatorlessMentions: 23,
-  rationale: '底本遗留括号奖励文案↔数值字段不一致（121 处/100 条事件，均为 overlay 未覆盖的底本事件；其中含 10 条无分隔符/缺符号/倒序写法的底本括号共 23 个属性词；多数是底本只写叙述性属性提示而无数值字段，批量补数值会改变统一口径实测平衡，故保留底本原样并登记为遗留口径；overlay 覆盖事件必须保持 0 处不一致）',
+  events: 99, mismatches: 120, separatorlessEvents: 9, separatorlessMentions: 21,
+  rationale: '底本遗留括号奖励文案↔数值字段不一致（120 处/99 条事件，均为 overlay 未覆盖的底本事件；其中含 9 条无分隔符/缺符号/倒序写法的底本括号共 21 个属性词；多数是底本只写叙述性属性提示而无数值字段，批量补数值会改变统一口径实测平衡，故保留底本原样并登记为遗留口径；overlay 覆盖事件必须保持 0 处不一致；1302114 已在第十轮 patch 并把文案改为与字段一致的【智慧+3】，退出底本基线）',
 };
 export const LEGACY_PUNCTUATION_WAIVER = {
   events: 116, totalMentions: 136,
@@ -290,6 +301,21 @@ export function buildStaticClaims(world) {
     const bad = ids.filter((id) => { const e = world.get(id); return !e || e.talentId !== 9103 || e.isTalentId === 9103 || e.deltalent === 9103; });
     add('底本 6 条 9103 记录节点不授/不删 9103（3 回合结构不可达，白名单登记）', ids.length === 6 && bad.length === 0, bad.length ? `异常 ${bad.join(',')}` : 'ok');
   }
+  // 第十轮底本遗留文本/称谓 patch 断言（overlay 覆盖后应清零）
+  {
+    const c1302305 = String(world.get(1302305)?.content || '');
+    add('1302305 震惊的一幕且残句改为“你准备怎么办？”', c1302305.includes('震惊的一幕') && !c1302305.includes('震惊的一目') && c1302305.includes('你准备怎么办？') && !c1302305.includes('你准备。'), c1302305);
+    for (const id of [1302308, 1302114]) {
+      const c = String(world.get(id)?.content || '');
+      add(`${id} 根本（无“更本”残留）`, c.includes('根本') && !c.includes('更本'), c);
+    }
+    const c1302309 = String(world.get(1302309)?.content || '');
+    add('1302309 拜见国王（与同链国王称谓统一）', c1302309.includes('拜见国王') && !c1302309.includes('拜见皇帝'), c1302309);
+    const c1230330 = String(world.get(1230330)?.content || '');
+    add('1230330 漫无目的地', c1230330.includes('漫无目的地') && !c1230330.includes('漫无目的的'), c1230330);
+    const c1240143 = String(world.get(1240143)?.content || '');
+    add('1240143 紧紧的跟在她身后', c1240143.includes('紧紧的跟在她身后') && !c1240143.includes('更在'), c1240143);
+  }
   return claims;
 }
 
@@ -309,6 +335,23 @@ export function buildMeasuredClaims(world, natural, noSchool, claimScenarios = {
   const sum = summarizeExtras(natural, MAGIC_SIM_POLICY, world);
   // 自然路线 / 罗本岛 / 枢纽
   add('自然 1000 种子抵达 1210180 人数', 904, nv(1210180));
+  // 1210180 触发年龄与触发时属性分布（第十轮实测声明锁定）
+  {
+    const snaps = (natural._extras && natural._extras.visitSnapshots && natural._extras.visitSnapshots[1210180]) || [];
+    const ageD = dist(snaps.map((s) => s.year));
+    const phyD = dist(snaps.map((s) => s.attrs.phy || 0));
+    const magD = dist(snaps.map((s) => s.attrs.mag || 0));
+    const strD = dist(snaps.map((s) => s.attrs.str || 0));
+    const addDist = (label, d, stats) => {
+      if (!d) { add(label, 0, null); return; }
+      for (const [k, claimed] of Object.entries(stats)) add(`${label} ${k}`, claimed, d[k]);
+    };
+    add('1210180 触发快照人数', 904, ageD ? ageD.n : 0);
+    addDist('1210180 触发年龄', ageD, { min: 23, p10: 30, median: 40, p90: 56, max: 89 });
+    addDist('1210180 触发时 phy', phyD, { min: 5, p10: 11, median: 16, p90: 25, max: 39 });
+    addDist('1210180 触发时 mag', magD, { min: 4, median: 15, max: 27 });
+    addDist('1210180 触发时 str', strD, { min: 0, median: 7, max: 25 });
+  }
   add('1210181 分组 1210182 诱敌组', 720, ex.visits1210182);
   add('1210181 分组 1210183 攻坚组', 129, ex.visits1210183);
   add('1210181 分组 1210184 奇袭队', 55, ex.visits1210184);
@@ -348,6 +391,19 @@ export function buildMeasuredClaims(world, natural, noSchool, claimScenarios = {
   addCombat('prison', '罗本岛越狱', { entered: 324, atk: 100, def: 125, win: 179, atkPct: 30.9, defPct: 38.6, winPct: 55.2 });
   addCombat('tree-first', '世界之树首战', { entered: 134, atk: 38, def: 64, win: 73, atkPct: 28.4, defPct: 47.8, winPct: 54.5 });
   addCombat('firestone-raid', '火炼石突袭', { entered: 55, atk: 14, def: 21, win: 28, atkPct: 25.5, defPct: 38.2, winPct: 50.9 });
+  // 战斗入口触发时属性分布（POWER §二/§三 现行数字锁定）
+  {
+    const addAttrDist = (label, sceneId, key, stats) => {
+      const d = sum.combat[sceneId] && sum.combat[sceneId].attrs && sum.combat[sceneId].attrs[key];
+      if (!d) { add(`${label} ${key} 分布`, 0, null); return; }
+      for (const [k, claimed] of Object.entries(stats)) add(`${label} ${key} ${k}`, claimed, d[k]);
+    };
+    addAttrDist('学院演武触发时', 'academy', 'phy', { min: 4, median: 12, max: 21 });
+    addAttrDist('世界之树首战触发时', 'tree-first', 'phy', { min: 8, median: 17, max: 27 });
+    addAttrDist('世界之树首战触发时', 'tree-first', 'wit', { min: 19, median: 31, max: 47 });
+    addAttrDist('火炼石突袭触发时', 'firestone-raid', 'phy', { min: 28, median: 29, max: 39 });
+    addAttrDist('火炼石突袭触发时', 'firestone-raid', 'str', { min: 4, median: 17, max: 22 });
+  }
   // 主修寿限门 110/180/250/329 与五系 110 岁通过/付代价
   const ls = sum.lifespan;
   for (const [id, label, pass, pay, visited] of [
@@ -470,6 +526,8 @@ export function buildMeasuredClaims(world, natural, noSchool, claimScenarios = {
       add(`${label} 兜底强攻通过人生数`, atk, fb.atkPass);
       add(`${label} 兜底稳守通过人生数`, def, fb.defPass);
       add(`${label} 兜底能赢姿态获胜人生数`, win, fb.eitherWin);
+      add(`${label} 兜底触发时 phy 中位数`, name === 'firestone-found' ? 30 : 32, fb.attrs?.phy?.median);
+      add(`${label} 兜底触发时 str 中位数`, 9, fb.attrs?.str?.median);
     }
   }
   return claims;
@@ -510,6 +568,7 @@ export const MAGIC_SIM_POLICY = {
   retireEvent: RETIRE_EVENT,
   lifespanGates: LIFESPAN_GATES,
   combatScenes: COMBAT_SCENES,
+  visitSnapshots: [1210180],
   residueCheck(session, left) {
     if (session.hasTalent(9955) && session.hasTalent(9956)) left.push('9955+9956');
   },
@@ -579,6 +638,8 @@ export const magicProfile = {
   recordOnlyMarkers: RECORD_ONLY_MARKERS,
   deadPoolAllowlist: DEAD_POOL_ALLOWLIST,
   placeholderAllowlist: PLACEHOLDER_ALLOWLIST,
+  unreachableBasePositiveAudit: true,
+  unreachableBasePositiveAllowlist: LEGACY_UNREACHABLE_BASE_POSITIVE,
   markerGateAllowlist: MARKER_GATE_ALLOWLIST,
   markerRemoveAllowlist: MARKER_REMOVE_ALLOWLIST,
   markerUnreachableGrantAllowlist: MARKER_UNREACHABLE_GRANT_ALLOWLIST,

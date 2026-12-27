@@ -244,6 +244,8 @@ export function simulate(world, Session, opts) {
     growth: Object.fromEntries(AGE_BANDS.map(([a, b]) => [`${a}-${b}`, Object.fromEntries(growthKeys.map((k) => [k, 0]))])),
     growthEvents: new Map(),
     attrAtAge: Object.fromEntries(AGE_SNAPSHOTS.map((a) => [a, []])),
+    visitSnapshots: Array.isArray(policy.visitSnapshots) && policy.visitSnapshots.length
+      ? Object.fromEntries(policy.visitSnapshots.map((id) => [id, []])) : null,
   } : null;
   const visitedAdds = new Set();
   let stepSum = 0;
@@ -291,6 +293,9 @@ export function simulate(world, Session, opts) {
         if (!seen.has(curId)) {
           seen.add(curId);
           increment(visitedLives, curId);
+          if (extras.visitSnapshots && hasOwn(extras.visitSnapshots, curId)) {
+            extras.visitSnapshots[curId].push({ year: session.year, attrs: Object.assign({}, session.attrs) });
+          }
           for (const g of gates) {
             if (g.hubs.includes(curId) || g.pass.includes(curId) || g.pay.includes(curId)) increment(visitsTotal, `gate:${g.id}`);
           }

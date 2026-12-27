@@ -184,6 +184,20 @@ for (const id of [9030008, 9030016, 9030027, 9030035, 9030046, 9030054]) {
   const e = world.get(id);
   assert.equal(e.talentId, 9103); assert.equal(e.isTalentId, 0); assert.equal(e.deltalent, 0);
 }
+// Round-10 P2 fixes: base legacy text/naming patches via overlay (1302305/1302308/1302114/1302309/1230330/1240143).
+{
+  const c1302305 = String(world.get(1302305).content || '');
+  assert.ok(c1302305.includes('震惊的一幕') && !c1302305.includes('震惊的一目'), '1302305 must fix 震惊的一目 -> 震惊的一幕');
+  assert.ok(c1302305.includes('你准备怎么办？') && !c1302305.includes('你准备。'), '1302305 must replace the dangling 你准备。 sentence');
+  for (const id of [1302308, 1302114]) {
+    const c = String(world.get(id).content || '');
+    assert.ok(c.includes('根本') && !c.includes('更本'), `${id} must fix 更本 -> 根本`);
+  }
+  assert.ok(String(world.get(1302114).content).includes('【智慧+3】') && world.get(1302114).deltaByKey('wit') === 3, '1302114 bracket text must match wit+3 field');
+  assert.ok(String(world.get(1302309).content).includes('拜见国王') && !String(world.get(1302309).content).includes('拜见皇帝'), '1302309 must use 国王 consistently with the chain');
+  assert.ok(String(world.get(1230330).content).includes('漫无目的地') && !String(world.get(1230330).content).includes('漫无目的的'), '1230330 must fix 漫无目的的 -> 漫无目的地');
+  assert.ok(String(world.get(1240143).content).includes('紧紧的跟在她身后') && !String(world.get(1240143).content).includes('更在'), '1240143 must fix 更在 -> 跟在');
+}
 for (const id of [1050212, 1050221]) assert.ok(world.pools.get(String(id)).filter((r) => Number(r.id) !== id).every((r) => r.weight < 1), `${id} dead pool children stay weight 0`);
 for (let id = 1001042; id <= 1001045; id++) assert.ok(world.get(id).content.includes('——预留'), `${id} placeholder record stays documented`);
 // Round-6 P2-5: 9011090 belongs to 罗缇的后继者; 9011112/9011114 only say Aurora fell into the outer bay.
@@ -259,6 +273,7 @@ for (const needle of [
   '9020316', '1210207', '250 岁 `9020014` 才确认密磐就是欧若拉', '47 子事件', '79.6%/14.3%/6.1%', '720/129/55', '904 名抵达', '`1210207`→`1210189`（授 `203`）→`1210190`（授 `204`）→`1210206`', '328-328',
   '212`/`215`/`218`/`225`/`236`/`241`/`249', '第五轮审计修复（2026-12-27）', '第六轮审计修复（2026-12-27）', '第七轮审计修复（2026-12-27）', '1200004', '1303805', '1001204', '1303391', '1303804', '9030871', '904 名抵达',
   '由 `9020010` → `9023200`–`9023202` 接入',
+  '第十轮审计修订', '第九轮审计修复（2026-12-27）', '第十轮审计修复（2026-12-27）', 'LEGACY_UNREACHABLE_BASE_POSITIVE', '120 处/99 条', '87 项静态 + 429 项实测',
 ]) {
   assert.ok(tracker.includes(needle), `tracker must mention ${needle}`);
 }
@@ -280,10 +295,11 @@ for (const needle of [
   '47 个子事件', '1220028`–`1220042', '328-328', '212', '1210193',
   '1000 个自然种子', '720（79.6%）／129（14.3%）／55（6.1%）', '228/433（52.7%）', '433 人', '904 人抵达', '720（79.6%）',
   '450 独立通过 / 389 付代价（53.6%/46.4%）', '50%（200/400）', '`1220142` 各 146 人', '840 名', '839 人', '477 人走完 330 岁',
-  '407/407', '胜 179（55.2%）/负 145（44.8%）', '胜 73（54.5%）/负 61（45.5%）', '（体质-5，等级+1）', '2147483647', '第七轮审计补充补丁', '第八轮审计补充补丁', '第九轮审计补充补丁', '393 项实测声明', '81 项静态声明', '477 名走完者', '59 人', '34 人', 'LEGACY_UNREACHABLE_9103', '后期成长分布与 phy 主导说明', '成长带', '9023013', '121 处 / 100 条底本事件', '478 处', '1001204', '1303391', '1303804', '9030871', '底本遗留问题白名单', 'combatThresholdCheck:false',
+  '407/407', '胜 179（55.2%）/负 145（44.8%）', '胜 73（54.5%）/负 61（45.5%）', '（体质-5，等级+1）', '2147483647', '第七轮审计补充补丁', '第八轮审计补充补丁', '第九轮审计补充补丁', '429 项实测声明', '87 项静态声明', '477 名走完者', '59 人', '34 人', 'LEGACY_UNREACHABLE_9103', '后期成长分布与 phy 主导说明', '成长带', '9023013', '478 处', '1001204', '1303391', '1303804', '9030871', '底本遗留问题白名单', 'combatThresholdCheck:false',
   '1210207`（w1）→`1210189`（授 `203`）→`1210190`（授 `204`）→`1210206`', '无 202 警告与退路',
   '第六轮审计补充补丁', '1210210', '1210212', '1050204', '目标 1 拒绝 `1100103`–`1100106`', '目标 2 在 `9020300` 接受贺迭契约', '目标 3 选力宗', '目标 4 选气宗', '空正文死池登记',
-  '272 人走到 330 岁', 'target1-500', '罗本岛稳守 `str≥10`、火炼石稳守 `str≥18` 实测最大均为 9', '火炼石强攻 `phy≥32` 实测最大 35', 'LEGACY_PUNCTUATION_WAIVER', '116 条 / 136 处', '无分隔符底本括号（10 条）', 'POWER 正文数字覆盖规则', '9020010→9023200→9023201/9023202→9011090',
+  '272 人走到 330 岁', 'target1-500', '罗本岛稳守 `str≥10`、火炼石稳守 `str≥18` 实测最大均为 9', '火炼石强攻 `phy≥32` 实测最大 35', 'LEGACY_PUNCTUATION_WAIVER', '116 条 / 136 处', '无分隔符底本括号（9 条）', 'POWER 正文数字覆盖规则', '9020010→9023200→9023201/9023202→9011090',
+  '120 处 / 99 条底本事件', '第十轮审计补充补丁', '底本正权重不可达事件', 'LEGACY_UNREACHABLE_BASE_POSITIVE', '1302114', '1050101', '1050211', '1220104', '1210211', '1210212', '1210213',
 ]) {
   assert.ok(power.includes(needle), `POWER-SYSTEM must mention ${needle}`);
 }
@@ -292,20 +308,20 @@ for (const banned of ['女皇', '停征后三天', '6,904 事件', '6,910 事件
   'phy≥38', '罗本岛强攻与火炼石稳守仍可达', '270 人走到 330 岁', '火炼石强攻 `phy≥38`',
   '10%／63%／20%', '约 10%／63%', '与 400 种子实测到达越狱场景约 82.8%', '79.3%', '71.7%', '463 名', '463 人', '自然 232 人', '25 岁自然触发 232 人', '242/242', '自然 201 人进入', '自然 438 人进入', '自然 25 人进入', '208 人进入',
   '81.2%', '49.4%', '55.6%', '56.8%', '53.5%', '187/187', '47.7%', '417 名', '自然 500 种子中 457', '457 人抵达', '457 名抵达', '485 人走完', '56/97/185/392/409',
-  '单抽每条约 2.3%', '自然 500 种子 46 例', '→`1210187`（授 `203`）→`1210206`', '1260366` 路牌 `mag -10→-5`（无属性文案改动）', '721（79.7%）', '229/437（52.4%）', '437 人', '905 人抵达', '576 独立通过 / 262 付代价', '131 人', '82 次', '479 人走完 330 岁', '386/386', '胜 193（65.2%）', '胜 460（54.1%）', '169/169', '99/192', '745/839', '20.0%/29.4%', '54 人', '32 人', '303 人', '179 人', '56 例', '31 例', '149 人', '74 人', '123 次', '49 人生', '326 人', '106/326', '32.5%', '39.0%', '185（56.7%）', '9.0%', '1.8%', '27/55', '1/8', '3/52', '12/134', '77/134', '838 人', '478 人走完 330 岁', '60.3%', '63.2%', '60.5%', '505 独立通过', '530/308', '507/331', '87.5%', '734/839', 'wit≥40', 'agi≥10'] ) {
+  '单抽每条约 2.3%', '自然 500 种子 46 例', '→`1210187`（授 `203`）→`1210206`', '1260366` 路牌 `mag -10→-5`（无属性文案改动）', '721（79.7%）', '229/437（52.4%）', '437 人', '905 人抵达', '576 独立通过 / 262 付代价', '131 人', '82 次', '479 人走完 330 岁', '386/386', '胜 193（65.2%）', '胜 460（54.1%）', '169/169', '99/192', '745/839', '20.0%/29.4%', '54 人', '32 人', '303 人', '179 人', '56 例', '31 例', '149 人', '74 人', '123 次', '49 人生', '326 人', '106/326', '32.5%', '39.0%', '185（56.7%）', '9.0%', '1.8%', '27/55', '1/8', '3/52', '12/134', '77/134', '838 人', '478 人走完 330 岁', '60.3%', '63.2%', '60.5%', '505 独立通过', '530/308', '507/331', '87.5%', '734/839', 'wit≥40', 'agi≥10', '121 处 / 100 条底本事件', '无分隔符底本括号（10 条）', '393 项实测声明', '81 项静态声明'] ) {
   assert.ok(!power.includes(banned), `POWER-SYSTEM must not contain stale claim ${banned}`);
 }
 
 // Plan: phases closed, 1240020 not wired, second + third + fourth audit entries present, links fixed.
 const plan = fs.readFileSync(new URL('REMEDIATION-PLAN.md', DIR), 'utf8');
-for (const needle of ['Phase 3：已完成', '第二轮审计修复（2026-12-27 完成）', '第三轮审计修复（2026-12-27 完成）', '第四轮审计修复（2026-12-27 完成）', '第五轮审计修复（2026-12-27 完成）', '第六轮审计修复（2026-12-27 完成）', '罗本岛二/三层自然可达（P1-1）', '`1260366` 父节点 `mag/phy` 清零', 'jump `1210187→1210189`', '权重提到 `2147483647`', '1000 自然种子 + 500 无主修种子', '第七轮审计修复（2026-12-27 完成）', '1200004`/`1303805` 权重防漏', '170 项', '第八轮审计修复（2026-12-27 完成）', '384 项', 'LEGACY_UNREACHABLE_9103', 'wit40→68', 'wit≥32', 'str18→22', 'agi10→12', '`1240020` 原底本决斗保持原样', '110/150→100/140', '93.8%', '分母是进入西陆世界之树线', '6,912', '9020316', '1210207', '1220028`–`1220042', 'str/wit/phy/fam/mag/charm/agi/lick', '第九轮审计修复（2026-12-27 完成）', '393 项', '81 项', 'target1-500', '121 处/100 条', 'LEGACY_PUNCTUATION_WAIVER'])
+for (const needle of ['Phase 3：已完成', '第二轮审计修复（2026-12-27 完成）', '第三轮审计修复（2026-12-27 完成）', '第四轮审计修复（2026-12-27 完成）', '第五轮审计修复（2026-12-27 完成）', '第六轮审计修复（2026-12-27 完成）', '罗本岛二/三层自然可达（P1-1）', '`1260366` 父节点 `mag/phy` 清零', 'jump `1210187→1210189`', '权重提到 `2147483647`', '1000 自然种子 + 500 无主修种子', '第七轮审计修复（2026-12-27 完成）', '1200004`/`1303805` 权重防漏', '170 项', '第八轮审计修复（2026-12-27 完成）', '384 项', 'LEGACY_UNREACHABLE_9103', 'wit40→68', 'wit≥32', 'str18→22', 'agi10→12', '`1240020` 原底本决斗保持原样', '110/150→100/140', '93.8%', '分母是进入西陆世界之树线', '6,912', '9020316', '1210207', '1220028`–`1220042', 'str/wit/phy/fam/mag/charm/agi/lick', '第九轮审计修复（2026-12-27 完成）', '393 项', '81 项', 'target1-500', '121 处/100 条', 'LEGACY_PUNCTUATION_WAIVER', '第十轮审计修复（2026-12-27 完成）', '6,912 事件 / 160 根', 'patch 199 / add 587', 'patch 20 / add 137', '60/61/61/62 岁病案', '最新条目（第十轮）', '87 静态 + 429 实测', 'LEGACY_UNREACHABLE_BASE_POSITIVE'])
   assert.ok(plan.includes(needle), `REMEDIATION-PLAN must mention ${needle}`);
-for (const banned of ['Phase 3：进行中', 'Phase 2：已开始', '下一批待接：学院决斗 `1240020`', '女皇', '](magic-regions/POWER-SYSTEM.md)', '(str/wit/phy/fam/mag/charm/agi/luck)', '并做选择的人生中约 93.8%（分母'])
+for (const banned of ['Phase 3：进行中', 'Phase 2：已开始', '下一批待接：学院决斗 `1240020`', '女皇', '](magic-regions/POWER-SYSTEM.md)', '(str/wit/phy/fam/mag/charm/agi/luck)', '并做选择的人生中约 93.8%（分母', '最新条目（第八轮）', '60/61 岁病案收束', '合并后魔幻世界：6,500 事件 / 160 根', '凡与 2026-12-27 第五轮审计修复'])
   assert.ok(!plan.includes(banned), `REMEDIATION-PLAN must not contain stale claim ${banned}`);
 
 // HANDOVER top: latest bullet carries current state.
 const handoverTop = fs.readFileSync(new URL('HANDOVER.md', DOCS), 'utf8').split('\n').slice(0, 24).join('\n');
-for (const needle of ['第七轮审计修复（2026-12-27', '第六轮审计修复（2026-12-27）', '第五轮审计修复（2026-12-27）', '第四轮审计修复（2026-12-27）', '6,912 事件 / 160 根', '1000939', '1100143', '1303760', '9023013', '9023014', '女王', 'CODE-MAP', '9020316', '1210207', '1220028`–`1220042', '2147483647', '1220142', '1220175', '1260367', '`1210207` jump→`1210189`', '1000 自然 + 500 无主修', '904 抵达', '170 项', '第八轮审计修复（2026-12-27', '384 项', 'LEGACY_UNREACHABLE_9103', 'v4 边界收口', 'fast 47 步', '全量 74 步', '第九轮审计修复（2026-12-27', '81 静态 + 393 实测', 'target1-500', '272', '多轮审计复盘 / 增量检查清单'])
+for (const needle of ['第七轮审计修复（2026-12-27', '第六轮审计修复（2026-12-27）', '第五轮审计修复（2026-12-27）', '第四轮审计修复（2026-12-27）', '6,912 事件 / 160 根', '1000939', '1100143', '1303760', '9023013', '9023014', '女王', 'CODE-MAP', '9020316', '1210207', '1220028`–`1220042', '2147483647', '1220142', '1220175', '1260367', '`1210207` jump→`1210189`', '1000 自然 + 500 无主修', '904 抵达', '170 项', '第八轮审计修复（2026-12-27', '384 项', 'LEGACY_UNREACHABLE_9103', 'v4 边界收口', 'fast 47 步', '全量 74 步', '第九轮审计修复（2026-12-27', '81 静态 + 393 实测', 'target1-500', '272', '多轮审计复盘 / 增量检查清单', '第十轮审计修复（2026-12-27', '87 静态 + 429 实测', 'LEGACY_UNREACHABLE_BASE_POSITIVE', '120 处/99 条', 'patch 199 / add 587', 'patch 20 / add 137'])
   assert.ok(handoverTop.includes(needle), `HANDOVER top must mention ${needle}`);
 for (const banned of ['女皇', 'v4.1', '6,906 事件 / 160 根**（engine', '`web/data/meta-data.js` 仍是预先存在的用户工作区改动', '`web/data/meta-data.js` 仍是预先存在的换行差异', 'Prior HEAD before this round was `870fe95`', 'fourth-audit fix commit on top of it (not pushed)', 'latest completed fast-gate run passed before the remote update', 'five full 330-year lives, eight childhood choices, 32 late paths'])
   assert.ok(!handoverTop.includes(banned), `HANDOVER top must not keep stale state ${banned}`);
@@ -317,7 +333,8 @@ assert.ok(!handoverFull.includes('Prior HEAD before this round was `2e578c4`'), 
 assert.ok(!handoverFull.includes('fourth-audit fix commit on top of it (not pushed)'), 'HANDOVER must not claim the fourth-audit fix is unpushed');
 assert.ok(!handoverFull.includes('round-5 audit fix commit sits locally on top of `2e578c4`'), 'HANDOVER must not claim the round-5 audit fix is unpushed');
 assert.ok(!/HEAD\s*==\s*origin\/main\s*==/.test(handoverFull), 'HANDOVER must not claim local HEAD equals origin/main');
-assert.ok(handoverFull.includes('`origin/main` is `1b1c286`') && handoverFull.includes('`035ec0b`'), 'HANDOVER must record origin/main 1b1c286 and local base 035ec0b');
+assert.ok(handoverFull.includes('previous pushed checkpoint is `1b1c286`') && handoverFull.includes('`035ec0b`'), 'HANDOVER must record previous pushed checkpoint 1b1c286 and base 035ec0b');
+assert.ok(!/`origin\/main`\s+is\s+`[0-9a-f]{7,40}`/.test(handoverFull), 'HANDOVER must not hardcode an origin/main sha that goes stale after each push');
 assert.ok(handoverFull.includes('all in `origin/main`') && handoverFull.includes('`c572c11`') && handoverFull.includes('`b23f8c1`'), 'HANDOVER must record the accurate pushed checkpoints (035ec0b, c572c11, b23f8c1, 1b1c286)');
 assert.ok(handoverFull.includes('69 pass + 5 APK-dependent skips + 0 fail'), 'HANDOVER must record the full gate 69 pass / 5 skip / 0 fail');
 assert.ok(handoverFull.includes('fast gate selects **47 steps**') && handoverFull.includes('full gate selects **74 steps**'), 'HANDOVER must record current fast 47 / full 74 step counts');
