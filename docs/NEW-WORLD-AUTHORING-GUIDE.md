@@ -3,7 +3,7 @@
 > 适用范围：在 `isekai-rebirth-simulator-web` 中新增内容型世界（`content/worlds/<id>.json` + `content/events/*.json`），以及为现有世界追加/修订剧情 overlay。
 > 本文把魔幻世界多轮开发、审计和返工中验证过的流程沉淀为通用规范。具体世界仍以该世界自己的总纲/台账为准；通用工程规则以 `AGENTS.md` 为准。
 > **先读**：`AGENTS.md` → `docs/CONTENT-WORLDS.md` → 本文件 → 目标世界的 `docs/<WORLD>-OUTLINE.md` / `TRACKER.md`。
-> 魔幻世界的自动化辅助审查 `tools/audit_magic_world.mjs` 属于**测试/质检/新世界验证体系**（fast gate 步骤 `magic-audit`），不属于逆向工具链。
+> 魔幻世界的自动化辅助审查 `tools/audit_magic_world.mjs`（v3）属于**测试/质检/新世界验证体系**（fast gate 步骤 `magic-audit` + `magic-audit-selftest`，full-only 步骤 `magic-audit-full`），不属于逆向工具链。
 
 ## 一、总原则
 
@@ -96,10 +96,12 @@ node tools/test_<world>_combat.mjs          # 战斗/场景测试（如有）
 node tools/test_<world>_region_docs.mjs     # 文档索引/引用 ID/断言
 python tools/test_content_world.py          # overlay 构建、逐字节重建、lint
 
-# 2b) 自动化辅助审查（魔幻世界 v1；测试/质检工具，不属于逆向工具链）
-node tools/audit_magic_world.mjs            # 文本报告；有 P0 退出码 1
-node tools/audit_magic_world.mjs --json --out D:\dshWork\_tmp\magic-audit  # JSON + report.md
-node tools/test_audit_magic_world.mjs       # 审查工具自测（schema / 0 P0 / 任意 cwd）
+# 2b) 自动化辅助审查（魔幻世界 v3；测试/质检工具，不属于逆向工具链）
+node tools/audit_magic_world.mjs            # fast 模式（60 种子）；文本报告；有 P0 退出码 1
+node tools/audit_magic_world.mjs --json --out D:\dshWork\_tmp\magic-audit  # JSON + report.json/report.md
+node tools/audit_magic_world.mjs --format markdown   # stdout 直接输出 Markdown 报告
+node tools/audit_magic_world.mjs --full     # 重型本地审查（1000 自然 + 500 无主修种子，实测声明核对）
+node tools/test_audit_magic_world.mjs       # 审查工具自测（schema/退出码/夹具反例；fast gate 步骤 magic-audit-selftest）
 
 # 3) 全量 digest/count 测试（改事件数/内容摘要后按需更新）
 node tools/test_core_equivalence.mjs
@@ -108,20 +110,30 @@ node tools/test_restoration_m2.mjs
 node tools/test_local_core_runtime.mjs
 
 # 4) 快速门禁（fast）
-node tools/check.mjs --json                  # 当前基线：42 步，37 pass / 5 skip（仅 APK 缺失）/ 0 fail
+node tools/check.mjs --json                  # 当前基线：44 步，39 pass / 5 skip（仅 APK 缺失）/ 0 fail
 
-# 5) 交付前全量门禁（full，含浏览器/hosted）
-node tools/check.mjs --all --json            # 当前基线：67 步，62 pass / 5 skip / 0 fail
+# 5) 交付前全量门禁（full，含浏览器/hosted 与 magic-audit-full）
+node tools/check.mjs --all --json            # 当前基线：70 步，65 pass / 5 skip / 0 fail
 node tools/build_knowledge.mjs --check
 git diff --check
 python tools/repo_guard.py --staged
 ```
 
-### 自动化辅助审查（魔幻世界 v1）
-`tools/audit_magic_world.mjs` 是测试/质检体系里的**辅助**工具（不是逆向工具，也不替代人工/子线程审计），已作为 `magic-audit` 步骤进入 `tools/check.mjs` 的 fast gate（`node tools/check.mjs --json` 默认运行，仅 P0 阻断；`--all` 同样包含）。它读取合并后的 `web/data/magic.js`、`content/worlds/magic.json`、`content/events/magic-*.json` 与 `docs/magic-regions/*.md`，按 P0/P1/P2 输出八段报告：数据完整性 / 可达性与权重 / 标记 / 模拟 / 文本与数值一致性 / 平衡统计 / 文档漂移 / 结论。
-- 选项：`--strict`（P0 或 P1 退出 1）、`--json`、`--out <dir>`（写 `report.json` + `report.md`，默认不落盘）、`--seeds N`（默认 60）、`--help`；可从任意 cwd 运行。
-- 检查项：底本/overlay 计数与重复 ID、jump/yes/no 缺失目标、branchyears/number、空正文（忽略 w0/死池）、孤儿 pid、overlay add 从根池静态可达、w999999 最大 roll 漏出（overlay 逐条、底本遗留聚合）、标记授予/需求/未读取分类（记录型白名单见脚本注释）、自然种子模拟（伪事件/死循环/超年/残留）、退役词与「魔王」主动句启发式、错字、括号奖励与数值字段、属性正负统计与 |Δ|>20 离群、门槛使用与年龄覆盖、分册 7 位 ID/链接/HANDOVER HEAD 漂移。
-- 结果口径：当前干净仓库应为 **0 P0 / 0 P1**；P2 是待人工判断的遗留或卫生项（底本 w999999 聚合、overlay 权重漏出、底本括号奖励/错字、无来源标记、HANDOVER HEAD 声明滞后等）。启发式命中只作线索，需人工复核；白名单与误报边界写在脚本文件头注释里。
+### 自动化辅助审查（魔幻世界 v3）
+`tools/audit_magic_world.mjs` 是测试/质检体系里的**辅助**工具（不是逆向工具，也不替代人工/子线程审计）。它读取合并后的 `web/data/magic.js`、`content/worlds/magic.json`、`content/events/magic-*.json` 与 `docs/magic-regions/*.md`，按 P0/P1/P2 输出八段报告：数据完整性 / 可达性与权重 / 标记 / 模拟 / 文本与数值一致性 / 平衡统计 / 文档漂移 / 结论。只依赖 Node 标准库，可从任意 cwd 运行，不依赖 `_tmp` 或未跟踪数据。
+- **CI/门禁集成**：fast gate 跑 `magic-audit`（默认 fast 模式 60 种子，约 2–4 秒；仅 P0 阻断，`--strict` 才阻断 P1）与 `magic-audit-selftest`（自测 + 夹具反例）；全量门禁（`--all`）另跑 full-only 的 `magic-audit-full`（`--full --json`，1000 自然 + 500 无主修种子，约 6–10 秒）。`tools/check.mjs` 的步骤清单与计数以 `docs/knowledge/CODE-MAP.md` 为准（当前 fast 44 步 / 全量 70 步）。
+- **选项**：`--full`（别名 `--all-gates`；默认 1000 种子并启用 POWER-SYSTEM 实测声明核对）、`--strict`、`--json`、`--format text|json|markdown`、`--out <dir>`（写 `report.json` + `report.md`，默认不落盘）、`--seeds N`（1..2000；>=500 启用实测核对）、`--help`。
+- **JSON 契约与退出码**：`schema: "isekai-magic-audit-report"`、`schemaVersion: 1`、`version: 3`、`mode: "fast"|"full"`；finding 形状 `{severity, code, section, message, ids?, files?}`，`code` 为稳定大写标识。退出码：0 通过；1 存在 P0（或 `--strict` 下存在 P1）；2 参数/写入错误；3 内部异常。
+- **v2/v3 检查项**：
+  - 完整性：底本/overlay 计数与重复 ID、jump/yes/no 缺失目标、branchyears/number、空正文（忽略 w0/死池，并条目化死池）、孤儿 pid、overlay add 从根池静态可达、overlay patch 字段/格式/id 合法性、overlay add 的 pid 自根/祖先一致性、w999999 最大 roll 漏出（overlay 逐条、底本遗留聚合）、INT_MAX 优先分支 + 低权重兜底的最大 roll 边界复核。
+  - 概率/稀有路线：火炼石 202、罗本岛 2F/3F（`1220142`/`1220175` 与 `1220028`–`1220042`）、世界之树/白洛竹桥接 `9023010`–`9023014`、终章回声、短支线、九条长线入口/里程碑、寿限门、战斗入口的静态可达性 + 自然模拟到达数 + 根池解析概率近似；ismain=1 多父级线索与 max-roll/min-roll/备选策略边界模拟（已消耗双抽/伪事件/残留）。
+  - 标记：授予/需求/移除/白名单闭合（记录型白名单见脚本注释）；只授予未登记、无来源门槛、仅在不可达事件授予、移除未授予、白名单过期。
+  - 模拟：统一口径自然种子（与 POWER-SYSTEM §顶部一致）的伪事件/死循环/超年/临时标记残留；`--full` 另跑无主修 500 种子。
+  - 文本/语义：退役词与「魔王」主动句启发式、错字、括号奖励文案↔数值字段（含全角括号/正负号）、选项 label→target 一致性（“换一个”→`1071002`；否定/肯定标签不得指向结束事件或带奖励结果；已登记有意案例见脚本 `INTENTIONAL_OPTION_CASES`）。
+  - 平衡/声明：属性正负统计与 |Δ|>20 离群、门槛使用与年龄覆盖、战斗动作胜/负门槛键与阈值一致性、寿限门槛单调性、按年龄段的属性成长、寿限 pass/pay/retire 比例、战斗触发年龄属性分布与门槛通过率、属性成长事件排行、POWER-SYSTEM.md 数值声明核对（静态声明精确核对；实测声明仅在 `--full`/`--seeds>=500` 时按容差核对，失配记 P2）。
+  - 文档：分册 7 位 ID/相对链接/HANDOVER HEAD 漂移。
+- **结果口径**：当前干净仓库应为 **0 P0 / 0 P1**；P2 是待人工判断的遗留或卫生项（底本 w999999 聚合、overlay 权重漏出、底本括号奖励/选项语义、死池、无来源/移除未授予标记、HANDOVER HEAD 声明滞后等）。启发式命中只作线索，需人工复核；白名单与误报边界写在脚本文件头注释里。
+- **局限（仍需人工/子线程复核）**：工具无法判断设定/叙事语义、伏笔质量与文风，也不能替代人工通读；选项语义只覆盖机械矛盾，未登记的有意措辞需人工确认；POWER 实测声明按容差核对，模拟随机流细节可能与文档实测略有差异；`stone=found`/`absorb` 各 500 种子与 200 种子契约路线不由审查脚本模拟（由 `test_magic_bellfall` 等专项覆盖）；文档中的历史审计结论、P2 取舍与设定边界仍需人工/只读子线程审计。
 
 ### 测试设计清单（缺一项就容易返工）
 - [ ] **自然流程回归**：从真实出生事件/真实入口开始（不是只手写 checkpoint），覆盖四出生地/童年分支/职业/主修/无主修。

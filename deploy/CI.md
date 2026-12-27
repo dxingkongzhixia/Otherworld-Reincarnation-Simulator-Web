@@ -14,7 +14,7 @@
   3. 安装依赖到 `$ISEKAI_DEPS_ROOT`：
      - `STORE_DEPS=$ISEKAI_DEPS_ROOT/sqlite-wasm-validation`: `fake-indexeddb@6` for the `plugin-package-library` fast test
      - `CONTRACT_DEPS=$ISEKAI_DEPS_ROOT/contract-check`：`ajv@8.20.0` + `ajv-formats@3.0.1`
-   4. Run `node tools/check.mjs --json > check-summary.json`; current selected steps are listed in the generated code map.
+   4. Run `node tools/check.mjs --json > check-summary.json`; current selected steps are listed in the generated code map（含魔幻世界辅助审查 fast 步骤 `magic-audit` 与 `magic-audit-selftest`）。
   5. 上传 artifact：`check-summary.json`、`_tmp/check/**`
 
 ### 1.2 `embedded-python-windows`（windows-latest，15 分钟超时）
@@ -31,7 +31,7 @@
   2. 若配置了 `ISEKAI_ASSET_RELAY`：`python3 tools/restore_assets.py --auto --relay-base "$ISEKAI_ASSET_RELAY" --json`
   3. `python3 tools/restore_assets.py --verify`（强制完整资源）
   4. 安装依赖：`STORE_DEPS`（同上）、`CONTRACT_DEPS`（同上）、`E2E_DEPS=$ISEKAI_DEPS_ROOT/e2e` 的 `puppeteer-core`、`API_LIBS=$ISEKAI_DEPS_ROOT/api-v1/pylibs` 的 `pip install --target ... -r server/requirements.txt`（argon2-cffi）
-  5. Run `node tools/check.mjs --all --json > check-summary.json`; current full selection is listed in the generated code map.
+  5. Run `node tools/check.mjs --all --json > check-summary.json`; current full selection is listed in the generated code map（另含 full-only 的 `magic-audit-full` = `node tools/audit_magic_world.mjs --full --json`）。
   6. 上传 `check-summary.json`、`_tmp/check/**`、`docs/shots/**`
 
 ## 2. 环境变量
@@ -67,6 +67,7 @@ $env:CONTRACT_DEPS = "D:\dshWork\_tmp\contract-check"
 
 node tools/check.mjs --json
 node tools/check.mjs --all --json
+node tools/audit_magic_world.mjs --full --json   # 重型魔幻审查（全量门禁步骤 magic-audit-full 的本地等价命令）
 python tools/test_embedded_python.py
 python tools/repo_guard.py
 ```

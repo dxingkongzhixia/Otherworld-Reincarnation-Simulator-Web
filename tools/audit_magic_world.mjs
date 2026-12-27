@@ -2,21 +2,30 @@
 /**
  * tools/audit_magic_world.mjs
  *
- * 魔幻世界（《钟停之后》）自动化辅助审查 v2。
+ * 魔幻世界（《钟停之后》）自动化辅助审查 v3。
  * 定位：测试/质检/新世界验证体系里的辅助工具，不替代人工 / 子线程审计；把可机械验证的
  * 数据完整性、可达性与概率、标记闭环、自然模拟、文本/数值一致性、平衡统计、POWER-SYSTEM
  * 声明核对与文档漂移汇总为 P0/P1/P2 报告。
  *
  * 用法（仓库根目录或任意 cwd 均可，仓库根由 import.meta.url 解析）：
- *   node tools/audit_magic_world.mjs                 # 文本报告；有 P0 退出码 1
+ *   node tools/audit_magic_world.mjs                 # 快速辅助审查（默认 60 种子）；有 P0 退出码 1
+ *   node tools/audit_magic_world.mjs --full          # 重型本地审查（默认 1000 自然 + 500 无主修种子，含实测声明核对）
  *   node tools/audit_magic_world.mjs --strict        # 有 P0 或 P1 退出码 1
  *   node tools/audit_magic_world.mjs --json          # 机器可读 JSON（stdout 仅 JSON）
  *   node tools/audit_magic_world.mjs --format markdown   # stdout 输出 Markdown 报告
  *   node tools/audit_magic_world.mjs --out <dir>     # 额外写 <dir>/report.json + report.md（默认不写仓库）
- *   node tools/audit_magic_world.mjs --seeds 60      # 自然模拟种子数（默认 60；1..2000）
+ *   node tools/audit_magic_world.mjs --seeds 60      # 自然模拟种子数（默认 60；1..2000；--full 默认 1000）
  *   node tools/audit_magic_world.mjs --help
  *
- * 退出码：0 通过；1 存在 P0（或 --strict 下存在 P1）；2 参数/写入错误。
+ * 模式与 CI 集成（v3）：
+ *  - fast（默认，check.mjs 步骤 magic-audit）：60 种子 + 3×40 边界模拟，约 2–4 秒；只做静态核对与
+ *    轻量实测，适合每次提交/PR。magic-audit-selftest 步骤跑自测（含夹具反例）。
+ *  - full（--full / --all-gates，check.mjs 全量步骤 magic-audit-full）：1000 自然种子 + 500 无主修
+ *    种子 + 实测声明核对，约 6–10 秒；重型本地/全量门禁使用。
+ *  - 退出码：0 通过；1 存在 P0（或 --strict 下存在 P1）；2 参数/写入错误；3 审查内部异常。
+ *  - JSON 契约：顶层 `schema: "isekai-magic-audit-report"`、`schemaVersion: 1`、`tool`、`version`、
+ *    `mode`、`options`、`summary`、`findings`、`sections`、`stats`、`simulation`、`boundary`；
+ *    finding 形状 `{severity, code, section, message, ids?, files?}`，code 为稳定大写标识。
  *
  * v2 新增（相对 v1）：
  *  - 概率/稀有事件：关键路线（火炼石 202、罗本岛 2F/3F、世界之树/白洛竹桥接、终章回声、
@@ -25,12 +34,32 @@
  *    多父级/已消耗双抽边界模拟（max-roll / min-roll / 备选选择策略）。
  *  - 平衡统计：按年龄段的属性成长、寿限 pass/pay/retire 比例、战斗入口触发年龄属性分布
  *    与门槛通过率、属性离群值、战斗动作胜/负门槛键与阈值一致性、POWER-SYSTEM.md 数值
- *    声明核对（静态声明精确核对；实测声明仅在 --seeds>=500 时按容差核对，失配记 P2）。
+ *    声明核对（静态声明精确核对；实测声明仅在 --seeds>=500 / --full 时按容差核对，失配记 P2）。
  *  - 语义启发式：选项 label→target 一致性（“换一个”→1071002；否定/肯定标签不得指向
  *    结束事件或带奖励结果，已登记的有意案例见 INTENTIONAL_OPTION_CASES）；括号奖励文案↔
  *    数值字段（支持全角括号/全角正负号）；overlay patch 字段合法性；overlay add 的 pid
  *    自根/祖先一致性；死池与空正文条目化；标记授予/需求/移除/白名单闭合。
  *  - 报告：`--format markdown`；稳定 finding code；`--out` 同时写 report.json/report.md。
+ *
+ * v2/v3 finding code 一览（按 section）：
+ *  - integrity：MANIFEST_INVALID(P0) MISSING_ROOT(P0) NO_ROOTS(P0) LOAD_ERROR(P0) DATA_BAD_ID
+ *    DATA_DUPLICATE_ID DATA_DUPLICATE_ADD DATA_ADD_OVERLAPS_BASE DATA_DUPLICATE_PATCH
+ *    DATA_COUNT_MISMATCH DATA_BAD_ROW OVERLAY_FORMAT PATCH_TARGET_MISSING PATCH_FORMAT
+ *    PATCH_ID_CHANGE PATCH_FIELD_UNKNOWN CHOICE_FORMAT JUMP_TOKEN_MALFORMED BAD_BRANCHYEARS
+ *    BAD_NUMBER_OR_WEIGHT DEAD_BRANCH_WINDOW STRAY_BRANCHYEARS NUMBER_WITHOUT_BRANCHYEARS
+ *    ORPHAN_PID EMPTY_CONTENT ADD_PID_SELF_ROOT ADD_PID_NOT_ANCESTOR DEAD_POOL
+ *  - reach：MISSING_JUMP_TARGET(P0) MISSING_CHOICE_TARGET(P0) UNREACHABLE_OVERLAY_ADD
+ *    DEAD_OVERLAY_ADD WEIGHT_LEAK WEIGHT_LEAK_LEGACY MAXROLL_BOUNDARY_FAIL ROUTE_MISSING
+ *    ROUTE_UNREACHABLE ROUTE_ZERO_PROBABILITY RARE_ROUTE_UNSAMPLED
+ *  - markers：MARKER_GATE_UNOBTAINABLE MARKER_GRANT_ONLY MARKER_UNREACHABLE_GRANT
+ *    MARKER_REMOVE_UNGRANTED MARKER_WHITELIST_STALE
+ *  - simulation：SIM_PSEUDO_EVENT SIM_DEAD_LOOP SIM_YEAR_OVER_330 SIM_MARKER_RESIDUE
+ *    SIM_BOUNDARY_FAIL SIM_NOSCHOOL_FAIL
+ *  - text：RETIRED_TERM DEMON_KING_ACTIVE_SUBJECT TYPO BRACKET_MISMATCH BRACKET_MISMATCH_LEGACY
+ *    OPTION_LABEL_MISMATCH OPTION_LABEL_MISMATCH_LEGACY
+ *  - balance：AGE_OUT_OF_RANGE BALANCE_OUTLIER LIFESPAN_THRESHOLD_ORDER COMBAT_GATE_MISMATCH
+ *    LIFESPAN_RATE_OUTLIER COMBAT_THRESHOLD_UNREACHABLE POWER_CLAIM_MISMATCH
+ *  - docs：DOC_MISSING_ID DOC_BROKEN_LINK DOC_HEAD_STALE DOC_SCAN_ERROR
  *
  * 已知白名单 / 启发式边界（均为减少误报，不是掩盖问题）：
  *  - 记录型标记：docs/magic-regions/POWER-SYSTEM.md §五.2 登记的只授予不读取标记
@@ -60,7 +89,11 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TOOL_VERSION = 2;
+const TOOL_VERSION = 3;
+const REPORT_SCHEMA = 'isekai-magic-audit-report';
+const REPORT_SCHEMA_VERSION = 1;
+const FAST_SEEDS = 60;
+const FULL_SEEDS = 1000;
 const ROOT_ID = 1000001;
 const MAX_SIM_STEPS = 6000;
 const MAX_YEAR = 330;
@@ -177,32 +210,39 @@ function usage() {
     '用法: node tools/audit_magic_world.mjs [选项]',
     '',
     '魔幻世界（web/data/magic.js + content/events/*.json + content/worlds/magic.json + docs/magic-regions/*.md）',
-    '自动化辅助审查 v' + TOOL_VERSION + '。可从仓库根目录或任意 cwd 运行。',
+    '自动化辅助审查 v' + TOOL_VERSION + '（测试/质检/新世界验证工具，不属于逆向工具链）。可从仓库根目录或任意 cwd 运行。',
     '',
     '选项:',
+    '  --full, --all-gates  重型本地审查：默认 1000 自然种子 + 500 无主修种子，启用 POWER-SYSTEM 实测声明核对',
     '  --strict          有 P0 或 P1 时退出码为 1（默认仅 P0 为 1）',
     '  --json            输出机器可读 JSON（等价于 --format json）',
     '  --format <FMT>    输出格式：text（默认）| json | markdown',
     '  --out <dir>       额外写 <dir>/report.json 与 <dir>/report.md（默认不写任何文件）',
-    '  --seeds <N>       自然模拟种子数（默认 60；1..2000；>=500 时启用实测声明核对）',
+    '  --seeds <N>       自然模拟种子数（默认 60；--full 默认 1000；1..2000；>=500 时启用实测声明核对）',
     '  --help, -h        显示本帮助并退出 0',
     '',
-    '退出码: 0 通过；1 存在 P0（或 --strict 下存在 P1）；2 参数/写入错误。',
+    '模式:',
+    '  fast（默认）      快速辅助审查，供 check.mjs 的 fast gate（步骤 magic-audit）使用',
+    '  full（--full）    重型本地/全量门禁审查（步骤 magic-audit-full），不改变 finding 语义，只增加模拟种子与实测核对',
+    '',
+    '退出码: 0 通过；1 存在 P0（或 --strict 下存在 P1）；2 参数/写入错误；3 审查内部异常。',
     '',
     '示例:',
     '  node tools/audit_magic_world.mjs',
     '  node tools/audit_magic_world.mjs --format markdown',
     '  node tools/audit_magic_world.mjs --strict --seeds 100',
+    '  node tools/audit_magic_world.mjs --full --json',
     '  node tools/audit_magic_world.mjs --json --out D:\\dshWork\\_tmp\\magic-audit',
   ].join('\n');
 }
 
 function parseArgs(argv) {
-  const opts = { strict: false, format: 'text', out: null, seeds: 60, help: false };
+  const opts = { strict: false, format: 'text', out: null, seeds: FAST_SEEDS, seedsSpecified: false, full: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--help' || a === '-h') { opts.help = true; continue; }
     if (a === '--strict') { opts.strict = true; continue; }
+    if (a === '--full' || a === '--all-gates') { opts.full = true; continue; }
     if (a === '--json') { opts.format = 'json'; continue; }
     if (a === '--format') {
       const v = argv[++i];
@@ -220,10 +260,12 @@ function parseArgs(argv) {
       const v = argv[++i];
       if (!v || !/^\d+$/.test(v) || Number(v) < 1 || Number(v) > 2000) throw new Error('--seeds 需要 1..2000 的整数');
       opts.seeds = Number(v);
+      opts.seedsSpecified = true;
       continue;
     }
     throw new Error('未知参数: ' + a);
   }
+  if (opts.full && !opts.seedsSpecified) opts.seeds = FULL_SEEDS;
   return opts;
 }
 
@@ -1637,7 +1679,7 @@ function audit(opts) {
       measuredDetails: measuredMismatches,
       measuredClaims: measuredClaims.map((c) => ({ claim: c.claim, claimed: c.claimed, actual: c.actual, ok: c.ok })),
       measuredTolerance: 'count: |Δ|<=max(3, 15% claimed); rate: |Δ|<=3pp',
-      measuredSkippedReason: opts.seeds >= 500 ? null : `需要 --seeds>=500（当前 ${opts.seeds}）`,
+      measuredSkippedReason: opts.seeds >= 500 ? null : `需要 --full 或 --seeds>=500（当前 ${opts.seeds}）`,
     };
     // 清理内部字段，保持 JSON 输出稳定
     delete simulation._visitedLives; delete simulation._visitsTotal; delete simulation._extras;
@@ -1721,12 +1763,15 @@ function audit(opts) {
     sectionSummary[s.id] = { title: s.title, P0: fs_.filter((f) => f.severity === 'P0').length, P1: fs_.filter((f) => f.severity === 'P1').length, P2: fs_.filter((f) => f.severity === 'P2').length, total: fs_.length };
   }
   const result = {
+    schema: REPORT_SCHEMA,
+    schemaVersion: REPORT_SCHEMA_VERSION,
     tool: 'audit_magic_world',
     version: TOOL_VERSION,
+    mode: opts.full ? 'full' : 'fast',
     world: 'magic',
     head: git.head || null,
     originMain: git.originMain || null,
-    options: { seeds: opts.seeds, strict: opts.strict, json: opts.format === 'json', format: opts.format, out: opts.out },
+    options: { seeds: opts.seeds, strict: opts.strict, json: opts.format === 'json', format: opts.format, out: opts.out, full: opts.full },
     summary: {
       P0: counts.P0, P1: counts.P1, P2: counts.P2, total: findings.length,
       exitCode, ok: exitCode === 0, clean: counts.P0 === 0 && counts.P1 === 0,
@@ -1789,7 +1834,7 @@ function sectionStatLine(id, result) {
 
 function renderText(result) {
   const lines = [];
-  lines.push(`魔幻世界辅助审查 v${result.version}（audit_magic_world）`);
+  lines.push(`魔幻世界辅助审查 v${result.version}（audit_magic_world，mode=${result.mode || 'fast'}）`);
   lines.push(`HEAD: ${shortSha(result.head) || '未知'}｜origin/main: ${shortSha(result.originMain) || '未知'}｜seeds=${result.options.seeds}｜strict=${result.options.strict}`);
   lines.push('');
   for (const s of result.sections) {
@@ -1819,7 +1864,7 @@ function renderMarkdown(result) {
   lines.push(`# 魔幻世界辅助审查报告（audit_magic_world v${result.version}）`);
   lines.push('');
   lines.push(`- HEAD：\`${shortSha(result.head) || '未知'}\`｜origin/main：\`${shortSha(result.originMain) || '未知'}\``);
-  lines.push(`- 选项：seeds=\`${result.options.seeds}\`，strict=\`${result.options.strict}\``);
+  lines.push(`- 选项：mode=\`${result.mode || 'fast'}\`，seeds=\`${result.options.seeds}\`，strict=\`${result.options.strict}\``);
   const sum = result.summary;
   lines.push(`- 结论：**P0=${sum.P0} / P1=${sum.P1} / P2=${sum.P2}**（共 ${sum.total} 条）→ ${sum.exitCode === 0 ? 'PASS' : 'FAIL'}（退出码 ${sum.exitCode}）`);
   lines.push('');
@@ -1909,7 +1954,14 @@ function main() {
     process.exitCode = 0;
     return;
   }
-  const result = audit(opts);
+  let result;
+  try {
+    result = audit(opts);
+  } catch (e) {
+    process.stderr.write(`审查内部异常: ${e && e.stack ? e.stack : e}\n`);
+    process.exitCode = 3;
+    return;
+  }
   if (opts.out) {
     try {
       fs.mkdirSync(opts.out, { recursive: true });

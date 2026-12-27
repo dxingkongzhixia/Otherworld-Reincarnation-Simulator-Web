@@ -64,15 +64,15 @@ python -m pip install --target D:\dshWork\_tmp\api-v1\pylibs -r server\requireme
 
 `tools/check.mjs` is the source of truth for gate ids, commands, categories, and fast/full selection. The generated [code map](knowledge/CODE-MAP.md#-automatic-gate-inventory) contains the complete current inventory; `node tools/check.mjs --json` and `--all --json` reports record actual results and dependency skips.
 
-Fast-gate coverage includes contract validation, simulation and engine behavior, the magic-world auxiliary audit (`magic-audit`, `tools/audit_magic_world.mjs`; test/QA tooling, not reverse tooling), designer and app logic, restoration/UI static checks, store/runtime behavior, embedded Python, extension contracts/runtime, AI policy/service, backup/restore, resource policy, deployment templates, and reverse-tool checks. Reverse checks requiring `source/*.apk` skip when those inputs are absent.
+Fast-gate coverage includes contract validation, simulation and engine behavior, the magic-world auxiliary audit v3 (`magic-audit` = `tools/audit_magic_world.mjs --json` in fast mode, plus `magic-audit-selftest` = `tools/test_audit_magic_world.mjs`; test/QA tooling, not reverse tooling), designer and app logic, restoration/UI static checks, store/runtime behavior, embedded Python, extension contracts/runtime, AI policy/service, backup/restore, resource policy, deployment templates, and reverse-tool checks. Reverse checks requiring `source/*.apk` skip when those inputs are absent.
 
-The full gate adds hosted API/store integration and browser end-to-end tests. Browser tests require Chrome and `puppeteer-core`; hosted integration tests also require `argon2-cffi`. Missing dependencies on full-only steps are reported as skips; missing dependencies on fast steps fail the gate. See section 1.1 for dependency setup.
+The full gate adds hosted API/store integration, browser end-to-end tests, and the heavy local magic audit (`magic-audit-full` = `tools/audit_magic_world.mjs --full --json`, 1000 natural + 500 no-school seeds and POWER-SYSTEM measured-claim checks). Browser tests require Chrome and `puppeteer-core`; hosted integration tests also require `argon2-cffi`. Missing dependencies on full-only steps are reported as skips; missing dependencies on fast steps fail the gate. See section 1.1 for dependency setup.
 
 Focused commands use `node tools/check.mjs --only <step-id>` or `--category <name>`. Use the JSON report to confirm the selected step, result, duration, and skip reason for a particular run.
 
 ## 3. Gate lookup by area
 
-- **玩法规则**：`simulate`、`magic-audit`（魔幻世界辅助审查，fast；仅 P0 阻断，`--strict` 才阻断 P1）、`core-equivalence`、`restoration-m1/m2/bond/m3`、`gen` 后的真实数据回归。
+- **玩法规则**：`simulate`、`magic-audit`（魔幻世界辅助审查 v3，fast 模式 60 种子；仅 P0 阻断，`--strict` 才阻断 P1）、`magic-audit-selftest`（审查工具自测 + 夹具反例，fast）、`core-equivalence`、`restoration-m1/m2/bond/m3`、`gen` 后的真实数据回归。`magic-audit-full`（`--full` 1000 自然 + 500 无主修种子 + 实测声明核对）为 full-only 步骤。
 - **存储/存档**：`store-default`、`store-compat`、`store-runtime`、`store-ports`、`save-transfer`、`app-boot`、`app-flow`。
 - **本地入口/运维**：`embedded-python`、`local-entry`、`e2e-local`、`backup-restore`、`deploy-templates`、`resource-guard`。
 - **Hosted/安全/投票**：`hosted-policy`、`api-v1`、`remote-store`、`export-import`、`hosted-votes`、`remote-entry`、`hosted-browser`。
@@ -102,9 +102,9 @@ Historical milestone notes and old results remain in their dated ADRs and archiv
 
 ## 6. CI
 
-- `fast-gate`（ubuntu-latest，Node 24 + Python 3.12）：`repo_guard` → 确认文字数据 → 安装依赖 → `node tools/check.mjs --json` → 上传报告。
+- `fast-gate`（ubuntu-latest，Node 24 + Python 3.12）：`repo_guard` → 确认文字数据 → 安装依赖 → `node tools/check.mjs --json`（自动包含 `magic-audit` 与 `magic-audit-selftest`）→ 上传报告。
 - `embedded-python-windows`（windows-latest）：真实解压 Windows 运行库并 import `sqlite3`/`argon2`，验证 `start-local.bat` 强制内置路径。
-- `full-gate`（仅 `workflow_dispatch` + `inputs.full=true`，ubuntu-latest + Chrome）：恢复资源（relay secret）→ `--verify` → 安装依赖 → `node tools/check.mjs --all --json` → 上传报告/截图。
+- `full-gate`（仅 `workflow_dispatch` + `inputs.full=true`，ubuntu-latest + Chrome）：恢复资源（relay secret）→ `--verify` → 安装依赖 → `node tools/check.mjs --all --json`（另含 full-only 的 `magic-audit-full`）→ 上传报告/截图。
 
 `deploy/CI.md` 记录工作流细节与本地等价命令。
 
@@ -112,7 +112,7 @@ Historical milestone notes and old results remain in their dated ADRs and archiv
 
 - Clean checkouts without restored UI resources are evaluated in the procedural fallback mode.
 - To verify original art, restore the current manifest resources, run `python tools/restore_assets.py --verify`, and confirm the page has `html.ui-art-ready`. Relevant browser checks include `restoration-strengthen`, `restoration-bond-ui`, and `screen-adaptation`.
-- For magic-story changes, `node tools/audit_magic_world.mjs` (gate step `magic-audit`) runs in the fast gate as an auxiliary data/text/simulation audit; it reports P0/P1/P2 and only P0 blocks the gate. Also run the focused suites `node tools/test_magic_bellfall.mjs`, `node tools/test_magic_combat.mjs`, `node tools/test_magic_region_docs.mjs` and `node tools/test_audit_magic_world.mjs`; those focused tests are not part of `tools/check.mjs`. The audit tool belongs to test/QA tooling, not the reverse-engineering toolchain.
+- For magic-story changes, `tools/audit_magic_world.mjs` is an auxiliary data/text/simulation audit (test/QA tooling, not the reverse-engineering toolchain). Fast mode runs in the fast gate as `magic-audit` (`node tools/audit_magic_world.mjs --json`, 60 seeds, a few seconds; only P0 blocks, `--strict` also blocks P1), and `magic-audit-selftest` runs `node tools/test_audit_magic_world.mjs` (schema/exit-code checks + seeded-defect fixtures). Heavy local mode is `node tools/audit_magic_world.mjs --full --json` (or `--all-gates`; 1000 natural + 500 no-school seeds, POWER-SYSTEM measured-claim checks; also the full-only gate step `magic-audit-full`). Other forms: `--format text|json|markdown`, `--out <dir>` (writes `report.json` + `report.md`), `--seeds N`, `--help`. JSON is versioned (`schema: isekai-magic-audit-report`, `schemaVersion: 1`, `version: 3`, `mode: fast|full`); exit codes are 0 pass, 1 blocking findings, 2 CLI/IO error, 3 internal error. Finding codes are stable uppercase identifiers (e.g. `WEIGHT_LEAK`, `MAXROLL_BOUNDARY_FAIL`, `ROUTE_UNREACHABLE`, `MARKER_GRANT_ONLY`, `OPTION_LABEL_MISMATCH`, `BRACKET_MISMATCH`, `PATCH_FIELD_UNKNOWN`, `COMBAT_GATE_MISMATCH`, `POWER_CLAIM_MISMATCH`; full list in the script header). Still run the focused suites `node tools/test_magic_bellfall.mjs`, `node tools/test_magic_combat.mjs`, `node tools/test_magic_region_docs.mjs` (the audit does not replace them). Limitations: the audit is heuristic and cannot judge narrative/setting semantics, intentional option wording beyond the documented whitelist, or POWER-SYSTEM prose beyond the enumerated static/measured claims; its unified-policy simulation may differ from documented measured numbers in rng-stream details (tolerance-based, mismatches are P2); stone=found/absorb and 200-seed contract variants are not simulated by the audit. Human/subagent review is still required for canon, prose, narrative consistency, and any P2 judgement call.
 
 ## 7. Troubleshooting
 

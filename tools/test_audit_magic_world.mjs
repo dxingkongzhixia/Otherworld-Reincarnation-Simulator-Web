@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'tools', 'audit_magic_world.mjs');
-const EXPECTED_VERSION = 2;
+const EXPECTED_VERSION = 3;
 const run = (args, cwd = ROOT, script = SCRIPT) => spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8', timeout: 60000 });
 
 const help = run(['--help']);
@@ -18,6 +18,9 @@ assert.match(help.stdout, /用法: node tools\/audit_magic_world\.mjs/);
 assert.match(help.stdout, /--strict/);
 assert.match(help.stdout, /--out <dir>/);
 assert.match(help.stdout, /--format/);
+assert.match(help.stdout, /--full/);
+assert.match(help.stdout, /--all-gates/);
+assert.match(help.stdout, /退出码: 0 通过；1 存在 P0/);
 
 const bad = run(['--definitely-not-an-option']);
 assert.equal(bad.status, 2, 'unknown option must exit 2');
@@ -27,8 +30,12 @@ assert.equal(badFormat.status, 2, 'invalid --format must exit 2');
 const jsonRun = run(['--json', '--seeds', '12']);
 assert.equal(jsonRun.status, 0, `audit --json must exit 0 on clean repo: ${jsonRun.stderr}`);
 const report = JSON.parse(jsonRun.stdout);
+assert.equal(report.schema, 'isekai-magic-audit-report', 'stable JSON schema id');
+assert.equal(report.schemaVersion, 1, 'stable JSON schema version');
 assert.equal(report.tool, 'audit_magic_world');
 assert.equal(report.version, EXPECTED_VERSION);
+assert.equal(report.mode, 'fast');
+assert.equal(report.options.full, false);
 assert.equal(report.world, 'magic');
 assert.deepEqual(report.options.seeds, 12);
 assert.ok(report.summary && typeof report.summary.P0 === 'number');
@@ -91,6 +98,26 @@ try {
 const strictRun = run(['--seeds', '6', '--strict']);
 assert.equal(strictRun.status, 0, `--strict must exit 0 when P1 == 0: ${strictRun.stderr}`);
 assert.match(strictRun.stdout, /P0=0 P1=0/);
+
+// --full / --all-gates: same schema, mode=full; default seeds become 1000 (override with --seeds for a fast smoke).
+for (const flag of ['--full', '--all-gates']) {
+  const fullRun = run([flag, '--json', '--seeds', '6']);
+  assert.equal(fullRun.status, 0, `${flag} smoke must exit 0: ${fullRun.stderr}`);
+  const fr = JSON.parse(fullRun.stdout);
+  assert.equal(fr.schema, 'isekai-magic-audit-report');
+  assert.equal(fr.schemaVersion, 1);
+  assert.equal(fr.mode, 'full');
+  assert.equal(fr.options.full, true);
+  assert.equal(fr.options.seeds, 6);
+  assert.equal(fr.summary.P0, 0);
+  assert.equal(fr.summary.P1, 0);
+  assert.ok(fr.stats.balance.claims.measuredSkippedReason, 'measured claims skipped below 500 seeds');
+}
+{
+  const dry = run(['--full', '--json', '--seeds', '4']);
+  const fr = JSON.parse(dry.stdout);
+  assert.equal(fr.options.seeds, 4);
+}
 
 // ---- Seeded-defect fixtures (copy minimal tracked inputs to a temp repo; never touch the real repo) ----
 const ATTRS = ['str', 'wit', 'mag', 'fam', 'phy', 'lick', 'agi', 'charm'];
@@ -219,6 +246,8 @@ function findingWithId(report, code, id) {
     // pid/parent consistency for overlay add
     addFixtureEvent(dir, { id: 9900007, pid: 9900007, weight: 0, content: '错误地以自身为根。' });
     addFixtureEvent(dir, { id: 9900008, pid: 9020316, weight: 0, content: '错误地挂在不引用它的父级下。' });
+    // reachable overlay add with no inbound edge must be flagged as unreachable
+    addFixtureEvent(dir, { id: 9900010, pid: 1000001, weight: 1, content: '一个没有任何入边的新事件。', jump: '1055000' });
     // overlay patch field sanity
     {
       const overlayRel = 'content/events/magic-bellfall.json';
@@ -236,8 +265,9 @@ function findingWithId(report, code, id) {
     for (const code of [
       'WEIGHT_LEAK', 'POWER_CLAIM_MISMATCH', 'OPTION_LABEL_MISMATCH', 'BRACKET_MISMATCH', 'TYPO',
       'MARKER_GRANT_ONLY', 'MARKER_GATE_UNOBTAINABLE', 'MARKER_REMOVE_UNGRANTED',
-      'ADD_PID_SELF_ROOT', 'ADD_PID_NOT_ANCESTOR', 'PATCH_FIELD_UNKNOWN',
+      'ADD_PID_SELF_ROOT', 'ADD_PID_NOT_ANCESTOR', 'PATCH_FIELD_UNKNOWN', 'UNREACHABLE_OVERLAY_ADD',
     ]) assert.ok(codes.has(code), `fixture A must report ${code}; got ${[...codes].join(',')}`);
+    assert.ok(findingOf(rep, 'UNREACHABLE_OVERLAY_ADD').ids.includes(9900010), 'UNREACHABLE_OVERLAY_ADD ids identify seeded event 9900010');
     const wl = findingWithId(rep, 'WEIGHT_LEAK', 9022066);
     assert.ok(wl && wl.ids.includes(9022067), `WEIGHT_LEAK ids identify hub 9022066 and leaked fallback 9022067; got ${JSON.stringify(findingOf(rep, 'WEIGHT_LEAK'))}`);
     assert.equal(wl.severity, 'P2', 'weight leak into a non-ending fallback is P2 (leak into type=1/2 end event is P1)');
@@ -285,21 +315,4 @@ function findingWithId(report, code, id) {
   }
 }
 
-// Fixture C: a reachable overlay add missing from the root graph must be flagged as unreachable (route/reach check).
-{
-  const dir = makeFixtureRepo();
-  try {
-    addFixtureEvent(dir, { id: 9900010, pid: 1000001, weight: 1, content: '一个没有任何入边的新事件。', jump: '1055000' });
-    const fixtureScript = path.join(dir, 'tools', 'audit_magic_world.mjs');
-    const res = run(['--json', '--seeds', '4'], dir, fixtureScript);
-    assert.equal(res.status, 0, res.stderr);
-    const rep = JSON.parse(res.stdout);
-    const codes = codesOf(rep);
-    assert.ok(codes.has('UNREACHABLE_OVERLAY_ADD'), 'seeded unreachable overlay add must be caught');
-    assert.ok(findingOf(rep, 'UNREACHABLE_OVERLAY_ADD').ids.includes(9900010));
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-console.log(`PASS audit_magic_world self-test v${EXPECTED_VERSION}: schema, 8 sections, P0=${report.summary.P0}/P1=${report.summary.P1}/P2=${report.summary.P2}, simulation ${report.simulation.seeds} seeds pass, cwd independence, --out, --format markdown, --strict, --help, seeded-defect fixtures (weight leak / option mismatch / reward mismatch / typo / marker leak / patch / pid / P0 / unreachable)`);
+console.log(`PASS audit_magic_world self-test v${EXPECTED_VERSION}: schema/schemaVersion/mode, 8 sections, P0=${report.summary.P0}/P1=${report.summary.P1}/P2=${report.summary.P2}, simulation ${report.simulation.seeds} seeds pass, cwd independence, --out, --format markdown, --full/--all-gates, --strict, --help, seeded-defect fixtures (weight leak / option mismatch / reward mismatch / typo / marker leak / patch / pid / P0 / unreachable)`);
