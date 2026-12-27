@@ -33,13 +33,13 @@ const docs = [
   },
   {
     file: 'south-continent.md', name: '南大陆', ids: [9021100, 9021101, 9021102, 9021103, 9021104, 9021105, 9021106, 9021110, 9021111, 9021112, 9021113, 9021120, 9021121, 9021122, ...block(9021700)],
-    claims: ['47 个子事件', '`1220035`–`1220042`', 'w200（原 999999，已下调让池内事件可达）', '池内 `1220028`–`1220042` 权重均为 10', '只有押运官与议会抄件，无罗缇', '被前哨军和巫师的人抓住', '声称要用来解封魔王', '被前哨军扔到了这里', '全部改写为可读见闻（w10，已加入 `1220005` jump', '`1220142`（不要求 `207`，置 site=22）', '`1220170`（w120）→`1220175`（置 site=23）', '`1220142` 131 人、`1220170`/`1220175` 各 70 人', '胜 193（65.2%）/负 103（34.8%）'],
-    bannedExtra: ['**待清理**', '39 个子事件', '跳转 39 个子事件', 'w999999 | 你度过了在地牢中的一年', '`9021702` 押运官/议会抄件（罗本岛账目）', 'w1，均从 `1220005` 池可达', '七条第三层占位改写成可读见闻（w1）', '62.7', '37.3', '59.1%', '40.9%', '自然胜 62.7%', '不可达占位', '第三层 site=23 为高门槛低概率'],
+    claims: ['47 个子事件', '`1220035`–`1220042`', 'w200（原 999999，已下调让池内事件可达）', '池内 `1220028`–`1220042` 权重均为 10', '只有押运官与议会抄件，无罗缇', '被前哨军和巫师的人抓住', '声称要用来解封魔王', '被前哨军扔到了这里', '全部改写为可读见闻（w10，已加入 `1220005` jump', '`1220142`（不要求 `207`，置 site=22）', '`1220170`（w120）→`1220175`（置 site=23）', '`1220142` 149 人、`1220170`/`1220175` 各 74 人', '合计 123 次（49 人生）', '`1220142` 51 人、`1220175` 28 人、第三层见闻 33 次', '胜 185（56.7%）/负 141（43.3%）', '407/407'],
+    bannedExtra: ['**待清理**', '39 个子事件', '跳转 39 个子事件', 'w999999 | 你度过了在地牢中的一年', '`9021702` 押运官/议会抄件（罗本岛账目）', 'w1，均从 `1220005` 池可达', '七条第三层占位改写成可读见闻（w1）', '62.7', '37.3', '59.1%', '40.9%', '自然胜 62.7%', '不可达占位', '第三层 site=23 为高门槛低概率', '131 人', '各 70 人', '82 次', '胜 193（65.2%）/负 103（34.8%）', '296 人', '386/386', '54 人', '32 人', '34 次'],
   },
   {
     file: 'west-continent.md', name: '西大陆', ids: [...block(9021500), ...block(9021600)],
-    claims: ['49 个子事件', '| `1210194` | jump `9030400` |', '| `1210201` | jump `9030600,9030800,1210202,1210203`', '| `1210205` | jump `9023010`，grant `248` |', '`1210207`（w1，无 `202` 兜底）', '世界有五块大陆', '战报称难民背后是一支由魔将带领的魔族大军', '因魔物与战乱的缘故', '无 202 警告与退路', '905 人抵达 `1210180`', '721/130/54（79.7%/14.4%/6.0%）', '851 人进入、选能赢姿态胜 460（54.1%）/负 391（45.9%）', '`1210207`→`1210189`（授 `203`）→`1210190`（授 `204`）→`1210206`'],
-    bannedExtra: ['**待清理**', '| `1210194` | jump `1801701` |', '（48 个子事件）', '旧四陆说法', '世界有四片大陆', '| `1210201` | →`1210202`/`1210203`/`1210204` |', '| `1210205` | jump `1210206`，grant `248` |', '背后是“魔将带领的魔族大军”', '旧“四片大陆”口径', '自然 463 名触发者', '367/71/25', '79.3%/15.3%/5.4%', '约占触发者 5.4%', '胜率约 54.8%', '背起勇者退下山道→`1210187`', '`1210207`→`1210187`'],
+    claims: ['49 个子事件', '| `1210194` | jump `9030400` |', '| `1210201` | jump `9030600,9030800,1210202,1210203`', '| `1210205` | jump `9023010`，grant `248` |', '`1210207`（w1，无 `202` 兜底）', '世界有五块大陆', '战报称难民背后是一支由魔将带领的魔族大军', '因魔物与战乱的缘故', '无 202 警告与退路', '904 人抵达 `1210180`', '720/129/55（79.6%/14.3%/6.1%）', '134 人进入、强攻 12/134（9.0%）/稳守 77/134（57.5%）、选能赢姿态胜 77（57.5%）/负 57（42.5%）', '实测 55 人进入', '`1210207`→`1210189`（授 `203`）→`1210190`（授 `204`）→`1210206`'],
+    bannedExtra: ['**待清理**', '| `1210194` | jump `1801701` |', '（48 个子事件）', '旧四陆说法', '世界有四片大陆', '| `1210201` | →`1210202`/`1210203`/`1210204` |', '| `1210205` | jump `1210206`，grant `248` |', '背后是“魔将带领的魔族大军”', '旧“四片大陆”口径', '自然 463 名触发者', '367/71/25', '79.3%/15.3%/5.4%', '约占触发者 5.4%', '胜率约 54.8%', '背起勇者退下山道→`1210187`', '`1210207`→`1210187`', '851 人进入', '460（54.1%）', '391（45.9%）', '`phy` 5–27', '`phy` 5–27 中位 16', '905 人抵达', '721/130/54', '79.7%/14.4%/6.0%', '72.1%/13.0%/5.4%', '54 人约占触发者 6.0%'],
   },
   {
     file: 'east-continent.md', name: '东大陆', ids: [...block(9021300), ...block(9021400)],
@@ -151,6 +151,16 @@ for (let id = 1220028; id <= 1220042; id++) {
   assert.ok(!world.get(id).content.includes('作者还没想到'), `${id} placeholder must be rewritten`);
 }
 for (const event of world.events.values()) assert.ok(!String(event.content || '').includes('作者还没想到第三层写什么事件'), `placeholder remains in ${event.id}`);
+// Round-7 P2 fixes: typos, pronoun, fallback text, weight leaks, redundant branchyears.
+assert.ok(world.get(1001204).content.includes('施舍了两枚') && !world.get(1001204).content.includes('施舍了了'), '1001204 must fix 施舍了了');
+assert.ok(world.get(1303391).content.includes('回家的船票') && !world.get(1303391).content.includes('的的'), '1303391 must fix 回家的的');
+assert.ok(world.get(1303804).content.includes('她师傅') && !world.get(1303804).content.includes('他师傅'), '1303804 must use 她师傅 for 艾洛儿');
+for (const id of [9030871, 9030872]) { const c = String(world.get(id).content || ''); assert.ok(!c.includes('火炼石持有者') && c.includes('逼退了寒冬骑士'), `${id} fallback win text must fit the no-202 route`); }
+for (const id of [1200004, 1303805]) assert.equal(world.get(id).weight, 2147483647, `${id} priority weight must be INT_MAX to prevent max-roll leak`);
+assert.equal(world.get(1050042).years, 61); assert.equal(world.get(1050042).branchyears, '', '1050042 redundant branchyears must be cleared');
+assert.equal(world.get(9020010).years, 329); assert.equal(world.get(9020010).branchyears, '', '9020010 redundant branchyears must be cleared'); assert.equal(world.get(9020010).number, 0);
+for (const id of [1050212, 1050221]) assert.ok(world.pools.get(String(id)).filter((r) => Number(r.id) !== id).every((r) => r.weight < 1), `${id} dead pool children stay weight 0`);
+for (let id = 1001042; id <= 1001045; id++) assert.ok(world.get(id).content.includes('——预留'), `${id} placeholder record stays documented`);
 // Round-6 P2-5: 9011090 belongs to 罗缇的后继者; 9011112/9011114 only say Aurora fell into the outer bay.
 {
   const c1090 = String(world.get(9011090).content || '');
@@ -202,13 +212,13 @@ for (const needle of [
   '9030200`–`9030272', '9030400`–`9030472', '9030600`–`9030672', '9030800`–`9030872',
   'wit≥16', 'phy≥100', 'phy≥140', 'phy≥80', 'phy≥115', 'phy≥160', 'phy≥24', 'phy≥16', 'phy≥38', 'phy≥30', 'phy≥44', 'phy≥36',
   '完全封印', '从未现身', '9023013', '9023014', '9022060', '9022065', '女王', '1100143', '1000939',
-  '五块大陆', '`9020014`', '250 岁', '`1050042`（61 岁）', '79.7%/14.4%/6.0%', '721/130/54', '905 名抵达', '479 人走完 330 岁', '`1210207`→`1210189`（授 `203`）→`1210190`（授 `204`）→`1210206`', '328-328', '9020316', '1210207',
+  '五块大陆', '`9020014`', '250 岁', '`1050042`（61 岁）', '79.6%/14.3%/6.1%', '720/129/55', '904 名抵达', '478 人走完 330 岁', '`1210207`→`1210189`（授 `203`）→`1210190`（授 `204`）→`1210206`', '328-328', '9020316', '1210207',
   '`9953`/`9954` 的读取闭环', '权重为 `9011001` 99', '保留底本原文', '9021312', '`9021321`：王庭封林禁猎', '`9021322`：拨观察经费',
 ]) {
   assert.ok(outline.includes(needle), `outline must mention ${needle}`);
 }
 for (const banned of ['女皇', '停征后三天', '9030263', '9030463', '9030663', '9030863', '9030899', 'phy≥110', 'phy≥150', 'wit≥8', '160/120', '100/80', 'phy≥15', 'phy≥20', 'phy≥28', 'phy≥34', 'phy≥40', 'phy≥46', 'phy≥55', 'phy≥85', 'phy≥125', '28/20', '40/34', '46/38', '15/10', '22–31', '≥32',
-  '四个出生地等权', '并确认密磐与欧若拉是同一要塞', '`9011080`–`9011082` 确认密磐与欧若拉同名', '`9950`–`9952` 与 `9954` 的读取闭环', '把毕业时的越级结果改成复测或暂缓认证', '请勇者法师上殿验看古兽尸骸', '骨缝嵌着商盟猎具', '自然 463 名触发者', '79.3%/15.3%/5.4%', '81.2%/14.0%/4.8%', '自然 500 种子中 457', '500/500 走完 330 岁', '`1210207`→`1210187`']) {
+  '四个出生地等权', '并确认密磐与欧若拉是同一要塞', '`9011080`–`9011082` 确认密磐与欧若拉同名', '`9950`–`9952` 与 `9954` 的读取闭环', '把毕业时的越级结果改成复测或暂缓认证', '请勇者法师上殿验看古兽尸骸', '骨缝嵌着商盟猎具', '自然 463 名触发者', '79.3%/15.3%/5.4%', '81.2%/14.0%/4.8%', '自然 500 种子中 457', '500/500 走完 330 岁', '`1210207`→`1210187`', '79.7%/14.4%/6.0%', '721/130/54', '905 名抵达', '479 人走完 330 岁'] ) {
   assert.ok(!outline.includes(banned), `outline must not contain stale claim ${banned}`);
 }
 assert.ok(!/四个大陆|四片大陆|四块大陆|东南西北四个大陆/.test(outline), 'outline must not revive four-continent wording');
@@ -219,13 +229,13 @@ for (const needle of [
   '6,912 事件 / 160 根', '9030200`–`9030272', '9030800`–`9030872', 'wit≥16', 'phy≥100', 'phy≥140',
   'phy≥80', 'phy≥115', 'phy≥160', '26/10', '24/16', '38/30', '44/36', '1100143', '1000939',
   '9023013', '9023014', '记录型标记', '死池', '9021200`（独立根池 pid `1000001`，`66-329`，num 35，w2',
-  '9020316', '1210207', '250 岁 `9020014` 才确认密磐就是欧若拉', '47 子事件', '79.7%/14.4%/6.0%', '721/130/54', '`1210207`→`1210189`（授 `203`）→`1210190`（授 `204`）→`1210206`', '328-328',
-  '212`/`215`/`218`/`225`/`236`/`241`/`249', '第五轮审计修复（2026-12-27）', '第六轮审计修复（2026-12-27）',
+  '9020316', '1210207', '250 岁 `9020014` 才确认密磐就是欧若拉', '47 子事件', '79.6%/14.3%/6.1%', '720/129/55', '904 名抵达', '`1210207`→`1210189`（授 `203`）→`1210190`（授 `204`）→`1210206`', '328-328',
+  '212`/`215`/`218`/`225`/`236`/`241`/`249', '第五轮审计修复（2026-12-27）', '第六轮审计修复（2026-12-27）', '第七轮审计修复（2026-12-27）', '1200004', '1303805', '1001204', '1303391', '1303804', '9030871', '904 名抵达',
 ]) {
   assert.ok(tracker.includes(needle), `tracker must mention ${needle}`);
 }
 for (const banned of ['女皇', '停征后三天', '6,904', '6,906', '6,910', '9030263', '9030863', 'wit≥8', '160/120', '100/80', '15/10', '28/20', '40/34', '46/38', 'phy≥55', 'phy≥85', 'phy≥125', 'phy≥15', 'phy≥28', 'phy≥20', 'phy≥34', 'phy≥40', 'phy≥46',
-  '59–62 岁病案与密磐确认', '79.3%/15.3%/5.4%', '81.2%/14.0%/4.8%', '自然 500 种子 457', '`1210207`→`1210187`', '勇者法师']) {
+  '59–62 岁病案与密磐确认', '79.3%/15.3%/5.4%', '81.2%/14.0%/4.8%', '自然 500 种子 457', '`1210207`→`1210187`', '勇者法师', '79.7%/14.4%/6.0%', '721/130/54', '905 名抵达']) {
   assert.ok(!tracker.includes(banned), `tracker must not contain stale claim ${banned}`);
 }
 
@@ -238,9 +248,9 @@ for (const needle of [
   '9956', '记录型', '1200108', '9023013', '9023014', '9020013', '9020014', '1000939', '1100143',
   '1303760', '1804365', '1220192', '第四轮', '第五轮审计补充补丁', '9020316', '1210207',
   '47 个子事件', '1220028`–`1220042', '328-328', '212', '1210193',
-  '1000 个自然种子', '721（79.7%）／130（14.4%）／54（6.0%）', '229/437（52.4%）', '437 人', '905 人抵达', '721（79.7%）',
-  '576 独立通过 / 262 付代价（68.7%/31.3%）', '50%（200/400）', '`1220142` 各 131 人', '839 名', '838 人', '479 人走完 330 岁',
-  '386/386', '胜 193（65.2%）/负 103（34.8%）', '胜 460（54.1%）/负 391（45.9%）', '（体质-5，等级+1）', '2147483647',
+  '1000 个自然种子', '720（79.6%）／129（14.3%）／55（6.1%）', '228/433（52.7%）', '433 人', '904 人抵达', '720（79.6%）',
+  '505 独立通过 / 333 付代价（60.3%/39.7%）', '50%（200/400）', '`1220142` 各 149 人', '839 名', '838 人', '478 人走完 330 岁',
+  '407/407', '胜 185（56.7%）/负 141（43.3%）', '胜 77（57.5%）/负 57（42.5%）', '（体质-5，等级+1）', '2147483647', '第七轮审计补充补丁', '170', '478 名走完者', '59 人', '34 人', '118 处 / 98 条', '478 处', '1001204', '1303391', '1303804', '9030871', '底本遗留问题白名单', 'combatThresholdCheck:false',
   '1210207`（w1）→`1210189`（授 `203`）→`1210190`（授 `204`）→`1210206`', '无 202 警告与退路',
   '第六轮审计补充补丁', '1210210', '1210212', '1050204', '目标 1 拒绝 `1100103`–`1100106`', '目标 2 在 `9020300` 接受贺迭契约', '目标 3 选力宗', '目标 4 选气宗', '空正文死池登记',
 ]) {
@@ -248,24 +258,24 @@ for (const needle of [
 }
 for (const banned of ['女皇', '停征后三天', '6,904 事件', '6,910 事件', '9030263', '9030463', '9030663', '9030863', '9030899', 'wit≥8', 'wit ≥ 8',
   'phy ≥ 15', 'phy ≥ 20', 'phy ≥ 28', 'phy ≥ 34', 'phy ≥ 40', 'phy ≥ 46', 'phy ≥ 55', 'phy ≥ 85', 'phy ≥ 125',
-  '10%／63%／20%', '约 10%／63%', '与 400 种子实测到达越狱场景约 82.8%', '49.1%', '79.3%', '71.7%', '463 名', '463 人', '自然 232 人', '25 岁自然触发 232 人', '242/242', '自然 201 人进入', '自然 438 人进入', '自然 25 人进入', '208 人进入',
+  '10%／63%／20%', '约 10%／63%', '与 400 种子实测到达越狱场景约 82.8%', '79.3%', '71.7%', '463 名', '463 人', '自然 232 人', '25 岁自然触发 232 人', '242/242', '自然 201 人进入', '自然 438 人进入', '自然 25 人进入', '208 人进入',
   '81.2%', '49.4%', '55.6%', '56.8%', '53.5%', '187/187', '47.7%', '417 名', '自然 500 种子中 457', '457 人抵达', '457 名抵达', '485 人走完', '56/97/185/392/409',
-  '单抽每条约 2.3%', '自然 500 种子 46 例', '→`1210187`（授 `203`）→`1210206`', '1260366` 路牌 `mag -10→-5`（无属性文案改动）']) {
+  '单抽每条约 2.3%', '自然 500 种子 46 例', '→`1210187`（授 `203`）→`1210206`', '1260366` 路牌 `mag -10→-5`（无属性文案改动）', '721（79.7%）', '229/437（52.4%）', '437 人', '905 人抵达', '576 独立通过 / 262 付代价', '131 人', '82 次', '479 人走完 330 岁', '386/386', '胜 193（65.2%）', '胜 460（54.1%）', '169/169', '99/192', '745/839', '20.0%/29.4%', '54 人', '32 人', '34 次', '303 人', '179 人', '56 例', '31 例'] ) {
   assert.ok(!power.includes(banned), `POWER-SYSTEM must not contain stale claim ${banned}`);
 }
 
 // Plan: phases closed, 1240020 not wired, second + third + fourth audit entries present, links fixed.
 const plan = fs.readFileSync(new URL('REMEDIATION-PLAN.md', DIR), 'utf8');
-for (const needle of ['Phase 3：已完成', '第二轮审计修复（2026-12-27 完成）', '第三轮审计修复（2026-12-27 完成）', '第四轮审计修复（2026-12-27 完成）', '第五轮审计修复（2026-12-27 完成）', '第六轮审计修复（2026-12-27 完成）', '罗本岛二/三层自然可达（P1-1）', '`1260366` 父节点 `mag/phy` 清零', 'jump `1210187→1210189`', '权重提到 `2147483647`', '1000 自然种子 + 500 无主修种子', '`1240020` 原底本决斗保持原样', '110/150→100/140', '93.8%', '分母是进入西陆世界之树线', '6,912', '9020316', '1210207', '1220028`–`1220042', 'str/wit/phy/fam/mag/charm/agi/lick'])
+for (const needle of ['Phase 3：已完成', '第二轮审计修复（2026-12-27 完成）', '第三轮审计修复（2026-12-27 完成）', '第四轮审计修复（2026-12-27 完成）', '第五轮审计修复（2026-12-27 完成）', '第六轮审计修复（2026-12-27 完成）', '罗本岛二/三层自然可达（P1-1）', '`1260366` 父节点 `mag/phy` 清零', 'jump `1210187→1210189`', '权重提到 `2147483647`', '1000 自然种子 + 500 无主修种子', '第七轮审计修复（2026-12-27 完成）', '1200004`/`1303805` 权重防漏', '170 项', '`1240020` 原底本决斗保持原样', '110/150→100/140', '93.8%', '分母是进入西陆世界之树线', '6,912', '9020316', '1210207', '1220028`–`1220042', 'str/wit/phy/fam/mag/charm/agi/lick'])
   assert.ok(plan.includes(needle), `REMEDIATION-PLAN must mention ${needle}`);
 for (const banned of ['Phase 3：进行中', 'Phase 2：已开始', '下一批待接：学院决斗 `1240020`', '女皇', '](magic-regions/POWER-SYSTEM.md)', '(str/wit/phy/fam/mag/charm/agi/luck)', '并做选择的人生中约 93.8%（分母'])
   assert.ok(!plan.includes(banned), `REMEDIATION-PLAN must not contain stale claim ${banned}`);
 
 // HANDOVER top: latest bullet carries current state.
 const handoverTop = fs.readFileSync(new URL('HANDOVER.md', DOCS), 'utf8').split('\n').slice(0, 20).join('\n');
-for (const needle of ['第六轮审计修复（2026-12-27）', '第五轮审计修复（2026-12-27）', '第四轮审计修复（2026-12-27）', '6,912 事件 / 160 根', '1000939', '1100143', '1303760', '9023013', '9023014', '女王', 'CODE-MAP', '9020316', '1210207', '1220028`–`1220042', '2147483647', '1220142', '1220175', '1260367', '`1210207` jump→`1210189`', '1000 自然 + 500 无主修'])
+for (const needle of ['第七轮审计修复（2026-12-27', '第六轮审计修复（2026-12-27）', '第五轮审计修复（2026-12-27）', '第四轮审计修复（2026-12-27）', '6,912 事件 / 160 根', '1000939', '1100143', '1303760', '9023013', '9023014', '女王', 'CODE-MAP', '9020316', '1210207', '1220028`–`1220042', '2147483647', '1220142', '1220175', '1260367', '`1210207` jump→`1210189`', '1000 自然 + 500 无主修', '904 抵达', '170 项', 'v4 边界收口', 'fast 47 步', '全量 74 步'])
   assert.ok(handoverTop.includes(needle), `HANDOVER top must mention ${needle}`);
-for (const banned of ['女皇', '6,906 事件 / 160 根**（engine', '`web/data/meta-data.js` 仍是预先存在的用户工作区改动', '`web/data/meta-data.js` 仍是预先存在的换行差异', 'Prior HEAD before this round was `870fe95`', 'fourth-audit fix commit on top of it (not pushed)', 'latest completed fast-gate run passed before the remote update', 'five full 330-year lives, eight childhood choices, 32 late paths'])
+for (const banned of ['女皇', 'v4.1', '6,906 事件 / 160 根**（engine', '`web/data/meta-data.js` 仍是预先存在的用户工作区改动', '`web/data/meta-data.js` 仍是预先存在的换行差异', 'Prior HEAD before this round was `870fe95`', 'fourth-audit fix commit on top of it (not pushed)', 'latest completed fast-gate run passed before the remote update', 'five full 330-year lives, eight childhood choices, 32 late paths'])
   assert.ok(!handoverTop.includes(banned), `HANDOVER top must not keep stale state ${banned}`);
 assert.ok(!handoverTop.includes('HEAD is `e2d1c9da02f756311409deafb65dfc6fe4256f16`'), 'HANDOVER must not present the 2026-12-22 HEAD as current');
 const handoverFull = fs.readFileSync(new URL('HANDOVER.md', DOCS), 'utf8');
@@ -274,8 +284,10 @@ assert.ok(handoverFull.includes('2e578c4') && handoverFull.includes('origin/main
 assert.ok(!handoverFull.includes('Prior HEAD before this round was `2e578c4`'), 'HANDOVER must not present 2e578c4 as the current prior HEAD');
 assert.ok(!handoverFull.includes('fourth-audit fix commit on top of it (not pushed)'), 'HANDOVER must not claim the fourth-audit fix is unpushed');
 assert.ok(!handoverFull.includes('round-5 audit fix commit sits locally on top of `2e578c4`'), 'HANDOVER must not claim the round-5 audit fix is unpushed');
-assert.ok(handoverFull.includes('HEAD == origin/main == 8b6144a'), 'HANDOVER must record actual HEAD == origin/main == 8b6144a');
-assert.ok(handoverFull.includes('62 pass + 5 APK-dependent skips + 0 fail'), 'HANDOVER must record the full gate 62 pass / 5 skip / 0 fail');
+assert.ok(!/HEAD\s*==\s*origin\/main\s*==/.test(handoverFull), 'HANDOVER must not claim local HEAD equals origin/main');
+assert.ok(handoverFull.includes('`origin/main` is `4f1b49d`') && handoverFull.includes('`035ec0b`'), 'HANDOVER must record origin/main 4f1b49d and local base 035ec0b');
+assert.ok(handoverFull.includes('69 pass + 5 APK-dependent skips + 0 fail'), 'HANDOVER must record the full gate 69 pass / 5 skip / 0 fail');
+assert.ok(handoverFull.includes('fast gate selects **47 steps**') && handoverFull.includes('full gate selects **74 steps**'), 'HANDOVER must record current fast 47 / full 74 step counts');
 assert.ok(!handoverFull.includes('`web/data/meta-data.js` has a pre-existing working-tree change'), 'HANDOVER must not claim meta-data.js is dirty');
 assert.ok(!handoverFull.includes('`web/data/meta-data.js` 仍是预先存在的用户工作区改动'), 'HANDOVER must not claim meta-data.js is dirty');
 

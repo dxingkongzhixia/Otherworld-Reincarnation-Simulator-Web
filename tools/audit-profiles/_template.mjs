@@ -56,6 +56,16 @@ export const profileTemplate = {
   optionLabelRules: [],
   // Intentionally accepted option-label heuristics: event id -> reason.
   intentionalOptionCases: new Map([]),
+  // Documented legacy base-data allowlists/waivers (each entry must carry a reason; unlisted
+  // findings are still reported as P2 and the waiver only suppresses when counts match):
+  // deadPoolAllowlist: new Map([[123, 'why this weight-0 pool is kept']]),
+  // placeholderAllowlist: new Map([[124, 'unreachable 预留 placeholder kept as record']]),
+  // markerGateAllowlist: new Map([[407, 'gate marker never granted in unreachable base pool']]),
+  // markerRemoveAllowlist: new Map([[10, 'base item marker removal without event grant']]),
+  // markerUnreachableGrantAllowlist: new Map([[425, 'granted only in unreachable base event']]),
+  // legacyOptionLabelFalsePositives: new Map([[1000510, 'manually verified heuristic false positive']]),
+  // legacyBracketMismatchWaiver: { events: 98, mismatches: 118, rationale: '...' },
+  // legacyWeightLeakWaiver: { count: 478, endLeaks: 13, maxRatioPct: 1.11, rationale: '...' },
   textHeuristics: { demon: false, typoDouble: false },
 
   // ---- Balance / claims (all optional) ----
@@ -64,8 +74,8 @@ export const profileTemplate = {
     // lifespanThresholds: null,
     // (world) => [{ kind: 'static', claim, ok, actual }] locked static design claims.
     // staticClaims: null,
-    // (world, naturalSim, noSchoolSim) => [{ kind: 'measured', claim, claimed, actual, kind?, ok }].
-    // measuredClaims: null,
+    // (world, naturalSim, noSchoolSim, claimScenarios) => [{ kind: 'measured', claim, claimed, actual, kind?, ok }].
+    // claimScenarios: ['my-scenario'], // re-simulated in full natural mode and passed as the 4th argument
     // claimFiles: ['docs/myworld-regions/POWER-SYSTEM.md'],
     // measuredSkippedReason: (seeds) => seeds >= 500 ? null : `需要 --full 或 --seeds>=500（当前 ${seeds}）`,
     // progressionSummary: (simExtras, noSchoolSummary) => ({ ... }),
@@ -75,7 +85,7 @@ export const profileTemplate = {
   sim: genericPolicy({
     // rootId: 3000001,
     // overrides: (seed, mode) => ({ 1234567: true }),   // deterministic choice table
-    // tempMarkers: [9100, 9101],                        // residue markers checked at year >= 300
+    // tempMarkers: [9100, 9101],                        // residue markers checked for 300 <= year <= 330
     // retireEvent: 9020009,                             // "pass the baton" dead-end exception
     // lifespanGates: [{ id, route, age, hubs: [], pass: [], pay: [] }],
     // combatScenes: [{ id, name, entry, atk, def }],
@@ -86,6 +96,8 @@ export const profileTemplate = {
     scenarios: {
       // Example named scenario (kept out of the default fast run):
       // 'my-route': { description: '固定走某条路线', mode: 'natural', seeds: 200, overrides: { 1234567: false } },
+      // Optional scenario flags: combatThresholdCheck: false (skip COMBAT_THRESHOLD_UNREACHABLE for
+      // routes that legitimately lack opening combat attrs), rareRouteCheck: true (force RARE_ROUTE check).
     },
   }),
 };

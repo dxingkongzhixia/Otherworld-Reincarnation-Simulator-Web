@@ -47,6 +47,51 @@ export const ADD_PID_ANCESTOR_EXEMPT = new Map([
   [9011120, '主线终章组：pid=9020000 仅作分组，由 9020010/9023300 等进入'],
 ]);
 
+// ---- 底本遗留问题白名单（每项写明理由；POWER-SYSTEM §5.3/§5.4 同步登记） ----
+export const DEAD_POOL_ALLOWLIST = new Map([
+  [1050212, '底本“特殊岛屿”占位池：子事件 1050217–1050219 均 weight=0，保留停用记录不接线（POWER §5.3）'],
+  [1050221, '底本“特殊岛屿”占位池：子事件 1050226–1050228 均 weight=0，保留停用记录不接线（POWER §5.3）'],
+]);
+export const PLACEHOLDER_ALLOWLIST = new Map([
+  [1000923, '底本“（预留）”占位事件，不在任何 jump 表内，保留原文（POWER §5.3）'],
+  [1000924, '底本“（预留）”占位事件，不在任何 jump 表内，保留原文（POWER §5.3）'],
+  [1000925, '底本“（预留）”占位事件，不在任何 jump 表内，保留原文（POWER §5.3）'],
+  [1001042, '底本“——预留”占位事件（pid 1001000，w10，无入边），保留原文（POWER §5.3）'],
+  [1001043, '底本“——预留”占位事件（pid 1001000，w10，无入边），保留原文（POWER §5.3）'],
+  [1001044, '底本“——预留”占位事件（pid 1001000，w10，无入边），保留原文（POWER §5.3）'],
+  [1001045, '底本“——预留”占位事件（pid 1001000，w10，无入边），保留原文（POWER §5.3）'],
+]);
+export const MARKER_GATE_ALLOWLIST = new Map([
+  [407, '底本 1060003 悬赏池整体不可达；1060508/1061009 的 407 门控属遗留悬赏链（POWER §5.4）'],
+  [501, '底本 1200150 下水道入口要求 501，但 501 无事件授予也不在天赋表；保留原事件记录（POWER §5.4）'],
+  [245, '底本 1210210（w0，空正文）停用入口要求 245；空正文死池记录保留原字段（POWER §5.3/§5.4）'],
+]);
+export const MARKER_REMOVE_ALLOWLIST = new Map([
+  [10, '底本 1220134/1230306 的 deltalent 10 清除旧“剑/信物”记录；10 是天赋表条目而非事件授予标记（POWER §5.4）'],
+  [407, '仅不可达悬赏池事件 1061009 移除 407，从未被事件授予（POWER §5.4）'],
+]);
+export const MARKER_UNREACHABLE_GRANT_ALLOWLIST = new Map([
+  [425, '仅 1071040（1060003 不可达悬赏池）授予，旧任务链残留（POWER §5.4）'],
+  [426, '仅 1071042（1060003 不可达悬赏池）授予，旧任务链残留（POWER §5.4）'],
+  [431, '仅 1071052（1060003 不可达悬赏池）授予，旧任务链残留（POWER §5.4）'],
+]);
+export const LEGACY_OPTION_LABEL_FALSE_POSITIVES = new Map([
+  [1000510, '太危险了→制止 / 一起出去→跟去：叙述性选择，非“否定→奖励/结束”启发式场景'],
+  [1001011, '无视→买药装镇定 / 打招呼：两条都是正常结果，无奖励语义冲突'],
+  [1210120, '留宿→1220122 / 离开→1210121：两目标均为普通后续节点，非结束/奖励事件'],
+  [1240180, '不去→1240183 / 去→1240181：两目标均为普通后续节点'],
+  [1260100, '买→1260102 / 不买→1260101：两目标均为普通商店结果，非奖励/结束误判'],
+  [1260150, '不买→1260152 / 买→1260151：两目标均为普通商店结果，非奖励/结束误判'],
+]);
+export const LEGACY_BRACKET_MISMATCH_WAIVER = {
+  events: 98, mismatches: 118,
+  rationale: '底本遗留括号奖励文案↔数值字段不一致（118 处/98 条事件，均为 overlay 未覆盖的底本事件；多数是底本只写叙述性属性提示而无数值字段，批量补数值会改变统一口径实测平衡，故保留底本原样并登记为遗留口径；overlay 覆盖事件必须保持 0 处不一致）',
+};
+export const LEGACY_WEIGHT_LEAK_WAIVER = {
+  count: 478, endLeaks: 13, maxRatioPct: 1.11,
+  rationale: '底本遗留 w999999 级优先分支在最大 roll 下可漏到低权重兜底（480 处，最大 1240005→1240170 约 1.11%，其中 13 处漏入 type=1/2 终止事件）；均来自 data/ 底本，overlay 覆盖事件必须保持 0 处漏出，批量改底本权重会改变历史分支分布，故按遗留口径登记',
+};
+
 export const KEY_ROUTES = [
   { id: 'firestone-202', title: '火炼石 202 路线', ids: [1050203, 1210058, 1210060, 1210062, 1210192, 9030600] },
   { id: 'prison-2f-3f', title: '罗本岛二层/三层', ids: [1220140, 1220141, 1220142, 1220143, 1220170, 1220172, 1220173, 1220174, 1220175, ...rangeIds(1220028, 1220042)] },
@@ -178,42 +223,170 @@ export function buildStaticClaims(world) {
   for (const [id, key, val] of [[9020004, 'phy', 1], [9020005, 'mag', 1], [9022050, 'phy', 1], [9022051, 'wit', 1]]) {
     add(`年度填充 ${id} ${key}+1`, deltaIs(world, id, key, val), world.get(id) ? world.get(id).deltaByKey(key) : 'missing');
   }
+  // 第七轮静态补丁断言
+  add('1200004 权重 2147483647', world.get(1200004)?.weight === INT_MAX, world.get(1200004)?.weight);
+  add('1303805 权重 2147483647', world.get(1303805)?.weight === INT_MAX, world.get(1303805)?.weight);
+  add('1050042 精确 years=61 且无冗余 branchyears', world.get(1050042)?.years === 61 && !world.get(1050042)?.branchyears, `${world.get(1050042)?.years}/${world.get(1050042)?.branchyears}`);
+  add('9020010 精确 years=329 且无冗余 branchyears/number', world.get(9020010)?.years === 329 && !world.get(9020010)?.branchyears && world.get(9020010)?.number === 0, `${world.get(9020010)?.years}/${world.get(9020010)?.branchyears}/${world.get(9020010)?.number}`);
+  add('1001204 施舍了两枚', String(world.get(1001204)?.content || '').includes('施舍了两枚'), world.get(1001204)?.content);
+  add('1303391 回家的船票', String(world.get(1303391)?.content || '').includes('回家的船票'), world.get(1303391)?.content);
+  add('1303804 她师傅', String(world.get(1303804)?.content || '').includes('她师傅'), world.get(1303804)?.content);
+  for (const id of [9030871, 9030872]) {
+    const c = String(world.get(id)?.content || '');
+    add(`${id} 无 202 兜底胜场文案`, !c.includes('火炼石持有者') && c.includes('逼退了寒冬骑士'), c);
+  }
   return claims;
 }
 
 export function withinTolerance(claimed, actual, kind) {
   if (typeof actual !== 'number' || !Number.isFinite(actual)) return false;
-  if (kind === 'rate') return Math.abs(actual - claimed) <= 3;
-  return Math.abs(actual - claimed) <= Math.max(3, Math.abs(claimed) * 0.15);
+  // 固定种子 + 确定性引擎：计数/属性值必须完全相等；一位小数比率允许四舍五入误差 0.05pp。
+  if (kind === 'rate') return Math.abs(actual - claimed) <= 0.05;
+  return actual === claimed;
 }
-export function buildMeasuredClaims(world, natural, noSchool) {
+const sumRange = (vl, a, b) => { let s = 0; for (let id = a; id <= b; id++) s += vl.get(id) || 0; return s; };
+export function buildMeasuredClaims(world, natural, noSchool, claimScenarios = {}) {
   const claims = [];
-  const add = (claim, claimed, actual, kind = 'count', ok = withinTolerance(claimed, actual, kind)) => claims.push({ kind: 'measured', claim, claimed, actual, ok });
+  const add = (claim, claimed, actual, kind = 'count') => claims.push({ kind: 'measured', claim, claimed, actual, ok: withinTolerance(claimed, actual, kind) });
   const vl = natural._visitedLives;
-  const ex = natural._extras;
-  add('自然 1000 种子抵达 1210180 人数', 905, vl.get(1210180) || 0);
-  add('1210181 分组 1210182 诱敌组', 721, ex.visits1210182);
-  add('1210181 分组 1210183 攻坚组', 130, ex.visits1210183);
-  add('1210181 分组 1210184 奇袭队', 54, ex.visits1210184);
+  const ex = natural._extras || {};
+  const nv = (id) => vl.get(id) || 0;
+  const sum = summarizeExtras(natural, MAGIC_SIM_POLICY, world);
+  // 自然路线 / 罗本岛 / 枢纽
+  add('自然 1000 种子抵达 1210180 人数', 904, nv(1210180));
+  add('1210181 分组 1210182 诱敌组', 720, ex.visits1210182);
+  add('1210181 分组 1210183 攻坚组', 129, ex.visits1210183);
+  add('1210181 分组 1210184 奇袭队', 55, ex.visits1210184);
   add('自然 1000 种子活到 330 岁人数', 838, natural.reached330);
   add('15–16 岁止步人数', 71, natural.earlyTeen);
+  add('48–50 岁止步人数', 90, nv(1220103) + nv(1805065) + nv(1805165));
+  add('1220103 罗本岛底本致死例数', 51, nv(1220103));
+  add('1805065 罗本岛底本致死例数', 35, nv(1805065));
+  add('1805165 二层底本致死例数', 4, nv(1805165));
+  add('178 岁 1802170 早止例数', 1, nv(1802170));
+  add('1220140 到达人生数', 149, nv(1220140));
+  add('1220141 到达人生数', 149, nv(1220141));
+  add('1220142 到达人生数', 149, nv(1220142));
+  add('1220170 到达人生数', 74, nv(1220170));
+  add('1220175 到达人生数', 74, nv(1220175));
+  add('第三层见闻 1220028–1220042 触发次数', 123, sumRange(vl, 1220028, 1220042));
+  add('第三层见闻到达人生数', 49, ex.thirdLayerLives || 0);
   add('最终持有 9902 人数', 129, ex.d9902);
   add('见过 1100107 人数', 213, ex.visited1100107);
-  add('1220142 到达人生数', 131, vl.get(1220142) || 0);
-  add('1220175 到达人生数', 70, vl.get(1220175) || 0);
-  add('9030000 学院演武触发人数', 437, vl.get(9030000) || 0);
-  const acad = summarizeExtras(natural, MAGIC_SIM_POLICY, world).combat.academy;
-  if (acad.entered > 0) {
-    add('学院演武强攻 phy≥12 通过率 %', 52.4, acad.atkPct, 'rate');
-    add('学院演武稳守 wit≥16 通过率 %', 57.7, acad.defPct, 'rate');
-    add('学院演武选能赢姿态胜率 %', 84.0, acad.winPct, 'rate');
-  }
   add('抵达 1210180 者持 202 比例 %', 100, ex.r180 ? round1((ex.r180With202 / ex.r180) * 100) : 0, 'rate');
   add('进入 1000928 枢纽者到达 1000991/1000997 比例 %', 100, ex.hub1000928 ? round1((ex.hub1000928Ok / ex.hub1000928) * 100) : 0, 'rate');
+  add('进入 1000928 枢纽人生数', 407, ex.hub1000928 || 0);
+  add('1000928 枢纽到达 1000991/1000997 人生数', 407, ex.hub1000928Ok || 0);
+  // 战斗入口 / 通过 / 胜率
+  const addCombat = (id, label, e) => {
+    const c = sum.combat[id];
+    add(`${label}触发人数`, e.entered, c.entered);
+    add(`${label}强攻通过人数`, e.atk, c.atkPass);
+    add(`${label}稳守通过人数`, e.def, c.defPass);
+    add(`${label}能赢姿态获胜人数`, e.win, c.eitherWin);
+    add(`${label}落败人数`, e.entered - e.win, c.entered - c.eitherWin);
+    add(`${label}强攻通过率 %`, e.atkPct, c.atkPct, 'rate');
+    add(`${label}稳守通过率 %`, e.defPct, c.defPct, 'rate');
+    add(`${label}能赢姿态胜率 %`, e.winPct, c.winPct, 'rate');
+  };
+  addCombat('academy', '学院演武', { entered: 433, atk: 228, def: 252, win: 364, atkPct: 52.7, defPct: 58.2, winPct: 84.1 });
+  addCombat('prison', '罗本岛越狱', { entered: 326, atk: 106, def: 127, win: 185, atkPct: 32.5, defPct: 39.0, winPct: 56.7 });
+  addCombat('tree-first', '世界之树首战', { entered: 134, atk: 12, def: 77, win: 77, atkPct: 9.0, defPct: 57.5, winPct: 57.5 });
+  addCombat('firestone-raid', '火炼石突袭', { entered: 55, atk: 1, def: 27, win: 27, atkPct: 1.8, defPct: 49.1, winPct: 49.1 });
+  // 主修寿限门 110/180/250/329 与五系 110 岁通过/付代价
+  const ls = sum.lifespan;
+  for (const [id, label, pass, pay, visited] of [
+    ['discipline-110', '主修 110 岁门', 734, 105, 839],
+    ['discipline-180', '主修 180 岁门', 505, 333, 838],
+    ['discipline-250', '主修 250 岁门', 530, 308, 838],
+    ['discipline-329', '主修 329 岁门', 507, 331, 838],
+  ]) {
+    add(`${label}到达人生数`, visited, ls[id].visited);
+    add(`${label}达标通过人生数`, pass, ls[id].pass);
+    add(`${label}付代价人生数`, pay, ls[id].pay);
+  }
+  add('主修 110 岁总达标率 %', 87.5, round1((ls['discipline-110'].pass / ls['discipline-110'].visited) * 100), 'rate');
+  add('主修 180 岁达标率 %', 60.3, round1((ls['discipline-180'].pass / ls['discipline-180'].visited) * 100), 'rate');
+  add('主修 250 岁达标率 %', 63.2, round1((ls['discipline-250'].pass / ls['discipline-250'].visited) * 100), 'rate');
+  add('主修 329 岁达标率 %', 60.5, round1((ls['discipline-329'].pass / ls['discipline-329'].visited) * 100), 'rate');
+  const school110 = ex.school110 || {};
+  for (const [school, pass, pay, visited, pct] of [
+    ['9901', 173, 0, 173, 100.0], ['9902', 123, 0, 123, 100.0], ['9903', 88, 104, 192, 45.8], ['9904', 180, 0, 180, 100.0], ['9905', 170, 1, 171, 99.4],
+  ]) {
+    const row = school110[school] || { pass: 0, pay: 0 };
+    add(`${school} 110 岁到达人生数`, visited, row.pass + row.pay);
+    add(`${school} 110 岁通过人数`, pass, row.pass);
+    add(`${school} 110 岁付代价人数`, pay, row.pay);
+    add(`${school} 110 岁通过率 %`, pct, round1((row.pass / (row.pass + row.pay)) * 100), 'rate');
+  }
+  add('主修 110 岁合计通过人数', 734, ls['discipline-110'].pass);
+  add('主修 110 岁合计付代价人数', 105, ls['discipline-110'].pay);
+  // 属性快照分布（110/180/250/328）
+  const addDist = (age, key, min, p10, med, p90, max, n) => {
+    const row = sum.attrAtAge[age];
+    if (!row || !row[key]) return;
+    const d = row[key];
+    add(`${age} 岁 ${key} 分布人数`, n, row.n);
+    add(`${age} 岁 ${key} 最小值`, min, d.min);
+    add(`${age} 岁 ${key} p10`, p10, d.p10);
+    add(`${age} 岁 ${key} 中位数`, med, d.median);
+    add(`${age} 岁 ${key} p90`, p90, d.p90);
+    add(`${age} 岁 ${key} 最大值`, max, d.max);
+  };
+  addDist(110, 'phy', 27, 37, 44, 52, 65, 839);
+  addDist(110, 'mag', 15, 23, 29, 35, 42, 839);
+  addDist(180, 'phy', 58, 72, 81, 90, 107, 838);
+  addDist(250, 'phy', 89, 105, 119, 130, 147, 838);
+  addDist(328, 'phy', 119, 143, 164, 177, 194, 838);
+  // 无主修 500 种子
   if (noSchool) {
-    add('无主修 500 种子走完 330 岁人数', 479, noSchool.reached330);
-    add('无主修 1220142 到达人生数', 54, noSchool._visitedLives.get(1220142) || 0);
-    add('无主修 1220175 到达人生数', 32, noSchool._visitedLives.get(1220175) || 0);
+    const nsum = summarizeExtras(noSchool, MAGIC_SIM_POLICY, world);
+    const nvl = noSchool._visitedLives;
+    const nls = nsum.lifespan;
+    add('无主修 500 种子走完 330 岁人数', 478, noSchool.reached330);
+    add('无主修 48–50 岁早止人数', 22, noSchool.earlyEnded);
+    add('无主修 1220142 到达人生数', 51, nvl.get(1220142) || 0);
+    add('无主修 1220175 到达人生数', 28, nvl.get(1220175) || 0);
+    add('无主修第三层见闻触发次数', 33, sumRange(nvl, 1220028, 1220042));
+    add('无主修持有 9956 人生数', 478, noSchool._extras.has9956 || 0);
+    for (const [id, age, pass, pay] of [
+      ['generic-70', 70, 55, 423], ['generic-110', 110, 85, 393], ['generic-180', 180, 173, 305],
+      ['generic-250', 250, 382, 96], ['generic-329', 329, 398, 80],
+    ]) {
+      const row = nls[id];
+      add(`无主修 ${age} 岁门到达人生数`, 478, row.visited);
+      add(`无主修 ${age} 岁门通过人生数`, pass, row.pass);
+      add(`无主修 ${age} 岁门付代价人生数`, pay, row.pay);
+      add(`无主修 ${age} 岁门通过率 %`, round1((pass / 478) * 100), round1((row.pass / row.visited) * 100), 'rate');
+    }
+  }
+  // 额外命名场景（full natural 下按 profile.balance.claimScenarios 重跑）
+  {
+    const cs = claimScenarios.contract200;
+    if (cs) {
+      const cvl = cs.sim._visitedLives;
+      add('contract200 200 种子走到 330 岁人数', 190, cs.sim.reached330);
+      add('contract200 48–50 岁早止人数', 10, cs.sim.earlyEnded);
+      add('contract200 9020316 兜底转修人生数', 200, cvl.get(9020316) || 0);
+      add('contract200 9020302 转修 9903 人生数', 200, cvl.get(9020302) || 0);
+    }
+    for (const [name, label, reach191, reach0800, atk, def, win] of [
+      ['firestone-found', 'stone=found', 59, 39, 1, 3, 3],
+      ['firestone-absorb', 'stone=absorb', 34, 197, 8, 52, 52],
+    ]) {
+      const fs = claimScenarios[name];
+      if (!fs) continue;
+      const fvl = fs.sim._visitedLives;
+      const fb = fs.extras.combat['tree-fallback'];
+      add(`${label} 500 种子抵达 1210180 人数`, 451, fvl.get(1210180) || 0);
+      add(`${label} 抵达 1210191 人生数`, reach191, fvl.get(1210191) || 0);
+      add(`${label} 经 1210207 退场人生数`, reach191, fvl.get(1210207) || 0);
+      add(`${label} 进入 1210193 人生数`, 0, fvl.get(1210193) || 0);
+      add(`${label} 进入 9030800 兜底人生数`, reach0800, fvl.get(9030800) || 0);
+      add(`${label} 兜底强攻通过人生数`, atk, fb.atkPass);
+      add(`${label} 兜底稳守通过人生数`, def, fb.defPass);
+      add(`${label} 兜底能赢姿态获胜人生数`, win, fb.eitherWin);
+    }
   }
   return claims;
 }
@@ -258,7 +431,18 @@ export const MAGIC_SIM_POLICY = {
   },
   collectLife({ session, seen, extras }) {
     if (session.hasTalent(9902)) extras.d9902 = (extras.d9902 || 0) + 1;
+    if (session.hasTalent(9956)) extras.has9956 = (extras.has9956 || 0) + 1;
     if (seen.has(1100107)) extras.visited1100107 = (extras.visited1100107 || 0) + 1;
+    // 五系 110 岁门通过/付代价归属（仅用于实测声明核对，不进入 progression 输出）
+    if (!extras.school110) extras.school110 = Object.fromEntries(['9901', '9902', '9903', '9904', '9905'].map((s) => [s, { pass: 0, pay: 0 }]));
+    for (const [school, passId] of [[9901, 9020106], [9902, 9020208], [9903, 9020306], [9904, 9020408], [9905, 9020508]]) {
+      if (!session.hasTalent(school)) continue;
+      if (seen.has(passId)) extras.school110[school].pass += 1;
+      else if (seen.has(9022093)) extras.school110[school].pay += 1;
+    }
+    for (let id = 1220028; id <= 1220042; id++) {
+      if (seen.has(id)) { extras.thirdLayerLives = (extras.thirdLayerLives || 0) + 1; break; }
+    }
     if (seen.has(1210180)) {
       extras.visits1210180 = (extras.visits1210180 || 0) + 1;
       extras.r180 = (extras.r180 || 0) + 1;
@@ -285,8 +469,8 @@ export const MAGIC_SIM_POLICY = {
   scenarios: {
     ...BASE_SCENARIOS,
     contract200: {
-      description: '无主修接受贺迭契约（9020300 接受转修 9903），200 种子',
-      mode: 'noschool', seeds: 200, overrides: { 9020300: true },
+      description: '无主修接受贺迭契约（9020300 接受转修 9903），200 种子；该路线不经 9020400 初始武技属性，跳过场景特有的 COMBAT_THRESHOLD_UNREACHABLE 检查',
+      mode: 'noschool', seeds: 200, overrides: { 9020300: true }, combatThresholdCheck: false,
     },
     'firestone-found': {
       description: '世界之树 1210058 选「路上捡的」（无 202 / stone=found），500 种子',
@@ -309,6 +493,14 @@ export const magicProfile = {
   rootId: 1000001,
   docsDir: 'docs/magic-regions',
   recordOnlyMarkers: RECORD_ONLY_MARKERS,
+  deadPoolAllowlist: DEAD_POOL_ALLOWLIST,
+  placeholderAllowlist: PLACEHOLDER_ALLOWLIST,
+  markerGateAllowlist: MARKER_GATE_ALLOWLIST,
+  markerRemoveAllowlist: MARKER_REMOVE_ALLOWLIST,
+  markerUnreachableGrantAllowlist: MARKER_UNREACHABLE_GRANT_ALLOWLIST,
+  legacyOptionLabelFalsePositives: LEGACY_OPTION_LABEL_FALSE_POSITIVES,
+  legacyBracketMismatchWaiver: LEGACY_BRACKET_MISMATCH_WAIVER,
+  legacyWeightLeakWaiver: LEGACY_WEIGHT_LEAK_WAIVER,
   addPidAncestorExempt: ADD_PID_ANCESTOR_EXEMPT,
   keyRoutes: KEY_ROUTES,
   retiredTerms: RETIRED_TERMS,
@@ -325,6 +517,7 @@ export const magicProfile = {
     lifespanThresholds: lifespanThresholdCheck,
     staticClaims: buildStaticClaims,
     measuredClaims: buildMeasuredClaims,
+    claimScenarios: ['contract200', 'firestone-found', 'firestone-absorb'],
     claimFiles: ['docs/magic-regions/POWER-SYSTEM.md'],
     measuredSkippedReason: (seeds) => seeds >= 500 ? null : `需要 --full 或 --seeds>=500（当前 ${seeds}）`,
     progressionSummary: (simExtras, noSchoolSummary) => ({

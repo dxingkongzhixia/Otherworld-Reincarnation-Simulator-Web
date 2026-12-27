@@ -313,14 +313,17 @@ function main() {
     const scenarioNames = ['contract200', 'firestone-found', 'firestone-absorb'];
     const expectedSeeds = { contract200: 200, 'firestone-found': 500, 'firestone-absorb': 500 };
     for (const scenario of scenarioNames) {
-      const auditRes = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'audit_world.mjs'), '--world', 'magic', '--scenario', scenario, '--json'], { cwd: ROOT, encoding: 'utf8', timeout: 180000, maxBuffer: 128 * 1024 * 1024 });
-      assert.equal(auditRes.status, 0, `audit_world --world magic --scenario ${scenario} failed: ${auditRes.stderr}`);
+      const auditRes = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'audit_world.mjs'), '--world', 'magic', '--scenario', scenario, '--json', '--strict'], { cwd: ROOT, encoding: 'utf8', timeout: 180000, maxBuffer: 128 * 1024 * 1024 });
+      assert.equal(auditRes.status, 0, `audit_world --world magic --scenario ${scenario} --strict failed: ${auditRes.stderr}`);
       const auditReport = JSON.parse(auditRes.stdout);
       assert.equal(auditReport.options.scenario, scenario);
       assert.equal(auditReport.scenario.name, scenario);
       assert.equal(auditReport.scenario.seeds, expectedSeeds[scenario], `${scenario}: default scenario seeds`);
       assert.equal(auditReport.options.seeds, expectedSeeds[scenario], `${scenario}: default seeds applied`);
       assert.ok(auditReport.scenarios.some((s) => s.name === scenario), `${scenario}: listed in report.scenarios`);
+      assert.equal(auditReport.summary.P0, 0, `${scenario}: 0 P0`);
+      assert.equal(auditReport.summary.P1, 0, `${scenario}: 0 P1`);
+      for (const bad of ['SIM_BOUNDARY_FAIL', 'RARE_ROUTE_UNSAMPLED', 'COMBAT_THRESHOLD_UNREACHABLE']) assert.ok(!auditReport.findings.some((f) => f.code === bad), `${scenario}: no ${bad}`);
       assert.ok(auditReport.scenarios.some((s) => s.name === 'natural') && auditReport.scenarios.some((s) => s.name === 'noschool'), 'natural/noschool scenarios available');
       const rustRes = runRust(bin, ['--world', 'magic', '--scenario', scenario, '--json']);
       assert.equal(rustRes.status, 0, rustRes.stderr);

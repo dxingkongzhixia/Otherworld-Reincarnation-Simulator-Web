@@ -83,6 +83,7 @@ checkReportShape(magic, 'magic', 'magic');
 assert.equal(magic.summary.P0, 0, 'magic generic audit 0 P0');
 assert.equal(magic.summary.P1, 0, 'magic generic audit 0 P1');
 assert.equal(magic.summary.exitCode, 0);
+assert.equal(magic.summary.P2, 0, 'magic audit clean: all legacy findings explicitly allowlisted/documented');
 assert.ok(magic.stats.data.mergedEvents > 6000);
 assert.equal(magic.stats.data.attributes.length, 8);
 assert.equal(magic.stats.data.rebuildDrift, 0, 'magic payload matches manifest/overlay rebuild fields');
@@ -96,11 +97,22 @@ assert.equal(magic.profileFallback, false);
 assert.equal(magic.scenario.name, 'natural', 'default scenario is natural');
 assert.ok(Array.isArray(magic.scenarios) && ['natural', 'noschool', 'contract200', 'firestone-found', 'firestone-absorb'].every((n) => magic.scenarios.some((s) => s.name === n)), 'magic exposes named scenarios');
 assert.ok(!codesOf(magic).has('PROFILE_GENERIC_FALLBACK'), 'profiled world has no generic fallback finding');
+assert.ok(magic.stats.markers.unobtainableAllowlisted.length === 3 && magic.stats.markers.unobtainableUnlisted.length === 0, 'base marker gates allowlisted');
+assert.deepEqual(magic.stats.markers.removesUngrantedAllowlisted.slice().sort((a, b) => a - b), [10, 407]);
+assert.deepEqual(magic.stats.markers.unreachableGrantsAllowlisted.slice().sort((a, b) => a - b), [425, 426, 431]);
+assert.ok(magic.stats.reach.legacyLeakWaived, 'legacy weight leaks documented waiver active');
+assert.ok(magic.stats.text.legacyMismatchWaived, 'legacy bracket mismatches documented waiver active');
+assert.deepEqual(magic.stats.semantics.options.legacyVerifiedFalsePositives, [1000510, 1001011, 1210120, 1240180, 1260100, 1260150], '6 legacy option heuristic false positives verified');
+assert.equal(magic.stats.semantics.options.legacyMismatches, 0, 'no unlisted legacy option mismatches');
+assert.deepEqual(magic.stats.data.deadPoolsAllowlisted.slice().sort((a, b) => a - b), [1050212, 1050221]);
+assert.ok(magic.stats.reach.placeholders.unlisted.length === 0 && [1001042, 1001043, 1001044, 1001045].every((id) => magic.stats.reach.placeholders.allowlisted.includes(id)), 'base placeholders allowlisted');
 if (FULL) {
   assert.equal(magic.mode, 'full');
   assert.equal(magic.options.full, true);
-  assert.ok(magic.stats.balance.claims.measuredChecked > 0, 'full magic checks measured POWER claims');
+  assert.ok(magic.stats.balance.claims.measuredChecked >= 150, 'full magic checks 170 measured POWER claims');
   assert.equal(magic.stats.balance.claims.mismatches, 0, 'full magic POWER claims match');
+  assert.ok(magic.stats.balance.claims.measuredTolerance.includes('exact'), 'measured tolerance is tight/exact');
+  assert.equal(magic.summary.P2, 0, 'full magic audit clean');
 }
 
 // Legacy wrapper stays on the old contract and matches generic magic results.
@@ -184,6 +196,11 @@ if (FULL) {
     assert.equal(r.simulation.seeds, 12, '--seeds overrides scenario default');
     assert.equal(r.simulation.pass, true, `${name} simulation passes`);
     assert.ok(r.scenarios.some((s) => s.name === name && s.seeds === seeds), `${name} metadata exposes default seeds ${seeds}`);
+    const codes = codesOf(r);
+    for (const bad of ['SIM_BOUNDARY_FAIL', 'RARE_ROUTE_UNSAMPLED', 'SIM_MARKER_RESIDUE']) assert.ok(!codes.has(bad), `${name} must not emit ${bad}`);
+    if (name === 'contract200') assert.ok(!codes.has('COMBAT_THRESHOLD_UNREACHABLE'), 'contract200 declares combatThresholdCheck:false');
+    const strictQuick = run(['--world', 'magic', '--scenario', name, '--json', '--seeds', '12', '--strict']);
+    assert.equal(strictQuick.status, 0, `${name} quick --strict must exit 0: ${strictQuick.stderr}`);
   }
   const xiNoSchool = run(['--world', 'xiuxian', '--scenario', 'noschool', '--json', '--seeds', '6']);
   assert.equal(xiNoSchool.status, 0, xiNoSchool.stderr);

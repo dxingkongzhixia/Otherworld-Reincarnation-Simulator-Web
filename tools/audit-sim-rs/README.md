@@ -50,7 +50,9 @@ audit's unified simulation policy (`tools/audit-lib/sim.mjs` + world profiles).
   `simAllocation`, `simOverrides` (magic only), `simChoice`/`simActionWinsFor` (8-way combat actions,
   dead-end avoidance, `alt` variant), `natural` / `noschool` modes and `natural` / `maxroll` /
   `minroll` / `alt` variants, per-seed histories/years/final state, pseudo-event / dead-loop /
-  year>330 / residue detection, and `collect` balance extras identical to `summarizeExtras`.
+  year>330 detection, residue detection only for finished lives with `300 <= year <= 330` (over-year boundary
+  runs are counted by `over330` only, matching `tools/audit-lib/sim.mjs`), and `collect` balance extras
+  identical to `summarizeExtras`.
 
 **Intentional limits (fail loudly, never silently diverge):**
 

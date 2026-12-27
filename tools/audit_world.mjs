@@ -105,6 +105,14 @@ function normalizeProfile(p, worldId) {
   merged.profileSource = (p && p.profileSource) || 'builtin:generic';
   merged.profileLoadError = (p && p.profileLoadError) || null;
   merged.recordOnlyMarkers = (p && p.recordOnlyMarkers) || new Set();
+  merged.deadPoolAllowlist = (p && p.deadPoolAllowlist) || new Map();
+  merged.markerGateAllowlist = (p && p.markerGateAllowlist) || new Map();
+  merged.markerRemoveAllowlist = (p && p.markerRemoveAllowlist) || new Map();
+  merged.markerUnreachableGrantAllowlist = (p && p.markerUnreachableGrantAllowlist) || new Map();
+  merged.placeholderAllowlist = (p && p.placeholderAllowlist) || new Map();
+  merged.legacyOptionLabelFalsePositives = (p && p.legacyOptionLabelFalsePositives) || new Map();
+  merged.legacyBracketMismatchWaiver = (p && p.legacyBracketMismatchWaiver) || null;
+  merged.legacyWeightLeakWaiver = (p && p.legacyWeightLeakWaiver) || null;
   merged.addPidAncestorExempt = (p && p.addPidAncestorExempt) || new Map();
   merged.keyRoutes = (p && p.keyRoutes) || [];
   merged.retiredTerms = (p && p.retiredTerms) || [];
@@ -834,8 +842,10 @@ export function audit(opts = {}) {
         const children = pool.filter((r) => Number(r.id) !== Number(pid));
         if (children.length > 0 && children.every((r) => r.weight < 1)) deadPools.push({ pid: Number(pid), children: children.length });
       }
-      if (deadPools.length) {
-        add('P2', 'DEAD_POOL', 'integrity', `死池（池内子事件全部 weight<1）${deadPools.length} 个：${deadPools.map((p) => `${p.pid}(${p.children})`).join('，')}`, { ids: deadPools.map((p) => p.pid) });
+      const deadPoolsUnlisted = deadPools.filter((p) => !profile.deadPoolAllowlist.has(p.pid));
+      const deadPoolsAllowlisted = deadPools.filter((p) => profile.deadPoolAllowlist.has(p.pid));
+      if (deadPoolsUnlisted.length) {
+        add('P2', 'DEAD_POOL', 'integrity', `死池（池内子事件全部 weight<1）${deadPoolsUnlisted.length} 个：${deadPoolsUnlisted.map((p) => `${p.pid}(${p.children})`).join('，')}${deadPoolsAllowlisted.length ? `（另有 ${deadPoolsAllowlisted.length} 个已在 profile 登记为底本遗留死池）` : ''}`, { ids: deadPoolsUnlisted.map((p) => p.pid) });
       }
 
       // overlay add 的 pid/parent 一致性
@@ -871,6 +881,7 @@ export function audit(opts = {}) {
         orphanPid: orphanPid.size, emptyContentActive: emptyActive.length, emptyContentIgnored: emptyIgnored.length,
         emptyContentIgnoredIds: uniqSorted(emptyIgnored),
         deadPools,
+        deadPoolsAllowlisted: deadPoolsAllowlisted.map((p) => p.pid),
         patchFieldUnknown: patchFieldUnknown.length, patchIdChange: patchIdChange.length, patchFormatBad: patchFormatBad.length,
         addPidSelfRoot: addPidSelfRoot.length, addPidNotAncestor,
         rebuildDrift: drift.length,
@@ -903,9 +914,12 @@ export function audit(opts = {}) {
       legacyLeaks.sort((a, b) => b.leakRatio - a.leakRatio || a.sourceId - b.sourceId);
       const legacyEnd = legacyLeaks.filter((l) => l.chosenType === 1 || l.chosenType === 2);
       const topLegacy = legacyLeaks.slice(0, 5);
-      if (legacyLeaks.length) {
+      const leakWaiver = profile.legacyWeightLeakWaiver;
+      const leakWaived = !!leakWaiver && legacyLeaks.length === leakWaiver.count && legacyEnd.length === leakWaiver.endLeaks
+        && (!leakWaiver.maxRatioPct || !topLegacy.length || Number((topLegacy[0].leakRatio * 100).toFixed(2)) <= leakWaiver.maxRatioPct);
+      if (legacyLeaks.length && !leakWaived) {
         add('P2', 'WEIGHT_LEAK_LEGACY', 'reach',
-          `底本遗留 ${legacyLeaks.length} 处 w999999 级优先分支可被最大 roll 越过（聚合；最大为 ${topLegacy[0].sourceId}→${topLegacy[0].chosenId} 约 ${(topLegacy[0].leakRatio * 100).toFixed(2)}%，其中 ${legacyEnd.length} 处最大 roll 落在 type=1/2 终止事件）`,
+          `底本遗留 ${legacyLeaks.length} 处 w999999 级优先分支可被最大 roll 越过（聚合；最大为 ${topLegacy[0].sourceId}→${topLegacy[0].chosenId} 约 ${(topLegacy[0].leakRatio * 100).toFixed(2)}%，其中 ${legacyEnd.length} 处最大 roll 落在 type=1/2 终止事件）${leakWaiver ? '；与 profile 登记的遗留基线不一致，需复核' : ''}`,
           { ids: topLegacy.map((l) => l.sourceId) });
       }
       const maxRollFails = maxRollBoundaryFailures(world);
@@ -927,7 +941,22 @@ export function audit(opts = {}) {
           return cands.length >= 2 && cands.some((r) => r.weight >= INT_MAX);
         }).length,
         maxRollBoundaryFailed: maxRollFails.length,
+        legacyLeakWaived: leakWaived,
+        legacyLeakWaiver: leakWaived ? { count: leakWaiver.count, endLeaks: leakWaiver.endLeaks, maxRatioPct: leakWaiver.maxRatioPct, rationale: leakWaiver.rationale } : null,
       };
+      // 底本遗留占位事件（不可达且正文为“预留”）：profile 登记白名单后不再告警，未登记仍报 P2
+      const placeholderIds = [];
+      for (const e of world.events.values()) {
+        const id = Number(e.id);
+        if (reach.has(id)) continue;
+        if (/[（(]预留[）)]|——预留/.test(String(e.content || ''))) placeholderIds.push(id);
+      }
+      const placeholderUnlisted = uniqSorted(placeholderIds.filter((id) => !profile.placeholderAllowlist.has(id)));
+      const placeholderAllowlisted = uniqSorted(placeholderIds.filter((id) => profile.placeholderAllowlist.has(id)));
+      if (placeholderUnlisted.length) {
+        add('P2', 'PLACEHOLDER_UNREGISTERED', 'reach', `不可达的底本占位事件未在 profile 登记 ${placeholderUnlisted.length} 个：${fmtIds(placeholderUnlisted)}`, { ids: placeholderUnlisted });
+      }
+      stats.reach.placeholders = { allowlisted: placeholderAllowlisted, unlisted: placeholderUnlisted };
 
       // 关键路线（静态部分；模拟到达数稍后填入）；没有路线的世界为空
       const routeRows = analyzeRoutes(world, reach, null, 0, null, profile.keyRoutes, rootId);
@@ -960,23 +989,29 @@ export function audit(opts = {}) {
       const reqNeverGranted = [...requires.keys()].filter((m) => !grants.has(m));
       const birthTalentGates = reqNeverGranted.filter((m) => talentTable.has(m));
       const unobtainableGates = reqNeverGranted.filter((m) => !talentTable.has(m));
-      if (unobtainableGates.length) {
-        const gateEvents = unobtainableGates.map((m) => `${m}→${requires.get(m).slice(0, 4).join('/')}`).join('，');
+      const unobtainableUnlisted = unobtainableGates.filter((m) => !profile.markerGateAllowlist.has(m));
+      const unobtainableAllowlisted = unobtainableGates.filter((m) => profile.markerGateAllowlist.has(m));
+      if (unobtainableUnlisted.length) {
+        const gateEvents = unobtainableUnlisted.map((m) => `${m}→${requires.get(m).slice(0, 4).join('/')}`).join('，');
         add('P2', 'MARKER_GATE_UNOBTAINABLE', 'markers',
-          `事件前置标记既无事件授予也不在天赋表，对应门控事件实际不可满足：${gateEvents}`,
-          { ids: unobtainableGates });
+          `事件前置标记既无事件授予也不在天赋表，对应门控事件实际不可满足：${gateEvents}${unobtainableAllowlisted.length ? `（另有 ${unobtainableAllowlisted.length} 个底本遗留门控已在 profile 登记）` : ''}`,
+          { ids: unobtainableUnlisted });
       }
       const recordOnlyMarkers = profile.recordOnlyMarkers;
       const grantOnly = uniqSorted([...grants.keys()].filter((m) => !requires.has(m) && !removes.has(m)));
       const grantOnlyUnlisted = grantOnly.filter((m) => !recordOnlyMarkers.has(m));
       if (grantOnlyUnlisted.length) add('P2', 'MARKER_GRANT_ONLY', 'markers', `只授予、无事件读取且未登记为记录型标记 ${grantOnlyUnlisted.length} 个`, { ids: grantOnlyUnlisted });
-      const unreachableGrants = uniqSorted([...grants.keys()].filter((m) => grants.get(m).every((id) => !reach.has(id)) && !recordOnlyMarkers.has(m)));
+      const unreachableGrantsAll = uniqSorted([...grants.keys()].filter((m) => grants.get(m).every((id) => !reach.has(id)) && !recordOnlyMarkers.has(m)));
+      const unreachableGrants = unreachableGrantsAll.filter((m) => !profile.markerUnreachableGrantAllowlist.has(m));
+      const unreachableGrantsAllowlisted = unreachableGrantsAll.filter((m) => profile.markerUnreachableGrantAllowlist.has(m));
       if (unreachableGrants.length) {
         add('P2', 'MARKER_UNREACHABLE_GRANT', 'markers',
           `标记仅在不可达事件中授予且未登记为记录型：${unreachableGrants.map((m) => `${m}→${grants.get(m).slice(0, 4).join('/')}`).join('，')}`,
           { ids: unreachableGrants });
       }
-      const removesUngranted = uniqSorted([...removes.keys()].filter((m) => !grants.has(m)));
+      const removesUngrantedAll = uniqSorted([...removes.keys()].filter((m) => !grants.has(m)));
+      const removesUngranted = removesUngrantedAll.filter((m) => !profile.markerRemoveAllowlist.has(m));
+      const removesUngrantedAllowlisted = removesUngrantedAll.filter((m) => profile.markerRemoveAllowlist.has(m));
       if (removesUngranted.length) add('P2', 'MARKER_REMOVE_UNGRANTED', 'markers', `deltalent 移除从未被事件授予的标记 ${removesUngranted.length} 个`, { ids: removesUngranted });
       const whitelistStale = uniqSorted([...recordOnlyMarkers].filter((m) => !grantOnly.includes(m)));
       if (whitelistStale.length) add('P2', 'MARKER_WHITELIST_STALE', 'markers', `记录型标记白名单含已不是“只授予不读取”的条目 ${whitelistStale.length} 个`, { ids: whitelistStale });
@@ -985,7 +1020,9 @@ export function audit(opts = {}) {
         recordOnlyAllowlist: recordOnlyMarkers.size,
         recordOnlySeen: grantOnly.filter((m) => recordOnlyMarkers.has(m)).length,
         birthTalentGates: birthTalentGates.length, birthTalentGateIds: birthTalentGates,
-        unobtainableGates, grantOnlyUnlisted, unreachableGrants, removesUngranted, whitelistStale,
+        unobtainableGates, unobtainableAllowlisted, unobtainableUnlisted,
+        grantOnlyUnlisted, unreachableGrants, unreachableGrantsAllowlisted,
+        removesUngranted, removesUngrantedAllowlisted, whitelistStale,
       };
 
       // ===== 文本与数值一致性 =====
@@ -1000,6 +1037,7 @@ export function audit(opts = {}) {
       let mwEvents = 0; let bracketsChecked = 0;
       const coveredMismatch = []; const legacyMismatch = []; const legacyMismatchEvents = new Set();
       const optionMismatch = []; const optionLegacy = []; const optionLegacyEvents = new Set();
+      const optionLegacyFalsePositives = new Set();
       let optionsChecked = 0; let optionsIntentional = 0;
       for (const e of world.events.values()) {
         const id = Number(e.id);
@@ -1075,6 +1113,8 @@ export function audit(opts = {}) {
           if (overlayCovered.has(id)) {
             if (profile.intentionalOptionCases.has(id)) { optionsIntentional += 1; continue; }
             optionMismatch.push({ id, kind, label, targetId: tid, problems });
+          } else if (profile.legacyOptionLabelFalsePositives.has(id)) {
+            optionLegacyFalsePositives.add(id);
           } else {
             optionLegacy.push({ id, kind, label, targetId: tid, problems });
             optionLegacyEvents.add(id);
@@ -1099,9 +1139,11 @@ export function audit(opts = {}) {
           `overlay 覆盖事件的括号奖励文案与数值字段不一致 ${coveredMismatch.length} 处：${coveredMismatch.slice(0, 4).map((m) => `${m.id} ${m.text}→${m.key} 文案${m.want}/字段${m.got}`).join('；')}`,
           { ids: coveredMismatch.map((m) => m.id), files: overlayFiles });
       }
-      if (legacyMismatch.length) {
+      const bracketWaiver = profile.legacyBracketMismatchWaiver;
+      const bracketWaived = !!bracketWaiver && legacyMismatch.length === bracketWaiver.mismatches && legacyMismatchEvents.size === bracketWaiver.events;
+      if (legacyMismatch.length && !bracketWaived) {
         add('P2', 'BRACKET_MISMATCH_LEGACY', 'text',
-          `底本遗留括号奖励文案与数值字段不一致 ${legacyMismatch.length} 处 / ${legacyMismatchEvents.size} 条事件（聚合；overlay 未覆盖，历史底本口径）`,
+          `底本遗留括号奖励文案与数值字段不一致 ${legacyMismatch.length} 处 / ${legacyMismatchEvents.size} 条事件（聚合；overlay 未覆盖，历史底本口径）${bracketWaiver ? '；与 profile 登记的遗留基线不一致，需复核' : ''}`,
           { ids: [...legacyMismatchEvents].slice(0, 12) });
       }
       if (optionMismatch.length) {
@@ -1118,10 +1160,14 @@ export function audit(opts = {}) {
         retiredHits: retiredHits.length, mwEvents, mwFlagged: mwFlagged.length, typoHits: typoHits.length,
         choiceNodes, choiceTargets: choiceTargets.length, bracketsChecked,
         coveredMismatch: coveredMismatch.length, legacyMismatch: legacyMismatch.length, legacyMismatchEvents: legacyMismatchEvents.size,
+        legacyMismatchWaived: bracketWaived,
+        legacyMismatchWaiver: bracketWaived ? { events: bracketWaiver.events, mismatches: bracketWaiver.mismatches, rationale: bracketWaiver.rationale } : null,
       };
       stats.semantics = {
         options: {
           checked: optionsChecked, mismatches: optionMismatch.length, legacyMismatches: optionLegacy.length, legacyEvents: optionLegacyEvents.size,
+          legacyVerifiedFalsePositives: [...optionLegacyFalsePositives].sort((a, b) => a - b),
+          legacyVerifiedFalsePositiveReasons: Object.fromEntries([...optionLegacyFalsePositives].sort((a, b) => a - b).map((id) => [id, profile.legacyOptionLabelFalsePositives.get(id)])),
           intentionalExempt: optionsIntentional, intentionalCases: [...profile.intentionalOptionCases.keys()],
           samples: optionMismatch.slice(0, 6),
         },
@@ -1227,9 +1273,12 @@ export function audit(opts = {}) {
       const routeRowsSim = analyzeRoutes(world, reach, visitedLives, simSeeds, noSchool ? noSchool._visitedLives : null, profile.keyRoutes, rootId);
       stats.probability = { routes: routeRowsSim };
       stats.reach.routes = routeRowsSim.map((r) => ({ id: r.id, title: r.title, reachable: `${r.reachable}/${r.total}`, simLivesVisited: r.simLivesVisited, simCoverage: r.simCoverage }));
-      if (simSeeds >= 500) {
+      // 稀有路线未抽样只对 natural/noschool 的统一口径有意义；contract200/firestone-* 等命名场景
+      // 跳过通用无主修运行，不能据此判定通用寿限门不可达（场景可显式 rareRouteCheck: true 覆盖）。
+      const rareRouteRelevant = scenarioName === 'natural' || scenarioName === 'noschool' || scenario.rareRouteCheck === true;
+      if (simSeeds >= 500 && rareRouteRelevant) {
         for (const r of routeRowsSim) {
-          if (r.reachable === r.total && r.simLivesVisited === 0) add('P2', 'RARE_ROUTE_UNSAMPLED', 'reach', `关键路线「${r.title}」静态可达但 ${opts.seeds} 个自然种子 0 次到达`, { ids: r.ids });
+          if (r.reachable === r.total && r.simLivesVisited === 0) add('P2', 'RARE_ROUTE_UNSAMPLED', 'reach', `关键路线「${r.title}」静态可达但 ${simSeeds} 个${scenarioName === 'noschool' ? '无主修' : '自然'}种子 0 次到达`, { ids: r.ids });
         }
       }
       if (simulation.pseudoEvents > 0) {
@@ -1294,6 +1343,9 @@ export function audit(opts = {}) {
         noSchool: noSchoolSummary,
       };
       // 寿限比例异常（仅 --seeds>=200 且有足够样本时）：某关 0% 通过或 100% 通过
+      // 命名场景可声明 combatThresholdCheck:false（例如缺少初始武技属性的契约转修路线），
+      // 此时仍保留寿限比例检查，只跳过“战斗门槛高于实测最大属性”的场景特有告警。
+      const combatThresholdCheck = scenario.combatThresholdCheck !== false;
       if (simSeeds >= 200) {
         const odd = [];
         for (const g of (profile.sim.lifespanGates || [])) {
@@ -1305,7 +1357,7 @@ export function audit(opts = {}) {
         if (odd.length) add('P2', 'LIFESPAN_RATE_OUTLIER', 'balance', `寿限门通过率极端（0% 或 100%，门槛可能失效或不可达）：${odd.join('；')}`);
         // 战斗门槛 vs 实测触发年龄属性最大值
         const unreachableCombat = [];
-        for (const scene of (profile.sim.combatScenes || [])) {
+        if (combatThresholdCheck) for (const scene of (profile.sim.combatScenes || [])) {
           const c = simExtras.combat[scene.id];
           if (!c || !c.entered) continue;
           for (const [label, actionId] of [['强攻', scene.atk], ['稳守', scene.def]]) {
@@ -1326,8 +1378,20 @@ export function audit(opts = {}) {
         }
         if (unreachableCombat.length) add('P2', 'COMBAT_THRESHOLD_UNREACHABLE', 'balance', `战斗门槛高于实测触发年龄属性最大值：${unreachableCombat.slice(0, 6).join('；')}`);
       }
-      // POWER-SYSTEM / profile 声明核对
-      const measuredClaims = (scenarioName === 'natural' && simSeeds >= 500 && profile.balance.measuredClaims) ? profile.balance.measuredClaims(world, simulation, noSchool) : [];
+      // POWER-SYSTEM / profile 声明核对；额外命名场景（contract200/firestone-*）仅在 full natural 下按声明重跑
+      let measuredClaims = [];
+      if (scenarioName === 'natural' && simSeeds >= 500 && profile.balance.measuredClaims) {
+        const claimScenarios = {};
+        for (const name of (profile.balance.claimScenarios || [])) {
+          const def = scenarios[name];
+          if (!def) continue;
+          const cSeeds = def.seeds != null ? def.seeds : 500;
+          const cPolicy = policyForScenario(profile.sim, name) || profile.sim;
+          const cSim = simulateGeneric(world, Session, { seeds: cSeeds, mode: def.mode || 'natural', variant: 'natural', overlayAddIds, collect: true, policy: cPolicy, rootId });
+          claimScenarios[name] = { seeds: cSeeds, mode: def.mode || 'natural', sim: cSim, extras: summarizeExtrasGeneric(cSim, cPolicy, world) };
+        }
+        measuredClaims = profile.balance.measuredClaims(world, simulation, noSchool, claimScenarios);
+      }
       const staticMismatches = staticClaims.filter((c) => !c.ok);
       const measuredMismatches = measuredClaims.filter((c) => !c.ok);
       const allMismatches = [...staticMismatches, ...measuredMismatches];
@@ -1349,7 +1413,7 @@ export function audit(opts = {}) {
         staticDetails: staticMismatches,
         measuredDetails: measuredMismatches,
         measuredClaims: measuredClaims.map((c) => ({ claim: c.claim, claimed: c.claimed, actual: c.actual, ok: c.ok })),
-        measuredTolerance: 'count: |Δ|<=max(3, 15% claimed); rate: |Δ|<=3pp',
+        measuredTolerance: 'deterministic fixed seeds: count/value exact, rate |Δ|<=0.05pp',
         measuredSkippedReason: profile.balance.measuredSkippedReason ? profile.balance.measuredSkippedReason(simSeeds) : null,
       };
       // 清理内部字段，保持 JSON 输出稳定

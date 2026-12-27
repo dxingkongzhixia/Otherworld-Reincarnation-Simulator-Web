@@ -1138,7 +1138,7 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
         res.max_year = res.max_year.max(year);
         *res.reasons.entry(session.reason.clone()).or_insert(0) += 1;
 
-        if magic && year >= 300 {
+        if magic && year >= 300 && year <= MAX_YEAR {
             let mut left: Vec<Json> = TEMP_MARKERS
                 .iter()
                 .filter(|&&m| session.has_talent(m))

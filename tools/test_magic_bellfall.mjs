@@ -734,7 +734,9 @@ function playNaturalLife({ seed, allocation = {}, overrides = {}, maxSteps = 600
   // Year-gate hardening (P2-3): 328-year gates must not spill into 329 and overshoot 330.
   assert.equal(world.get(9020006).branchyears, '328-328', '9020006 must be tightened to 328-328');
   assert.equal(world.get(9022058).branchyears, '328-328', '9022058 must be tightened to 328-328');
-  assert.equal(world.get(9020010).branchyears, '329-329', '9020010 remains the 329-329 finale gate');
+  assert.equal(world.get(9020010).years, 329, '9020010 keeps exact years=329');
+  assert.equal(world.get(9020010).branchyears, '', '9020010 redundant branchyears is cleared in round 7');
+  assert.equal(world.get(9020010).number, 0, '9020010 number is 0 once branchyears is cleared');
 }
 
 // Round-4 P1-4 + Round-5 P1-1: Luoben island pool 1220005 keeps 1220004 "spend a year"
@@ -1743,6 +1745,44 @@ for (const [id, word] of [[9021410, '延寿'], [9021420, '延寿'], [9021430, '�
   }
   assert.equal(grand.year, 330);
   assert.equal(grand.finished, true);
+}
+
+// Round-7 audit fixes: base typos, pronoun, no-202 fallback win text, weight leak guards, redundant branchyears.
+{
+  assert.ok(world.get(1001204).content.includes('施舍了两枚') && !world.get(1001204).content.includes('施舍了了'), '1001204 typo fixed');
+  assert.ok(world.get(1303391).content.includes('回家的船票') && !world.get(1303391).content.includes('的的'), '1303391 typo fixed');
+  assert.ok(world.get(1303804).content.includes('她师傅') && !world.get(1303804).content.includes('他师傅'), '1303804 pronoun fixed for 艾洛儿');
+  for (const id of [9030871, 9030872]) {
+    const c = String(world.get(id).content || '');
+    assert.ok(!c.includes('火炼石持有者') && c.includes('逼退了寒冬骑士'), `${id} no-202 fallback win text must not mention a firestone holder`);
+  }
+  assert.equal(world.get(1200004).weight, 2147483647, '1200004 weight must be INT_MAX to stop max-roll leak');
+  assert.equal(world.get(1303805).weight, 2147483647, '1303805 weight must be INT_MAX to stop max-roll leak');
+  assert.equal(world.get(1050042).years, 61);
+  assert.equal(world.get(1050042).branchyears, '', '1050042 redundant branchyears cleared');
+  // All-event double-particle scan: only legitimate 目的/了了分明 forms may remain.
+  for (const event of world.events.values()) {
+    const text = `${event.content || ''} ${event.yes || ''} ${event.no || ''}`;
+    for (const token of ['的的', '了了']) {
+      let idx = text.indexOf(token);
+      while (idx >= 0) {
+        const prev = idx > 0 ? text[idx - 1] : '';
+        const legit = (token === '的的' && prev === '目') || (token === '了了' && text.slice(idx, idx + 4) === '了了分明');
+        assert.ok(legit, `event ${event.id} still contains double particle ${token}`);
+        idx = text.indexOf(token, idx + token.length);
+      }
+    }
+  }
+  // Dead pools / placeholders remain weight-0 / documented records.
+  for (const [pid, ids] of [[1050212, [1050217, 1050218, 1050219]], [1050221, [1050226, 1050227, 1050228]]]) {
+    const pool = world.pools.get(String(pid)) || [];
+    for (const id of ids) {
+      assert.ok(pool.some((r) => Number(r.id) === id), `${pid} pool must keep ${id}`);
+      assert.ok(world.get(id).weight < 1, `${id} stays weight 0 dead-pool record`);
+    }
+  }
+  for (let id = 1001042; id <= 1001045; id++) assert.ok(world.get(id).content.includes('——预留'), `${id} placeholder record stays`);
+  for (const id of [1210211, 1210213]) assert.ok(/消耗体力/.test(String(world.get(id).content || '')), `${id} body-only cost note stays`);
 }
 
 console.log('PASS magic Bellfall: five discipline paths, three wizard side stories, six world arcs, eight childhood choices, 32 late paths, retirement, base canon cleanup, seven five-continent/country long lines, breakthrough lifespan trials + Phase 4 attribute/gate/pay-cost balance, Phase 1B long-life root-pool sampling, P2 bridges, Bai Luozhu/winter knight bridge, Hedie archive bridge, Luoti chain bridge, and terminal epilogues');

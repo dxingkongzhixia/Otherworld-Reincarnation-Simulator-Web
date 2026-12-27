@@ -351,8 +351,9 @@ export function simulate(world, Session, opts) {
     res.minYear = res.minYear === null ? year : Math.min(res.minYear, year);
     res.maxYear = Math.max(res.maxYear, year);
     res.reasons[session.reason || ''] = (res.reasons[session.reason || ''] || 0) + 1;
-    // 只对走到 300 岁以上的正常终局检查临时残留；世界 profile 可声明额外互斥标记。
-    if (year >= 300 && tempMarkers.length) {
+    // 只对走到 300–330 岁之间的正常终局检查临时残留；超年（>330）只由 over330 记录，
+    // 边界 minroll 等运行越过年限后不再叠加 residue 噪声；世界 profile 可声明额外互斥标记。
+    if (year >= 300 && year <= MAX_YEAR && tempMarkers.length) {
       const left = tempMarkers.filter((m) => session.hasTalent(m));
       if (policy.residueCheck) policy.residueCheck(session, left);
       if (left.length) {
