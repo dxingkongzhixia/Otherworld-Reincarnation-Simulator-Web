@@ -28,6 +28,7 @@ export const HARD_TYPOS = [
   '砫手', '清剔', '强硕', '智力地下', '你被的心智被', '剥窃', '僀机', '剑上遍凝聚',
   '怕魔化的你用摧毁了', '范尔克的派来传话的', '炸的灰头土脸', '炸的',
   '震惊的一目', '更本', '漫无目的的', '紧紧的更在',
+  '压的死死的', '领悟的很快', '无复活的可能', '敢了来过来', '捆的严严实实', '一颗梧桐树', '紧紧的', '第三个肯定是骗人的',
 ];
 export const ATTR_TEXT = {
   力量: 'str', 体质: 'mag', 智慧: 'wit', 智力: 'wit', 家境: 'fam', 等级: 'phy',
@@ -110,7 +111,7 @@ export const LEGACY_OPTION_LABEL_FALSE_POSITIVES = new Map([
 ]);
 export const LEGACY_BRACKET_MISMATCH_WAIVER = {
   events: 99, mismatches: 120, separatorlessEvents: 9, separatorlessMentions: 21,
-  rationale: '底本遗留括号奖励文案↔数值字段不一致（120 处/99 条事件，均为 overlay 未覆盖的底本事件；其中含 9 条无分隔符/缺符号/倒序写法的底本括号共 21 个属性词；多数是底本只写叙述性属性提示而无数值字段，批量补数值会改变统一口径实测平衡，故保留底本原样并登记为遗留口径；overlay 覆盖事件必须保持 0 处不一致；1302114 已在第十轮 patch 并把文案改为与字段一致的【智慧+3】，退出底本基线）',
+  rationale: '底本遗留括号奖励文案↔数值字段不一致（120 处/99 条事件，均为 overlay 未覆盖的底本事件；其中含 9 条无分隔符/缺符号/倒序写法的底本括号共 21 个属性词；多数是底本只写叙述性属性提示而无数值字段，批量补数值会改变统一口径实测平衡，故保留底本原样并登记为遗留口径；overlay 覆盖事件必须保持 0 处不一致；1302114 已在第十轮 patch 并于第十一轮把文案改为与字段 wit+3/phy+1 一致的【智慧+3，等级+1】，退出底本基线）',
 };
 export const LEGACY_PUNCTUATION_WAIVER = {
   events: 116, totalMentions: 136,
@@ -305,16 +306,17 @@ export function buildStaticClaims(world) {
   {
     const c1302305 = String(world.get(1302305)?.content || '');
     add('1302305 震惊的一幕且残句改为“你准备怎么办？”', c1302305.includes('震惊的一幕') && !c1302305.includes('震惊的一目') && c1302305.includes('你准备怎么办？') && !c1302305.includes('你准备。'), c1302305);
-    for (const id of [1302308, 1302114]) {
-      const c = String(world.get(id)?.content || '');
-      add(`${id} 根本（无“更本”残留）`, c.includes('根本') && !c.includes('更本'), c);
-    }
+    const c1302308 = String(world.get(1302308)?.content || '');
+    add('1302308 根本/捆得严严实实/赶了过来（无旧错字残留）', c1302308.includes('根本') && !c1302308.includes('更本') && c1302308.includes('捆得严严实实') && c1302308.includes('赶了过来') && !c1302308.includes('捆的严') && !c1302308.includes('敢了来'), c1302308);
+    const c1302114 = String(world.get(1302114)?.content || '');
+    add('1302114 根本/压得死死的/领悟得很快/不可能复活/【智慧+3，等级+1】', c1302114.includes('根本') && !c1302114.includes('更本') && c1302114.includes('压得死死的') && c1302114.includes('领悟得很快') && c1302114.includes('不可能复活') && c1302114.includes('【智慧+3，等级+1】') && !c1302114.includes('压的死') && !c1302114.includes('领悟的很快') && !c1302114.includes('无复活的可能'), c1302114);
     const c1302309 = String(world.get(1302309)?.content || '');
     add('1302309 拜见国王（与同链国王称谓统一）', c1302309.includes('拜见国王') && !c1302309.includes('拜见皇帝'), c1302309);
     const c1230330 = String(world.get(1230330)?.content || '');
-    add('1230330 漫无目的地', c1230330.includes('漫无目的地') && !c1230330.includes('漫无目的的'), c1230330);
+    const c1260368 = String(world.get(1260368)?.content || '');
+    add('1230330 漫无目的地/一棵梧桐树 与 1260368 路牌指代', c1230330.includes('漫无目的地') && !c1230330.includes('漫无目的的') && c1230330.includes('一棵梧桐树') && !c1230330.includes('一颗梧桐树') && c1260368.includes('这牌子肯定是骗人的') && !c1260368.includes('第三个'), `${c1230330} || ${c1260368}`);
     const c1240143 = String(world.get(1240143)?.content || '');
-    add('1240143 紧紧的跟在她身后', c1240143.includes('紧紧的跟在她身后') && !c1240143.includes('更在'), c1240143);
+    add('1240143 紧紧地跟在她身后', c1240143.includes('紧紧地跟在她身后') && !c1240143.includes('紧紧的') && !c1240143.includes('更在'), c1240143);
   }
   return claims;
 }

@@ -184,19 +184,27 @@ for (const id of [9030008, 9030016, 9030027, 9030035, 9030046, 9030054]) {
   const e = world.get(id);
   assert.equal(e.talentId, 9103); assert.equal(e.isTalentId, 0); assert.equal(e.deltalent, 0);
 }
-// Round-10 P2 fixes: base legacy text/naming patches via overlay (1302305/1302308/1302114/1302309/1230330/1240143).
+// Round-10/11 P2 fixes: base legacy text/naming patches via overlay (1302305/1302308/1302114/1302309/1230330/1240143/1260368).
 {
   const c1302305 = String(world.get(1302305).content || '');
   assert.ok(c1302305.includes('震惊的一幕') && !c1302305.includes('震惊的一目'), '1302305 must fix 震惊的一目 -> 震惊的一幕');
   assert.ok(c1302305.includes('你准备怎么办？') && !c1302305.includes('你准备。'), '1302305 must replace the dangling 你准备。 sentence');
-  for (const id of [1302308, 1302114]) {
-    const c = String(world.get(id).content || '');
-    assert.ok(c.includes('根本') && !c.includes('更本'), `${id} must fix 更本 -> 根本`);
-  }
-  assert.ok(String(world.get(1302114).content).includes('【智慧+3】') && world.get(1302114).deltaByKey('wit') === 3, '1302114 bracket text must match wit+3 field');
+  const c1302308 = String(world.get(1302308).content || '');
+  assert.ok(c1302308.includes('根本') && !c1302308.includes('更本'), '1302308 must fix 更本 -> 根本');
+  assert.ok(c1302308.includes('捆得严严实实') && !c1302308.includes('捆的严'), '1302308 must fix 捆的严严实实 -> 捆得严严实实');
+  assert.ok(c1302308.includes('赶了过来') && !c1302308.includes('敢了来'), '1302308 must fix 敢了来过来 -> 赶了过来');
+  const c1302114 = String(world.get(1302114).content || '');
+  assert.ok(c1302114.includes('根本') && !c1302114.includes('更本'), '1302114 must fix 更本 -> 根本');
+  assert.ok(c1302114.includes('压得死死的') && !c1302114.includes('压的死'), '1302114 must fix 压的死死的 -> 压得死死的');
+  assert.ok(c1302114.includes('领悟得很快') && !c1302114.includes('领悟的很快'), '1302114 must fix 领悟的很快 -> 领悟得很快');
+  assert.ok(c1302114.includes('根本不可能复活') && !c1302114.includes('无复活的可能'), '1302114 must fix 根本无复活的可能 -> 根本不可能复活');
+  assert.ok(c1302114.includes('【智慧+3，等级+1】') && world.get(1302114).deltaByKey('wit') === 3 && world.get(1302114).deltaByKey('phy') === 1, '1302114 bracket text must match wit+3 / phy+1 fields');
   assert.ok(String(world.get(1302309).content).includes('拜见国王') && !String(world.get(1302309).content).includes('拜见皇帝'), '1302309 must use 国王 consistently with the chain');
   assert.ok(String(world.get(1230330).content).includes('漫无目的地') && !String(world.get(1230330).content).includes('漫无目的的'), '1230330 must fix 漫无目的的 -> 漫无目的地');
-  assert.ok(String(world.get(1240143).content).includes('紧紧的跟在她身后') && !String(world.get(1240143).content).includes('更在'), '1240143 must fix 更在 -> 跟在');
+  assert.ok(String(world.get(1230330).content).includes('一棵梧桐树') && !String(world.get(1230330).content).includes('一颗梧桐树'), '1230330 must fix 一颗梧桐树 -> 一棵梧桐树');
+  assert.ok(String(world.get(1240143).content).includes('紧紧地跟在她身后') && !String(world.get(1240143).content).includes('紧紧的') && !String(world.get(1240143).content).includes('更在'), '1240143 must fix 更在 -> 跟在 and 紧紧的 -> 紧紧地');
+  const c1260368 = String(world.get(1260368).content || '');
+  assert.ok(c1260368.includes('这牌子肯定是骗人的') && !c1260368.includes('第三个'), '1260368 must replace the antecedent-less 第三个 wording');
 }
 for (const id of [1050212, 1050221]) assert.ok(world.pools.get(String(id)).filter((r) => Number(r.id) !== id).every((r) => r.weight < 1), `${id} dead pool children stay weight 0`);
 for (let id = 1001042; id <= 1001045; id++) assert.ok(world.get(id).content.includes('——预留'), `${id} placeholder record stays documented`);
@@ -273,7 +281,7 @@ for (const needle of [
   '9020316', '1210207', '250 岁 `9020014` 才确认密磐就是欧若拉', '47 子事件', '79.6%/14.3%/6.1%', '720/129/55', '904 名抵达', '`1210207`→`1210189`（授 `203`）→`1210190`（授 `204`）→`1210206`', '328-328',
   '212`/`215`/`218`/`225`/`236`/`241`/`249', '第五轮审计修复（2026-12-27）', '第六轮审计修复（2026-12-27）', '第七轮审计修复（2026-12-27）', '1200004', '1303805', '1001204', '1303391', '1303804', '9030871', '904 名抵达',
   '由 `9020010` → `9023200`–`9023202` 接入',
-  '第十轮审计修订', '第九轮审计修复（2026-12-27）', '第十轮审计修复（2026-12-27）', 'LEGACY_UNREACHABLE_BASE_POSITIVE', '120 处/99 条', '87 项静态 + 429 项实测',
+  '第十一轮审计修订', '第九轮审计修复（2026-12-27）', '第十轮审计修复（2026-12-27）', '第十一轮审计修复（2026-12-27）', 'LEGACY_UNREACHABLE_BASE_POSITIVE', '120 处/99 条', '87 项静态 + 429 项实测',
 ]) {
   assert.ok(tracker.includes(needle), `tracker must mention ${needle}`);
 }
@@ -299,7 +307,7 @@ for (const needle of [
   '1210207`（w1）→`1210189`（授 `203`）→`1210190`（授 `204`）→`1210206`', '无 202 警告与退路',
   '第六轮审计补充补丁', '1210210', '1210212', '1050204', '目标 1 拒绝 `1100103`–`1100106`', '目标 2 在 `9020300` 接受贺迭契约', '目标 3 选力宗', '目标 4 选气宗', '空正文死池登记',
   '272 人走到 330 岁', 'target1-500', '罗本岛稳守 `str≥10`、火炼石稳守 `str≥18` 实测最大均为 9', '火炼石强攻 `phy≥32` 实测最大 35', 'LEGACY_PUNCTUATION_WAIVER', '116 条 / 136 处', '无分隔符底本括号（9 条）', 'POWER 正文数字覆盖规则', '9020010→9023200→9023201/9023202→9011090',
-  '120 处 / 99 条底本事件', '第十轮审计补充补丁', '底本正权重不可达事件', 'LEGACY_UNREACHABLE_BASE_POSITIVE', '1302114', '1050101', '1050211', '1220104', '1210211', '1210212', '1210213',
+  '120 处 / 99 条底本事件', '第十轮审计补充补丁', '第十一轮审计补充补丁', '【智慧+3，等级+1】', '底本正权重不可达事件', 'LEGACY_UNREACHABLE_BASE_POSITIVE', '1302114', '1050101', '1050211', '1220104', '1210211', '1210212', '1210213',
 ]) {
   assert.ok(power.includes(needle), `POWER-SYSTEM must mention ${needle}`);
 }
@@ -314,16 +322,16 @@ for (const banned of ['女皇', '停征后三天', '6,904 事件', '6,910 事件
 
 // Plan: phases closed, 1240020 not wired, second + third + fourth audit entries present, links fixed.
 const plan = fs.readFileSync(new URL('REMEDIATION-PLAN.md', DIR), 'utf8');
-for (const needle of ['Phase 3：已完成', '第二轮审计修复（2026-12-27 完成）', '第三轮审计修复（2026-12-27 完成）', '第四轮审计修复（2026-12-27 完成）', '第五轮审计修复（2026-12-27 完成）', '第六轮审计修复（2026-12-27 完成）', '罗本岛二/三层自然可达（P1-1）', '`1260366` 父节点 `mag/phy` 清零', 'jump `1210187→1210189`', '权重提到 `2147483647`', '1000 自然种子 + 500 无主修种子', '第七轮审计修复（2026-12-27 完成）', '1200004`/`1303805` 权重防漏', '170 项', '第八轮审计修复（2026-12-27 完成）', '384 项', 'LEGACY_UNREACHABLE_9103', 'wit40→68', 'wit≥32', 'str18→22', 'agi10→12', '`1240020` 原底本决斗保持原样', '110/150→100/140', '93.8%', '分母是进入西陆世界之树线', '6,912', '9020316', '1210207', '1220028`–`1220042', 'str/wit/phy/fam/mag/charm/agi/lick', '第九轮审计修复（2026-12-27 完成）', '393 项', '81 项', 'target1-500', '121 处/100 条', 'LEGACY_PUNCTUATION_WAIVER', '第十轮审计修复（2026-12-27 完成）', '6,912 事件 / 160 根', 'patch 199 / add 587', 'patch 20 / add 137', '60/61/61/62 岁病案', '最新条目（第十轮）', '87 静态 + 429 实测', 'LEGACY_UNREACHABLE_BASE_POSITIVE'])
+for (const needle of ['Phase 3：已完成', '第二轮审计修复（2026-12-27 完成）', '第三轮审计修复（2026-12-27 完成）', '第四轮审计修复（2026-12-27 完成）', '第五轮审计修复（2026-12-27 完成）', '第六轮审计修复（2026-12-27 完成）', '罗本岛二/三层自然可达（P1-1）', '`1260366` 父节点 `mag/phy` 清零', 'jump `1210187→1210189`', '权重提到 `2147483647`', '1000 自然种子 + 500 无主修种子', '第七轮审计修复（2026-12-27 完成）', '1200004`/`1303805` 权重防漏', '170 项', '第八轮审计修复（2026-12-27 完成）', '384 项', 'LEGACY_UNREACHABLE_9103', 'wit40→68', 'wit≥32', 'str18→22', 'agi10→12', '`1240020` 原底本决斗保持原样', '110/150→100/140', '93.8%', '分母是进入西陆世界之树线', '6,912', '9020316', '1210207', '1220028`–`1220042', 'str/wit/phy/fam/mag/charm/agi/lick', '第九轮审计修复（2026-12-27 完成）', '393 项', '81 项', 'target1-500', '121 处/100 条', 'LEGACY_PUNCTUATION_WAIVER', '第十轮审计修复（2026-12-27 完成）', '第十一轮审计修复（2026-12-27 完成）', '6,912 事件 / 160 根', 'patch 206 / add 587', 'patch 205 / add 587', 'patch 20 / add 137', '226 条 patch 覆盖 223 个唯一 id', '60/61/61/62 岁病案', '最新条目（第十轮）', '最新条目（第十一轮）', '87 静态 + 429 实测', 'LEGACY_UNREACHABLE_BASE_POSITIVE'])
   assert.ok(plan.includes(needle), `REMEDIATION-PLAN must mention ${needle}`);
-for (const banned of ['Phase 3：进行中', 'Phase 2：已开始', '下一批待接：学院决斗 `1240020`', '女皇', '](magic-regions/POWER-SYSTEM.md)', '(str/wit/phy/fam/mag/charm/agi/luck)', '并做选择的人生中约 93.8%（分母', '最新条目（第八轮）', '60/61 岁病案收束', '合并后魔幻世界：6,500 事件 / 160 根', '凡与 2026-12-27 第五轮审计修复'])
+for (const banned of ['Phase 3：进行中', 'Phase 2：已开始', '下一批待接：学院决斗 `1240020`', '女皇', '](magic-regions/POWER-SYSTEM.md)', '(str/wit/phy/fam/mag/charm/agi/luck)', '并做选择的人生中约 93.8%（分母', '最新条目（第八轮）', '60/61 岁病案收束', '合并后魔幻世界：6,500 事件 / 160 根', '凡与 2026-12-27 第五轮审计修复', 'patch 199 / add 587', '合计 219 条 patch', '216 个唯一 id'])
   assert.ok(!plan.includes(banned), `REMEDIATION-PLAN must not contain stale claim ${banned}`);
 
 // HANDOVER top: latest bullet carries current state.
-const handoverTop = fs.readFileSync(new URL('HANDOVER.md', DOCS), 'utf8').split('\n').slice(0, 24).join('\n');
-for (const needle of ['第七轮审计修复（2026-12-27', '第六轮审计修复（2026-12-27）', '第五轮审计修复（2026-12-27）', '第四轮审计修复（2026-12-27）', '6,912 事件 / 160 根', '1000939', '1100143', '1303760', '9023013', '9023014', '女王', 'CODE-MAP', '9020316', '1210207', '1220028`–`1220042', '2147483647', '1220142', '1220175', '1260367', '`1210207` jump→`1210189`', '1000 自然 + 500 无主修', '904 抵达', '170 项', '第八轮审计修复（2026-12-27', '384 项', 'LEGACY_UNREACHABLE_9103', 'v4 边界收口', 'fast 47 步', '全量 74 步', '第九轮审计修复（2026-12-27', '81 静态 + 393 实测', 'target1-500', '272', '多轮审计复盘 / 增量检查清单', '第十轮审计修复（2026-12-27', '87 静态 + 429 实测', 'LEGACY_UNREACHABLE_BASE_POSITIVE', '120 处/99 条', 'patch 199 / add 587', 'patch 20 / add 137'])
+const handoverTop = fs.readFileSync(new URL('HANDOVER.md', DOCS), 'utf8').split('\n').slice(0, 28).join('\n');
+for (const needle of ['第七轮审计修复（2026-12-27', '第六轮审计修复（2026-12-27）', '第五轮审计修复（2026-12-27）', '第四轮审计修复（2026-12-27）', '6,912 事件 / 160 根', '1000939', '1100143', '1303760', '9023013', '9023014', '女王', 'CODE-MAP', '9020316', '1210207', '1220028`–`1220042', '2147483647', '1220142', '1220175', '1260367', '`1210207` jump→`1210189`', '1000 自然 + 500 无主修', '904 抵达', '170 项', '第八轮审计修复（2026-12-27', '384 项', 'LEGACY_UNREACHABLE_9103', 'v4 边界收口', 'fast 47 步', '全量 74 步', '第九轮审计修复（2026-12-27', '81 静态 + 393 实测', 'target1-500', '272', '多轮审计复盘 / 增量检查清单', '第十轮审计修复（2026-12-27', '第十一轮审计修复（2026-12-27', '87 静态 + 429 实测', 'LEGACY_UNREACHABLE_BASE_POSITIVE', '120 处/99 条', 'patch 206 / add 587', 'patch 205 / add 587', 'patch 20 / add 137', '226 条 patch 覆盖 223 个唯一 id', '【智慧+3，等级+1】'])
   assert.ok(handoverTop.includes(needle), `HANDOVER top must mention ${needle}`);
-for (const banned of ['女皇', 'v4.1', '6,906 事件 / 160 根**（engine', '`web/data/meta-data.js` 仍是预先存在的用户工作区改动', '`web/data/meta-data.js` 仍是预先存在的换行差异', 'Prior HEAD before this round was `870fe95`', 'fourth-audit fix commit on top of it (not pushed)', 'latest completed fast-gate run passed before the remote update', 'five full 330-year lives, eight childhood choices, 32 late paths'])
+for (const banned of ['女皇', 'v4.1', '6,906 事件 / 160 根**（engine', '`web/data/meta-data.js` 仍是预先存在的用户工作区改动', '`web/data/meta-data.js` 仍是预先存在的换行差异', 'Prior HEAD before this round was `870fe95`', 'fourth-audit fix commit on top of it (not pushed)', 'latest completed fast-gate run passed before the remote update', 'five full 330-year lives, eight childhood choices, 32 late paths', 'patch 199 / add 587', '合计 219 条 patch', '216 个唯一 id'])
   assert.ok(!handoverTop.includes(banned), `HANDOVER top must not keep stale state ${banned}`);
 assert.ok(!handoverTop.includes('HEAD is `e2d1c9da02f756311409deafb65dfc6fe4256f16`'), 'HANDOVER must not present the 2026-12-22 HEAD as current');
 const handoverFull = fs.readFileSync(new URL('HANDOVER.md', DOCS), 'utf8');

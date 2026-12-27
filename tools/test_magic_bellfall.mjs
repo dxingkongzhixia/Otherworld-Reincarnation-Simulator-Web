@@ -1163,6 +1163,15 @@ assert.equal(retiree.finished, true);
   assert.ok(world.get(1260367).content.includes('（体质-5，等级+1）') && !world.get(1260367).content.includes('体质-10'), '1260367 text must match mag -5 / phy +1');
   assert.equal(world.get(1260368).deltaByKey('mag'), 0, '1260368 leave branch must have no mag cost');
   assert.equal(world.get(1260368).deltaByKey('phy'), 0, '1260368 leave branch must have no phy change');
+  assert.ok(world.get(1260368).content.includes('这牌子肯定是骗人的') && !world.get(1260368).content.includes('第三个'), '1260368 must replace the antecedent-less 第三个 wording');
+  assert.equal(world.get(1260368).jump, '1260005', '1260368 jump must stay 1260005');
+  assert.equal(world.get(1260368).deltaByKey('lick'), -20, '1260368 lick cost must stay -20');
+  // Round-11: 1302114 bracket must cover both wit+3 and phy+1 (等级+1)
+  assert.ok(world.get(1302114).content.includes('【智慧+3，等级+1】') && world.get(1302114).deltaByKey('wit') === 3 && world.get(1302114).deltaByKey('phy') === 1, '1302114 bracket text must match wit+3 and phy+1');
+  assert.ok(world.get(1302114).content.includes('压得死死的') && world.get(1302114).content.includes('领悟得很快') && world.get(1302114).content.includes('根本不可能复活'), '1302114 wording fixes must be present');
+  assert.ok(world.get(1302308).content.includes('捆得严严实实') && world.get(1302308).content.includes('赶了过来'), '1302308 wording fixes must be present');
+  assert.ok(world.get(1230330).content.includes('一棵梧桐树'), '1230330 must use 一棵梧桐树');
+  assert.ok(world.get(1240143).content.includes('紧紧地跟在她身后'), '1240143 must use 紧紧地');
   // Typo
   assert.ok(world.get(1210196).content.includes('你的心智被寒冬腐蚀'), '1210196 must fix 你的心智被');
   assert.ok(!world.get(1210196).content.includes('你被的心智被'), '1210196 must not keep the duplicated 被 typo');
