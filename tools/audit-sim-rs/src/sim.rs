@@ -2,9 +2,12 @@
 //! `simChoice()` / `simActionWinsFor()` / `summarizeExtras()` in `tools/audit-lib/sim.mjs`
 //! (used by `tools/audit_world.mjs` and the legacy `tools/audit_magic_world.mjs` wrapper).
 //!
-//! The magic profile (`world_id == "magic"`) keeps the magic choice-override table, lifespan gates,
-//! combat scenes, temporary-marker residue list and progression counters. Other worlds use the
-//! generic policy: same allocation / choice heuristics / boundary variants, no magic assertions.
+//! Policy selection mirrors `tools/audit-profiles/*.mjs` (`--profile magic|generic`):
+//! the magic profile keeps the magic choice-override table, lifespan gates, combat scenes,
+//! temporary-marker residue list and progression counters. Other worlds use the generic policy:
+//! same allocation / choice heuristics / boundary variants, no magic assertions. Named policy
+//! scenarios (`natural`, `noschool`, `contract200`, `firestone-found`, `firestone-absorb`) are
+//! selected explicitly and are reusable by any world with the magic profile.
 
 use crate::engine::{Cur, Rec, Session, Variant, World};
 use crate::json::{arr, js_parse_int, num, obj, opt_num, s, Json};
@@ -131,6 +134,89 @@ impl Mode {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Profile {
+    Magic,
+    Generic,
+}
+
+impl Profile {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Profile::Magic => "magic",
+            Profile::Generic => "generic",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Profile> {
+        match s {
+            "magic" => Some(Profile::Magic),
+            "generic" | "default" | "xiuxian" => Some(Profile::Generic),
+            _ => None,
+        }
+    }
+
+    /// Default policy for a world id: `magic` -> magic profile, everything else -> generic.
+    pub fn for_world(world_id: &str) -> Profile {
+        if world_id == "magic" { Profile::Magic } else { Profile::Generic }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scenario {
+    Natural,
+    NoSchool,
+    Contract200,
+    FirestoneFound,
+    FirestoneAbsorb,
+}
+
+impl Scenario {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Scenario::Natural => "natural",
+            Scenario::NoSchool => "noschool",
+            Scenario::Contract200 => "contract200",
+            Scenario::FirestoneFound => "firestone-found",
+            Scenario::FirestoneAbsorb => "firestone-absorb",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Scenario> {
+        match s {
+            "natural" => Some(Scenario::Natural),
+            "noschool" => Some(Scenario::NoSchool),
+            "contract200" => Some(Scenario::Contract200),
+            "firestone-found" => Some(Scenario::FirestoneFound),
+            "firestone-absorb" => Some(Scenario::FirestoneAbsorb),
+            _ => None,
+        }
+    }
+
+    pub fn available_for(self, profile: Profile) -> bool {
+        match self {
+            Scenario::Natural | Scenario::NoSchool => true,
+            Scenario::Contract200 | Scenario::FirestoneFound | Scenario::FirestoneAbsorb => profile == Profile::Magic,
+        }
+    }
+
+    pub fn default_mode(self) -> Mode {
+        match self {
+            Scenario::Natural | Scenario::FirestoneFound | Scenario::FirestoneAbsorb => Mode::Natural,
+            Scenario::NoSchool | Scenario::Contract200 => Mode::NoSchool,
+        }
+    }
+
+    pub fn default_seeds(self) -> Option<u64> {
+        match self {
+            Scenario::Natural => None,
+            Scenario::NoSchool => Some(500),
+            Scenario::Contract200 => Some(200),
+            Scenario::FirestoneFound | Scenario::FirestoneAbsorb => Some(500),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct SimOptions {
     pub seeds: u64,
@@ -140,6 +226,10 @@ pub struct SimOptions {
     pub collect: bool,
     pub lives: bool,
     pub world_id: String,
+    pub profile: Profile,
+    pub scenario: Scenario,
+    /// Overlay `add` event ids from `content/worlds/<id>.json` overlays (mirrors Node overlayAddIds).
+    pub overlay_add_ids: Vec<i64>,
     pub root_id: i64,
 }
 
@@ -153,6 +243,9 @@ impl Default for SimOptions {
             collect: true,
             lives: false,
             world_id: "magic".to_string(),
+            profile: Profile::Magic,
+            scenario: Scenario::Natural,
+            overlay_add_ids: Vec::new(),
             root_id: ROOT_ID,
         }
     }
@@ -204,10 +297,18 @@ pub fn apply_allocation_world(seed: u64, mode: Mode, attrs: &mut [i64], world: &
     }
 }
 
-/// `simOverrides(seed, mode)[id]` (the magic audit's unified policy table; generic worlds have none).
-pub fn override_choice_for(seed: u64, mode: Mode, id: i64, magic: bool) -> Option<bool> {
-    if !magic {
+/// `simOverrides(seed, mode)[id]` + named scenario patch (magic profile only; generic has none).
+pub fn override_choice_for(seed: u64, mode: Mode, id: i64, profile: Profile, scenario: Scenario) -> Option<bool> {
+    if profile != Profile::Magic {
         return None;
+    }
+    // Named scenario patches take precedence over the base magic table.
+    match scenario {
+        Scenario::Contract200 if id == 9020300 => return Some(true),
+        Scenario::FirestoneFound if id == 1210058 => return Some(false),
+        Scenario::FirestoneAbsorb if id == 1210058 => return Some(true),
+        Scenario::FirestoneAbsorb if id == 1210060 => return Some(false),
+        _ => {}
     }
     let t = seed % 5;
     match mode {
@@ -246,9 +347,9 @@ pub fn override_choice_for(seed: u64, mode: Mode, id: i64, magic: bool) -> Optio
     }
 }
 
-/// Backward-compatible helper: magic policy table lookup.
+/// Backward-compatible helper: magic policy table lookup (natural scenario).
 pub fn override_choice(seed: u64, mode: Mode, id: i64) -> Option<bool> {
-    override_choice_for(seed, mode, id, true)
+    override_choice_for(seed, mode, id, Profile::Magic, Scenario::Natural)
 }
 
 /// `simActionWinsFor`: does the action (8-way jump of combat outcomes) have a winning gated outcome?
@@ -304,13 +405,13 @@ fn is_action_rec(rec: Option<&Rec>) -> bool {
 }
 
 /// `simChoice(world, session, overrides, variant)`.
-pub fn sim_choice(world: &World, session: &Session, seed: u64, mode: Mode, variant: Variant, magic: bool) -> bool {
+pub fn sim_choice(world: &World, session: &Session, seed: u64, mode: Mode, variant: Variant, profile: Profile, scenario: Scenario) -> bool {
     let rec = match &session.current {
         Some(Cur::World(i)) => &world.events[*i],
         Some(Cur::Error(r)) => r,
         None => return true,
     };
-    if let Some(rule) = override_choice_for(seed, mode, rec.id, magic) {
+    if let Some(rule) = override_choice_for(seed, mode, rec.id, profile, scenario) {
         return rule;
     }
     if !rec.has_choice {
@@ -329,6 +430,7 @@ pub fn sim_choice(world: &World, session: &Session, seed: u64, mode: Mode, varia
         }
         return false;
     }
+    let magic = profile == Profile::Magic;
     let dead = |r: Option<&Rec>, tid: Option<i64>| match r {
         Some(rec) => rec.r#type == 1 || rec.r#type == 2 || (magic && tid == Some(RETIRE_EVENT)),
         None => false,
@@ -360,9 +462,22 @@ fn round2(x: f64) -> f64 {
     js_round(x * 100.0) / 100.0
 }
 
-/// `Number((stepSum / finished).toFixed(1))`: decimal rounding, ties toward larger n.
+/// `Number((stepSum / finished).toFixed(1))`: exact decimal rounding of the binary double,
+/// ties away from zero (e.g. 745.14999999999998 -> 745.1, 1.25 -> 1.3), matching JS toFixed.
 fn js_to_fixed1(x: f64) -> f64 {
-    (x * 10.0 + 0.5).floor() / 10.0
+    if !x.is_finite() { return x; }
+    let neg = x < 0.0;
+    let ax = x.abs();
+    let s = format!("{:.60}", ax);
+    let (int_part, frac_part) = s.split_once('.').unwrap_or((s.as_str(), ""));
+    let bytes = frac_part.as_bytes();
+    let d1 = if bytes.is_empty() { 0u64 } else { (bytes[0] - b'0') as u64 };
+    let d2 = if bytes.len() < 2 { 0u64 } else { (bytes[1] - b'0') as u64 };
+    let round_up = if d2 >= 5 { 1u64 } else { 0u64 };
+    let int_val: u64 = int_part.parse().unwrap_or(0);
+    let tenths = int_val * 10 + d1 + round_up;
+    let out = tenths as f64 / 10.0;
+    if neg { -out } else { out }
 }
 
 fn pct(sorted: &[i64], p: f64) -> i64 {
@@ -752,9 +867,10 @@ impl SimResult {
 
 /// Run the unified-policy simulation for seeds `seed_base+1 ..= seed_base+seeds`.
 pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
-    let magic = opts.world_id == "magic";
+    let magic = opts.profile == Profile::Magic;
     let gates: &[GateDef] = if magic { &LIFESPAN_GATES } else { &[] };
     let scenes: &[SceneDef] = if magic { &COMBAT_SCENES } else { &[] };
+    let overlay_add_ids: HashSet<i64> = opts.overlay_add_ids.iter().copied().collect();
     let gkeys = growth_keys(world);
     let dkeys = dist_keys(world);
     let dist_idx: Vec<Option<usize>> = dkeys.iter().map(|k| world.attr_pos.get(k).copied()).collect();
@@ -776,7 +892,7 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
         max_year: 0,
         avg_steps: 0.0,
         overlay_adds_visited: 0,
-        overlay_adds_total: 0,
+        overlay_adds_total: overlay_add_ids.len() as u64,
         samples_pseudo: Vec::new(),
         samples_loops: Vec::new(),
         samples_over330: Vec::new(),
@@ -786,7 +902,7 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
     };
     let mut visited_lives: HashMap<i64, u64> = HashMap::new();
     let mut step_sum: i64 = 0;
-    let visited_adds: HashSet<i64> = HashSet::new();
+    let mut visited_adds: HashSet<i64> = HashSet::new();
 
     for i in 1..=opts.seeds {
         let seed = opts.seed_base + i;
@@ -882,6 +998,9 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
                     ]));
                 }
             }
+            if overlay_add_ids.contains(&cur_id) {
+                visited_adds.insert(cur_id);
+            }
             if let Some(ex) = res.extras.as_mut() {
                 if seen.insert(cur_id) {
                     *visited_lives.entry(cur_id).or_insert(0) += 1;
@@ -923,26 +1042,27 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
                         snapshots[ai] = Some(snap);
                     }
                 }
-                if let Some(bi) = band_index(session.year) {
-                    let mut event_gain: i64 = 0;
-                    for (ki, key) in gkeys.iter().enumerate() {
-                        let aidx = match world.attr_pos.get(key) {
-                            Some(&i) => i,
-                            None => continue,
-                        };
-                        let d = session.attrs[aidx] - prev_attrs[aidx];
-                        if d != 0 {
+                let mut event_gain: i64 = 0;
+                let band_row = band_index(session.year);
+                for (ki, key) in gkeys.iter().enumerate() {
+                    let aidx = match world.attr_pos.get(key) {
+                        Some(&i) => i,
+                        None => continue,
+                    };
+                    let d = session.attrs[aidx] - prev_attrs[aidx];
+                    if d != 0 {
+                        if let Some(bi) = band_row {
                             ex.growth[bi][ki] += d;
                         }
-                        if key != "lick" && d > 0 {
-                            event_gain += d;
-                        }
                     }
-                    if event_gain > 0 {
-                        let ge = ex.growth_events.entry(cur_id).or_insert((0, 0));
-                        ge.0 += event_gain;
-                        ge.1 += 1;
+                    if key != "lick" && d > 0 {
+                        event_gain += d;
                     }
+                }
+                if event_gain > 0 {
+                    let ge = ex.growth_events.entry(cur_id).or_insert((0, 0));
+                    ge.0 += event_gain;
+                    ge.1 += 1;
                 }
                 prev_attrs = session.attrs.clone();
             }
@@ -952,7 +1072,7 @@ pub fn simulate(world: &World, opts: &SimOptions) -> SimResult {
                 Cur::Error(r) => r.has_choice,
             };
             if has_choice {
-                let yes = sim_choice(world, &session, seed, opts.mode, opts.variant, magic);
+                let yes = sim_choice(world, &session, seed, opts.mode, opts.variant, opts.profile, opts.scenario);
                 if !session.choose(yes) {
                     res.pseudo_events += 1;
                     if res.samples_pseudo.len() < 8 {
@@ -1140,15 +1260,22 @@ mod tests {
         assert_eq!(override_choice(3, Mode::NoSchool, 1100100), Some(false));
         assert_eq!(override_choice(3, Mode::NoSchool, 9020003), Some(true));
         assert_eq!(override_choice(3, Mode::NoSchool, 1234567), None);
-        // Generic worlds have no magic override table.
-        assert_eq!(override_choice_for(1, Mode::Natural, 1100100, false), None);
-        assert_eq!(override_choice_for(3, Mode::NoSchool, 9020003, false), None);
+        // Generic worlds have no magic override table; named scenarios patch the magic table only.
+        assert_eq!(override_choice_for(1, Mode::Natural, 1100100, Profile::Generic, Scenario::Natural), None);
+        assert_eq!(override_choice_for(3, Mode::NoSchool, 9020003, Profile::Generic, Scenario::NoSchool), None);
+        assert_eq!(override_choice_for(1, Mode::NoSchool, 9020300, Profile::Magic, Scenario::Contract200), Some(true));
+        assert_eq!(override_choice_for(1, Mode::Natural, 1210058, Profile::Magic, Scenario::FirestoneFound), Some(false));
+        assert_eq!(override_choice_for(1, Mode::Natural, 1210060, Profile::Magic, Scenario::FirestoneAbsorb), Some(false));
+        assert_eq!(override_choice_for(1, Mode::Natural, 1210060, Profile::Magic, Scenario::FirestoneFound), Some(true));
+        assert_eq!(override_choice_for(1, Mode::Natural, 9020300, Profile::Generic, Scenario::Natural), None);
     }
 
     #[test]
     fn rounding_matches_js() {
         assert_eq!(js_to_fixed1(1.25), 1.3);
         assert_eq!(js_to_fixed1(311.26), 311.3);
+        assert_eq!(js_to_fixed1(745.15), 745.1);
+        assert_eq!(js_to_fixed1(1.35), 1.4);
         assert_eq!(round1(62.5), 62.5);
         assert_eq!(round2(1.005), 1.0);
     }

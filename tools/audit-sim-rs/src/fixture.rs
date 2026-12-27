@@ -5,7 +5,7 @@
 
 use crate::engine::{Variant, World};
 use crate::json::{arr, json_eq, num, obj, s, Json};
-use crate::sim::{simulate, Mode, SimOptions};
+use crate::sim::{simulate, Mode, Profile, Scenario, SimOptions};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -19,6 +19,7 @@ pub struct Fixture {
     pub world: String,
     pub mode: Mode,
     pub variant: Variant,
+    pub scenario: Scenario,
     pub seed_base: u64,
     pub seeds: u64,
     /// Collect balance extras (false for constant-roll boundary variants, mirroring the Node audit's boundary runs).
@@ -52,6 +53,12 @@ pub fn parse_fixture(text: &str) -> Result<Fixture, String> {
         .and_then(|v| v.as_str())
         .and_then(Variant::parse)
         .ok_or_else(|| format!("fixture {}: variant must be natural|maxroll|minroll|alt", name))?;
+    let scenario = match root.get("scenario") {
+        None | Some(Json::Null) => Scenario::Natural,
+        Some(Json::Str(value)) => Scenario::parse(value)
+            .ok_or_else(|| format!("fixture {}: scenario must be natural|noschool|contract200|firestone-found|firestone-absorb, got '{}'", name, value))?,
+        Some(_) => return Err(format!("fixture {}: scenario must be a string", name)),
+    };
     let seed_base = root.get("seedBase").map(|v| v.to_int(0)).unwrap_or(0);
     let seeds = root
         .get("seeds")
@@ -73,6 +80,7 @@ pub fn parse_fixture(text: &str) -> Result<Fixture, String> {
         world,
         mode,
         variant,
+        scenario,
         seed_base: seed_base as u64,
         seeds,
         collect,
@@ -162,7 +170,14 @@ fn compare_into(prefix: &str, expected: &Json, actual: &Json, mismatches: &mut V
 }
 
 /// Run one fixture against `world` and compare against its embedded `expected` block (if any).
-pub fn run_fixture(world: &World, fixture: &Fixture, world_id: &str, root_id: i64) -> Json {
+pub fn run_fixture(
+    world: &World,
+    fixture: &Fixture,
+    world_id: &str,
+    root_id: i64,
+    profile: Profile,
+    overlay_add_ids: &[i64],
+) -> Json {
     let opts = SimOptions {
         seeds: fixture.seeds,
         seed_base: fixture.seed_base,
@@ -171,6 +186,9 @@ pub fn run_fixture(world: &World, fixture: &Fixture, world_id: &str, root_id: i6
         collect: fixture.collect,
         lives: true,
         world_id: world_id.to_string(),
+        profile,
+        scenario: fixture.scenario,
+        overlay_add_ids: overlay_add_ids.to_vec(),
         root_id,
     };
     let result = simulate(world, &opts);
@@ -203,6 +221,8 @@ pub fn run_fixture(world: &World, fixture: &Fixture, world_id: &str, root_id: i6
         ("world", s(&fixture.world)),
         ("mode", s(fixture.mode.as_str())),
         ("variant", s(fixture.variant.as_str())),
+        ("scenario", s(fixture.scenario.as_str())),
+        ("profile", s(profile.as_str())),
         ("seedBase", num(fixture.seed_base as i64)),
         ("seeds", num(fixture.seeds as i64)),
         ("simulation", result.simulation_json()),

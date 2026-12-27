@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'tools', 'audit_world.mjs');
@@ -45,6 +45,19 @@ function checkReportShape(r, world, profileId) {
   }
 }
 const codesOf = (r) => new Set(r.findings.map((f) => f.code));
+
+// ---- Profile template scaffold ----
+{
+  const tplPath = path.join(ROOT, 'tools', 'audit-profiles', '_template.mjs');
+  assert.ok(fs.existsSync(tplPath), 'profile template exists');
+  const tplMod = await import(pathToFileURL(tplPath).href);
+  const tpl = tplMod.default;
+  assert.ok(tpl && tpl.id && tpl.sim, 'profile template exports a profile object');
+  assert.ok(tpl.sim.scenarios && tpl.sim.scenarios.natural && tpl.sim.scenarios.noschool, 'template inherits natural/noschool scenarios');
+  assert.ok(tpl.recordOnlyMarkers instanceof Set && tpl.addPidAncestorExempt instanceof Map, 'template has Set/Map defaults');
+  const tplDoc = fs.readFileSync(path.join(ROOT, 'docs', 'NEW-WORLD-AUTHORING-GUIDE.md'), 'utf8');
+  assert.ok(tplDoc.includes('tools/audit-profiles/_template.mjs'), 'authoring guide documents the profile template');
+}
 
 // ---- CLI basics ----
 const help = run(['--help']);
@@ -78,6 +91,11 @@ assert.ok(magic.stats.balance.claims.staticChecked > 30 && magic.stats.balance.c
 assert.equal(magic.simulation.seeds, Number(magicSeeds));
 assert.equal(magic.simulation.pass, true);
 assert.equal(magic.stats.semantics.options.mismatches, 0);
+assert.equal(magic.profileSource, 'tools/audit-profiles/magic.mjs', 'magic profile auto-discovered');
+assert.equal(magic.profileFallback, false);
+assert.equal(magic.scenario.name, 'natural', 'default scenario is natural');
+assert.ok(Array.isArray(magic.scenarios) && ['natural', 'noschool', 'contract200', 'firestone-found', 'firestone-absorb'].every((n) => magic.scenarios.some((s) => s.name === n)), 'magic exposes named scenarios');
+assert.ok(!codesOf(magic).has('PROFILE_GENERIC_FALLBACK'), 'profiled world has no generic fallback finding');
 if (FULL) {
   assert.equal(magic.mode, 'full');
   assert.equal(magic.options.full, true);
@@ -122,6 +140,9 @@ assert.equal(xiuxian.stats.balance.claims.staticChecked, 0, 'xiuxian has no POWE
 assert.equal(xiuxian.stats.balance.claims.measuredChecked, 0);
 assert.equal(xiuxian.stats.balance.progression, null, 'xiuxian has no magic progression counters');
 assert.equal(xiuxian.stats.docs.files, 0, 'xiuxian has no magic-regions docs dir');
+assert.equal(xiuxian.profileSource, 'tools/audit-profiles/xiuxian.mjs', 'xiuxian profile auto-discovered');
+assert.deepEqual(xiuxian.scenarios.map((s) => s.name), ['natural', 'noschool'], 'generic profile exposes natural/noschool scenarios only');
+assert.ok(!codesOf(xiuxian).has('PROFILE_GENERIC_FALLBACK'));
 assert.equal(xiuxian.stats.data.mergedEvents, 4554);
 assert.equal(xiuxian.stats.data.rootId, 2000001);
 assert.equal(xiuxian.stats.data.attributes.length, 8);
@@ -138,6 +159,40 @@ if (FULL) {
   assert.equal(xiuxian.mode, 'full');
   assert.equal(xiuxian.simulation.seeds, 1000);
   assert.equal(xiuxian.summary.P0, 0);
+}
+
+// ---- Named policy scenarios: explicit selection, default fast behavior unchanged ----
+{
+  const explicitNatural = run(['--world', 'magic', '--scenario', 'natural', '--json', '--seeds', '8']);
+  assert.equal(explicitNatural.status, 0, explicitNatural.stderr);
+  const en = JSON.parse(explicitNatural.stdout);
+  const defaultFast = run(['--world', 'magic', '--json', '--seeds', '8']);
+  assert.equal(defaultFast.status, 0, defaultFast.stderr);
+  const df = JSON.parse(defaultFast.stdout);
+  assert.equal(en.options.scenario, 'natural');
+  assert.deepEqual(en.simulation, df.simulation, '--scenario natural == default fast run simulation');
+  assert.deepEqual(en.findings, df.findings, '--scenario natural == default fast run findings');
+
+  for (const [name, mode, seeds] of [['contract200', 'noschool', 200], ['firestone-found', 'natural', 500], ['firestone-absorb', 'natural', 500]]) {
+    const quick = run(['--world', 'magic', '--scenario', name, '--json', '--seeds', '12']);
+    assert.equal(quick.status, 0, `${name} quick run: ${quick.stderr}`);
+    const r = JSON.parse(quick.stdout);
+    assert.equal(r.options.scenario, name);
+    assert.equal(r.scenario.name, name);
+    assert.equal(r.scenario.mode, mode, `${name} scenario mode`);
+    assert.equal(r.simulation.mode, mode, `${name} simulation mode`);
+    assert.equal(r.simulation.seeds, 12, '--seeds overrides scenario default');
+    assert.equal(r.simulation.pass, true, `${name} simulation passes`);
+    assert.ok(r.scenarios.some((s) => s.name === name && s.seeds === seeds), `${name} metadata exposes default seeds ${seeds}`);
+  }
+  const xiNoSchool = run(['--world', 'xiuxian', '--scenario', 'noschool', '--json', '--seeds', '6']);
+  assert.equal(xiNoSchool.status, 0, xiNoSchool.stderr);
+  const xn = JSON.parse(xiNoSchool.stdout);
+  assert.equal(xn.scenario.name, 'noschool');
+  assert.equal(xn.simulation.mode, 'noschool');
+  assert.equal(xn.simulation.seeds, 6);
+  assert.equal(run(['--world', 'magic', '--scenario', 'nope', '--json']).status, 2, 'unknown scenario exits 2');
+  assert.equal(run(['--world', 'xiuxian', '--scenario', 'contract200', '--json']).status, 2, 'magic-only scenario rejected for generic world');
 }
 
 // Markdown / --out / cwd independence for the generic CLI.
@@ -261,6 +316,13 @@ function makeDemoRepo() {
     const dCodes = codesOf(demo);
     for (const code of MAGIC_CODES) assert.ok(!dCodes.has(code), `demo generic world must not emit magic-only finding ${code}`);
     assert.ok(!dCodes.has('RETIRED_TERM') && !dCodes.has('DEMON_KING_ACTIVE_SUBJECT'), 'magic canon words in demo text are not flagged');
+    assert.equal(demo.profileSource, 'builtin:generic', 'world without profile file uses generic default profile');
+    assert.equal(demo.profileFallback, true);
+    assert.ok(dCodes.has('PROFILE_GENERIC_FALLBACK'), 'generic fallback emits explicit PROFILE_GENERIC_FALLBACK notice');
+    const fallbackFinding = demo.findings.find((f) => f.code === 'PROFILE_GENERIC_FALLBACK');
+    assert.equal(fallbackFinding.severity, 'P2');
+    assert.ok(fallbackFinding.message.includes('_template.mjs'), 'fallback notice points to profile template');
+    assert.deepEqual(demo.scenarios.map((s) => s.name), ['natural', 'noschool'], 'generic fallback exposes natural/noschool scenarios');
     assert.equal(demo.stats.data.mergedEvents, 4);
     assert.equal(demo.stats.data.rebuildDrift, 0, 'demo overlay rebuild fields match payload');
     assert.equal(demo.stats.data.mechanicsScript, 'mechanics/demo_rules.js', 'E3 mechanics script loaded');
@@ -277,6 +339,27 @@ function makeDemoRepo() {
     // so assert the static bracket check passed for the custom attr (no BRACKET_MISMATCH finding).
     assert.ok(!dCodes.has('BRACKET_MISMATCH'), 'custom attribute label 真气 maps to effects.qi in bracket check');
 
+    // Auto-discovered profile file: adding tools/audit-profiles/demo.mjs enables world-specific checks.
+    const demoProfilePath = path.join(dir, 'tools', 'audit-profiles', 'demo.mjs');
+    fs.writeFileSync(demoProfilePath, [
+      "import { genericPolicy } from '../audit-lib/sim.mjs';",
+      'export default {',
+      "  id: 'demo', title: '演示世界', displayName: '演示世界', rootId: 9000001,",
+      "  retiredTerms: ['演示世界'],",
+      '  sim: genericPolicy({ rootId: 9000001 }),',
+      '};',
+      '',
+    ].join('\n'), 'utf8');
+    const profiledRun = run(['--world', 'demo', '--json', '--seeds', '6'], dir, demoScript);
+    assert.equal(profiledRun.status, 0, profiledRun.stderr);
+    const profiled = JSON.parse(profiledRun.stdout);
+    assert.equal(profiled.profileSource, 'tools/audit-profiles/demo.mjs', 'profile file auto-discovered for any world');
+    assert.equal(profiled.profileFallback, false);
+    assert.ok(!codesOf(profiled).has('PROFILE_GENERIC_FALLBACK'), 'profiled demo world has no fallback finding');
+    assert.ok(codesOf(profiled).has('RETIRED_TERM'), 'auto-loaded demo profile world-specific check runs');
+    assert.equal(profiled.stats.data.mergedEvents, 4);
+    fs.unlinkSync(demoProfilePath);
+
     // Rebuild drift: stale generated payload (overlay patch not applied) must be caught as P1.
     const payloadFile = path.join(dir, 'web/data/demo.js');
     const staleText = fs.readFileSync(payloadFile, 'utf8').replace('第一年（overlay）：', '第一年（stale）：');
@@ -292,4 +375,4 @@ function makeDemoRepo() {
   }
 }
 
-console.log(`PASS audit_world self-test v${EXPECTED_VERSION}${FULL ? ' --full' : ''}: schema, magic generic==legacy wrapper, xiuxian generic (no magic false positives), city WORLD_NO_EVENTS, cwd independence, --out/markdown, demo world (E2 attributes/resources/columns 45..48, E3 script, rebuild drift, no magic rules)`);
+console.log(`PASS audit_world self-test v${EXPECTED_VERSION}${FULL ? ' --full' : ''}: schema, magic generic==legacy wrapper, xiuxian generic (no magic false positives), named scenarios, profile template + auto-discovery + generic fallback notice, city WORLD_NO_EVENTS, cwd independence, --out/markdown, demo world (E2 attributes/resources/columns 45..48, E3 script, rebuild drift, no magic rules)`);

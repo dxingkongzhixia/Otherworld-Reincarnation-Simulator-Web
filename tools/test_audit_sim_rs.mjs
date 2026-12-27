@@ -36,7 +36,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadMagicWorld, simulate as simulateMagic, summarizeExtras as summarizeMagic } from './audit_magic_world.mjs';
 import { loadWorldById, getProfile } from './audit_world.mjs';
-import { simulate as simulateGeneric, summarizeExtras as summarizeGeneric } from './audit-lib/sim.mjs';
+import { simulate as simulateGeneric, summarizeExtras as summarizeGeneric, genericPolicy, policyForScenario } from './audit-lib/sim.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SIM_DIR = path.join(ROOT, 'tools', 'audit-sim-rs');
@@ -46,16 +46,20 @@ const REQUIRE_RUST = process.argv.includes('--require-rust') || process.env.ISEK
 const WORLDS = ['magic', 'xiuxian'];
 
 // Fixed-seed fixtures. `seedBase` shifts the logical seed range (seeds seedBase+1..seedBase+N).
-// Contract / firestone `stone=found|absorb` policies are intentionally NOT here: the Node audit's
-// unified policy does not simulate them either (they stay covered by test_magic_bellfall / POWER claims).
+// Named scenarios (`scenario` field) mirror tools/audit-profiles/magic.mjs `sim.scenarios`:
+// contract200 (no-school + accept Hedie contract), firestone-found / firestone-absorb (no 202).
 const FIXTURES = [
   // magic (preserved from the original magic-only suite)
   { world: 'magic', name: 'natural-30', description: 'Natural unified policy, seeds 1-30 (mirrors magic-audit --seeds 30)', mode: 'natural', variant: 'natural', seedBase: 0, seeds: 30, collect: true },
   { world: 'magic', name: 'noschool-20', description: 'No-school unified policy, seeds 1-20', mode: 'noschool', variant: 'natural', seedBase: 0, seeds: 20, collect: true },
   { world: 'magic', name: 'natural-seedbase500-25', description: 'Natural unified policy, seeds 501-525 (locks --seed-base semantics)', mode: 'natural', variant: 'natural', seedBase: 500, seeds: 25, collect: true },
   { world: 'magic', name: 'maxroll-20', description: 'Boundary variant: constant rng=0.9999999, seeds 1-20, no extras (audit boundary run)', mode: 'natural', variant: 'maxroll', seedBase: 0, seeds: 20, collect: false },
-  { world: 'magic', name: 'minroll-12', description: 'Boundary variant: constant rng=0, seeds 1-12, no extras (may dead-loop / pass year 330 by design)', mode: 'natural', variant: 'minroll', seedBase: 0, seeds: 12, collect: false },
+  { world: 'magic', name: 'minroll-12', description: 'Boundary variant: constant rng=0, seeds 1-12, with extras (minroll boundary collection parity; may dead-loop / pass year 330 by design)', mode: 'natural', variant: 'minroll', seedBase: 0, seeds: 12, collect: true },
   { world: 'magic', name: 'alt-20', description: 'Boundary variant: alternate-choice policy (always no unless a dead-end is avoided), seeds 1-20', mode: 'natural', variant: 'alt', seedBase: 0, seeds: 20, collect: false },
+  // magic named scenarios (declarative profile config)
+  { world: 'magic', name: 'contract200-40', description: 'Named scenario contract200: no-school + accept Hedie contract at 9020300, seeds 1-40', scenario: 'contract200', mode: 'noschool', variant: 'natural', seedBase: 0, seeds: 40, collect: true },
+  { world: 'magic', name: 'firestone-found-60', description: 'Named scenario firestone-found: 1210058 chooses picked-up stone (no 202), seeds 1-60', scenario: 'firestone-found', mode: 'natural', variant: 'natural', seedBase: 0, seeds: 60, collect: true },
+  { world: 'magic', name: 'firestone-absorb-60', description: 'Named scenario firestone-absorb: 1210058 gifted -> 1210060 absorbs energy (no 202), seeds 1-60', scenario: 'firestone-absorb', mode: 'natural', variant: 'natural', seedBase: 0, seeds: 60, collect: true },
   // xiuxian (generic policy: no magic overrides/gates/combat/progression counters)
   { world: 'xiuxian', name: 'natural-30', description: 'Natural generic policy, seeds 1-30 (mirrors audit_world --world xiuxian --seeds 30)', mode: 'natural', variant: 'natural', seedBase: 0, seeds: 30, collect: true },
   { world: 'xiuxian', name: 'noschool-12', description: 'No-school generic policy, seeds 1-12', mode: 'noschool', variant: 'natural', seedBase: 0, seeds: 12, collect: true },
@@ -66,40 +70,39 @@ const FIXTURES = [
 
 function log(msg) { process.stdout.write(msg + '\n'); }
 
-function stripOverlayAdds(sim) {
-  const s = { ...sim };
-  delete s.overlayAddsVisited;
-  delete s.overlayAddsTotal;
-  return s;
+/** Overlay add ids from content/worlds/<id>.json overlays (same source as Node audit). */
+function loadOverlayAddIds(worldId) {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'content', 'worlds', `${worldId}.json`), 'utf8'));
+  const ids = [];
+  for (const rel of (manifest.events && manifest.events.overlays) || []) {
+    const overlay = JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+    for (const e of overlay.add || []) ids.push(Number(e.id));
+  }
+  return ids;
 }
 
 function buildExpected(entry, def) {
-  const policy = def.world === 'magic'
-    ? { ...entry.profile.sim, overrides: entry.profile.sim.overrides, rootId: entry.rootId }
-    : { ...entry.profile.sim, rootId: entry.rootId };
-  const res = def.world === 'magic' && policy.overrides
-    ? simulateMagic(entry.world, entry.Session, {
-      seeds: def.seeds, seedBase: def.seedBase || 0, mode: def.mode, variant: def.variant,
-      overlayAddIds: new Set(), collect: def.collect, lives: true,
-    })
-    : simulateGeneric(entry.world, entry.Session, {
-      seeds: def.seeds, seedBase: def.seedBase || 0, mode: def.mode, variant: def.variant,
-      overlayAddIds: new Set(), collect: def.collect, lives: true, policy, rootId: entry.rootId,
-    });
+  const scenarioName = def.scenario || 'natural';
+  const scenarioDef = entry.profile.sim.scenarios[scenarioName];
+  assert.ok(scenarioDef, `unknown scenario ${scenarioName} for ${def.world}`);
+  const mode = def.mode || scenarioDef.mode || 'natural';
+  const seeds = def.seeds != null ? def.seeds : (scenarioDef.seeds || 60);
+  const policy = policyForScenario(entry.profile.sim, scenarioName);
+  const res = simulateGeneric(entry.world, entry.Session, {
+    seeds, seedBase: def.seedBase || 0, mode, variant: def.variant,
+    overlayAddIds: new Set(entry.overlayAddIds), collect: def.collect, lives: true, policy, rootId: entry.rootId,
+  });
   const expected = { simulation: res, lives: res._lives };
-  if (def.collect) {
-    expected.extras = def.world === 'magic' && policy.overrides
-      ? summarizeMagic(res)
-      : summarizeGeneric(res, policy, entry.world);
-  }
-  delete res._lives; delete res._visitedLives; delete res._visitsTotal; delete res._extras;
+  if (def.collect) expected.extras = summarizeGeneric(res, policy, entry.world);
+  delete res._lives; delete res._visitedLives; delete res._visitsTotal; delete res._extras; delete res._world;
   return expected;
 }
 
 function serializeFixture(def, expected) {
   const head = {
     format: 'isekai-audit-sim-fixture', version: 1, name: def.name, description: def.description,
-    world: def.world, mode: def.mode, variant: def.variant, seedBase: def.seedBase || 0, seeds: def.seeds, collect: !!def.collect,
+    world: def.world, mode: def.mode, variant: def.variant, scenario: def.scenario || 'natural',
+    seedBase: def.seedBase || 0, seeds: def.seeds, collect: !!def.collect,
   };
   const lines = ['{'];
   for (const [k, v] of Object.entries(head)) lines.push(`  ${JSON.stringify(k)}: ${JSON.stringify(v)},`);
@@ -200,6 +203,8 @@ function main() {
     entries.xiuxian = { World: loaded.World, Session: loaded.Session, payload: loaded.payload, world: loaded.world, profile: getProfile('xiuxian'), rootId: loaded.rootId, jsPath: loaded.payloadFile };
     assert.equal(entries.xiuxian.rootId, 2000001, 'xiuxian default root');
   }
+  for (const w of WORLDS) entries[w].overlayAddIds = loadOverlayAddIds(w);
+  assert.ok(entries.magic.overlayAddIds.length > 0, 'magic overlay add ids loaded from manifest');
   const nodeExpected = new Map();
   for (const def of FIXTURES) nodeExpected.set(`${def.world}/${def.name}`, buildExpected(entries[def.world], def));
 
@@ -224,8 +229,9 @@ function main() {
       const file = fixtureRel(def);
       const fx = JSON.parse(fs.readFileSync(file, 'utf8'));
       assert.equal(fx.world, def.world, `fixture ${def.world}/${def.name}: world field`);
+      assert.equal(fx.scenario || 'natural', def.scenario || 'natural', `fixture ${def.world}/${def.name}: scenario field`);
       const exp = nodeExpected.get(`${def.world}/${def.name}`);
-      assert.deepEqual(stripOverlayAdds(fx.expected.simulation), stripOverlayAdds(exp.simulation), `fixture ${def.world}/${def.name}: committed simulation expectation is stale vs Node; run --update-fixtures`);
+      assert.deepEqual(fx.expected.simulation, exp.simulation, `fixture ${def.world}/${def.name}: committed simulation expectation is stale vs Node; run --update-fixtures`);
       assert.deepEqual(fx.expected.lives, exp.lives, `fixture ${def.world}/${def.name}: committed lives expectation is stale vs Node; run --update-fixtures`);
       if (exp.extras) assert.deepEqual(fx.expected.extras, exp.extras, `fixture ${def.world}/${def.name}: committed extras expectation is stale vs Node; run --update-fixtures`);
     }
@@ -257,13 +263,14 @@ function main() {
       assert.equal(item.expectedChecked, true, `${w}/${def.name}: expected block checked`);
       assert.equal(item.expectedOk, true, `${w}/${def.name}: Rust expectedOk (${JSON.stringify(item.mismatches).slice(0, 600)})`);
       assert.deepEqual(item.mismatches, [], `${w}/${def.name}: no mismatches`);
-      assert.deepEqual(stripOverlayAdds(item.simulation), stripOverlayAdds(exp.simulation), `${w}/${def.name}: Rust simulation vs Node`);
+      assert.deepEqual(item.simulation, exp.simulation, `${w}/${def.name}: Rust simulation vs Node (incl. overlayAddsVisited/Total)`);
+      assert.equal(item.simulation.overlayAddsTotal, entries[w].overlayAddIds.length, `${w}/${def.name}: overlayAddsTotal equals manifest overlay add count`);
       assert.deepEqual(item.lives, exp.lives, `${w}/${def.name}: Rust lives/histories vs Node`);
       if (def.collect) assert.deepEqual(item.extras, exp.extras, `${w}/${def.name}: Rust extras vs Node`);
       totalLives += item.lives.length;
     }
   }
-  log(`rust --fixtures vs Node: ok (${FIXTURES.length} fixtures, ${totalLives} lives across ${WORLDS.join('+')}, histories/years/final state/simulation/extras identical)`);
+  log(`rust --fixtures vs Node: ok (${FIXTURES.length} fixtures, ${totalLives} lives across ${WORLDS.join('+')}, histories/years/final state/simulation/extras/overlay counts identical)`);
 
   // ---- Single-run mode: natural 30 seeds vs the Node generic audit report ----
   for (const w of WORLDS) {
@@ -279,7 +286,9 @@ function main() {
     assert.equal(r30.tool, 'audit-sim-rs');
     assert.equal(r30.worldId, w);
     assert.deepEqual(r30.world, { events: auditReport.stats.data.mergedEvents, roots: entries[w].world.roots.length }, `${w}: world event/root counts`);
-    assert.deepEqual(stripOverlayAdds(r30.simulation), stripOverlayAdds(auditReport.simulation), `${w}: Rust single-run simulation vs audit report.simulation (30 natural seeds)`);
+    assert.deepEqual(r30.simulation, auditReport.simulation, `${w}: Rust single-run simulation vs audit report.simulation (30 natural seeds, incl. overlay counts)`);
+    assert.equal(r30.simulation.overlayAddsTotal, entries[w].overlayAddIds.length, `${w}: overlayAddsTotal equals manifest overlay add count`);
+    assert.equal(r30.simulation.overlayAddsVisited, auditReport.simulation.overlayAddsVisited, `${w}: overlayAddsVisited matches Node`);
     const bal = auditReport.stats.balance;
     const reportExtras = { lifespan: bal.lifespan, combat: bal.combat, growth: bal.growthByBand, topGrowthEvents: bal.topGrowthEvents, attrAtAge: bal.attrAtAge };
     if (w === 'magic') {
@@ -295,8 +304,98 @@ function main() {
     for (const [key, expectedVal] of Object.entries(reportExtras)) {
       assert.deepEqual(r30.extras[key], expectedVal, `${w}: Rust extras.${key} vs audit report stats.balance extras`);
     }
-    assert.deepEqual(stripOverlayAdds(r30.simulation), stripOverlayAdds(nodeExpected.get(`${w}/natural-30`).simulation));
-    log(`rust --world ${w} single-run vs audit_world.mjs --seeds 30: ok (simulation + ${Object.keys(reportExtras).length} balance extras identical)`);
+    assert.deepEqual(r30.simulation, nodeExpected.get(`${w}/natural-30`).simulation);
+    log(`rust --world ${w} single-run vs audit_world.mjs --seeds 30: ok (simulation + overlay counts + ${Object.keys(reportExtras).length} balance extras identical)`);
+  }
+
+  // ---- Named policy scenarios: declarative profile config, Node audit report vs Rust ----
+  {
+    const scenarioNames = ['contract200', 'firestone-found', 'firestone-absorb'];
+    const expectedSeeds = { contract200: 200, 'firestone-found': 500, 'firestone-absorb': 500 };
+    for (const scenario of scenarioNames) {
+      const auditRes = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'audit_world.mjs'), '--world', 'magic', '--scenario', scenario, '--json'], { cwd: ROOT, encoding: 'utf8', timeout: 180000, maxBuffer: 128 * 1024 * 1024 });
+      assert.equal(auditRes.status, 0, `audit_world --world magic --scenario ${scenario} failed: ${auditRes.stderr}`);
+      const auditReport = JSON.parse(auditRes.stdout);
+      assert.equal(auditReport.options.scenario, scenario);
+      assert.equal(auditReport.scenario.name, scenario);
+      assert.equal(auditReport.scenario.seeds, expectedSeeds[scenario], `${scenario}: default scenario seeds`);
+      assert.equal(auditReport.options.seeds, expectedSeeds[scenario], `${scenario}: default seeds applied`);
+      assert.ok(auditReport.scenarios.some((s) => s.name === scenario), `${scenario}: listed in report.scenarios`);
+      assert.ok(auditReport.scenarios.some((s) => s.name === 'natural') && auditReport.scenarios.some((s) => s.name === 'noschool'), 'natural/noschool scenarios available');
+      const rustRes = runRust(bin, ['--world', 'magic', '--scenario', scenario, '--json']);
+      assert.equal(rustRes.status, 0, rustRes.stderr);
+      const rr = JSON.parse(rustRes.stdout);
+      assert.equal(rr.profile, 'magic');
+      assert.equal(rr.scenario, scenario);
+      assert.equal(rr.options.seeds, expectedSeeds[scenario], `Rust ${scenario}: default scenario seeds`);
+      assert.deepEqual(rr.simulation, auditReport.simulation, `Rust --scenario ${scenario}: simulation vs Node audit report`);
+      const bal = auditReport.stats.balance;
+      const reportExtras = {
+        lifespan: bal.lifespan, combat: bal.combat, growth: bal.growthByBand, topGrowthEvents: bal.topGrowthEvents, attrAtAge: bal.attrAtAge,
+        d9902: bal.progression.d9902, visited1100107: bal.progression.visited1100107, r180: bal.progression.r180, r180With202: bal.progression.r180With202,
+        hub1000928: bal.progression.hub1000928, hub1000928Ok: bal.progression.hub1000928Ok, groups1210181: bal.progression.groups1210181,
+      };
+      assert.deepEqual(rr.extras, reportExtras, `Rust --scenario ${scenario}: extras vs Node audit report`);
+      assert.equal(rr.simulation.overlayAddsTotal, entries.magic.overlayAddIds.length, `${scenario}: overlayAddsTotal`);
+      log(`rust --scenario ${scenario} vs audit_world.mjs --scenario ${scenario}: ok (seeds=${expectedSeeds[scenario]}, simulation + overlay counts + extras identical)`);
+    }
+    // Generic profile exposes natural/noschool scenarios and rejects magic-only ones.
+    const xiScenario = runRust(bin, ['--world', 'xiuxian', '--scenario', 'noschool', '--seeds', '20', '--json']);
+    assert.equal(xiScenario.status, 0, xiScenario.stderr);
+    const xs = JSON.parse(xiScenario.stdout);
+    assert.equal(xs.scenario, 'noschool');
+    assert.equal(xs.simulation.mode, 'noschool');
+    assert.deepEqual(xs.simulation, nodeExpected.get('xiuxian/noschool-12').simulation && (() => {
+      const policy = policyForScenario(entries.xiuxian.profile.sim, 'noschool');
+      const res = simulateGeneric(entries.xiuxian.world, entries.xiuxian.Session, { seeds: 20, mode: 'noschool', variant: 'natural', overlayAddIds: new Set(entries.xiuxian.overlayAddIds), collect: true, lives: true, policy, rootId: entries.xiuxian.rootId });
+      const o = { ...res }; delete o._lives; delete o._visitedLives; delete o._visitsTotal; delete o._extras; delete o._world; return o;
+    })(), 'xiuxian --scenario noschool vs Node');
+    const badScenario = runRust(bin, ['--world', 'xiuxian', '--scenario', 'contract200', '--seeds', '4']);
+    assert.equal(badScenario.status, 2, 'magic-only scenario on generic world exits 2');
+  }
+
+  // ---- Profile selection independent of world id (--profile/--policy) ----
+  {
+    const clean = (sim) => { const o = { ...sim }; delete o._lives; delete o._visitedLives; delete o._visitsTotal; delete o._extras; delete o._world; return o; };
+    const genericOnMagic = runRust(bin, ['--world', 'magic', '--profile', 'generic', '--seeds', '20', '--json']);
+    assert.equal(genericOnMagic.status, 0, genericOnMagic.stderr);
+    const gm = JSON.parse(genericOnMagic.stdout);
+    assert.equal(gm.profile, 'generic');
+    const gmPolicy = genericPolicy({ rootId: entries.magic.rootId });
+    const gmNode = simulateGeneric(entries.magic.world, entries.magic.Session, { seeds: 20, mode: 'natural', variant: 'natural', overlayAddIds: new Set(entries.magic.overlayAddIds), collect: true, lives: true, policy: gmPolicy, rootId: entries.magic.rootId });
+    assert.deepEqual(gm.simulation, clean(gmNode), 'magic payload + --profile generic matches Node genericPolicy');
+    assert.deepEqual(gm.extras, summarizeGeneric(gmNode, gmPolicy, entries.magic.world), 'magic payload + --profile generic extras');
+    assert.deepEqual(gm.lives, gmNode._lives, 'magic payload + --profile generic lives');
+    const gmDefault = runRust(bin, ['--world', 'magic', '--seeds', '20', '--json']);
+    assert.equal(gmDefault.status, 0, gmDefault.stderr);
+    assert.notDeepEqual(JSON.parse(gmDefault.stdout).simulation, gm.simulation, 'magic default profile differs from --profile generic');
+
+    const xiGeneric = runRust(bin, ['--world', 'xiuxian', '--policy', 'generic', '--seeds', '30', '--json']);
+    const xiDefault = runRust(bin, ['--world', 'xiuxian', '--seeds', '30', '--json']);
+    assert.equal(xiGeneric.status, 0, xiGeneric.stderr);
+    assert.equal(xiDefault.status, 0, xiDefault.stderr);
+    assert.deepEqual(JSON.parse(xiGeneric.stdout).simulation, JSON.parse(xiDefault.stdout).simulation, 'xiuxian --policy generic == default');
+
+    // Custom world id can reuse the magic profile via --profile magic (no world_id hardcode).
+    const customDir = fs.mkdtempSync(path.join(os.tmpdir(), 'isekai-audit-sim-custom-'));
+    try {
+      const customPayload = { ...entries.magic.payload, world: 'custom_world' };
+      const customPath = path.join(customDir, 'custom-payload.json');
+      fs.writeFileSync(customPath, JSON.stringify(customPayload), 'utf8');
+      const customMagic = runRust(bin, ['--input', customPath, '--profile', 'magic', '--seeds', '12', '--overlay-adds', entries.magic.overlayAddIds.join(','), '--json']);
+      assert.equal(customMagic.status, 0, customMagic.stderr);
+      const cm = JSON.parse(customMagic.stdout);
+      assert.equal(cm.profile, 'magic');
+      assert.equal(cm.worldId, 'custom_world');
+      const magicDefault12 = runRust(bin, ['--world', 'magic', '--seeds', '12', '--json']);
+      assert.equal(magicDefault12.status, 0, magicDefault12.stderr);
+      const md12 = JSON.parse(magicDefault12.stdout);
+      assert.deepEqual(cm.simulation, md12.simulation, 'custom world + --profile magic matches magic default simulation');
+      assert.deepEqual(cm.lives, md12.lives, 'custom world + --profile magic matches magic default lives');
+    } finally {
+      fs.rmSync(customDir, { recursive: true, force: true });
+    }
+    log('rust --profile/--policy: ok (magic payload generic profile, xiuxian generic alias, custom world reuses magic profile)');
   }
 
   // ---- Legacy magic wrapper still agrees with generic magic audit ----
@@ -323,7 +422,7 @@ function main() {
     assert.equal(rustNs.status, 0, rustNs.stderr);
     const rns = JSON.parse(rustNs.stdout);
     const expNs = nodeExpected.get(`${w}/${nsDef.name}`);
-    assert.deepEqual(stripOverlayAdds(rns.simulation), stripOverlayAdds(expNs.simulation), `${w}: no-school simulation vs Node`);
+    assert.deepEqual(rns.simulation, expNs.simulation, `${w}: no-school simulation vs Node (incl. overlay counts)`);
     assert.deepEqual(rns.extras, expNs.extras, `${w}: no-school extras vs Node`);
     assert.equal(rns.lives, undefined, '--no-lives omits lives');
     const baseDef = defs.find((d) => (d.seedBase || 0) === 500);
@@ -331,7 +430,7 @@ function main() {
     assert.equal(rustBase.status, 0, rustBase.stderr);
     const rb = JSON.parse(rustBase.stdout);
     const expBase = nodeExpected.get(`${w}/${baseDef.name}`);
-    assert.deepEqual(stripOverlayAdds(rb.simulation), stripOverlayAdds(expBase.simulation), `${w}: --seed-base 500 simulation vs Node`);
+    assert.deepEqual(rb.simulation, expBase.simulation, `${w}: --seed-base 500 simulation vs Node (incl. overlay counts)`);
     assert.deepEqual(rb.extras, expBase.extras, `${w}: --seed-base 500 extras vs Node`);
     log(`rust --world ${w}: --mode noschool --seeds ${nsDef.seeds} and --seed-base 500 --seeds ${baseDef.seeds}: ok`);
   }
@@ -362,11 +461,15 @@ function main() {
   const magicJs = entries.magic.jsPath;
   const help = runRust(bin, ['--help']);
   assert.equal(help.status, 0, '--help exits 0');
-  for (const needle of ['--world', '--root-id', '--input', '--seeds', '--seed-base', '--json', '--strict', '--fixtures', '--help']) {
+  for (const needle of ['--world', '--root-id', '--input', '--seeds', '--seed-base', '--profile', '--scenario', '--overlay-adds', '--json', '--strict', '--fixtures', '--help']) {
     assert.ok(help.stdout.includes(needle), `--help mentions ${needle}`);
   }
   const badArg = runRust(bin, ['--definitely-not-an-option']);
   assert.equal(badArg.status, 2, 'unknown option exits 2');
+  const badProfile = runRust(bin, ['--world', 'magic', '--profile', 'nope', '--seeds', '1']);
+  assert.equal(badProfile.status, 2, 'invalid --profile exits 2');
+  const badScenario = runRust(bin, ['--world', 'magic', '--scenario', 'nope', '--seeds', '1']);
+  assert.equal(badScenario.status, 2, 'invalid --scenario exits 2');
   const badWorld = runRust(bin, ['--world', 'no-such-world-xyz', '--seeds', '1']);
   assert.equal(badWorld.status, 2, 'unknown --world exits 2');
   const badSeeds = runRust(bin, ['--input', magicJs, '--seeds', '0']);

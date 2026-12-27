@@ -6,6 +6,7 @@
   "world": "xiuxian",
   "mode": "natural",
   "variant": "alt",
+  "scenario": "natural",
   "seedBase": 0,
   "seeds": 12,
   "collect": false,

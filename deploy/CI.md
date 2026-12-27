@@ -69,8 +69,10 @@ node tools/check.mjs --json
 node tools/check.mjs --all --json
 node tools/audit_world.mjs --world magic --json   # 通用辅助审查 v4（fast gate 步骤 world-audit-selftest / world-audit-xiuxian 的同一实现）
 node tools/audit_world.mjs --world xiuxian --json
+node tools/audit_world.mjs --world magic --scenario contract200 --json   # 命名策略场景（另见 firestone-found / firestone-absorb）
 node tools/audit_magic_world.mjs --full --json   # 重型魔幻审查（全量门禁步骤 magic-audit-full 的本地等价命令）
-node tools/test_audit_sim_rs.mjs                 # 可选 Rust 模拟器差分测试（fast gate 步骤 magic-audit-sim-rs；magic+xiuxian；缺 cargo 显式 SKIP）
+node tools/test_audit_sim_rs.mjs                 # 可选 Rust 模拟器差分测试（fast gate 步骤 magic-audit-sim-rs；magic+xiuxian+命名场景+--profile generic；缺 cargo 显式 SKIP）
+node tools/test_check.mjs                        # 总门禁自测（source/ 缺失时跳过 APK 哈希断言并验证反向步骤显式 skip）
 cd tools\audit-sim-rs && cargo test --release && cd ..\..   # Rust 单测 + 夹具离线校验（需要 cargo；Windows 缺 MSVC SDK 时见 docs/TESTING.md §7）
 python tools/test_embedded_python.py
 python tools/repo_guard.py

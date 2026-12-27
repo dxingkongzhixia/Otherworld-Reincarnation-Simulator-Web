@@ -28,16 +28,15 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { ATTR_KEYS, GROWTH_KEYS, INT_MAX, GATE_MIN, GATE_MAX, MAX_YEAR, ROOT_ID } from './audit-lib/constants.mjs';
 import {
   simulate as simulateGeneric, summarizeExtras as summarizeExtrasGeneric, genericPolicy,
+  policyForScenario, BASE_SCENARIOS,
   dist, bandLabel, AGE_BANDS, AGE_SNAPSHOTS, MAX_SIM_STEPS,
 } from './audit-lib/sim.mjs';
 import { loadWorldById, readJson, readWorldRegistry } from './audit-lib/world.mjs';
-import magicProfile from './audit-profiles/magic.mjs';
-import xiuxianProfile from './audit-profiles/xiuxian.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TOOL_VERSION = 4;
@@ -57,12 +56,35 @@ const SECTIONS = [
   { id: 'conclusion', title: '结论' },
 ];
 
-const PROFILES = new Map([
-  [magicProfile.id, magicProfile],
-  [xiuxianProfile.id, xiuxianProfile],
-]);
+const PROFILES = new Map();
+const PROFILE_LOAD_ERRORS = new Map();
 
-/** Return the profile for a world id; unknown worlds get a generic profile with no magic rules. */
+/** Auto-discover `tools/audit-profiles/<world>.mjs` (files starting with `_` are scaffolds/docs). */
+async function loadProfiles() {
+  const dir = path.join(ROOT, 'tools', 'audit-profiles');
+  if (!fs.existsSync(dir)) return;
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.mjs') && !f.startsWith('_')).sort();
+  for (const file of files) {
+    const id = file.slice(0, -4);
+    try {
+      const mod = await import(pathToFileURL(path.join(dir, file)).href);
+      const candidates = [mod.default, mod[`${id}Profile`], ...Object.values(mod)];
+      const profile = candidates.find((v) => v && typeof v === 'object' && !Array.isArray(v) && v.id === id)
+        || candidates.find((v) => v && typeof v === 'object' && !Array.isArray(v) && (v.sim || v.balance || v.keyRoutes));
+      if (!profile) throw new Error('未导出 profile 对象（default export）');
+      PROFILES.set(id, { ...profile, id, profileSource: `tools/audit-profiles/${file}` });
+    } catch (e) {
+      PROFILE_LOAD_ERRORS.set(id, e && e.message ? e.message : String(e));
+    }
+  }
+}
+await loadProfiles();
+
+/**
+ * Return the profile for a world id. Worlds with `tools/audit-profiles/<id>.mjs` get that profile
+ * (auto-discovered at load time); other worlds get the generic default profile with no magic rules
+ * (`genericFallback: true`, reported as PROFILE_GENERIC_FALLBACK P2).
+ */
 export function getProfile(worldId) {
   if (PROFILES.has(worldId)) return PROFILES.get(worldId);
   return {
@@ -71,12 +93,17 @@ export function getProfile(worldId) {
     keyRoutes: [], retiredTerms: [], hardTypos: [], attrTextAliases: {},
     intentionalOptionCases: new Map(), optionLabelRules: [],
     textHeuristics: {}, balance: {}, sim: genericPolicy(),
+    genericFallback: true, profileSource: 'builtin:generic',
+    profileLoadError: PROFILE_LOAD_ERRORS.get(worldId) || null,
   };
 }
 
 function normalizeProfile(p, worldId) {
   const base = getProfile('__generic__');
   const merged = { ...base, ...(p || {}), id: worldId };
+  merged.genericFallback = !p || !!p.genericFallback;
+  merged.profileSource = (p && p.profileSource) || 'builtin:generic';
+  merged.profileLoadError = (p && p.profileLoadError) || null;
   merged.recordOnlyMarkers = (p && p.recordOnlyMarkers) || new Set();
   merged.addPidAncestorExempt = (p && p.addPidAncestorExempt) || new Map();
   merged.keyRoutes = (p && p.keyRoutes) || [];
@@ -88,6 +115,7 @@ function normalizeProfile(p, worldId) {
   merged.textHeuristics = (p && p.textHeuristics) || {};
   merged.balance = (p && p.balance) || {};
   merged.sim = { ...genericPolicy({ rootId: merged.rootId }), ...((p && p.sim) || {}) };
+  merged.sim.scenarios = { ...BASE_SCENARIOS, ...((p && p.sim && p.sim.scenarios) || {}) };
   return merged;
 }
 
@@ -446,6 +474,7 @@ export function usage(opts = {}) {
     '  --format <FMT>    输出格式：text（默认）| json | markdown',
     '  --out <dir>       额外写 <dir>/report.json 与 <dir>/report.md（默认不写任何文件）',
     '  --seeds <N>       自然模拟种子数（默认 60；--full 默认 1000；1..2000；>=500 时启用实测声明核对）',
+    '  --scenario <NAME> 运行 profile 声明的命名策略场景（默认 natural；通用含 natural/noschool；魔幻另含 contract200/firestone-found/firestone-absorb）；未显式给 --seeds 时用场景默认种子数',
     '  --help, -h        显示本帮助并退出 0',
     '',
     '模式:',
@@ -464,7 +493,7 @@ export function usage(opts = {}) {
 
 export function parseArgs(argv, defaults = {}) {
   const opts = {
-    world: defaults.world || 'magic', rootId: null,
+    world: defaults.world || 'magic', rootId: null, scenario: null,
     strict: false, format: 'text', out: null, seeds: FAST_SEEDS, seedsSpecified: false, full: false, help: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -504,6 +533,12 @@ export function parseArgs(argv, defaults = {}) {
       opts.seedsSpecified = true;
       continue;
     }
+    if (a === '--scenario') {
+      const v = argv[++i];
+      if (!v || v.startsWith('--') || !/^[a-z0-9][a-z0-9_-]*$/.test(v)) throw new Error('--scenario 需要小写场景名（如 natural、noschool、contract200、firestone-found）');
+      opts.scenario = v;
+      continue;
+    }
     throw new Error('未知参数: ' + a);
   }
   if (opts.full && !opts.seedsSpecified) opts.seeds = FULL_SEEDS;
@@ -522,6 +557,22 @@ export function audit(opts = {}) {
     findings.push(f);
     return f;
   };
+  const scenarioName = opts.scenario || 'natural';
+  const scenarios = profile.sim.scenarios || BASE_SCENARIOS;
+  const scenario = scenarios[scenarioName] || null;
+  if (!scenario) throw new Error(`未知场景 --scenario ${scenarioName}（可用：${Object.keys(scenarios).join(', ')}）`);
+  const scenarioMode = scenario.mode || 'natural';
+  const baseSeeds = opts.seeds != null ? opts.seeds : FAST_SEEDS;
+  const simSeeds = opts.scenario && !opts.seedsSpecified && scenario.seeds ? scenario.seeds : baseSeeds;
+  const simPolicy = policyForScenario(profile.sim, scenarioName) || profile.sim;
+  if (profile.genericFallback) {
+    if (profile.profileLoadError) {
+      add('P1', 'PROFILE_LOAD_ERROR', 'docs', `加载世界专属 profile tools/audit-profiles/${worldId}.mjs 失败：${profile.profileLoadError}；已回退通用默认 profile`, { files: [`tools/audit-profiles/${worldId}.mjs`] });
+    }
+    add('P2', 'PROFILE_GENERIC_FALLBACK', 'docs',
+      `未找到世界专属 profile tools/audit-profiles/${worldId}.mjs：仅执行通用数据/可达/标记/模拟/文本/平衡/文档检查，已跳过世界专属 canon/关键路线/声明/寿限门/战斗场景检查（可复制 tools/audit-profiles/_template.mjs 新建 profile）`,
+      { files: [`tools/audit-profiles/${worldId}.mjs`] });
+  }
 
   const stats = { data: {}, reach: {}, probability: {}, markers: {}, text: {}, semantics: {}, balance: {}, docs: {} };
   let simulation = null;
@@ -1165,18 +1216,18 @@ export function audit(opts = {}) {
       };
 
       // ===== 模拟 =====
-      simulation = simulateGeneric(world, Session, { seeds: opts.seeds, mode: 'natural', variant: 'natural', overlayAddIds, collect: true, policy: profile.sim, rootId });
-      const simExtras = summarizeExtrasGeneric(simulation, profile.sim, world);
+      simulation = simulateGeneric(world, Session, { seeds: simSeeds, mode: scenarioMode, variant: 'natural', overlayAddIds, collect: true, policy: simPolicy, rootId });
+      const simExtras = summarizeExtrasGeneric(simulation, simPolicy, world);
       const visitedLives = simulation._visitedLives;
-      // 无主修 500 种子（仅在 --seeds>=500 时重跑，用于核对实测声明与通用寿限门）
+      // 无主修 500 种子（仅在默认 natural 场景且 --seeds>=500 时重跑，用于核对实测声明与通用寿限门）
       let noSchool = null;
-      if (opts.seeds >= 500) {
+      if (scenarioName === 'natural' && simSeeds >= 500) {
         noSchool = simulateGeneric(world, Session, { seeds: 500, mode: 'noschool', variant: 'natural', overlayAddIds, collect: true, policy: profile.sim, rootId });
       }
-      const routeRowsSim = analyzeRoutes(world, reach, visitedLives, opts.seeds, noSchool ? noSchool._visitedLives : null, profile.keyRoutes, rootId);
+      const routeRowsSim = analyzeRoutes(world, reach, visitedLives, simSeeds, noSchool ? noSchool._visitedLives : null, profile.keyRoutes, rootId);
       stats.probability = { routes: routeRowsSim };
       stats.reach.routes = routeRowsSim.map((r) => ({ id: r.id, title: r.title, reachable: `${r.reachable}/${r.total}`, simLivesVisited: r.simLivesVisited, simCoverage: r.simCoverage }));
-      if (opts.seeds >= 500) {
+      if (simSeeds >= 500) {
         for (const r of routeRowsSim) {
           if (r.reachable === r.total && r.simLivesVisited === 0) add('P2', 'RARE_ROUTE_UNSAMPLED', 'reach', `关键路线「${r.title}」静态可达但 ${opts.seeds} 个自然种子 0 次到达`, { ids: r.ids });
         }
@@ -1195,10 +1246,10 @@ export function audit(opts = {}) {
       }
 
       // 边界模拟：max-roll / min-roll / 备选选择策略（较小种子数，检查已消耗双抽与伪事件）
-      const boundarySeeds = Math.min(opts.seeds, 40);
+      const boundarySeeds = Math.min(simSeeds, 40);
       const boundaryRows = [];
       for (const variant of ['maxroll', 'minroll', 'alt']) {
-        const b = simulateGeneric(world, Session, { seeds: boundarySeeds, mode: 'natural', variant, overlayAddIds, collect: false, policy: profile.sim, rootId });
+        const b = simulateGeneric(world, Session, { seeds: boundarySeeds, mode: scenarioMode, variant, overlayAddIds, collect: false, policy: simPolicy, rootId });
         boundaryRows.push({ variant, seeds: boundarySeeds, pseudoEvents: b.pseudoEvents, deadLoops: b.deadLoops, over330: b.over330, residue: b.residue, finished: b.finished, samples: b.samples });
         // 常量 min-roll 会落进部分底本事件的循环/超年（非 overlay 缺陷），只把伪事件与残留计为边界失败；
         // max-roll / alt 变体则把死循环/超年/残留一并计入。
@@ -1243,7 +1294,7 @@ export function audit(opts = {}) {
         noSchool: noSchoolSummary,
       };
       // 寿限比例异常（仅 --seeds>=200 且有足够样本时）：某关 0% 通过或 100% 通过
-      if (opts.seeds >= 200) {
+      if (simSeeds >= 200) {
         const odd = [];
         for (const g of (profile.sim.lifespanGates || [])) {
           const row = lifespan[g.id];
@@ -1276,7 +1327,7 @@ export function audit(opts = {}) {
         if (unreachableCombat.length) add('P2', 'COMBAT_THRESHOLD_UNREACHABLE', 'balance', `战斗门槛高于实测触发年龄属性最大值：${unreachableCombat.slice(0, 6).join('；')}`);
       }
       // POWER-SYSTEM / profile 声明核对
-      const measuredClaims = (opts.seeds >= 500 && profile.balance.measuredClaims) ? profile.balance.measuredClaims(world, simulation, noSchool) : [];
+      const measuredClaims = (scenarioName === 'natural' && simSeeds >= 500 && profile.balance.measuredClaims) ? profile.balance.measuredClaims(world, simulation, noSchool) : [];
       const staticMismatches = staticClaims.filter((c) => !c.ok);
       const measuredMismatches = measuredClaims.filter((c) => !c.ok);
       const allMismatches = [...staticMismatches, ...measuredMismatches];
@@ -1299,7 +1350,7 @@ export function audit(opts = {}) {
         measuredDetails: measuredMismatches,
         measuredClaims: measuredClaims.map((c) => ({ claim: c.claim, claimed: c.claimed, actual: c.actual, ok: c.ok })),
         measuredTolerance: 'count: |Δ|<=max(3, 15% claimed); rate: |Δ|<=3pp',
-        measuredSkippedReason: profile.balance.measuredSkippedReason ? profile.balance.measuredSkippedReason(opts.seeds) : null,
+        measuredSkippedReason: profile.balance.measuredSkippedReason ? profile.balance.measuredSkippedReason(simSeeds) : null,
       };
       // 清理内部字段，保持 JSON 输出稳定
       delete simulation._visitedLives; delete simulation._visitsTotal; delete simulation._extras; delete simulation._world;
@@ -1385,17 +1436,25 @@ export function audit(opts = {}) {
     const fs_ = findings.filter((f) => f.section === s.id);
     sectionSummary[s.id] = { title: s.title, P0: fs_.filter((f) => f.severity === 'P0').length, P1: fs_.filter((f) => f.severity === 'P1').length, P2: fs_.filter((f) => f.severity === 'P2').length, total: fs_.length };
   }
+  const scenarioList = Object.entries(scenarios).map(([name, def]) => ({
+    name, description: def.description || '', mode: def.mode || 'natural', seeds: def.seeds != null ? def.seeds : null,
+    default: name === 'natural',
+  }));
   return {
     schema: REPORT_SCHEMA,
     schemaVersion: REPORT_SCHEMA_VERSION,
     tool: 'audit_world',
     version: TOOL_VERSION,
     profile: profile.id,
+    profileSource: profile.profileSource || 'builtin:generic',
+    profileFallback: !!profile.genericFallback,
     mode: opts.full ? 'full' : 'fast',
     world: worldId,
     head: git.head || null,
     originMain: git.originMain || null,
-    options: { world: worldId, rootId: opts.rootId != null ? opts.rootId : null, seeds: opts.seeds, strict: opts.strict, json: opts.format === 'json', format: opts.format, out: opts.out, full: opts.full },
+    options: { world: worldId, rootId: opts.rootId != null ? opts.rootId : null, seeds: simSeeds, strict: opts.strict, json: opts.format === 'json', format: opts.format, out: opts.out, full: opts.full, scenario: opts.scenario || null },
+    scenario: { name: scenarioName, description: scenario.description || '', mode: scenarioMode, seeds: simSeeds, requested: opts.scenario || null },
+    scenarios: scenarioList,
     summary: {
       P0: counts.P0, P1: counts.P1, P2: counts.P2, total: findings.length,
       exitCode, ok: exitCode === 0, clean: counts.P0 === 0 && counts.P1 === 0,
@@ -1461,7 +1520,7 @@ export function renderText(result, profile = null) {
   const legacy = profile && profile.legacyTool;
   if (legacy) lines.push(`${profile.displayName}辅助审查 v${result.version}（${profile.legacyTool}，mode=${result.mode || 'fast'}）`);
   else lines.push(`通用世界辅助审查 v${result.version}（audit_world，world=${result.world}，mode=${result.mode || 'fast'}）`);
-  lines.push(`HEAD: ${shortSha(result.head) || '未知'}｜origin/main: ${shortSha(result.originMain) || '未知'}｜seeds=${result.options.seeds}｜strict=${result.options.strict}`);
+  lines.push(`HEAD: ${shortSha(result.head) || '未知'}｜origin/main: ${shortSha(result.originMain) || '未知'}｜seeds=${result.options.seeds}｜strict=${result.options.strict}${result.options.scenario ? `｜scenario=${result.options.scenario}` : ''}`);
   lines.push('');
   for (const s of result.sections) {
     if (s.id === 'conclusion') continue;
@@ -1492,7 +1551,7 @@ export function renderMarkdown(result, profile = null) {
   else lines.push(`# ${profile && profile.displayName ? profile.displayName : result.world}辅助审查报告（audit_world v${result.version}，world=${result.world}）`);
   lines.push('');
   lines.push(`- HEAD：\`${shortSha(result.head) || '未知'}\`｜origin/main：\`${shortSha(result.originMain) || '未知'}\``);
-  lines.push(`- 选项：world=\`${result.world}\`，mode=\`${result.mode || 'fast'}\`，seeds=\`${result.options.seeds}\`，strict=\`${result.options.strict}\``);
+  lines.push(`- 选项：world=\`${result.world}\`，mode=\`${result.mode || 'fast'}\`，seeds=\`${result.options.seeds}\`，strict=\`${result.options.strict}\`${result.options.scenario ? `，scenario=\`${result.options.scenario}\`` : ''}`);
   const sum = result.summary;
   lines.push(`- 结论：**P0=${sum.P0} / P1=${sum.P1} / P2=${sum.P2}**（共 ${sum.total} 条）→ ${sum.exitCode === 0 ? 'PASS' : 'FAIL'}（退出码 ${sum.exitCode}）`);
   lines.push('');
@@ -1601,6 +1660,15 @@ export function main(argv = process.argv.slice(2), opts = {}) {
     process.stderr.write(`找不到世界 manifest: content/worlds/${parsed.world}.json\n`);
     process.exitCode = 2;
     return;
+  }
+  {
+    const profile = normalizeProfile(getProfile(parsed.world), parsed.world);
+    const scenarios = profile.sim.scenarios || BASE_SCENARIOS;
+    if (parsed.scenario && !scenarios[parsed.scenario]) {
+      process.stderr.write(`未知场景 --scenario ${parsed.scenario}（world=${parsed.world} 可用：${Object.keys(scenarios).join(', ')}）\n`);
+      process.exitCode = 2;
+      return;
+    }
   }
   let result;
   try {

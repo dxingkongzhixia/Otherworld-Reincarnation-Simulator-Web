@@ -4,7 +4,7 @@
 use audit_sim_rs::engine::{Variant, World};
 use audit_sim_rs::fixture::{fixture_files, parse_fixture, run_fixture};
 use audit_sim_rs::json::Json;
-use audit_sim_rs::sim::Mode;
+use audit_sim_rs::sim::{Mode, Profile};
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
@@ -21,6 +21,38 @@ fn load_world(env_var: &str, default_rel: &str) -> World {
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {}: {}", path.display(), e));
     let payload = audit_sim_rs::parse_payload(&text).expect("world payload parse");
     World::from_payload(&payload).expect("world")
+}
+
+/// Collect overlay `add` ids from `content/worlds/<world>.json` (same order/source as Node audit).
+fn overlay_add_ids(world_id: &str) -> Vec<i64> {
+    let manifest_path = repo_file(&format!("content/worlds/{}.json", world_id));
+    let text = match fs::read_to_string(&manifest_path) {
+        Ok(t) => t,
+        Err(_) => return Vec::new(),
+    };
+    let manifest = audit_sim_rs::json::parse(&text).expect("manifest parse");
+    let mut ids = Vec::new();
+    if let Some(Json::Arr(overlays)) = manifest.get("events").and_then(|e| e.get("overlays")) {
+        for item in overlays {
+            if let Json::Str(rel) = item {
+                let overlay_path = repo_file(rel);
+                let overlay_text = match fs::read_to_string(&overlay_path) {
+                    Ok(t) => t,
+                    Err(_) => continue,
+                };
+                let overlay = audit_sim_rs::json::parse(&overlay_text).expect("overlay parse");
+                if let Some(Json::Arr(adds)) = overlay.get("add") {
+                    for add in adds {
+                        let id = add.get("id").map(|v| v.to_int(0)).unwrap_or(0);
+                        if id >= 1 {
+                            ids.push(id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    ids
 }
 
 struct WorldCase {
@@ -53,7 +85,9 @@ fn fixtures_match_node_engine_expectations() {
         let case = worlds.get(&fx.world).unwrap_or_else(|| panic!("fixture {} targets unknown world {}", fx.name, fx.world));
         assert!(case.world.events.len() >= case.min_events);
         assert_eq!(case.world.roots.len(), case.roots);
-        let out = run_fixture(&case.world, &fx, &fx.world, case.root_id);
+        let overlay_ids = overlay_add_ids(&fx.world);
+        let profile = Profile::for_world(&fx.world);
+        let out = run_fixture(&case.world, &fx, &fx.world, case.root_id, profile, &overlay_ids);
         let checked = out.get("expectedChecked").and_then(|v| match v {
             Json::Bool(b) => Some(*b),
             _ => None,

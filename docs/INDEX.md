@@ -53,7 +53,7 @@
 | `ARCHITECTURE.md` | **网页版现行架构**：两模式、目录职责、加载顺序、引擎/元进度、Preact 边界、v6 存储链路、插件、hosted | 人工 |
 | `SAVE-FORMAT.md` | **存档格式**：原版三文件实证 + 网页 v6 Schema、`save_state.data_json`、local RPC / hosted API、迁移 | 人工 |
 | `CONTENT-WORLDS.md` | 内容型新世界：World Pack manifest、Overlay、id 保留段、构建/模拟/浏览器测试 | 人工 |
-| `NEW-WORLD-AUTHORING-GUIDE.md` | 新世界制作公共规范：设定/事件/触发/战斗/属性平衡/文档/完整测试流程与交付清单；含通用内容世界辅助审查 `tools/audit_world.mjs`（v4，任意 `content/worlds/<id>.json`，世界专属断言放 `tools/audit-profiles/<id>.mjs`；fast gate 步骤 `world-audit-selftest`/`world-audit-xiuxian`，full-only `world-audit-full`）、魔幻 v3 兼容包装 `tools/audit_magic_world.mjs`（`magic-audit`/`magic-audit-selftest`，full-only `magic-audit-full`）与可选 Rust 高吞吐模拟器 `tools/audit-sim-rs/`（fast gate 步骤 `magic-audit-sim-rs`，支持 magic+xiuxian 等基础机制世界，差分对拍、同步要求；非逆向工具） | 人工 |
+| `NEW-WORLD-AUTHORING-GUIDE.md` | 新世界制作公共规范：设定/事件/触发/战斗/属性平衡/文档/完整测试流程与交付清单；含通用内容世界辅助审查 `tools/audit_world.mjs`（v4，任意 `content/worlds/<id>.json`，世界专属断言放 `tools/audit-profiles/<id>.mjs` 并自动发现、新世界模板 `tools/audit-profiles/_template.mjs`、无 profile 回退 `PROFILE_GENERIC_FALLBACK`、命名场景 `--scenario`；fast gate 步骤 `world-audit-selftest`/`world-audit-xiuxian`，full-only `world-audit-full`）、魔幻 v3 兼容包装 `tools/audit_magic_world.mjs`（`magic-audit`/`magic-audit-selftest`，full-only `magic-audit-full`）与可选 Rust 高吞吐模拟器 `tools/audit-sim-rs/`（fast gate 步骤 `magic-audit-sim-rs`，支持 magic+xiuxian 等基础机制世界，`--profile/--scenario`、真实 overlay 计数、minroll extras、差分对拍、同步要求；非逆向工具） | 人工 |
 | `ENGINE-MECHANICS.md` | 引擎 E1：Mechanics 注册表、属性定义、钩子契约、世界包 `mechanics` 透传与测试 | 人工 |
 | `ENGINE-ATTRIBUTES.md` | 引擎 E2：数据驱动自定义属性/资源/属性页/HUD、事件通用 effects/gates、扩展存档与旧存档兼容 | 人工 |
 | `ENGINE-SCRIPTS.md` | 引擎 E3：世界包 mechanics.script/ minVersion、IsekaiMechanicsLoader 白名单加载与校验、模拟器加载、可信脚本权限边界 | 人工 |

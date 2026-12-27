@@ -85,7 +85,7 @@
    fetch 适配器 + 手工建 TextureAtlas + `<img>` 载贴图的，改成 `PIXI.Assets.load('xxx.json')` 会在 `file://`/测试夹具下挂
 8. **加普通存档字段（profile/activeRun/awardRain/pluginState 内）只改核心逻辑**：`core/meta/meta-core.js` 的 `blank()` / `normalize()` 与对应 UI；v6 把它们整体存进 `save_state.data_json`，不需要改 SQLite 列、不需要 `ALTER TABLE`、不需要改 Python 字段映射或 `StoreCompat` 白名单。若改的是 `lives` / `life_events` / `event_votes` / `event_stats` / hosted 认证表等关系结构，则改 `db/schema-v6.sql`，并同步 `store_server.py`、`api_v1.py`、备份/恢复校验与迁移夹具（已无 JS `sqlite-core`/内嵌 schema）
 9. **进行中的一世是 `save_state.data_json.activeRun`**（v6 `snapshot.activeRun`），不再是单独 `run_save` 表或 `isekai.run.v1`；整包运行态由 `core/engine/engine-core.js` 的 `Session.toRunState()`/`restoreRunState()` 负责（`app/run-state.js` 的 `buildRun/restoreSession` 只是委托，`lifeRecord` 仍在 app 侧）；`Session.mechanicsState` 必须可 JSON 序列化，非空时随 `activeRun.extras.mechanicsState` 持久化（空则省略，旧 run 无该字段兼容）。改它要同时看 `toSaveData()/restore()`/`app/play.js` 的 run checkpoint 与 `web/adapters/store/local-sqlite-store.js`
-10. **内容型新世界（ADR-0111）**：新增内容世界只在 `content/worlds/` 加 manifest、在 `content/events/`（overlay/原始数组）与可选 `content/talents/` 加数据，然后运行 `python tools/build_web_data.py data web/data`；不要改 `web/data/worlds.js` 手写、不要改 `index.html`/`app.js`/`play.js` 硬编码世界列表，也不要在 `content/worlds/` 里混放 overlay。世界 id 仅小写字母/数字/`_`/`-`；`store_server.py`/hosted 已按同一语法校验。详见 `docs/CONTENT-WORLDS.md`；新世界制作规范、流程与测试清单见 `docs/NEW-WORLD-AUTHORING-GUIDE.md`。通用辅助审查用 `node tools/audit_world.mjs --world <id> --json`（任意 `content/worlds/<id>.json`；世界专属断言放 `tools/audit-profiles/<id>.mjs`，魔幻专属检查只在 magic profile 生效）。
+10. **内容型新世界（ADR-0111）**：新增内容世界只在 `content/worlds/` 加 manifest、在 `content/events/`（overlay/原始数组）与可选 `content/talents/` 加数据，然后运行 `python tools/build_web_data.py data web/data`；不要改 `web/data/worlds.js` 手写、不要改 `index.html`/`app.js`/`play.js` 硬编码世界列表，也不要在 `content/worlds/` 里混放 overlay。世界 id 仅小写字母/数字/`_`/`-`；`store_server.py`/hosted 已按同一语法校验。详见 `docs/CONTENT-WORLDS.md`；新世界制作规范、流程与测试清单见 `docs/NEW-WORLD-AUTHORING-GUIDE.md`。通用辅助审查用 `node tools/audit_world.mjs --world <id> --json`（任意 `content/worlds/<id>.json`；世界专属断言放 `tools/audit-profiles/<id>.mjs` 并自动发现，新世界复制 `tools/audit-profiles/_template.mjs`；无 profile 文件时回退通用默认 profile 并报 `PROFILE_GENERIC_FALLBACK`(P2)；命名策略场景在 profile `sim.scenarios` 声明，用 `--scenario <name>` 运行；魔幻专属检查只在 magic profile 生效）。
 11. **引擎 E1 机制接口（ADR-0112）**：`engine-core.js` 的 `base` 机制不可替换，默认世界不声明 `mechanics` 时路径/`EXPECTED_ENGINE_DIGEST` 不得改变；新钩子只能经 `registerMechanics` / `World payload.mechanics` 挂载，世界包 `mechanics` 只允许 `{id, config?}` 或 id 字符串（钩子是 JS，构建不写钩子）。详见 `docs/ENGINE-MECHANICS.md`。
 12. **引擎 E2 数据驱动属性/资源/HUD（ADR-0113）**：世界包可选 `attributes/resources/property/hud`，事件可选 `effects/resourceEffects/gates/resourceGates`（紧凑行 45..48 列仅在事件含扩展字段时追加，历史事件必须保持 45 列）；属性/资源 key 规则 `^[a-z][a-z0-9_]{0,31}$`、资源不能与属性重名；`payload.attributes` 优先于 `mechanics.attrs`。页面（play.js/attrs-screen/play-screen）不得再硬编码八维或四维属性，新增逻辑一律读 `world.attributes/resources/property/hud` 与 `session.attrDefs/resourceDefs`；无自定义字段的世界必须保持原版 DOM（四维行 key `powerAtt/wisdomAtt/physiqueAtt/familyAtt`、8 个 `cell attr-<key>`）与存档 14 字段不变。详见 `docs/ENGINE-ATTRIBUTES.md`。
 13. **引擎 E3 机制脚本（ADR-0114）**：世界包 `mechanics.script` 只能是 `^mechanics/[a-z0-9][a-z0-9_-]{0,63}\.js$`（文件在 `web/mechanics/`），`minVersion` 正整数；加载器 `web/core/engine/mechanics-loader.js` 在 `new World` 前按白名单 `<script src>` 加载并校验注册 id/版本，`tools/simulate.mjs` 同步加载。机制脚本是可信一方代码（页面全局权限），不要把它接进插件 sandbox 通道，也不要在页面/工具里绕过白名单加载任意 URL/eval 内容 JSON。详见 `docs/ENGINE-SCRIPTS.md`。
@@ -101,14 +101,15 @@ cd D:\dshWork\isekai-rebirth-simulator-web
 node tools/check.mjs --json     # fast 总门禁（选中 47 步：42 pass / 5 skip）
 node tools/check.mjs --all --json  # 全量门禁（选中 74 步：69 pass / 5 skip，含浏览器/hosted、magic-audit-full 与 world-audit-full）
 node tools/simulate.mjs 60      # 引擎无头模拟（不需要浏览器）
-node tools/audit_world.mjs --world magic --json   # 通用内容世界辅助审查 v4（schema isekai-world-audit-report；magic profile 由 tools/audit-profiles/magic.mjs 提供）
+node tools/audit_world.mjs --world magic --json   # 通用内容世界辅助审查 v4（schema isekai-world-audit-report；magic profile 由 tools/audit-profiles/magic.mjs 自动发现）
 node tools/audit_world.mjs --world xiuxian --json # 通用审查跑修仙世界（fast gate 步骤 world-audit-xiuxian；不套用魔幻专属规则）
 node tools/audit_world.mjs --world city --json    # 非可玩世界输出 WORLD_NO_EVENTS(P2) 并退出 0
-node tools/test_audit_world.mjs                   # 通用审查自测（magic/xiuxian/city + 临时 demo 世界 E2/E3/重建漂移；fast gate 步骤 world-audit-selftest；--full 为 full gate 步骤 world-audit-full）
-node tools/audit_magic_world.mjs  # 魔幻世界辅助审查 v3 兼容包装（fast gate 步骤 magic-audit，fast 模式 60 种子；仅 P0 阻断，--strict 阻断 P1；JSON 契约不变）
+node tools/audit_world.mjs --world magic --scenario contract200 --json  # 命名策略场景（通用含 natural/noschool；魔幻另含 contract200/firestone-found/firestone-absorb；默认仍是 natural）
+node tools/test_audit_world.mjs                   # 通用审查自测（magic/xiuxian/city + 命名场景 + profile 模板/自动发现/无 profile 回退 + 临时 demo 世界 E2/E3/重建漂移；fast gate 步骤 world-audit-selftest；--full 为 full gate 步骤 world-audit-full）
+node tools/audit_magic_world.mjs  # 魔幻世界辅助审查 v3 兼容包装（fast gate 步骤 magic-audit，fast 模式 60 种子；仅 P0 阻断，--strict 阻断 P1；JSON 顶层/options 契约不变）
 node tools/audit_magic_world.mjs --full --json  # 重型魔幻审查（1000 自然 + 500 无主修种子 + POWER 实测声明核对；full gate 步骤 magic-audit-full）
 node tools/test_audit_magic_world.mjs  # 魔幻世界辅助审查工具自测（schema/退出码/夹具反例；fast gate 步骤 magic-audit-selftest）
-node tools/test_audit_sim_rs.mjs  # 可选 Rust 高吞吐模拟器差分测试（tools/audit-sim-rs/，纯 std；--world magic|xiuxian 等基础机制世界；构建+cargo test+与 Node 引擎/通用审查 v4 逐种子对拍；fast gate 步骤 magic-audit-sim-rs；缺 cargo 显式 SKIP，有 cargo 时失败即失败；引擎语义/统一口径变更须同步 Node+Rust+fixtures，用 --update-fixtures 重新生成夹具）
+node tools/test_audit_sim_rs.mjs  # 可选 Rust 高吞吐模拟器差分测试（tools/audit-sim-rs/，纯 std；--world magic|xiuxian 等基础机制世界 + --profile magic|xiuxian|generic + --scenario 命名场景；构建+cargo test+与 Node 引擎/通用审查 v4 逐种子对拍（含 overlayAdds 计数/minroll extras）；fast gate 步骤 magic-audit-sim-rs；缺 cargo 显式 SKIP，有 cargo 时失败即失败；引擎语义/统一口径变更须同步 Node+Rust+fixtures，用 --update-fixtures 重新生成夹具）
 cd tools\audit-sim-rs; cargo test --release  # Rust 单测 + fixtures/<world>/*.json 离线校验（测试/质检工具链，非逆向工具；详见 tools/audit-sim-rs/README.md）
 node tools/e2e.mjs xiuxian      # 主流程（Chrome 真实点击）
 node tools/e2e_meta.mjs         # 灵魂强化 + 灵魂羁绊
@@ -134,7 +135,7 @@ python tools/test_pipeline_executor.py # reverse-kit stage executor
 python tools/test_reverse_evidence.py  # reverse-kit evidence
 python tools/test_claims.py           # reverse-kit claim registry
 python tools/test_method_evidence.py  # reverse-kit method VA/offset
-node tools/test_check.mjs           # 总门禁自测
+node tools/test_check.mjs           # 总门禁自测（source/ 缺失时跳过 APK 哈希断言并验证反向步骤显式 skip）
 node tools/check.mjs                # 默认 fast 总门禁
 node tools/check.mjs --all          # 全量门禁（含浏览器/hosted）
 node tools/test_core_equivalence.mjs   # engine+meta 行为摘要

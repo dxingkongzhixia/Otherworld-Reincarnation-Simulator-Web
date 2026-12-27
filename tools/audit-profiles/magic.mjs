@@ -6,7 +6,7 @@
  * All magic-only assertions live here so other worlds never see magic false positives.
  */
 import { ATTR_KEYS, INT_MAX, GATE_MIN } from '../audit-lib/constants.mjs';
-import { summarizeExtras, dist, round1, round2 } from '../audit-lib/sim.mjs';
+import { BASE_SCENARIOS, summarizeExtras, dist, round1, round2 } from '../audit-lib/sim.mjs';
 
 const rangeIds = (a, b) => { const out = []; for (let i = a; i <= b; i++) out.push(i); return out; };
 const jumpIdsOf = (e) => String(e.jump || '').split(',').map((s) => s.trim()).filter((s) => /^\d+$/.test(s)).map(Number);
@@ -282,6 +282,21 @@ export const MAGIC_SIM_POLICY = {
     out.groups1210181 = { '1210182': ex.visits1210182 || 0, '1210183': ex.visits1210183 || 0, '1210184': ex.visits1210184 || 0 };
   },
   progressionKeys: ['d9902', 'visited1100107', 'r180', 'r180With202', 'hub1000928', 'hub1000928Ok', 'groups1210181'],
+  scenarios: {
+    ...BASE_SCENARIOS,
+    contract200: {
+      description: '无主修接受贺迭契约（9020300 接受转修 9903），200 种子',
+      mode: 'noschool', seeds: 200, overrides: { 9020300: true },
+    },
+    'firestone-found': {
+      description: '世界之树 1210058 选「路上捡的」（无 202 / stone=found），500 种子',
+      mode: 'natural', seeds: 500, overrides: { 1210058: false },
+    },
+    'firestone-absorb': {
+      description: '世界之树 1210058 白洛竹送的 → 1210060 选「吸收能量」（无 202 / stone=absorb），500 种子',
+      mode: 'natural', seeds: 500, overrides: { 1210058: true, 1210060: false },
+    },
+  },
 };
 
 export const magicProfile = {

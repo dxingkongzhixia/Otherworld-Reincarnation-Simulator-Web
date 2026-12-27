@@ -38,9 +38,15 @@ export const bandLabel = (year) => {
   return '其他';
 };
 
+/** Built-in named policy scenarios available to every world profile. */
+export const BASE_SCENARIOS = {
+  natural: { description: '默认自然统一口径（自然加点 / 选择启发式）', mode: 'natural', seeds: null },
+  noschool: { description: '无主修统一口径（wit+20，拒绝转修）', mode: 'noschool', seeds: 500 },
+};
+
 /** Empty/generic simulation policy (used for worlds without a dedicated profile). */
 export function genericPolicy(overrides = {}) {
-  return {
+  const base = {
     rootId: ROOT_ID,
     overrides: null,
     tempMarkers: [],
@@ -50,8 +56,34 @@ export function genericPolicy(overrides = {}) {
     collectLife: null,
     summarizeExtra: null,
     progressionKeys: [],
-    ...overrides,
+    scenarios: { ...BASE_SCENARIOS },
   };
+  const merged = { ...base, ...overrides };
+  merged.scenarios = { ...base.scenarios, ...((overrides && overrides.scenarios) || {}) };
+  return merged;
+}
+
+/**
+ * Compose a named scenario's extra choice overrides on top of a profile's base overrides.
+ * `scenario.overrides` may be an object map or `(seed, mode, baseOverrides) => patch`.
+ */
+export function scenarioOverrides(baseOverrides, scenario) {
+  const extra = scenario && scenario.overrides;
+  if (!extra) return baseOverrides || null;
+  return (seed, mode) => {
+    const o = baseOverrides ? { ...baseOverrides(seed, mode) } : {};
+    if (typeof extra === 'function') Object.assign(o, extra(seed, mode, o) || {});
+    else if (typeof extra === 'object') Object.assign(o, extra);
+    return o;
+  };
+}
+
+/** Return a policy clone with the named scenario's overrides applied; null when unknown. */
+export function policyForScenario(policy, scenarioName) {
+  const scenarios = (policy && policy.scenarios) || BASE_SCENARIOS;
+  const scenario = scenarios[scenarioName];
+  if (!scenario) return null;
+  return { ...policy, overrides: scenarioOverrides(policy.overrides, scenario) };
 }
 
 /** `simAllocation(seed, mode)`: unified opening-point allocation from POWER-SYSTEM §顶部. */
@@ -271,11 +303,13 @@ export function simulate(world, Session, opts) {
           if (session.year >= age && !snapshots.has(age)) snapshots.set(age, Object.assign({}, session.attrs));
         }
         // 成长统计：enter 已把 cur 的属性效果应用到 session.attrs
+        // （minroll 等边界运行可能越过年份带；与 Rust 一致，带外年份跳过成长累计）
         const band = bandLabel(session.year);
+        const bandRow = extras.growth[band];
         let eventGain = 0;
         for (const k of growthKeys) {
           const d = (session.attrs[k] || 0) - (prevAttrs[k] || 0);
-          if (d !== 0) extras.growth[band][k] += d;
+          if (d !== 0 && bandRow) bandRow[k] += d;
           if (k !== 'lick' && d > 0) eventGain += d;
         }
         if (eventGain > 0) {

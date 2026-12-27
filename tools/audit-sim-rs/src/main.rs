@@ -4,7 +4,7 @@
 use audit_sim_rs::engine::{Variant, World};
 use audit_sim_rs::fixture::{fixture_files, parse_fixture, run_fixture};
 use audit_sim_rs::json::{arr, num, obj, s, Json};
-use audit_sim_rs::sim::{simulate, Mode, SimOptions, ROOT_ID};
+use audit_sim_rs::sim::{simulate, Mode, Profile, Scenario, SimOptions, ROOT_ID};
 use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -40,8 +40,17 @@ fn usage() -> String {
         "  --seeds <N>           Number of lives to simulate (default 60; 1..10000000).",
         "  --seed-base <B>       Logical seeds are B+1..=B+N (default 0; matches Node audit seeds 1..N).",
         "                        Each life's RNG seed is logical_seed*7919+13, as in the Node audit.",
-        "  --mode <M>            Policy mode: natural (default) | noschool.",
+        "  --mode <M>            Policy mode: natural (default) | noschool (ignored when --scenario sets one).",
         "  --variant <V>         natural (default) | maxroll | minroll | alt (boundary variants).",
+        "  --profile <P>         Policy profile: magic | xiuxian | generic | default (alias --policy).",
+        "                        Default derives from --world: magic -> magic, anything else -> generic.",
+        "                        Custom worlds can reuse the magic override table via --profile magic.",
+        "  --scenario <S>        Named policy scenario: natural | noschool | contract200 |",
+        "                        firestone-found | firestone-absorb. Magic-only scenarios require the",
+        "                        magic profile (exit 2 otherwise). Scenario mode/seeds are used unless",
+        "                        --seeds is given explicitly.",
+        "  --overlay-adds <ids>  Comma-separated overlay add event ids for overlayAddsVisited/Total",
+        "                        (default: read content/worlds/<id>.json overlays when available).",
         "  --json                Print the machine-readable report JSON (stdout is JSON only).",
         "  --strict              Exit 1 when the simulation fails (pseudo-event / dead loop / year>330 /",
         "                        residue), or when a fixture expectation mismatches.",
@@ -60,6 +69,8 @@ fn usage() -> String {
         "EXAMPLES:",
         "  audit-sim-rs --world magic --seeds 60 --json",
         "  audit-sim-rs --world xiuxian --seeds 60 --json",
+        "  audit-sim-rs --world magic --scenario contract200 --json",
+        "  audit-sim-rs --world magic --scenario firestone-found --seeds 500 --json",
         "  audit-sim-rs --world magic --seeds 100000 --seed-base 1000 --json --no-lives --no-collect",
         "  audit-sim-rs --world xiuxian --fixtures tools/audit-sim-rs/fixtures/xiuxian --json --strict",
     ]
@@ -74,6 +85,10 @@ struct Args {
     seed_base: u64,
     mode: Mode,
     variant: Variant,
+    profile: Option<String>,
+    scenario: Option<String>,
+    overlay_adds: Option<String>,
+    seeds_specified: bool,
     json: bool,
     strict: bool,
     collect: bool,
@@ -91,6 +106,10 @@ fn parse_args(argv: &[String]) -> Result<Args, String> {
         seed_base: 0,
         mode: Mode::Natural,
         variant: Variant::Natural,
+        profile: None,
+        scenario: None,
+        overlay_adds: None,
+        seeds_specified: false,
         json: false,
         strict: false,
         collect: true,
@@ -135,7 +154,11 @@ fn parse_args(argv: &[String]) -> Result<Args, String> {
                     return Err(format!("--seeds needs an integer 1..{}, got {}", MAX_SEEDS, n));
                 }
                 args.seeds = n;
+                args.seeds_specified = true;
             }
+            "--profile" | "--policy" => args.profile = Some(next_value(a)?),
+            "--scenario" => args.scenario = Some(next_value("--scenario")?),
+            "--overlay-adds" => args.overlay_adds = Some(next_value("--overlay-adds")?),
             "--seed-base" => {
                 let v = next_value("--seed-base")?;
                 let n: u64 = v.parse().map_err(|_| format!("--seed-base needs a non-negative integer, got '{}'", v))?;
@@ -197,15 +220,41 @@ fn resolve_input(args: &Args) -> Result<String, String> {
 
 struct ManifestInfo {
     default_root: Option<i64>,
+    overlay_adds: Vec<i64>,
 }
 
-/// Read `content/worlds/<id>.json` when present: extract defaultRootId and reject unsupported
-/// E1/E3 mechanics declarations loudly.
+fn read_overlay_adds(rel: &str) -> Vec<i64> {
+    let path = match find_repo_file(rel) {
+        Some(p) => p,
+        None => return Vec::new(),
+    };
+    let text = match fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(_) => return Vec::new(),
+    };
+    let overlay = match audit_sim_rs::json::parse(&text) {
+        Ok(v) => v,
+        Err(_) => return Vec::new(),
+    };
+    let mut ids = Vec::new();
+    if let Some(Json::Arr(items)) = overlay.get("add") {
+        for item in items {
+            let id = item.get("id").map(|v| v.to_int(0)).unwrap_or(0);
+            if id >= 1 {
+                ids.push(id);
+            }
+        }
+    }
+    ids
+}
+
+/// Read `content/worlds/<id>.json` when present: extract defaultRootId, overlay add ids (for
+/// overlayAddsVisited/Total parity with Node) and reject unsupported E1/E3 mechanics loudly.
 fn load_manifest(world_id: &str) -> Result<ManifestInfo, String> {
     let rel = format!("content/worlds/{}.json", world_id);
     let path = match find_repo_file(&rel) {
         Some(p) => p,
-        None => return Ok(ManifestInfo { default_root: None }),
+        None => return Ok(ManifestInfo { default_root: None, overlay_adds: Vec::new() }),
     };
     let text = fs::read_to_string(&path).map_err(|e| format!("cannot read {}: {}", path.display(), e))?;
     let manifest = audit_sim_rs::json::parse(&text).map_err(|e| format!("failed to parse {}: {}", path.display(), e))?;
@@ -234,7 +283,15 @@ fn load_manifest(world_id: &str) -> Result<ManifestInfo, String> {
             }
         }
     }
-    Ok(ManifestInfo { default_root })
+    let mut overlay_adds: Vec<i64> = Vec::new();
+    if let Some(Json::Arr(overlays)) = manifest.get("events").and_then(|e| e.get("overlays")) {
+        for item in overlays {
+            if let Json::Str(overlay_rel) = item {
+                overlay_adds.extend(read_overlay_adds(overlay_rel));
+            }
+        }
+    }
+    Ok(ManifestInfo { default_root, overlay_adds })
 }
 
 fn run(argv: &[String]) -> Result<ExitCode, String> {
@@ -260,6 +317,36 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
         .filter(|&n| n >= 1);
     let root_id = args.root_id.or(manifest.default_root).or(payload_root).unwrap_or(ROOT_ID);
     let world = World::from_payload(&payload).map_err(|e| format!("{}: {}", input, e))?;
+    let profile = match &args.profile {
+        Some(p) => Profile::parse(p).ok_or_else(|| format!("--profile/--policy must be magic|xiuxian|generic|default, got '{}'", p))?,
+        None => Profile::for_world(&world_id),
+    };
+    let cli_scenario = match &args.scenario {
+        Some(s) => Some(Scenario::parse(s).ok_or_else(|| format!("--scenario must be natural|noschool|contract200|firestone-found|firestone-absorb, got '{}'", s))?),
+        None => None,
+    };
+    if let Some(sc) = cli_scenario {
+        if !sc.available_for(profile) {
+            return Err(format!(
+                "--scenario {} is only defined for the magic profile (current profile: {}); pass --profile magic to reuse it",
+                sc.as_str(), profile.as_str()
+            ));
+        }
+    }
+    let overlay_add_ids: Vec<i64> = match &args.overlay_adds {
+        Some(csv) => {
+            let mut ids = Vec::new();
+            for part in csv.split(',').map(|p| p.trim()).filter(|p| !p.is_empty()) {
+                let id: i64 = part.parse().map_err(|_| format!("--overlay-adds expects comma-separated positive integers, got '{}'", part))?;
+                if id < 1 {
+                    return Err(format!("--overlay-adds expects positive event ids, got {}", id));
+                }
+                ids.push(id);
+            }
+            ids
+        }
+        None => manifest.overlay_adds.clone(),
+    };
 
     if let Some(fixtures_path) = &args.fixtures {
         let files = fixture_files(&PathBuf::from(fixtures_path))?;
@@ -276,7 +363,13 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
                     file.display(), fx.world, world_id
                 ));
             }
-            let out = run_fixture(&world, &fx, &world_id, root_id);
+            if !fx.scenario.available_for(profile) {
+                return Err(format!(
+                    "fixture {} uses scenario '{}' which is not defined for profile '{}'",
+                    file.display(), fx.scenario.as_str(), profile.as_str()
+                ));
+            }
+            let out = run_fixture(&world, &fx, &world_id, root_id, profile, &overlay_add_ids);
             let ok = out.get("expectedOk").map(|v| matches!(v, Json::Bool(true))).unwrap_or(false);
             let pass = out
                 .get("simulation")
@@ -304,6 +397,7 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
             ("version", num(TOOL_VERSION)),
             ("worldId", s(&world_id)),
             ("input", s(&input)),
+            ("profile", s(profile.as_str())),
             ("world", obj(vec![("events", num(world.events.len() as i64)), ("roots", num(world.roots.len() as i64))])),
             ("fixtures", arr(results)),
             (
@@ -343,17 +437,34 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
         return Ok(if fail_exit { ExitCode::from(1) } else { ExitCode::SUCCESS });
     }
 
+    let scenario = cli_scenario.unwrap_or(Scenario::Natural);
+    let mode = if args.scenario.is_some() { scenario.default_mode() } else { args.mode };
+    let seeds = if args.seeds_specified {
+        args.seeds
+    } else if args.scenario.is_some() {
+        scenario.default_seeds().unwrap_or(args.seeds)
+    } else {
+        args.seeds
+    };
     let opts = SimOptions {
-        seeds: args.seeds,
+        seeds,
         seed_base: args.seed_base,
-        mode: args.mode,
+        mode,
         variant: args.variant,
         collect: args.collect,
         lives: args.lives,
         world_id: world_id.clone(),
+        profile,
+        scenario,
+        overlay_add_ids: overlay_add_ids.clone(),
         root_id,
     };
     let result = simulate(&world, &opts);
+    let scenario_names: Vec<Json> = ["natural", "noschool", "contract200", "firestone-found", "firestone-absorb"]
+        .iter()
+        .filter(|name| Scenario::parse(name).map(|s| s.available_for(profile)).unwrap_or(false))
+        .map(|name| s(name))
+        .collect();
     let report = obj(vec![
         ("schema", s("isekai-audit-sim-rs-report")),
         ("schemaVersion", num(1)),
@@ -361,6 +472,9 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
         ("version", num(TOOL_VERSION)),
         ("worldId", s(&world_id)),
         ("input", s(&input)),
+        ("profile", s(profile.as_str())),
+        ("scenario", s(scenario.as_str())),
+        ("scenarios", arr(scenario_names)),
         ("world", obj(vec![("events", num(world.events.len() as i64)), ("roots", num(world.roots.len() as i64))])),
         (
             "options",
@@ -369,8 +483,11 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
                 ("seedBase", num(opts.seed_base as i64)),
                 ("mode", s(opts.mode.as_str())),
                 ("variant", s(opts.variant.as_str())),
+                ("profile", s(opts.profile.as_str())),
+                ("scenario", s(opts.scenario.as_str())),
                 ("collect", Json::Bool(opts.collect)),
                 ("lives", Json::Bool(opts.lives)),
+                ("overlayAddsTotal", num(opts.overlay_add_ids.len() as i64)),
                 ("rootId", num(opts.root_id)),
             ]),
         ),
@@ -413,7 +530,7 @@ fn run(argv: &[String]) -> Result<ExitCode, String> {
             result.avg_steps
         );
         if let Some(ex) = &result.extras {
-            if world_id == "magic" {
+            if opts.profile == Profile::Magic {
                 println!(
                     "  extras: d9902={} visited1100107={} r180={} r180With202={} hub1000928={}/{}",
                     ex.d9902, ex.visited1100107, ex.r180, ex.r180_with202, ex.hub1000928_ok, ex.hub1000928
