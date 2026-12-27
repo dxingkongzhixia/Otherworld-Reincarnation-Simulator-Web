@@ -95,17 +95,21 @@ export function simAllocation(seed, mode) {
   return { str: 10, mag: 10 };
 }
 
-/** Apply allocation only to attributes the world actually declares. */
-export function applyAllocation(session, seed, mode) {
-  const alloc = simAllocation(seed, mode);
+/** Apply an explicit allocation map (used by claim-only scenarios such as forced target-1). */
+export function applyAllocationMap(session, alloc) {
   const defs = session.attrDefs || null;
-  for (const [k, v] of Object.entries(alloc)) {
+  for (const [k, v] of Object.entries(alloc || {})) {
     if (defs) {
       if (defs.some((d) => d.key === k)) session.attrs[k] = v;
     } else if (hasOwn(session.attrs, k)) {
       session.attrs[k] = v;
     }
   }
+}
+
+/** Apply allocation only to attributes the world actually declares. */
+export function applyAllocation(session, seed, mode) {
+  applyAllocationMap(session, simAllocation(seed, mode));
 }
 
 /** `simActionWinsFor`: does an 8-way combat action have a winning gated outcome at current attrs? */
@@ -248,7 +252,8 @@ export function simulate(world, Session, opts) {
   for (let i = 1; i <= seeds; i++) {
     const seed = seedBase + i; // seedBase=0（默认）时即 1..N；Rust 模拟器 --seed-base 与此一致
     const session = new Session(world, {}, seed * 7919 + 13);
-    applyAllocation(session, seed, mode);
+    if (opts.allocation) applyAllocationMap(session, typeof opts.allocation === 'function' ? opts.allocation(seed, mode) : opts.allocation);
+    else applyAllocation(session, seed, mode);
     if (variant === 'maxroll') session.rng = () => 0.9999999;
     else if (variant === 'minroll') session.rng = () => 0;
     const overrides = policy.overrides ? policy.overrides(seed, mode) : {};

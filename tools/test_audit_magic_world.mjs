@@ -253,8 +253,10 @@ function findingWithId(report, code, id) {
     // option label -> target mismatch: "换一个" pointing at a reward event, and "拒绝" pointing at a rewarding event
     addFixtureEvent(dir, { id: 9900001, pid: 1000001, weight: 0, content: '你面临一个选择。', yes: '换一个-9022001', no: '继续-9022001' });
     addFixtureEvent(dir, { id: 9900002, pid: 1000001, weight: 0, content: '有人向你提出请求。', yes: '拒绝-9022001', no: '离开-9022001' });
-    // reward text vs numeric field mismatch + typo
+    // reward text vs numeric field mismatch + typo + separator-less bracket mismatch + punctuation typo
     addFixtureEvent(dir, { id: 9900003, pid: 1000001, weight: 0, content: '你获得了好处（力量+5），却遇到砫手。', str: 1 });
+    addFixtureEvent(dir, { id: 9900011, pid: 1000001, weight: 0, content: '你获得了好处（智慧+1家境+1），却没有对应数值。' });
+    addFixtureEvent(dir, { id: 9900012, pid: 1000001, weight: 0, content: '这段文字有重复标点，，需要修正。' });
     // marker leak: grant-only unlisted marker, unobtainable gate, remove-ungranted marker
     addFixtureEvent(dir, { id: 9900004, pid: 1000001, weight: 0, content: '记录一个无人读取的标记。', istalent_id: 8888 });
     addFixtureEvent(dir, { id: 9900005, pid: 1000001, weight: 0, content: '需要从未授予的标记。', talent_id: 8889 });
@@ -291,8 +293,11 @@ function findingWithId(report, code, id) {
     assert.ok(opt.ids.includes(9900001) && opt.ids.includes(9900002), 'OPTION_LABEL_MISMATCH ids identify seeded option events');
     const br = findingOf(rep, 'BRACKET_MISMATCH');
     assert.ok(br.ids.includes(9900003), 'BRACKET_MISMATCH ids identify seeded reward event');
+    assert.ok(br.ids.includes(9900011), 'BRACKET_MISMATCH ids identify seeded separator-less reward event');
     const typo = findingWithId(rep, 'TYPO', 9900003);
     assert.ok(typo, 'TYPO ids identify seeded typo event');
+    const punctTypo = findingWithId(rep, 'TYPO', 9900012);
+    assert.ok(punctTypo && punctTypo.message.includes('，，'), 'TYPO ids identify seeded overlay punctuation event');
     const grant = findingOf(rep, 'MARKER_GRANT_ONLY');
     assert.ok(grant.ids.includes(8888), 'MARKER_GRANT_ONLY ids identify seeded marker');
     const gate = findingOf(rep, 'MARKER_GATE_UNOBTAINABLE');

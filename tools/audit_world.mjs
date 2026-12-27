@@ -33,7 +33,7 @@ import { execFileSync } from 'node:child_process';
 import { ATTR_KEYS, GROWTH_KEYS, INT_MAX, GATE_MIN, GATE_MAX, MAX_YEAR, ROOT_ID } from './audit-lib/constants.mjs';
 import {
   simulate as simulateGeneric, summarizeExtras as summarizeExtrasGeneric, genericPolicy,
-  policyForScenario, BASE_SCENARIOS,
+  policyForScenario, scenarioOverrides, BASE_SCENARIOS,
   dist, bandLabel, AGE_BANDS, AGE_SNAPSHOTS, MAX_SIM_STEPS,
 } from './audit-lib/sim.mjs';
 import { loadWorldById, readJson, readWorldRegistry } from './audit-lib/world.mjs';
@@ -113,6 +113,7 @@ function normalizeProfile(p, worldId) {
   merged.legacyOptionLabelFalsePositives = (p && p.legacyOptionLabelFalsePositives) || new Map();
   merged.legacyBracketMismatchWaiver = (p && p.legacyBracketMismatchWaiver) || null;
   merged.legacyWeightLeakWaiver = (p && p.legacyWeightLeakWaiver) || null;
+  merged.legacyPunctuationWaiver = (p && p.legacyPunctuationWaiver) || null;
   merged.addPidAncestorExempt = (p && p.addPidAncestorExempt) || new Map();
   merged.keyRoutes = (p && p.keyRoutes) || [];
   merged.retiredTerms = (p && p.retiredTerms) || [];
@@ -455,6 +456,41 @@ function attrTokenRegex(attrText) {
   if (!keys.length) return null;
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`^(${keys.map(esc).join('|')})([+-]\\d+)$`);
+}
+function attrLabelAlt(attrText) {
+  const keys = Object.keys(attrText).sort((a, b) => b.length - a.length);
+  if (!keys.length) return '';
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return keys.map(esc).join('|');
+}
+/**
+ * Parse a bracket body into attribute tokens. Fast path keeps the legacy delimiter split
+ * (`智慧+1，家境+1`); fallback also accepts separator-less legacy text (`智慧+1家境+1`),
+ * missing signs (`等级1`) and reversed tokens (`＋1智慧＋1体质`), but only when the whole
+ * bracket body is made of attribute tokens/separators (so narrative like `（消耗体力30)` is skipped).
+ */
+function parseBracketAttrTokens(inner, attrTokenRe, attrAlt) {
+  const parts = inner.split(/[，,、\s]+/).filter(Boolean);
+  if (parts.length && parts.every((p) => attrTokenRe.test(p))) {
+    return { tokens: parts.map((p) => { const m = attrTokenRe.exec(p); return { label: m[1], delta: Number(m[2]) }; }), separatorless: false };
+  }
+  if (!attrAlt) return null;
+  const attrFirst = new RegExp(`^(${attrAlt})\\s*([+-]?\\d+)`);
+  const numFirst = new RegExp(`^([+-]\\d+)\\s*(${attrAlt})`);
+  const sep = /^[\s，,、;；]+/;
+  const tokens = [];
+  let i = 0;
+  while (i < inner.length) {
+    const rest = inner.slice(i);
+    const sepMatch = sep.exec(rest);
+    if (sepMatch) { i += sepMatch[0].length; continue; }
+    const a = attrFirst.exec(rest);
+    if (a) { tokens.push({ label: a[1], delta: Number(a[2]) }); i += a[0].length; continue; }
+    const b = numFirst.exec(rest);
+    if (b) { tokens.push({ label: b[2], delta: Number(b[1]) }); i += b[0].length; continue; }
+    return null;
+  }
+  return tokens.length ? { tokens, separatorless: true } : null;
 }
 
 // 选项 label→target 语义启发式（通用部分；profile 可追加世界专属规则）
@@ -1028,14 +1064,18 @@ export function audit(opts = {}) {
       // ===== 文本与数值一致性 =====
       const attrText = buildAttrText(world, profile);
       const ATTR_TOKEN_RE = attrTokenRegex(attrText);
+      const ATTR_LABEL_ALT = attrLabelAlt(attrText);
       const BRACKET_RE = /[（(【〔]([^（）()【】〔〕]{1,80})[）)】〕]/g;
+      const PUNCT_TOKENS = ['..', '，，', '。。', '？？', '！！'];
       const retiredTerms = profile.retiredTerms || [];
       const hardTypos = profile.hardTypos || [];
       const demonFrameRe = profile.demonFrameRe || null;
       const demonNegationRe = profile.demonNegationRe || null;
       const demonActiveRe = profile.demonActiveRe || null;
       const retiredHits = []; const typoHits = []; const mwFlagged = [];
-      let mwEvents = 0; let bracketsChecked = 0;
+      let mwEvents = 0; let bracketsChecked = 0; let bracketsSeparatorless = 0;
+      let separatorlessMentions = 0; const separatorlessEvents = new Set();
+      const legacyPunctuation = new Map(); let punctuationCoveredHits = 0;
       const coveredMismatch = []; const legacyMismatch = []; const legacyMismatchEvents = new Set();
       const optionMismatch = []; const optionLegacy = []; const optionLegacyEvents = new Set();
       const optionLegacyFalsePositives = new Set();
@@ -1056,6 +1096,18 @@ export function audit(opts = {}) {
             }
           }
         }
+        if (profile.textHeuristics.typoPunctuation) {
+          for (const token of PUNCT_TOKENS) {
+            const count = text.split(token).length - 1;
+            if (!count) continue;
+            if (overlayCovered.has(id)) { punctuationCoveredHits += count; typoHits.push([token, id, 'punct']); }
+            else {
+              let row = legacyPunctuation.get(token);
+              if (!row) { row = { mentions: 0, events: new Set() }; legacyPunctuation.set(token, row); }
+              row.mentions += count; row.events.add(id);
+            }
+          }
+        }
         if (profile.textHeuristics.demon && text.includes('魔王')) {
           mwEvents += 1;
           for (const clause of text.split(/[。！？；\n]/)) {
@@ -1072,14 +1124,19 @@ export function audit(opts = {}) {
         if (ATTR_TOKEN_RE) {
           const normalized = String(e.content || '').replace(/＋/g, '+').replace(/－/g, '-');
           for (const match of normalized.matchAll(BRACKET_RE)) {
-            const parts = match[1].split(/[，,、\s]+/).filter(Boolean);
-            if (!parts.length || !parts.every((p) => ATTR_TOKEN_RE.test(p))) continue;
+            const parsed = parseBracketAttrTokens(match[1], ATTR_TOKEN_RE, ATTR_LABEL_ALT);
+            if (!parsed) continue;
             bracketsChecked += 1;
+            if (parsed.separatorless) {
+              bracketsSeparatorless += 1;
+              separatorlessEvents.add(id);
+              separatorlessMentions += parsed.tokens.length;
+            }
             const expected = {};
-            for (const part of parts) {
-              const m = ATTR_TOKEN_RE.exec(part);
-              const key = attrText[m[1]];
-              expected[key] = (expected[key] || 0) + Number(m[2]);
+            for (const token of parsed.tokens) {
+              const key = attrText[token.label];
+              if (!key) continue;
+              expected[key] = (expected[key] || 0) + token.delta;
             }
             for (const [key, want] of Object.entries(expected)) {
               const got = effectiveDelta(e, key);
@@ -1134,7 +1191,7 @@ export function audit(opts = {}) {
       }
       for (const token of [...new Set(typoHits.map(([t]) => t))]) {
         const ids = uniqSorted(typoHits.filter(([t]) => t === token).map(([, id]) => id));
-        add('P2', 'TYPO', 'text', `疑似错字/重复虚词「${token}」${ids.length} 条事件`, { ids });
+        add('P2', 'TYPO', 'text', `疑似错字/重复虚词/重复标点「${token}」${ids.length} 条事件`, { ids });
       }
       if (coveredMismatch.length) {
         add('P1', 'BRACKET_MISMATCH', 'text',
@@ -1142,11 +1199,41 @@ export function audit(opts = {}) {
           { ids: coveredMismatch.map((m) => m.id), files: overlayFiles });
       }
       const bracketWaiver = profile.legacyBracketMismatchWaiver;
-      const bracketWaived = !!bracketWaiver && legacyMismatch.length === bracketWaiver.mismatches && legacyMismatchEvents.size === bracketWaiver.events;
+      const bracketWaived = !!bracketWaiver
+        && legacyMismatch.length === bracketWaiver.mismatches
+        && legacyMismatchEvents.size === bracketWaiver.events
+        && (bracketWaiver.separatorlessEvents == null || separatorlessEvents.size === bracketWaiver.separatorlessEvents)
+        && (bracketWaiver.separatorlessMentions == null || separatorlessMentions === bracketWaiver.separatorlessMentions);
       if (legacyMismatch.length && !bracketWaived) {
         add('P2', 'BRACKET_MISMATCH_LEGACY', 'text',
           `底本遗留括号奖励文案与数值字段不一致 ${legacyMismatch.length} 处 / ${legacyMismatchEvents.size} 条事件（聚合；overlay 未覆盖，历史底本口径）${bracketWaiver ? '；与 profile 登记的遗留基线不一致，需复核' : ''}`,
           { ids: [...legacyMismatchEvents].slice(0, 12) });
+      }
+      // 重复标点（仅启用 typoPunctuation 的 profile）：overlay 覆盖事件进 TYPO；底本遗留按基线豁免
+      const punctWaiver = profile.legacyPunctuationWaiver;
+      const punctByToken = {}; const punctAllEvents = new Set(); let punctLegacyMentions = 0;
+      for (const token of PUNCT_TOKENS) {
+        const row = legacyPunctuation.get(token);
+        if (!row) continue;
+        punctByToken[token] = { events: row.events.size, mentions: row.mentions };
+        punctLegacyMentions += row.mentions;
+        for (const id of row.events) punctAllEvents.add(id);
+      }
+      const punctLegacyEvents = punctAllEvents.size;
+      let punctWaived = false;
+      if (profile.textHeuristics.typoPunctuation) {
+        const expected = (punctWaiver && punctWaiver.byToken) || {};
+        const tokens = new Set([...Object.keys(expected), ...Object.keys(punctByToken)]);
+        const match = !!punctWaiver
+          && punctLegacyEvents === punctWaiver.events
+          && punctLegacyMentions === punctWaiver.totalMentions
+          && [...tokens].every((t) => (expected[t]?.events || 0) === (punctByToken[t]?.events || 0) && (expected[t]?.mentions || 0) === (punctByToken[t]?.mentions || 0));
+        punctWaived = match;
+        if (punctLegacyEvents && !match) {
+          add('P2', 'PUNCTUATION_LEGACY', 'text',
+            `底本遗留重复标点 ${punctLegacyEvents} 条事件 / ${punctLegacyMentions} 处（聚合；overlay 未覆盖，历史底本口径）${punctWaiver ? '；与 profile 登记的遗留基线不一致，需复核' : ''}`,
+            { ids: uniqSorted([...punctAllEvents]).slice(0, 12) });
+        }
       }
       if (optionMismatch.length) {
         add('P1', 'OPTION_LABEL_MISMATCH', 'text',
@@ -1160,10 +1247,21 @@ export function audit(opts = {}) {
       }
       stats.text = {
         retiredHits: retiredHits.length, mwEvents, mwFlagged: mwFlagged.length, typoHits: typoHits.length,
-        choiceNodes, choiceTargets: choiceTargets.length, bracketsChecked,
+        choiceNodes, choiceTargets: choiceTargets.length, bracketsChecked, bracketsSeparatorless,
         coveredMismatch: coveredMismatch.length, legacyMismatch: legacyMismatch.length, legacyMismatchEvents: legacyMismatchEvents.size,
         legacyMismatchWaived: bracketWaived,
-        legacyMismatchWaiver: bracketWaived ? { events: bracketWaiver.events, mismatches: bracketWaiver.mismatches, rationale: bracketWaiver.rationale } : null,
+        legacyMismatchWaiver: bracketWaived ? {
+          events: bracketWaiver.events, mismatches: bracketWaiver.mismatches,
+          separatorlessEvents: bracketWaiver.separatorlessEvents, separatorlessMentions: bracketWaiver.separatorlessMentions,
+          rationale: bracketWaiver.rationale,
+        } : null,
+        punctuation: {
+          coveredHits: punctuationCoveredHits,
+          legacyEvents: punctLegacyEvents, legacyMentions: punctLegacyMentions, byToken: punctByToken,
+          legacyWaived: punctWaived,
+          legacyWaiver: punctWaived ? { events: punctWaiver.events, totalMentions: punctWaiver.totalMentions, byToken: punctWaiver.byToken, rationale: punctWaiver.rationale } : null,
+        },
+        legacyPunctuationWaived: punctWaived,
       };
       stats.semantics = {
         options: {
@@ -1384,12 +1482,15 @@ export function audit(opts = {}) {
       let measuredClaims = [];
       if (scenarioName === 'natural' && simSeeds >= 500 && profile.balance.measuredClaims) {
         const claimScenarios = {};
-        for (const name of (profile.balance.claimScenarios || [])) {
-          const def = scenarios[name];
+        for (const entry of (profile.balance.claimScenarios || [])) {
+          const name = typeof entry === 'string' ? entry : entry.name;
+          const def = scenarios[name] || (profile.balance.claimScenarioDefs || {})[name] || (typeof entry === 'object' ? entry : null);
           if (!def) continue;
           const cSeeds = def.seeds != null ? def.seeds : 500;
-          const cPolicy = policyForScenario(profile.sim, name) || profile.sim;
-          const cSim = simulateGeneric(world, Session, { seeds: cSeeds, mode: def.mode || 'natural', variant: 'natural', overlayAddIds, collect: true, policy: cPolicy, rootId });
+          const cPolicy = scenarios[name]
+            ? (policyForScenario(profile.sim, name) || profile.sim)
+            : { ...profile.sim, overrides: scenarioOverrides(profile.sim.overrides, def) };
+          const cSim = simulateGeneric(world, Session, { seeds: cSeeds, mode: def.mode || 'natural', variant: 'natural', overlayAddIds, collect: true, policy: cPolicy, rootId, allocation: def.allocation || null });
           claimScenarios[name] = { seeds: cSeeds, mode: def.mode || 'natural', sim: cSim, extras: summarizeExtrasGeneric(cSim, cPolicy, world) };
         }
         measuredClaims = profile.balance.measuredClaims(world, simulation, noSchool, claimScenarios);

@@ -137,7 +137,7 @@ python tools/repo_guard.py --staged
 ### 自动化辅助审查（通用 v4 + 世界 profile；魔幻兼容包装 v3）
 `tools/audit_world.mjs` 是测试/质检体系里的**通用辅助**工具（不是逆向工具，也不替代人工/子线程审计）。它按 `--world <id>` 读取 `content/worlds/<id>.json`、`web/data/<id>.js`（或 `<id>.json`；`web/data/worlds.js` 作注册表）与合并后的真实引擎核心，按 P0/P1/P2 输出八段报告：数据完整性/重建漂移 / 可达性与权重 / 标记 / 模拟 / 文本与数值一致性 / 平衡统计 / 文档漂移 / 结论。只依赖 Node 标准库，可从任意 cwd 运行，不依赖 `_tmp` 或未跟踪数据。
 - **世界无关的核心检查**：manifest 合法性；底本/overlay 计数、重复 ID、patch 字段/格式/id、`remove`；overlay add/patch 触及字段与生成 payload 的**重建漂移**（`DATA_REBUILD_STALE`）；jump/yes/no 缺失目标（overlay 覆盖事件 P0，底本遗留聚合为 P1 `*_LEGACY`）；branchyears/number/weight、空正文（忽略 w0/死池，并条目化死池）、孤儿 pid、overlay add 从默认人生根静态可达、overlay add 的 pid 自根/祖先一致性、w999999 最大 roll 漏出、INT_MAX 优先分支最大 roll 边界；标记授予/需求/移除闭合（记录型白名单由 profile 提供，可空）；统一口径自然/无主修/边界模拟（真实 `Session`，支持 E2 属性/资源与事件 45..48 扩展列、可选 E3 白名单机制脚本）；括号奖励文案↔数值字段（属性词表由世界属性 label 推导，魔幻沿用旧词表）、选项 label→target 通用启发式；属性正负统计/离群/门槛计数/年龄覆盖/战斗模板门槛一致性；profile 文档目录的 7 位 ID/相对链接与 HANDOVER HEAD 漂移。
-- **世界专属断言放 profile**（`tools/audit-profiles/<id>.mjs`）：`tools/audit_world.mjs` 启动时自动发现 `tools/audit-profiles/*.mjs`（`_` 开头文件忽略），`--world <id>` 即加载同名 profile；**没有 profile 文件的世界自动回退通用默认 profile**，仍执行通用数据/可达/标记/模拟/文本/平衡/文档检查，跳过世界专属 canon/关键路线/声明/寿限门/战斗场景检查，并输出显式 `PROFILE_GENERIC_FALLBACK`(P2) finding，报告顶层带 `profileSource`/`profileFallback`（`builtin:generic`）。新世界复制 `tools/audit-profiles/_template.mjs` 为 `<id>.mjs` 即可补自己的检查（字段全部可选，带注释）。魔幻 `magic.mjs` 承载禁词/「魔王」主动句/错字表、关键路线（火炼石 202、1220005、罗本岛 2F/3F、9023010–9023014、终章回声、短支线、九条长线/27 里程碑、寿限门、战斗入口）、记录型标记白名单、寿限门槛单调性、POWER-SYSTEM 静态/实测声明、统一口径覆写表（`simOverrides`）、寿限门/战斗场景/临时残留标记与进度计数、`换一个→1071002` 规则、`docs/magic-regions` 文档目录；修仙 `xiuxian.mjs` 只声明 rootId 与通用策略（无魔幻规则，不会误报魔幻禁词/路线/POWER 声明）。profile 可提供 `retiredTerms`/`hardTypos`/`keyRoutes`/`recordOnlyMarkers`/`optionLabelRules`/`deadPoolAllowlist`/`placeholderAllowlist`/`markerGateAllowlist`/`markerRemoveAllowlist`/`markerUnreachableGrantAllowlist`/`legacyOptionLabelFalsePositives`/`legacyBracketMismatchWaiver`/`legacyWeightLeakWaiver`（均为 Map/对象并写明理由；未登记的遗留项仍报 P2）/`balance.{staticClaims,measuredClaims,lifespanThresholds,progressionSummary,claimScenarios}`/`sim.{overrides,lifespanGates,combatScenes,tempMarkers,collectLife,summarizeExtra,scenarios}`/`docsDir`；profile 还可提供 `demonNegationRe`（同分句否定豁免，配合 `demonFrameRe`/`demonActiveRe`）。
+- **世界专属断言放 profile**（`tools/audit-profiles/<id>.mjs`）：`tools/audit_world.mjs` 启动时自动发现 `tools/audit-profiles/*.mjs`（`_` 开头文件忽略），`--world <id>` 即加载同名 profile；**没有 profile 文件的世界自动回退通用默认 profile**，仍执行通用数据/可达/标记/模拟/文本/平衡/文档检查，跳过世界专属 canon/关键路线/声明/寿限门/战斗场景检查，并输出显式 `PROFILE_GENERIC_FALLBACK`(P2) finding，报告顶层带 `profileSource`/`profileFallback`（`builtin:generic`）。新世界复制 `tools/audit-profiles/_template.mjs` 为 `<id>.mjs` 即可补自己的检查（字段全部可选，带注释）。魔幻 `magic.mjs` 承载禁词/「魔王」主动句/错字表、关键路线（火炼石 202、1220005、罗本岛 2F/3F、9023010–9023014、终章回声、短支线、九条长线/27 里程碑、寿限门、战斗入口）、记录型标记白名单、寿限门槛单调性、POWER-SYSTEM 静态/实测声明、统一口径覆写表（`simOverrides`）、寿限门/战斗场景/临时残留标记与进度计数、`换一个→1071002` 规则、`docs/magic-regions` 文档目录；修仙 `xiuxian.mjs` 只声明 rootId 与通用策略（无魔幻规则，不会误报魔幻禁词/路线/POWER 声明）。profile 可提供 `retiredTerms`/`hardTypos`/`keyRoutes`/`recordOnlyMarkers`/`optionLabelRules`/`deadPoolAllowlist`/`placeholderAllowlist`/`markerGateAllowlist`/`markerRemoveAllowlist`/`markerUnreachableGrantAllowlist`/`legacyOptionLabelFalsePositives`/`legacyBracketMismatchWaiver`/`legacyWeightLeakWaiver`/`legacyPunctuationWaiver`（均为 Map/对象并写明理由；未登记的遗留项仍报 P2；括号解析支持无分隔符/缺符号/倒序属性词，`textHeuristics.typoPunctuation` 检查 ASCII `..`/全角重复标点，overlay 覆盖命中报 P2 `TYPO`、底本遗留按基线豁免、基线漂移报 `PUNCTUATION_LEGACY`）/`balance.{staticClaims,measuredClaims,lifespanThresholds,progressionSummary,claimScenarios,claimScenarioDefs}`/`sim.{overrides,lifespanGates,combatScenes,tempMarkers,collectLife,summarizeExtra,scenarios}`/`docsDir`；`balance.claimScenarioDefs` 可声明仅用于 full 实测声明核对的 claim-only 场景（可带 `allocation` 固定加点，不进入 `--scenario`/Rust 场景表）；profile 还可提供 `demonNegationRe`（同分句否定豁免，配合 `demonFrameRe`/`demonActiveRe`）。
 - **命名策略场景**：场景在 profile 的 `sim.scenarios` 里声明（`{ description, mode, seeds, overrides, combatThresholdCheck?, rareRouteCheck? }`，`overrides` 可为对象映射或 `(seed, mode, baseOverrides) => patch`），不是硬编码分支；`combatThresholdCheck:false` 用于缺少初始武技属性的特殊路线，`rareRouteCheck:true` 可让命名场景也检查稀有路线未抽样。通用基础场景 `natural`/`noschool` 对所有世界可用；魔幻另声明 `contract200`（无主修 + `9020300` 接受贺迭契约，200 种子，`noschool`，`combatThresholdCheck:false`）、`firestone-found`（`1210058` 选「路上捡的」无 202，500 种子）、`firestone-absorb`（`1210058` 白洛竹送的 → `1210060` 选「吸收能量」无 202，500 种子）。CLI `--scenario <name>` 选择场景（未显式 `--seeds` 时用场景默认种子数，未知或该世界不可用的场景退出 2）；报告顶层暴露 `scenario`（当前场景元数据）与 `scenarios`（可用场景列表），`options.scenario` 记录请求；默认不带 `--scenario` 仍是 `natural`，fast 行为/findings 不变。
 - **兼容包装**：`tools/audit_magic_world.mjs` 仍是魔幻世界入口（`--world` 默认/仅允许 `magic`），CLI、文本/Markdown 标题、JSON 顶层契约（`schema: "isekai-magic-audit-report"`、`schemaVersion: 1`、`version: 3`、`options` 不含 `world`）、finding code 与退出码与 v3 相同；新增的 `stats.data` 字段（`available`/`world`/`rootId`/`attributes`/`resources`/`mechanicsScript`/`missingTargetsOverlay`/`missingTargetsLegacy`/`rebuildDrift`）为向后兼容的附加字段。
 - **通用 JSON 契约与退出码**：`schema: "isekai-world-audit-report"`、`schemaVersion: 1`、`tool: "audit_world"`、`version: 4`、`profile`、`world`、`mode: "fast"|"full"`；finding 形状 `{severity, code, section, message, ids?, files?}`。退出码：0 通过；1 存在 P0（或 `--strict` 下存在 P1）；2 参数/写入/找不到 manifest；3 内部异常。
@@ -188,7 +188,88 @@ python tools/repo_guard.py --staged
 9. 文档写“已修复/已可达/当前 HEAD”，但数据或 git 状态已变；旧审计历史没标“作废”。
 10. 只跑 fast 门禁，没跑 full gate；或把环境基线失败当成本轮失败。
 
-## 十、AI 协作与交付
+## 十、多轮审计复盘 / 增量检查清单（来自魔幻世界第 5–9 轮）
+
+> 适用对象：后续接手 AI、新世界作者、复审子线程。目标是把“审计发现问题 → 批量修复 → 门禁锁定 → 下轮不再复发”固化成可复用流程；魔幻世界的 `POWER-SYSTEM.md`、`tools/audit-profiles/magic.mjs`、`tools/test_magic_region_docs.mjs`、`tools/test_magic_bellfall.mjs` 是活样例。
+
+### 10.1 先摆正工具定位
+
+- `tools/audit_world.mjs`、`tools/audit-profiles/*.mjs`、`tools/audit_magic_world.mjs`（v3 兼容包装）、`tools/audit-sim-rs/` 与 `tools/test_audit_*.mjs` 都属于**测试/质检/新世界验证工具链**，不是逆向工具，不放进 `reverse-kit/`，也不替代人工/只读子线程通读。
+- 自动审查只覆盖可机械验证的规则（数据完整性、可达/权重、标记闭合、固定规则模拟、文本启发式、POWER 声明、文档 ID/措辞）；设定语义、伏笔质量、文风、未登记的有意措辞仍需人工复核。启发式命中先当线索，白名单只登记**人工复核过的底本遗留**。
+- 新世界专属规则放 `tools/audit-profiles/<world>.mjs`（自动发现）；没有 profile 时回退通用默认 profile 并输出 `PROFILE_GENERIC_FALLBACK`(P2)，不会误套魔幻规则。
+- 任何工具/门禁清单变化都要同步 `docs/knowledge/CODE-MAP.md`（`node tools/build_knowledge.mjs --check` 验证）；只改内容/声明/白名单通常不改 CODE-MAP。
+
+### 10.2 权重、优先级与“最大 roll”陷阱
+
+- `w999999` 对 `w1` 兜底并非必中：引擎 `pickWeighted` 的 `int.MaxValue` 上界与最大 roll 可能漏到低权重兜底。需要“必中优先分支”时统一用 `2147483647`（`INT_MAX`），并在 overlay 覆盖事件上保持 **0 处权重漏出**；`tools/audit-profiles/magic.mjs` 的 `INT_MAX` 清单 + `test_magic_bellfall` 最大 roll 回归锁定。
+- 底本遗留的 478 处 `w999999` 漏出（13 处漏入终止事件、最大约 1.11%）是历史基线：在 profile 用 `LEGACY_WEIGHT_LEAK_WAIVER` 精确锁定数量/终止数/最大比例并写明理由，理由里的数字必须与 `count` 一致（第九轮修正过 480→478 的口径漂移）。
+- 权重调整会改变自然种子分布：改完必须重跑统一口径并同步 `POWER-SYSTEM.md` 与实测声明，不要只改数据不改声明。
+
+### 10.3 文档声明 ↔ 实测数据必须一一对应
+
+- `POWER-SYSTEM.md` 的现行数字（计数、属性分布、门槛通过率、战斗触发属性最大值、特定路线到达人数等）应落入 `balance.staticClaims`（数据/门槛/跳转/文本补丁）、`balance.measuredClaims`（固定种子精确计数或 ±0.05pp 比率）或 `test_magic_region_docs.mjs` 的逐字 needle/banned 断言；三者至少命中其一。
+- 实测声明口径必须写清选择规则/种子数/加点/场景覆写（例如魔幻的统一口径：1000 自然 + 500 无主修 + `contract200`/`firestone-found`/`firestone-absorb` 各 200/500/500，以及 claim-only `target1-500` 强制目标 1 的 500 种子）。只在正文写数字、不写口径，下一轮几乎必然漂移（`270`→实测 `272` 即为此类）。
+- 历史轮次条目里的数字只作快照并明确标注“历史/已被第 N 轮取代”；不要用旧快照覆盖当前实测值。旧理由/旧门槛（如 `phy≥38`、“火炼石稳守仍可达”）要从现行段落删除并加入 banned 列表，防止复制粘贴复活。
+- 固定种子 + 确定性引擎：计数/属性值精确相等，比率允许 `|Δ|<=0.05pp`；容差不要放宽到掩盖真实变化。
+
+### 10.4 战斗门槛按“真实触发年龄/真实路线”重标
+
+- 不要凭设计直觉或合成满属性 checkpoint 设门槛：用统一口径模拟拿到**实际触发该场景时**的属性分布（min/p10/median/p90/max）、进入人数、强攻/稳守通过率、选能赢姿态胜率，再决定门槛。
+- 同一动作的强攻/稳守必须用同一属性键的 `isX`（胜）/`lessX`（败），避免两分支都不满足的破口；门槛重标后同步 `POWER-SYSTEM.md` 门槛表、`test_magic_combat` 边界断言、`magic.mjs` 静态声明与 `test_magic_region_docs` 的旧值 banned 列表。
+- 特殊路线可能缺开局武技属性（如 `contract200` 不经 `9020400`）：在场景定义里显式 `combatThresholdCheck:false` 并在说明里写清哪些门槛可达/不可达（例：罗本岛稳守 `str≥10`、火炼石稳守 `str≥18` 实测最大均 9 不可达；罗本岛强攻 `phy≥26` 最大 34、火炼石强攻 `phy≥32` 最大 35 可达）。不要把“不可达”写成“仍可达”。
+
+### 10.5 寿限门槛与成长曲线
+
+- 门槛应“有约束但不锁死”：用幸存者实测通过率检验（魔幻主修 110 岁五系 75.3%/56.9%/45.3%/73.3%/79.5%，180/250/329 岁 53.6%/57.7%/55.2%；通用路线 70–329 岁按全 500 种子 11.0%/17.6%/35.8%/76.8%/80.0%），不要出现 100% 通过（等于无门槛）或 0% 通过（等于必死）的关卡。
+- 门槛调整后检查代价分支/交棒分支是否真实可达（`9022086`–`9022092`、`9020009` 等），并确认付代价会降低后续余量、不会造成必死局。
+- 成长来源按属性职责分配（`phy`=修为/等级/寿限主门槛，`str/wit/mag/agi/charm/fam` 分担体魄/术式/抗性/身法/交涉/家境）；`lick` 只作体力/运气资源，不发放正向成长。后期成长带分布与年度填充占比要写入 POWER 并用实测声明锁定。
+
+### 10.6 场景模式下的审计噪声与边界
+
+- 命名场景（`sim.scenarios`）只应在明确语义下运行；默认 fast 仍是 `natural`。非 `natural`/`noschool` 场景不强制检查 `RARE_ROUTE_UNSAMPLED`（除非 `rareRouteCheck:true`）；特殊路线可声明 `combatThresholdCheck:false`。
+- 临时残留只在完成且 `300 <= year <= 330` 的人生里统计；`minroll` 等常量边界变体允许死循环/超年，只计 `over330`/边界失败，不算正常路线回归。
+- 需要“claim-only”口径（例如强制目标 1 的 500 种子）时，用 `balance.claimScenarioDefs` + `allocation` 固定加点，不要污染公开 `--scenario`/Rust 场景表；公开场景表变化则必须同步 Rust 与差分测试。
+- 边界夹具（maxroll/minroll/alt）用来锁引擎/策略边界，不要用它们推断自然路线平衡。
+
+### 10.7 legacy allowlist 必须显式、精确、带理由
+
+- 底本（`data/`）只读；所有历史遗留问题在 profile 中显式登记，未登记或基线变化仍报 P2。每项写清：**计数/事件数（必要时 ids）+ 为什么保留 + overlay 覆盖事件必须为 0**。
+- 魔幻当前基线：死池 `1050212`/`1050221`；占位 `1000923`–`1000925`、`1001042`–`1001045`；不可满足前置 `407/501/245`；未授予移除 `10/407`；仅不可达授予 `425/426/431`；选项误报 6 条；括号失配 121 处/100 条（含 10 条无分隔符/缺符号/倒序括号共 23 个属性词）；权重漏出 478 处/13 终止/最大 1.11%；重复标点 116 条/136 处；按设计不可达 `9103` 节点 6 条。
+- 括号/标点等文本启发式要覆盖无分隔符写法（`智慧+1家境+1`）、缺符号（`等级1`）、倒序（`＋1智慧＋1体质`）与 ASCII `..`/全角重复标点；overlay 覆盖事件出现即报 P1/P2，底本遗留按基线豁免。
+- 不要用“宽泛禁词”掩盖问题：例如“魔王”扫描要区分主动施动/传闻/否定框架；白名单只放人工复核过的具体 ID，不放整类模式。
+
+### 10.8 标记、占位、死池与伪事件
+
+- 每次批量改动后检查：授予/需求/移除标记闭环（记录型白名单只含“只授予不读取”的标记，且白名单不得含已失效条目 `MARKER_WHITELIST_STALE`）；空正文（忽略 w0/死池并逐条列出）；死池/占位；孤儿 `pid`；`ismain:1` 被多父级跳转导致的“事件目标不可用”伪事件；`branchyears` 与 `number` 冗余/非法。
+- 真实入口测试优先于手写 checkpoint：罗本岛 1F→2F→3F、世界之树 202/无 202 退路、白洛竹桥接、终章回声等必须用自然出生或真实路线回归（`test_magic_bellfall`/`test_magic_combat`），不要只测注入 `site`/标记的合成存档。
+- 停用事件保留 `weight=0` 与记录身份；死池纯文本记录保留原文并写明不可达原因。
+
+### 10.9 Node / Rust 对拍与夹具
+
+- `tools/audit-sim-rs/` 是 Node 统一口径的镜像，不是源头。改动 `engine-core.js` 语义、`audit-lib/sim.mjs` 或 profile 的 `simOverrides`/`LIFESPAN_GATES`/`COMBAT_SCENES`/`AGE_BANDS`/`AGE_SNAPSHOTS`/`TEMP_MARKERS`/`summarizeExtras` 时，必须在同一提交同步 `tools/audit-sim-rs/src/`，用 `node tools/test_audit_sim_rs.mjs --update-fixtures` 重新生成夹具并跑 `node tools/test_audit_sim_rs.mjs`。
+- 夹具 `expected` 变化是真实内容变更，不得手改历史；新增公开场景要同步 Rust 的 `Scenario` 枚举/默认种子/覆写与测试期望种子表。仅 Node 的 claim-only 场景或纯文档声明不进入 Rust 场景表。
+- Rust 缺失时测试显式 SKIP（`--require-rust` 可强制失败）；有 cargo 但构建/对拍失败即失败。Node 仍是默认/CI 回退。
+
+### 10.10 文档 pin / 防漂移测试
+
+- 总纲/台账/地区分册/POWER/计划/HANDOVER 的关键 ID、范围、年龄、门槛、实测数字、桥接关系都用 `test_magic_region_docs.mjs` 的 needle/banned 断言锁定；旧措辞（旧门槛、旧年龄、旧计数、旧理由）加入 banned，新增正确措辞加入 needle。
+- 文档中的相对链接、7 位事件 ID 存在性、长线事件覆盖、HANDOVER 的 `origin/main`/本地领先提交数与门禁步数都应自动校验；HANDOVER 顶部只保留当前状态，历史记录保留并标注“历史快照”。
+- 任何“正文数字/理由”修复都要同时补测试或声明，否则视为未完成。
+
+### 10.11 每轮增量检查清单（可直接勾）
+
+- [ ] 读 `AGENTS.md`、`docs/HANDOVER.md` 顶部、目标世界 `POWER-SYSTEM.md` 与上轮审计报告；确认 `git status` 与本地/远程领先关系
+- [ ] 只改 `content/events/*.json`（overlay patch/add），不手改 `web/data/*.js`；重建后事件数/根数符合预期
+- [ ] 权重：overlay 覆盖 0 漏出；优先分支 `2147483647`；底本漏出基线计数一致且理由数字与 `count` 一致
+- [ ] 文本：全 overlay 覆盖事件错字/括号（含无分隔符/缺符号/倒序）/重复标点/属性文案↔数值/选项标签→目标扫描 0 新问题；底本遗留计数与 ids 已登记
+- [ ] 标记/占位/死池/伪事件：闭环、白名单无过期、自然/无主修/命名场景 0 伪事件/0 死循环/0 超年
+- [ ] 战斗/寿限：按真实触发属性重标；同步门槛表、静态/实测声明、`test_magic_combat` 边界、banned 旧值
+- [ ] POWER：所有现行数字有声明或文档 pin；口径写清；历史快照已标注；静态/实测声明 0 mismatch
+- [ ] 文档：总纲/台账/分册/POWER/REMEDIATION-PLAN/HANDOVER/AGENTS/TESTING/指南同步；相对链接与事件 ID 存在
+- [ ] 门禁：`audit_world --world magic --full --strict --json` 0/0/0；`audit_magic_world --json`；`test_audit_world`/`test_audit_magic_world`/`test_audit_sim_rs`（含 cargo 对拍）；`test_magic_bellfall`/`test_magic_combat`/`test_magic_region_docs`；digest/restore 测试；`check --json`（47 步 42 pass/5 skip）；`PYTHONUTF8=1 node tools/check.mjs --all --json`（74 步 69 pass/5 skip）；`build_knowledge --check`；`git diff --check`；`python tools/repo_guard.py --staged`
+- [ ] 只提交本轮相关文件（不含 `docs/knowledge/CODE-MAP.md` 纯换行/stat 脏 diff 与无关脏文件）；不 push，除非用户/主线程授权
+
+## 十一、AI 协作与交付
 
 - **只读审计子线程**：给它明确范围、HEAD、输出目录（如 `D:\dshWork\_tmp\...\auditN`），要求只读、按 P0/P1/P2 输出 ID+证据+修复建议；不要让它改仓库。
 - **写入子线程**：一个批次一个写线程，给清 commit message 和门禁要求；完成后主线程核对 git log/status 与关键测试，再交付。
@@ -196,7 +277,7 @@ python tools/repo_guard.py --staged
 - **绝不提交**：`source/`、`unpacked/`、`reverse/`、`assets/`、`saves/`、`web/assets/`、密钥、`CODE-MAP.md` 的纯换行/stat 脏 diff。
 - 用户要求“推送”才 `git push origin main`；推送前确认 `git status` 和全门禁。
 
-## 十一、交付前检查清单
+## 十二、交付前检查清单
 
 - [ ] 新世界 manifest/overlay/生成物重建通过，`test_content_world.py` PASS
 - [ ] 自然模拟 0 伪事件/0 死循环/0 超年；所有主路线/无主修/旁听/结局可达

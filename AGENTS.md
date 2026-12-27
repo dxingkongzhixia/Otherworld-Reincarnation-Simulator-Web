@@ -101,10 +101,10 @@ cd D:\dshWork\isekai-rebirth-simulator-web
 node tools/check.mjs --json     # fast 总门禁（选中 47 步：42 pass / 5 skip）
 node tools/check.mjs --all --json  # 全量门禁（选中 74 步：69 pass / 5 skip，含浏览器/hosted、magic-audit-full 与 world-audit-full）
 node tools/simulate.mjs 60      # 引擎无头模拟（不需要浏览器）
-node tools/audit_world.mjs --world magic --json   # 通用内容世界辅助审查 v4（schema isekai-world-audit-report；magic profile 由 tools/audit-profiles/magic.mjs 自动发现；--full 核对静态 78 + 实测 384 项 POWER 声明并登记底本遗留白名单）
+node tools/audit_world.mjs --world magic --json   # 通用内容世界辅助审查 v4（schema isekai-world-audit-report；magic profile 由 tools/audit-profiles/magic.mjs 自动发现；--full 核对静态 81 + 实测 393 项 POWER 声明并登记底本遗留白名单，含无分隔符括号/重复标点基线）
 node tools/audit_world.mjs --world xiuxian --json # 通用审查跑修仙世界（fast gate 步骤 world-audit-xiuxian；不套用魔幻专属规则）
 node tools/audit_world.mjs --world city --json    # 非可玩世界输出 WORLD_NO_EVENTS(P2) 并退出 0
-node tools/audit_world.mjs --world magic --scenario contract200 --json  # 命名策略场景（通用含 natural/noschool；魔幻另含 contract200/firestone-found/firestone-absorb；默认仍是 natural）
+node tools/audit_world.mjs --world magic --scenario contract200 --json  # 命名策略场景（通用含 natural/noschool；魔幻另含 contract200/firestone-found/firestone-absorb；默认仍是 natural；POWER 的 target1-500 是仅用于声明核对的 claim-only 场景，不暴露为 --scenario）
 node tools/test_audit_world.mjs                   # 通用审查自测（magic/xiuxian/city + 命名场景 + profile 模板/自动发现/无 profile 回退 + 临时 demo 世界 E2/E3/重建漂移；fast gate 步骤 world-audit-selftest；--full 为 full gate 步骤 world-audit-full）
 node tools/audit_magic_world.mjs  # 魔幻世界辅助审查 v3 兼容包装（fast gate 步骤 magic-audit，fast 模式 60 种子；仅 P0 阻断，--strict 阻断 P1；JSON 顶层/options 契约不变）
 node tools/audit_magic_world.mjs --full --json  # 重型魔幻审查（1000 自然 + 500 无主修种子 + POWER 实测声明核对；full gate 步骤 magic-audit-full）

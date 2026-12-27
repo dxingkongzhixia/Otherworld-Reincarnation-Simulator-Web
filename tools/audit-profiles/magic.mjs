@@ -98,12 +98,35 @@ export const LEGACY_OPTION_LABEL_FALSE_POSITIVES = new Map([
   [1260150, '不买→1260152 / 买→1260151：两目标均为普通商店结果，非奖励/结束误判'],
 ]);
 export const LEGACY_BRACKET_MISMATCH_WAIVER = {
-  events: 98, mismatches: 118,
-  rationale: '底本遗留括号奖励文案↔数值字段不一致（118 处/98 条事件，均为 overlay 未覆盖的底本事件；多数是底本只写叙述性属性提示而无数值字段，批量补数值会改变统一口径实测平衡，故保留底本原样并登记为遗留口径；overlay 覆盖事件必须保持 0 处不一致）',
+  events: 100, mismatches: 121, separatorlessEvents: 10, separatorlessMentions: 23,
+  rationale: '底本遗留括号奖励文案↔数值字段不一致（121 处/100 条事件，均为 overlay 未覆盖的底本事件；其中含 10 条无分隔符/缺符号/倒序写法的底本括号共 23 个属性词；多数是底本只写叙述性属性提示而无数值字段，批量补数值会改变统一口径实测平衡，故保留底本原样并登记为遗留口径；overlay 覆盖事件必须保持 0 处不一致）',
+};
+export const LEGACY_PUNCTUATION_WAIVER = {
+  events: 116, totalMentions: 136,
+  byToken: {
+    '..': { events: 88, mentions: 106 },
+    '，，': { events: 23, mentions: 23 },
+    '。。': { events: 2, mentions: 2 },
+    '？？': { events: 2, mentions: 4 },
+    '！！': { events: 1, mentions: 1 },
+  },
+  ids: [
+    1000057, 1000216, 1000218, 1000323, 1000417, 1000418, 1000419, 1000530, 1000531, 1000532, 1000533, 1000534,
+    1000535, 1000615, 1000617, 1100112, 1100113, 1200028, 1200029, 1200042, 1200050, 1202187, 1202191, 1202193,
+    1202217, 1210024, 1210031, 1210120, 1210131, 1210132, 1210140, 1210150, 1210151, 1210152, 1220133, 1220134,
+    1230014, 1230018, 1230021, 1230024, 1230028, 1230101, 1230102, 1230130, 1230131, 1230140, 1230142, 1230150,
+    1230151, 1230180, 1230190, 1230334, 1300104, 1300214, 1300216, 1300217, 1300301, 1300304, 1300307, 1300309,
+    1300310, 1300311, 1300312, 1300313, 1300314, 1300399, 1300411, 1300503, 1300505, 1300506, 1300508, 1300511,
+    1300512, 1300513, 1300514, 1300515, 1300516, 1300599, 1302603, 1302605, 1302606, 1302607, 1302609, 1302610,
+    1302708, 1302709, 1302712, 1302713, 1302714, 1302715, 1302799, 1302806, 1302813, 1800225, 1800418, 1800419,
+    1800420, 1800518, 1800519, 1800520, 1800618, 1800619, 1800620, 1801118, 1801119, 1801120, 1801918, 1801919,
+    1801920, 1802118, 1802119, 1802120, 1803218, 1803219, 1803220, 1803418,
+  ],
+  rationale: '底本遗留重复标点（116 条事件/136 处：ASCII ".." 88 条/106 处、全角 "，，" 23/23、"。。" 2/2、"？？" 2/4、"！！" 1/1），均为 overlay 未覆盖的底本文字；属装饰性遗留标点，批量改底本正文会改变历史文本，故按遗留口径锁定基线；overlay 覆盖事件必须保持 0 处（1000213/1230027 已在第九轮 patch 为句号）',
 };
 export const LEGACY_WEIGHT_LEAK_WAIVER = {
   count: 478, endLeaks: 13, maxRatioPct: 1.11,
-  rationale: '底本遗留 w999999 级优先分支在最大 roll 下可漏到低权重兜底（480 处，最大 1240005→1240170 约 1.11%，其中 13 处漏入 type=1/2 终止事件）；均来自 data/ 底本，overlay 覆盖事件必须保持 0 处漏出，批量改底本权重会改变历史分支分布，故按遗留口径登记',
+  rationale: '底本遗留 w999999 级优先分支在最大 roll 下可漏到低权重兜底（478 处，最大 1240005→1240170 约 1.11%，其中 13 处漏入 type=1/2 终止事件）；均来自 data/ 底本，overlay 覆盖事件必须保持 0 处漏出，批量改底本权重会改变历史分支分布，故按遗留口径登记',
 };
 
 export const KEY_ROUTES = [
@@ -242,6 +265,11 @@ export function buildStaticClaims(world) {
   add('1303805 权重 2147483647', world.get(1303805)?.weight === INT_MAX, world.get(1303805)?.weight);
   add('1050042 精确 years=61 且无冗余 branchyears', world.get(1050042)?.years === 61 && !world.get(1050042)?.branchyears, `${world.get(1050042)?.years}/${world.get(1050042)?.branchyears}`);
   add('9020010 精确 years=329 且无冗余 branchyears/number', world.get(9020010)?.years === 329 && !world.get(9020010)?.branchyears && world.get(9020010)?.number === 0, `${world.get(9020010)?.years}/${world.get(9020010)?.branchyears}/${world.get(9020010)?.number}`);
+  add('9020010 跳 9023200（读 9954），9023201/9023202 回 9011090', world.get(9020010)?.jump === '9023200' && world.get(9023200)?.talentId === 9954 && world.get(9023201)?.jump === '9011090' && world.get(9023202)?.jump === '9011090', `${world.get(9020010)?.jump}/${world.get(9023200)?.talentId}/${world.get(9023201)?.jump}/${world.get(9023202)?.jump}`);
+  for (const id of [1000213, 1230027]) {
+    const c = String(world.get(id)?.content || '');
+    add(`${id} 无 ".." 残留且以句号收束`, !c.includes('..') && c.includes('。'), c);
+  }
   add('1001204 施舍了两枚', String(world.get(1001204)?.content || '').includes('施舍了两枚'), world.get(1001204)?.content);
   add('1303391 回家的船票', String(world.get(1303391)?.content || '').includes('回家的船票'), world.get(1303391)?.content);
   add('1303804 她师傅', String(world.get(1303804)?.content || '').includes('她师傅'), world.get(1303804)?.content);
@@ -411,6 +439,20 @@ export function buildMeasuredClaims(world, natural, noSchool, claimScenarios = {
       add('contract200 48–50 岁早止人数', 10, cs.sim.earlyEnded);
       add('contract200 9020316 兜底转修人生数', 200, cvl.get(9020316) || 0);
       add('contract200 9020302 转修 9903 人生数', 200, cvl.get(9020302) || 0);
+      const cCombat = cs.extras.combat || {};
+      add('contract200 罗本岛越狱进入人生数', 61, cCombat.prison?.entered);
+      add('contract200 罗本岛越狱触发时 phy 最大值', 34, cCombat.prison?.attrs?.phy?.max);
+      add('contract200 罗本岛越狱触发时 str 最大值', 9, cCombat.prison?.attrs?.str?.max);
+      add('contract200 火炼石突袭进入人生数', 10, cCombat['firestone-raid']?.entered);
+      add('contract200 火炼石突袭触发时 phy 最大值', 35, cCombat['firestone-raid']?.attrs?.phy?.max);
+      add('contract200 火炼石突袭触发时 str 最大值', 9, cCombat['firestone-raid']?.attrs?.str?.max);
+    }
+    const t1 = claimScenarios['target1-500'];
+    if (t1) {
+      const tvl = t1.sim._visitedLives;
+      add('target1-500 见过 1100107 人数', 285, tvl.get(1100107) || 0);
+      add('target1-500 最终持有 9902 人数', 285, t1.extras.d9902 || 0);
+      add('target1-500 500 种子走到 330 岁人数', 272, t1.sim.reached330);
     }
     for (const [name, label, reach191, reach0800, atk, def, win] of [
       ['firestone-found', 'stone=found', 59, 39, 6, 8, 13],
@@ -543,6 +585,7 @@ export const magicProfile = {
   legacyOptionLabelFalsePositives: LEGACY_OPTION_LABEL_FALSE_POSITIVES,
   legacyBracketMismatchWaiver: LEGACY_BRACKET_MISMATCH_WAIVER,
   legacyWeightLeakWaiver: LEGACY_WEIGHT_LEAK_WAIVER,
+  legacyPunctuationWaiver: LEGACY_PUNCTUATION_WAIVER,
   addPidAncestorExempt: ADD_PID_ANCESTOR_EXEMPT,
   keyRoutes: KEY_ROUTES,
   retiredTerms: RETIRED_TERMS,
@@ -555,12 +598,24 @@ export const magicProfile = {
   optionLabelRules: [
     { test: (label, tid) => label.includes('换一个') && tid !== 1071002, message: (tid) => `「换一个」未指向 1071002（其他任务），实际 ${tid}` },
   ],
-  textHeuristics: { demon: true, typoDouble: true },
+  textHeuristics: { demon: true, typoDouble: true, typoPunctuation: true },
   balance: {
     lifespanThresholds: lifespanThresholdCheck,
     staticClaims: buildStaticClaims,
     measuredClaims: buildMeasuredClaims,
-    claimScenarios: ['contract200', 'firestone-found', 'firestone-absorb'],
+    claimScenarios: ['contract200', 'firestone-found', 'firestone-absorb', 'target1-500'],
+    claimScenarioDefs: {
+      // 仅用于 POWER-SYSTEM 实测声明核对（不对外暴露为 --scenario；Rust 侧无需镜像）
+      'target1-500': {
+        description: '强制目标 1（wit+10/mag+10，拒绝 1100103–1100106，1100107 去教区见习转 9902），500 种子',
+        mode: 'natural', seeds: 500,
+        allocation: { wit: 10, mag: 10 },
+        overrides: (seed, mode, base) => ({
+          ...base, 1100100: true, 1100103: true, 1100104: true, 1100105: true, 1100106: true,
+          1100107: false, 9020300: false, 9020400: false,
+        }),
+      },
+    },
     claimFiles: ['docs/magic-regions/POWER-SYSTEM.md'],
     measuredSkippedReason: (seeds) => seeds >= 500 ? null : `需要 --full 或 --seeds>=500（当前 ${seeds}）`,
     progressionSummary: (simExtras, noSchoolSummary) => ({

@@ -64,9 +64,10 @@ export const profileTemplate = {
   // markerRemoveAllowlist: new Map([[10, 'base item marker removal without event grant']]),
   // markerUnreachableGrantAllowlist: new Map([[425, 'granted only in unreachable base event']]),
   // legacyOptionLabelFalsePositives: new Map([[1000510, 'manually verified heuristic false positive']]),
-  // legacyBracketMismatchWaiver: { events: 98, mismatches: 118, rationale: '...' },
+  // legacyBracketMismatchWaiver: { events: 100, mismatches: 121, separatorlessEvents: 10, separatorlessMentions: 23, rationale: '...' },
   // legacyWeightLeakWaiver: { count: 478, endLeaks: 13, maxRatioPct: 1.11, rationale: '...' },
-  textHeuristics: { demon: false, typoDouble: false },
+  // legacyPunctuationWaiver: { events: 116, totalMentions: 136, byToken: { '..': { events: 88, mentions: 106 } }, rationale: '...' },
+  // textHeuristics: { demon: false, typoDouble: false, typoPunctuation: false },
 
   // ---- Balance / claims (all optional) ----
   balance: {
@@ -76,6 +77,7 @@ export const profileTemplate = {
     // staticClaims: null,
     // (world, naturalSim, noSchoolSim, claimScenarios) => [{ kind: 'measured', claim, claimed, actual, kind?, ok }].
     // claimScenarios: ['my-scenario'], // re-simulated in full natural mode and passed as the 4th argument
+    // claimScenarioDefs: { 'claim-only': { mode: 'natural', seeds: 500, allocation: { wit: 10, mag: 10 }, overrides: {} } }, // claim-only, not exposed via --scenario
     // claimFiles: ['docs/myworld-regions/POWER-SYSTEM.md'],
     // measuredSkippedReason: (seeds) => seeds >= 500 ? null : `需要 --full 或 --seeds>=500（当前 ${seeds}）`,
     // progressionSummary: (simExtras, noSchoolSummary) => ({ ... }),

@@ -94,7 +94,7 @@ assert.ok(magic.stats.data.mergedEvents > 6000);
 assert.equal(magic.stats.data.attributes.length, 8);
 assert.equal(magic.stats.data.rebuildDrift, 0, 'magic payload matches manifest/overlay rebuild fields');
 assert.ok(magic.stats.probability.routes.length >= 8, 'magic profile key routes still analysed');
-assert.ok(magic.stats.balance.claims.staticChecked >= 78 && magic.stats.balance.claims.staticMismatches === 0, 'magic POWER static claims pass');
+assert.ok(magic.stats.balance.claims.staticChecked >= 81 && magic.stats.balance.claims.staticMismatches === 0, 'magic POWER static claims pass');
 assert.ok(magic.stats.docs && magic.stats.docs.originClaim === '4f1b49d', 'HANDOVER origin/main claim parsed from current format');
 assert.equal(magic.simulation.seeds, Number(magicSeeds));
 assert.equal(magic.simulation.pass, true);
@@ -109,6 +109,14 @@ assert.deepEqual(magic.stats.markers.removesUngrantedAllowlisted.slice().sort((a
 assert.deepEqual(magic.stats.markers.unreachableGrantsAllowlisted.slice().sort((a, b) => a - b), [425, 426, 431]);
 assert.ok(magic.stats.reach.legacyLeakWaived, 'legacy weight leaks documented waiver active');
 assert.ok(magic.stats.text.legacyMismatchWaived, 'legacy bracket mismatches documented waiver active');
+assert.equal(magic.stats.text.legacyMismatch, 121, 'legacy bracket mismatches include separator-less base text');
+assert.equal(magic.stats.text.legacyMismatchEvents, 100, 'legacy bracket mismatch events include separator-less base text');
+assert.equal(magic.stats.text.bracketsSeparatorless, 10, '10 separator-less legacy brackets parsed');
+assert.equal(magic.stats.text.legacyMismatchWaiver.separatorlessMentions, 23, 'separator-less waiver locks 23 attribute mentions');
+assert.ok(magic.stats.text.legacyPunctuationWaived, 'legacy punctuation documented waiver active');
+assert.equal(magic.stats.text.punctuation.coveredHits, 0, 'overlay-covered punctuation typos are zero after round-9 patches');
+assert.equal(magic.stats.text.punctuation.legacyEvents, 116, 'legacy punctuation waiver locks 116 base events');
+assert.equal(magic.stats.text.punctuation.legacyMentions, 136, 'legacy punctuation waiver locks 136 mentions');
 assert.deepEqual(magic.stats.semantics.options.legacyVerifiedFalsePositives, [1000510, 1001011, 1210120, 1240180, 1260100, 1260150], '6 legacy option heuristic false positives verified');
 assert.equal(magic.stats.semantics.options.legacyMismatches, 0, 'no unlisted legacy option mismatches');
 assert.deepEqual(magic.stats.data.deadPoolsAllowlisted.slice().sort((a, b) => a - b), [1050212, 1050221]);
@@ -116,7 +124,7 @@ assert.ok(magic.stats.reach.placeholders.unlisted.length === 0 && [1001042, 1001
 if (FULL) {
   assert.equal(magic.mode, 'full');
   assert.equal(magic.options.full, true);
-  assert.ok(magic.stats.balance.claims.measuredChecked >= 384, 'full magic checks 384 measured POWER claims');
+  assert.ok(magic.stats.balance.claims.measuredChecked >= 393, 'full magic checks 393 measured POWER claims');
   assert.equal(magic.stats.balance.claims.mismatches, 0, 'full magic POWER claims match');
   assert.ok(magic.stats.balance.claims.measuredTolerance.includes('exact'), 'measured tolerance is tight/exact');
   for (const key of ['str', 'wit', 'mag', 'fam', 'phy', 'agi', 'charm']) {
